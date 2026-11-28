@@ -1330,6 +1330,28 @@ def prove_map(bc, ref, common, blizzard, map_text, maximum=5):
     return len(ins), len(only_problems), identical, structure + diffs, real_blocks, c, grafts
 
 
+def _readable_difference(bc, d):
+    if len(d) != 3 or not isinstance(d[1], tuple) or not isinstance(d[2], tuple) or len(d[2]) != 5:
+        return ''
+    try:
+        orig = bc.render(d[0])
+    except (IndexError, KeyError, ValueError, struct.error):
+        orig = '%r' % (d[1],)
+    b0, b1, b2, op, arg = d[2]
+    if isinstance(arg, tuple) and len(arg) == 2 and arg[0] == 's':
+        arg = repr(arg[1])
+    if op == 12:
+        if b1 == 5 and isinstance(arg, int):
+            arg = repr(struct.unpack('<f', struct.pack('<i', arg))[0])
+        mine = '%s r%02x <- %s %s' % (kkwe.OPS.get(op), b2, kkwe.TYPES.get(b1, b1), arg)
+    else:
+        mine = '%s %02x %02x %02x %s' % (kkwe.OPS.get(op, '?%02x' % op), b0, b1, b2, arg)
+    return '; the map has `%s`, the restored text gives `%s`' % (
+        ' '.join(orig.split())[:120],
+        ' '.join(mine.split())[:120],
+    )
+
+
 def _original_labels(bc, ins, only_problems):
     out = list(ins)
     m, inv = {}, {}
@@ -2136,7 +2158,13 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
         where = ''
         if diffs:
             d = diffs[0]
-            where = ' (the first one at instruction %d, function %s)' % (d[0], KC.function_of(bc, min(d[0], bc.n - 1)))
+            where = ' (the first difference at instruction %d, function %s)' % (
+                d[0],
+                KC.function_of(bc, min(d[0], bc.n - 1)),
+            )
+            detail = _readable_difference(bc, d)
+            if detail:
+                where += detail
         raise DecompileError(
             'the proof fails: the restored script compiles to %d instructions and the map has %d; %d '
             'equal, %d real literals with another value%s' % (n, total, identical, len(real_blocks), where)
