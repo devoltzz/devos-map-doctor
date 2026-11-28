@@ -1,6 +1,7 @@
 # The port rules: the diagnosis of a platform map and the parts of the layer it needs.
 import math
 import os
+import pprint
 import re
 import subprocess
 import sys
@@ -67,6 +68,11 @@ def save(file_path, body_text):
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, 'w', encoding='utf-8', errors='surrogateescape', newline='\n') as f:
         f.write(body_text)
+
+
+def render(v, indent_trim=4):
+    t = pprint.pformat(v, width=110, sort_dicts=False)
+    return t.replace('\n', '\n' + ' ' * indent_trim)
 
 
 PANEL_PARTS = ('KK:kk_ui.j', 'out/out_ui_dados.j', 'KK:kk_painel.j', 'out/out_painel_dados.j')
