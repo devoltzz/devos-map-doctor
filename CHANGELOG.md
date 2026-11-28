@@ -3,6 +3,14 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 2.5.10 (2026-11-28)
+
+### Fixed
+
+- **Open in World Editor, compiled scripts (j2b) with `null != null`:** on a map whose real script is `war3map.bin` bytecode, Open in World Editor stopped because the check that the restored JASS compiles back to the same bytecode found one instruction different out of about 6.5 million. The map compares two `null` literals (`if null != null then`, from a YDWE trigger), and the check's compiler typed the right-hand `null` as a handle. A `null` compared to a `null` now stays a `null` literal: the check closes on the reporter's map and the map is written for the editor. When this check fails on another map, the message now says which instruction differs, what the map has and what the restored text gives. Reported in issues #108 and #110.
+- **Open in World Editor, CAME maps with a KKWE script:** on a KK map in a CAME container whose decrypted script is KKWE (`kkmap.jc`), Open in World Editor stopped with "the map script is cut off". The container hides the script, so the route was chosen from the encrypted map and the KKWE script was never turned back into JASS. The route now follows the decrypted map. Reported in issue #116.
+- **The site, Fix map on CAME maps:** on doctor.devoltz.party, Fix map on any CAME map stopped with "CameError: missing Crypto": the page did not load the AES library the program uses. The site now loads it, as the Windows and Linux programs always did. Reported in issue #120.
+
 ## 2.5.9 (2026-11-27)
 
 ### Added
