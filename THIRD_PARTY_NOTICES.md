@@ -296,5 +296,5 @@ rewrite in Python); this notice may not be removed or altered from any source di
 ## The site
 
 The site (`web/build_site.py`) ships, unchanged, Pyodide (https://github.com/pyodide/pyodide, MPL-2.0) with its CPython
-(PSF License), numpy (BSD-3-Clause) and Pillow (MIT-CMU), as published by the Pyodide project; their license texts come
-inside the files the site serves (`pyodide/`).
+(PSF License), numpy (BSD-3-Clause), Pillow (MIT-CMU) and pycryptodome (BSD-2-Clause and public domain), as published by
+the Pyodide project; their license texts come inside the files the site serves (`pyodide/`).
