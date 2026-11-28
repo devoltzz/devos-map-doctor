@@ -632,7 +632,7 @@ class Compiler(object):
         self.emit(19, b2=rl)
         if right[0] == 'null' and op in ('==', '!='):
             rr = self.new_reg()
-            self.emit(12, b1=self.code_part(tl), b2=rr, arg=0)
+            self.emit(12, b1=2 if tl == 'null' else self.code_part(tl), b2=rr, arg=0)
             tr = tl
         else:
             rr, tr = self.expr(right)
