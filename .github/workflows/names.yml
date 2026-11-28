@@ -3,7 +3,7 @@ name: names
 
 on:
   issues:
-    types: [opened, edited]
+    types: [opened, edited, labeled]
 
 permissions:
   contents: write
@@ -15,7 +15,11 @@ env:
 
 jobs:
   names:
-    if: contains(github.event.issue.labels.*.name, 'names') || startsWith(github.event.issue.title, 'New file names')
+    if: >-
+      (github.event.action != 'labeled' || github.event.label.name == 'names') &&
+      (contains(github.event.issue.labels.*.name, 'names') ||
+       startsWith(github.event.issue.title, 'New file names') ||
+       startsWith(github.event.issue.body, 'File names found in a map that the shared name list did not have'))
     runs-on: ubuntu-24.04
     concurrency: names
     steps:
