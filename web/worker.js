@@ -29,7 +29,7 @@ async function boot() {
   py = await loadPyodide({ indexURL: new URL('pyodide/', import.meta.url).href, stdout: () => {}, stderr: () => {} });
   windowsRules(py.FS);
   post({ type: 'boot', label: 'Loading numpy and Pillow...' });
-  await py.loadPackage(['numpy', 'pillow'], { messageCallback: () => {} });
+  await py.loadPackage(['numpy', 'pillow', 'pycryptodome'], { messageCallback: () => {} });
   post({ type: 'boot', label: 'Loading the engine...' });
   await unpack('engine.zip', ENGINE, true);
   if (await unpack('data/game_data.zip', GAME, false)) {
