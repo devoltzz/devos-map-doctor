@@ -1815,11 +1815,14 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
                     line.strip() for line in lf.decode('utf-8', 'surrogateescape').splitlines() if line.strip()
                 ] or None
                 del b
-        if diag.get('script') in editor_prep.COMPILED_SCRIPT:
+        script_kind = diag.get('script')
+        if src != file_path and (res.get('unprotection') or {}).get('after_diag'):
+            script_kind = res['unprotection']['after_diag'].get('script') or script_kind
+        if script_kind in editor_prep.COMPILED_SCRIPT:
             p('script')
             t = os.path.join(tmp, '2_script.w3x')
             with quiet():
-                res['script'] = editor_prep.script_restore(src, t, diag['script'], log=_nothing,
+                res['script'] = editor_prep.script_restore(src, t, script_kind, log=_nothing,
                                                            classic=bool(version_num))
             src = t
             name_list = None
