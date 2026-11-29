@@ -347,6 +347,65 @@ def check_items(path, made_for=None):
                 identical=identical,
             )
         )
+    core = safe(game_files.core_files)
+    if core and core.get('files'):
+        c = core['counts']
+        shown = ', '.join(core['files'][:8]) + (', ...' if len(core['files']) > 8 else '')
+        items.append(
+            _item(
+                'game_core_override',
+                'info',
+                '%d files of the map have the path of a file of the game\'s own '
+                'interface (%d frame definitions, %d interface data files): %s. Where the game loads that '
+                'file during the map, it reads the map\'s copy instead of its own, so what 3.0 added there is '
+                'missing; an old copy of the game\'s files once made a ported map close the game (in '
+                'ClientSdk.dll), and removing them fixed it. If the map does not mean to replace them, '
+                'remove them.' % (len(core['files']), c.get('frames', 0), c.get('interface', 0), shown),
+                'none',
+                files=core['files'][:60],
+                counts=c,
+            )
+        )
+    from doctor.fix import native_loader
+    nl = safe(native_loader.scan)
+    if nl and nl.get('exploit_scripts'):
+        if nl.get('spelled'):
+            text = (
+                'The map starts %s, an AI script that is a memory exploit: it writes into the game\'s memory to load '
+                'native code on the player\'s computer (the program %s). Reforged does not run it, since the '
+                'addresses it writes are not there; the Port switches that script off.'
+                % (', '.join(nl['exploit_scripts']), ', '.join(nl['spelled']))
+            )
+        else:
+            text = (
+                'The map starts %s, an AI script that is a memory exploit: it writes into the game\'s memory to load '
+                'native code (a DLL) on the player\'s computer. Reforged does not run it, since the addresses it '
+                'writes are not there; the Port switches that script off.' % ', '.join(nl['exploit_scripts'])
+            )
+        items.append(_item('native_code_exploit', 'warning', text, 'port', scripts=nl['exploit_scripts'],
+                           programs=nl.get('spelled') or []))
+    elif nl and nl.get('spelled'):
+        items.append(_item('native_code_exploit', 'warning', 'The map script spells the name of a program (%s) in '
+                           'integer constants, the way a memory exploit writes a DLL name into the game\'s memory to '
+                           'load it on the player\'s computer. Reforged does not run such code.'
+                           % ', '.join(nl['spelled']), 'none', programs=nl['spelled']))
+    if nl and nl.get('binaries'):
+        bins = nl['binaries']
+        named = [b['name'] for b in bins if not b['name'].startswith('#')]
+        shown = ', '.join(named[:8]) + (', ...' if len(named) > 8 else '')
+        hidden = sum(1 for b in bins if b.get('disguised'))
+        n_dll = sum(1 for b in bins if b['kind'] == 'dll')
+        n_exe = sum(1 for b in bins if b['kind'] == 'exe')
+        n_inst = sum(1 for b in bins if b['kind'] == 'installer')
+        if shown:
+            text = ('%d files of the map are Windows programs (%d DLL, %d EXE, %d installers; %d with the name of '
+                    'another kind of file): %s. Reforged never loads a program from a map, and the map has no use for '
+                    'them there; do not extract or run them.' % (len(bins), n_dll, n_exe, n_inst, hidden, shown))
+        else:
+            text = ('%d files of the map are Windows programs (%d DLL, %d EXE, %d installers), all without a name. '
+                    'Reforged never loads a program from a map, and the map has no use for them there; do not extract '
+                    'or run them.' % (len(bins), n_dll, n_exe, n_inst))
+        items.append(_item('native_code_files', 'warning', text, 'none', files=bins[:30]))
     from doctor.fix import requirement_check
     q = safe(requirement_check.scan)
     if q and q.get('count'):
@@ -948,13 +1007,15 @@ def _script_items(src, diag, progress, version=None, extra=None):
         try:
             from doctor.script import lua_desync
             items += lua_desync.reforged_items(lua_desync.scan(text, tree), _item)
-        except Exception:
-            pass
+        except Exception as e:
+            items.append(_item('check_failed', 'info', 'The lua_desync check did not run (%s).'
+                               % (str(e) or type(e).__name__), 'none', check='lua_desync'))
         try:
             from doctor.fix import script_locks
             items += script_locks.reforged_items(script_locks.scan_lua_tree(tree), _item)
-        except Exception:
-            pass
+        except Exception as e:
+            items.append(_item('check_failed', 'info', 'The script_locks check did not run (%s).'
+                               % (str(e) or type(e).__name__), 'none', check='script_locks'))
     if lang == 'jass':
         from doctor.script import ydwe_lua
         lua = ydwe_lua.detect(text, lambda name: unprotect._read(a, name))
@@ -1005,6 +1066,17 @@ def _script_items(src, diag, progress, version=None, extra=None):
         else:
             p('Running the start of the script')
             items += thread_items(text, own.decode('latin-1') if own else None)
+    if lang == 'lua':
+        try:
+            from doctor.models import xor4
+            left = xor4.pluralize(a)
+        except Exception:
+            left = None
+        if left and left['total']:
+            items.append(_item('masked_assets_left', 'info',
+                               '%d models and textures of the map are still masked by its Lua engine (wenhao_plugin): '
+                               'no key was found for them (their names are not in the map). The game reads them as '
+                               'broken files: those models and textures do not show.' % left['total'], 'none', **left))
     if tree is not None and not version:
         sp = single_player.analyze(text, lang, strings, tree)
         if sp['found']:
