@@ -1,4 +1,5 @@
 # Writes a clean MPQ archive from a set of files.
+import bz2
 import hashlib
 import os
 import struct
@@ -28,13 +29,17 @@ def pair(fname):
     return M.hashstr(n, 1), M.hashstr(n, 2)
 
 
-def pack_file(data_bytes, sector_bytes, level):
+def pack_file(data_bytes, sector_bytes, level, bzip2=False):
     if not data_bytes:
         return b'', 0
     pieces = []
     for i in range(0, len(data_bytes), sector_bytes):
         s = data_bytes[i:i + sector_bytes]
         z = b'\x02' + zlib.compress(s, level)
+        if bzip2:
+            b = b'\x10' + bz2.compress(s, 9)
+            if len(b) < len(z):
+                z = b
         pieces.append(z if len(z) < len(s) else s)
     n = len(pieces)
     offs = [4 * (n + 1)]
@@ -298,7 +303,7 @@ def rebuild(
     return details
 
 
-def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfile=True):
+def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfile=True, bzip2=False, dedup=False):
     file_set = dict((_norm(n), d) for n, d in file_set.items())
     if listfile:
         lst = sorted((n for n in file_set if n not in ('(listfile)', '(attributes)', '(signature)')),
@@ -320,9 +325,16 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
     block_list = []
     data_bytes = bytearray()
     bi = {}
+    by_content = {}
     for fname in sorted(file_set, key=lambda n: (n.lower(), n)):
         d = file_set[fname]
-        body, fl = pack_file(d, sector_bytes, level)
+        if dedup and d:
+            hash_key = hashlib.sha256(d).digest()
+            if hash_key in by_content:
+                bi[fname] = by_content[hash_key]
+                continue
+            by_content[hash_key] = len(block_list)
+        body, fl = pack_file(d, sector_bytes, level, bzip2=bzip2)
         bi[fname] = len(block_list)
         block_list.append((32 + len(data_bytes), len(body), len(d), fl if body else F_EXISTS))
         data_bytes += body
@@ -351,7 +363,8 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
         fh.write(M.encrypt(block_vals, M.BLOCK_TABLE_KEY))
     b = mpqread.Archive(output)
     error_list = [n for n, d in file_set.items() if b.read(n) != d]
-    return {'file_set': len(file_set), 'bytes': os.path.getsize(output), 'error_list': error_list, 'hash_n': hm}
+    return {'file_set': len(file_set), 'bytes': os.path.getsize(output), 'error_list': error_list, 'hash_n': hm,
+            'block_list': len(block_list)}
 
 
 def report_leftovers(cat, included):
