@@ -85,6 +85,54 @@ def _vi_levels_match(t, en):
     return True
 
 
+RX_NUMERAL_ZH = re.compile(r'[零〇一二两三四五六七八九十百千万亿]+')
+DIGIT_ZH = {'一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
+UNIT_ZH = {'十': 10, '百': 100, '千': 1000}
+BIG_UNIT_ZH = {'万': 10 ** 4, '亿': 10 ** 8}
+
+
+def _zh_value(s):
+    total, secao, num, last_unit, big_unit = 0, 0, None, 10 ** 4, 10 ** 12
+    for c in s:
+        if c in '零〇':
+            if num is not None:
+                return None
+            continue
+        if c in DIGIT_ZH:
+            if num is not None:
+                return None
+            num = DIGIT_ZH[c]
+        elif c in UNIT_ZH:
+            u = UNIT_ZH[c]
+            if u >= last_unit or (num is None and (u != 10 or secao)):
+                return None
+            secao += (1 if num is None else num) * u
+            num, last_unit = None, u
+        else:
+            g = BIG_UNIT_ZH[c]
+            if g >= big_unit:
+                return None
+            secao += num or 0
+            total += (secao or 1) * g
+            secao, num, last_unit, big_unit = 0, None, 10 ** 4, g
+    total += secao + (num or 0)
+    return total or None
+
+
+def zh_readings(t, en):
+    t = RX_MULT.sub(_expande_mult, unicodedata.normalize('NFKC', RX_COLOR.sub(' ', t)))
+    extra = collections.Counter()
+    for m in RX_NUMERAL_ZH.finditer(t):
+        v = _zh_value(m.group(0))
+        if v and v != 1:
+            extra[str(v)] += 1
+    if not extra:
+        return []
+    base = collections.Counter(numbers(t))
+    read_counts = base + ((collections.Counter(en) - base) & extra)
+    return [sorted(x for x, n in read_counts.items() for _k in range(n))]
+
+
 def _value_ko(m):
     v = float(m.group(1))
     for c in m.group(2):
@@ -348,7 +396,11 @@ RX_THOUSANDS = re.compile(r'(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d|\.\d)')
 
 
 def without_thousands(t):
-    return RX_THOUSANDS.sub(lambda m: m.group(0).replace(',', ''), t)
+    return ''.join(p if RX_COLOR.fullmatch(p) else RX_THOUSANDS.sub(lambda m: m.group(0).replace(',', ''), p)
+                   for p in RX_COLOR_PARTS.split(t))
+
+
+RX_COLOR_PARTS = re.compile('(' + RX_COLOR.pattern + ')')
 
 
 def errors_of(item, entry, en):
@@ -373,12 +425,13 @@ def errors_of(item, entry, en):
         if set((a - b) + (b - a)) <= {'1'}:
             zh_n = en_n
         elif RX_MULT_KO.search(item['t']) or RX_DECIMAL_VIRGULA.search(item['t']) or \
-                RX_MULT_VI.search(RX_COLOR.sub(' ', item['t'])):
+                RX_MULT_VI.search(RX_COLOR.sub(' ', item['t'])) or RX_NUMERAL_ZH.search(item['t']):
             text_ko = without_gradient_color(item['t']) if tg.e_gradient(item['t']) else \
                 RX_COLOR.sub(' ', item['t'] if item.get('level_list') else without_thousands(item['t']))
             for tk in texts_ko(text_ko):
                 achou = False
-                for listing in [numbers(tk)] + readings_ko(tk) + compound_readings_ko(tk) + vi_readings(tk):
+                for listing in [numbers(tk)] + readings_ko(tk) + compound_readings_ko(tk) + vi_readings(tk) + \
+                        zh_readings(tk, en_n):
                     ko = collections.Counter(listing)
                     if set((ko - b) + (b - ko)) <= {'1'}:
                         achou = True
