@@ -1032,6 +1032,25 @@ class Printer(object):
         return '\n'.join(header + types + ([''] if types else []) + [body])
 
 
+def proof(bc, common, blizzard, map_text, maximum=5):
+    c = KC.Compiler()
+    for body_text in (common, blizzard, map_text):
+        c.file_name(KC.analyze(body_text))
+    c.end_pos()
+    real_blocks = []
+    where = [k for k in range(bc.n) if not stray_i2r(bc, k)]
+    identical, diffs = KC.compare(bc, c.ins, maximum=maximum, real_blocks=real_blocks, where=where)
+    begin = map_region.last_start
+    return (
+        len(c.ins),
+        identical,
+        diffs,
+        [r for r in real_blocks if r[0] < begin],
+        [r for r in real_blocks if r[0] >= begin],
+        c,
+    )
+
+
 PURE_NATIVES = frozenset((
     'Player', 'GetTriggerPlayer', 'GetOwningPlayer', 'GetLocalPlayer', 'GetEnumPlayer', 'GetFilterPlayer',
     'ConvertedPlayer', 'GetConvertedPlayerId', 'GetPlayerId', 'GetHandleId', 'GetTriggeringTrigger', 'GetExpiredTimer',
@@ -1325,9 +1344,30 @@ def prove_map(bc, ref, common, blizzard, map_text, maximum=5):
         if len(mine) == len(orig) and all(n in mine for n, _ks in orig):
             ins = [x for n, _ks in orig for x in mine[n]]
         ins = _original_labels(bc, ins, only_problems)
+    ins = fold_negatives(bc, ins, only_problems)
     real_blocks = []
     identical, diffs = KC.compare(bc, ins, maximum=maximum, real_blocks=real_blocks, where=only_problems)
     return len(ins), len(only_problems), identical, structure + diffs, real_blocks, c, grafts
+
+
+def fold_negatives(bc, ins, only_problems):
+    out, j, i = [], 0, 0
+    n = len(ins)
+    while i < n:
+        x = ins[i]
+        if (i + 1 < n and j < len(only_problems) and x[3] == 12 and x[1] == 5 and isinstance(x[4], int)
+                and ins[i + 1][3] == 37 and ins[i + 1][2] == x[2]):
+            k = only_problems[j]
+            if (bc.op[k] == 12 and bc.b1[k] == 5 and bc.b2[k] == x[2] and bc.arg[k] < 0
+                    and bc.arg[k] == x[4] ^ -0x80000000):
+                out.append((x[0], x[1], x[2], 12, bc.arg[k]))
+                i += 2
+                j += 1
+                continue
+        out.append(x)
+        i += 1
+        j += 1
+    return out
 
 
 def _readable_difference(bc, d):
@@ -1371,6 +1411,50 @@ def _original_labels(bc, ins, only_problems):
 
 def _hand_rewritten(bc):
     return bool(getattr(bc, 'structured', None) or getattr(bc, 'hand_rewritten', False))
+
+
+_JASS_ID = re.compile(r'[A-Za-z_][A-Za-z0-9_]*\Z')
+
+
+def rename_invalid_names(bc):
+    name_list = getattr(bc, 'name_list', None)
+    if name_list is None:
+        return {}
+    used_names, declared = set(), set()
+    for k in range(bc.n):
+        o = bc.op[k]
+        if o in kkwe.WITH_NAME:
+            used_names.add(bc.arg[k])
+            if o in (FUNCTION, GLOBAL, CONSTANT):
+                declared.add(bc.arg[k])
+    bad_ones = sorted(
+        i
+        for i in used_names
+        if 1 <= i <= len(name_list)
+        and not (_JASS_ID.match(name_list[i - 1]) and name_list[i - 1] not in KC.KEYWORDS)
+        and not re.match(r'<\w+>\Z', name_list[i - 1])
+    )
+    if not bad_ones:
+        return {}
+    in_string = set(bc.arg[k] for k in range(bc.n) if bc.op[k] == 12 and bc.b1[k] == 6 and bc.arg[k])
+    for i in bad_ones:
+        if i in declared and i in in_string:
+            raise DecompileError('the name %r of a function or global is not a JASS identifier and a string of the '
+                                 'script cites it' % name_list[i - 1][:60])
+    existing_ones = set(name_list)
+    new, replacements = {}, {}
+    for i in bad_ones:
+        n = 'devo_nome_%d' % i
+        while n in existing_ones:
+            n += '_'
+        existing_ones.add(n)
+        name_list.append(n)
+        new[i] = len(name_list)
+        replacements[name_list[i - 1]] = n
+    for k in range(bc.n):
+        if bc.op[k] in kkwe.WITH_NAME and bc.arg[k] in new:
+            bc.arg[k] = new[bc.arg[k]]
+    return replacements
 
 
 def declaration_order(funcs):
@@ -1474,7 +1558,7 @@ HEADER_LINES = (
 
 
 def recover(bc, common, blizzard, extra_natives=None, map_own='', header_text=HEADER_LINES, no_clash=False,
-            classic_reals=False):
+            classic_reals=False, proof=True):
     old = sys.getrecursionlimit()
     if old < KC._RECURSION:
         sys.setrecursionlimit(KC._RECURSION)
@@ -1482,7 +1566,7 @@ def recover(bc, common, blizzard, extra_natives=None, map_own='', header_text=HE
     KC.CLASSIC_REALS = classic_reals
     KC.CLASSIC_APPROX_REALS = {}
     try:
-        body_text, report = _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_clash)
+        body_text, report = _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_clash, proof)
         if classic_reals:
             report['approx_reals'] = KC.CLASSIC_APPROX_REALS
         return body_text, report
@@ -2113,7 +2197,8 @@ def structure_grafts(bc, ref):
     return new, name_list
 
 
-def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_clash):
+def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_clash, proof=True):
+    renamed_names = rename_invalid_names(bc)
     bc, restored_jumps = restore_jumps(bc)
     if extra_natives is None:
         with open(DEFAULT_NATIVES, 'rb') as fh:
@@ -2151,7 +2236,11 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
     except (SyntaxError, NameError, IndexError, KeyError, ValueError, OverflowError, struct.error, RecursionError) as e:
         raise DecompileError('the inference/printing failed (%s: %s)' % (type(e).__name__, str(e)[:120]))
     try:
-        n, total, identical, diffs, real_blocks, _c, grafted = prove_map(bc, ref, common, blizzard, faithful)
+        if proof:
+            n, total, identical, diffs, real_blocks, _c, grafted = prove_map(bc, ref, common, blizzard, faithful)
+        else:
+            n = total = bc.n
+            diffs, real_blocks, grafted = [], [], []
     except (SyntaxError, NameError, ValueError, OverflowError, KeyError, RecursionError) as e:
         raise DecompileError('the restored script does not compile again (%s: %s)' % (type(e).__name__, e))
     if diffs or real_blocks or n != total:
@@ -2180,20 +2269,24 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
     body_text = faithful
     if hooks:
         body_text = imp.program(globals_block, funcs, natives, list(header_text), hooks, outside)
-        invalid = check_hooks(faithful, body_text, hooks, outside)
+        invalid = check_hooks(faithful, body_text, hooks, outside) if proof else None
         if invalid:
             raise DecompileError(invalid)
     clashes = sorted(set([f.fname for f in funcs if f.fname in from_game and f.fname not in outside] +
                          [n for n in natives if n in from_game] +
                          [n for _c, n, _k, _e in globals_block if n in ref.globals_block or n in from_game]))
     global_clashes = sorted(set(n for _c, n, _k, _e in globals_block if n in ref.globals_block or n in from_game))
-    return body_text, {'instructions': total, 'globals_block': len(globals_block), 'functions': len(funcs) - len(hooks),
-                       'natives': len(natives), 'hooks': len(hooks) - len(outside), 'hooks_left_out': outside,
-                       'clashes': clashes, 'global_clashes': global_clashes, 'handles': len(types),
-                       'bad_flows': len(inf.bad_ones), 'jumps_restored': len(restored_jumps),
-                       'structured': structured,
-                       'grafts_of': [g for g in grafted if g not in constant_calls and g not in bc.removed_conditions
-                                     and g not in bc.constant_comparisons],
-                       'constant_calls': constant_calls, 'constant_calls_skipped': constants_skipped,
-                       'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons}
+    report = {'instructions': total, 'globals_block': len(globals_block), 'functions': len(funcs) - len(hooks),
+              'natives': len(natives), 'hooks': len(hooks) - len(outside), 'hooks_left_out': outside,
+              'clashes': clashes, 'global_clashes': global_clashes, 'handles': len(types),
+              'bad_flows': len(inf.bad_ones), 'jumps_restored': len(restored_jumps),
+              'renamed_names': renamed_names,
+              'structured': structured,
+              'grafts_of': [g for g in grafted if g not in constant_calls and g not in bc.removed_conditions
+                            and g not in bc.constant_comparisons],
+              'constant_calls': constant_calls, 'constant_calls_skipped': constants_skipped,
+              'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons}
+    if not proof:
+        report['unproven'] = True
+    return body_text, report
 
