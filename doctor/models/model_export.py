@@ -33,7 +33,7 @@ README = (
     "These models belong to their authors. They are free of protection here, not licensed: ask the author\r\n"
     "before using them in your own map.\r\n")
 
-MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3 = b'MDLX', b'EMAM', b'MDB3'
+MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3, MAGIC_MDX2 = b'MDLX', b'EMAM', b'MDB3', b'MDX2'
 MAGIC_BLP1, MAGIC_EBAM, MAGIC_BLX1 = b'BLP1', b'EBAM', b'BLX1'
 RX_PORTRAIT = re.compile(r'_portrait(?=\.md[lx]$)', re.I)
 RX_FOLDER_BAD = re.compile(r'[^A-Za-z0-9_\-]+')
@@ -133,10 +133,20 @@ def unprotect_model(data, name, src):
             data = c
             done.append('xor4')
             continue
+        if head == MAGIC_MDX2:
+            raise EncryptedModel(MDX2_REASON)
         if _is_mdl(data):
             return data, done
         raise NotAModel('named like a model, but it is %s' % _what_it_is(data))
     raise ValueError('too many protection layers')
+
+
+MDX2_REASON = ("MDX2 model: encrypted and compressed for the map's own model renderer (a DLL the map loads at start, "
+               "e.g. mprender.dll); its key is in that native code, so the model cannot be taken out")
+
+
+class EncryptedModel(ValueError):
+    pass
 
 
 class NotAModel(ValueError):
@@ -189,6 +199,20 @@ def unprotect_texture(data, name, src):
 def _is_mdl(data):
     t = bytes(data[:4096]).lstrip(b'\xef\xbb\xbf \t\r\n')
     return t.startswith(b'//') or t[:7].lower() == b'version' or b'FormatVersion' in t
+
+
+def trim_padding(data):
+    if bytes(data[:4]) != MAGIC_MDLX:
+        return None
+    p, n_total = 4, len(data)
+    while p + 8 <= n_total:
+        n = struct.unpack_from('<I', data, p + 4)[0]
+        if p + 8 + n > n_total:
+            return None
+        p += 8 + n
+    if p == n_total or any(bytes(data[p:])):
+        return None
+    return bytes(data[:p])
 
 
 def mdx_version(data):
@@ -349,6 +373,9 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     except NotAModel as e:
         rec.update(state='not_model', reason=str(e))
         return out
+    except EncryptedModel as e:
+        rec.update(state='unreadable', reason=str(e))
+        return out
     except (Exception, SystemExit) as e:
         rec.update(state='failed', reason=_error(e))
         return out
@@ -363,14 +390,27 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
             base = clean
     except Exception:
         pass
+    mdl_info = None
     if _is_mdl(data) and bytes(data[:4]) != MAGIC_MDLX:
-        rec['version_in'] = rec['version_out'] = 'MDL'
-        rec['warnings'].append('MDL text model: kept as it is (only binary MDX models are converted)')
-        out['files'][folder + '/' + base] = data
-        rec['state'] = 'warning'
-        return out
+        try:
+            from doctor.models import mdl_text
+            data, mdl_info = mdl_text.convert(data)
+        except (Exception, SystemExit) as e:
+            rec.update(state='failed', version_in='MDL', reason='MDL text model that cannot be converted: %s'
+                       % _error(e))
+            return out
+        rec['fixes'].append('mdl_to_mdx')
+        rec['notes'].append('converted from MDL text (version %d, written as MDX %d)'
+                            % (mdl_info['version_mdl'], mdl_info['version']))
+        rec['notes'] += ['MDL: %s' % n for n in mdl_info['notes'][:20]]
+    trimmed = trim_padding(data)
+    if trimmed is not None:
+        rec['fixes'].append('trailing_padding_removed')
+        rec['notes'].append('%d zero bytes after the last chunk removed (the author\'s file; no part of the model is '
+                            'in them)' % (len(data) - len(trimmed)))
+        data = trimmed
     v = mdx_version(data)
-    rec['version_in'] = v
+    rec['version_in'] = 'MDL %d' % mdl_info['version_mdl'] if mdl_info else v
     original = data
     try:
         from doctor.models import model_check
@@ -383,15 +423,51 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     except Exception as e:
         rec['warnings'].append('crash check could not run: %s' % _error(e))
     ceiling = TARGETS[target]['max_version']
-    if v is not None and v > ceiling:
+    to_1200_error = None
+    if v is not None and v > ceiling and ceiling == 1200:
+        try:
+            from doctor.models import mdx_1200
+            data, info = mdx_1200.convert(data)
+            rec['fixes'].append('version_%d_to_1200' % v)
+            if info.get('unknown_light_tracks'):
+                rec['warnings'].append('light tracks of a kind no model reader knows dropped: %s'
+                                       % ', '.join(sorted(set(info['unknown_light_tracks']))))
+            if info.get('lights'):
+                rec['notes'].append('%d light(s) written in the 44 bytes of 1200 (the shadow fields of the 3.0 light '
+                                    'are left out)' % info['lights'])
+            if info.get('camera_tracks_dropped'):
+                rec['notes'].append('camera tracks the 1200 has not left out: %s'
+                                    % ', '.join(info['camera_tracks_dropped']))
+            if info.get('dropped'):
+                rec['notes'].append('chunk(s) the 1200 has not left out: %s' % ', '.join(info['dropped']))
+            if info.get('layers_rebuilt') or info.get('lods_added'):
+                rec['notes'].append('%d material layer(s) and %d geoset(s) of an older layout written in the 1200 one '
+                                    '(the version %d did not tell the layout)' % (info.get('layers_rebuilt', 0),
+                                                                                  info.get('lods_added', 0), v))
+        except (Exception, SystemExit) as e:
+            to_1200_error = _error(e)
+    if v is not None and mdx_version(data) > ceiling:
         try:
             from doctor.models import mdx_800
-            data, _info = mdx_800.convert(data)
+            data, info = mdx_800.convert(data)
             rec['fixes'].append('version_%d_to_800' % v)
+            if info.get('unknown_light_tracks'):
+                rec['warnings'].append('light tracks of a kind no model reader knows dropped: %s'
+                                       % ', '.join(sorted(set(info['unknown_light_tracks']))))
+            if info.get('split_geosets'):
+                rec['fixes'].append('geoset_split')
+                rec['notes'].append('%d geoset(s) of more than %d vertex groups split into %d (the version 800 holds '
+                                    '%d per geoset; the same triangles)' % (info['split_geosets'], mdx_800.MAX_GROUPS,
+                                                                            info['split_parts'], mdx_800.MAX_GROUPS))
+            if info.get('lod_geosets_dropped'):
+                rec['fixes'].append('lod_geosets_dropped')
+                rec['notes'].append('%d level of detail geoset(s) left out (the version 800 has no level of detail and '
+                                    'would draw them all over the full mesh)' % info['lod_geosets_dropped'])
             if target != 'classic':
-                rec['warnings'].append('version %d is above %s: written as 800 (HD materials lost)'
-                                       % (v, TARGETS[target]['label']))
-            elif v >= 1000:
+                rec['warnings'].append('version %d is above %s: written as 800 (HD materials lost)%s'
+                                       % (v, TARGETS[target]['label'], ' because it cannot be written as 1200: %s'
+                                          % to_1200_error if to_1200_error else ''))
+            elif v >= 1000 and _has_materials(original):
                 rec['warnings'].append('HD materials lost in the classic version')
         except (Exception, SystemExit) as e:
             rec.update(state='failed', reason='cannot write version %d as 800: %s' % (v, _error(e)))
@@ -461,20 +537,27 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
                                if _stops_after_lights(original) else '', after))
     for n in after_notes:
         (rec['notes'] if n in before_notes else rec['warnings']).append('part of the model could not be read: %s' % n)
-    if target == 'classic' and mdx_version(data) == 800:
+    strict_version = mdx_version(data)
+    if (target == 'classic' and strict_version == 800) or (
+            target == 'reforged204' and strict_version == 1200 and mdx_version(original) != 1200):
         try:
             from doctor.models import mdx_strict
             ach = mdx_strict.verify(data)
-            antes = set(r for r, _d in mdx_strict.verify(original)) if mdx_version(original) == 800 else set()
+            antes = set(r for r, _d in mdx_strict.verify(original)) \
+                if mdx_version(original) in mdx_strict.VERSIONS else set()
             novos = [(r, d) for r, d in ach if r not in antes]
             velhos = [(r, d) for r, d in ach if r in antes]
+            if ach:
+                rec['strict'] = [{'rule': r, 'text': mdx_strict.rule_text(r), 'detail': d, 'new': r not in antes}
+                                 for r, d in ach[:20]]
             if novos:
-                rec['warnings'].append('strict 800 reader: %s' % '; '.join('%s (%s)' % x for x in novos[:3]))
+                rec['warnings'].append('strict %d reader: %s' % (strict_version, '; '.join(
+                    '%s: %s [%s]' % (mdx_strict.rule_text(r), d, r) for r, d in novos[:3])))
             if velhos:
-                rec['notes'].append('strict 800 reader, as in the original: %s'
-                                    % '; '.join('%s (%s)' % x for x in velhos[:3]))
+                rec['notes'].append('strict %d reader, as in the original: %s' % (strict_version, '; '.join(
+                    '%s: %s [%s]' % (mdx_strict.rule_text(r), d, r) for r, d in velhos[:3])))
         except Exception as e:
-            rec['notes'].append('strict 800 reader could not run: %s' % _error(e))
+            rec['notes'].append('strict %d reader could not run: %s' % (strict_version, _error(e)))
     out['files'][folder + '/' + _out_name_of(base, '.mdx')] = data
     if rec['warnings']:
         rec['state'] = 'warning'
@@ -491,6 +574,14 @@ def _read_problem(data):
         return None, list(mdx_struct.read(data).notes)
     except Exception as e:
         return _error(e), []
+
+
+def _has_materials(data):
+    try:
+        from doctor.fix import mdx_struct
+        return bool(mdx_struct.read(data).mats)
+    except Exception:
+        return True
 
 
 def _stops_after_lights(data):
