@@ -200,6 +200,19 @@ def _ids_file(game, hd):
     return os.path.join(base, 'doodad_ids_%s%s.txt' % (build + '_v2', '_hd' if hd else ''))
 
 
+def outside_map(b, map_width, map_height, d=None):
+    d = d or read_data(b)
+    if not d.get('on_close'):
+        return []
+    mx, my = map_width * 64.0, map_height * 64.0
+    out = []
+    for r in d['regs']:
+        x, y = struct.unpack_from('<ff', b, r['begin'] + 8)
+        if not (-mx <= x < mx and -my <= y < my):
+            out.append((r['id'].decode('latin-1'), x, y))
+    return out
+
+
 def invalid_ids(b, valid_ids, d=None):
     d = d or read_data(b)
     if not d.get('on_close'):
