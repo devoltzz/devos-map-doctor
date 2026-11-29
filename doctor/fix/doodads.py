@@ -190,13 +190,13 @@ def _ids_file(game, hd):
     try:
         from doctor.data import casc_wc3
         import hashlib
-        import tempfile
+        from doctor.data import memo
         folder = game or casc_wc3.DEFAULT_GAME
         with open(os.path.join(folder, '.build.info'), 'rb') as f:
             build = hashlib.sha1(f.read() + folder.encode('utf-8', 'replace')).hexdigest()[:16]
     except Exception:
         return None
-    base = os.environ.get('DOCTOR_CACHE') or os.path.join(tempfile.gettempdir(), 'devos_map_doctor_ui')
+    base = os.environ.get('DOCTOR_CACHE') or memo.default_folder()
     return os.path.join(base, 'doodad_ids_%s%s.txt' % (build + '_v2', '_hd' if hd else ''))
 
 
