@@ -27,7 +27,8 @@
 
 1. Open a map (`.w3x`, `.w3m`, `.w3n`).
 2. Read the diagnosis.
-3. Click **Fix map**, **Open in World Editor**, **Port** (KK, YDWE, M16 to Reforged) or **Diagnose**.
+3. Click **Fix map**, **Open in World Editor**, **Port** (KK, YDWE, M16 to Reforged), **Export models**, **Diagnose**
+   or **Player guide**.
 
 Your map is never changed: every result is a new file next to it. Translate a map:
 [README-translation.md](README-translation.md). Command line: `doctor --help`.
