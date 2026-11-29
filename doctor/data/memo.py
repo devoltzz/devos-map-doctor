@@ -11,6 +11,14 @@ SWEEP_ABOVE = 600
 _SWEPT = []
 
 
+def default_folder():
+    if os.name == 'nt':
+        import tempfile
+        return os.path.join(tempfile.gettempdir(), 'devos_map_doctor_ui')
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
+    return os.path.join(base, 'DevosMapDoctor', 'ui')
+
+
 def folder():
     p = os.environ.get('DOCTOR_CACHE')
     if not p:
@@ -35,7 +43,7 @@ def key(*parts):
 
 def file_key(path, sample=None):
     st = os.stat(path)
-    return key(os.path.abspath(path).lower(), st.st_size, int(st.st_mtime), sample)
+    return key(os.path.abspath(path).lower(), st.st_size, st.st_mtime_ns, st.st_ctime_ns, sample)
 
 
 def _path(kind, k):
