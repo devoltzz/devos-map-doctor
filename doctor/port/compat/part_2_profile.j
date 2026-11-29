@@ -1129,6 +1129,7 @@ function DB_ef_slot_novo takes integer id returns integer
         endif
     endif
     call SaveInteger(DB_ef_ht,id,0,i+1)
+    call RemoveSavedString(DB_ef_ht,id,2)
     set DB_ef_vivo[i]=true
     set DB_ef_id[i]=id
     set DB_ef_x[i]=0.0
@@ -1518,7 +1519,15 @@ endfunction
 
 function DB_efx_destroi takes effect e returns nothing
     local integer i
+    local effect c
     if e!=null and DB_ef_ht!=null then
+        set c=LoadEffectHandle(DB_ef_ht,GetHandleId(e),3)
+        if c!=null then
+            call DestroyEffect(c)
+            call RemoveSavedHandle(DB_ef_ht,GetHandleId(e),3)
+            set c=null
+        endif
+        call RemoveSavedString(DB_ef_ht,GetHandleId(e),2)
         set i=LoadInteger(DB_ef_ht,GetHandleId(e),0)-1
         if i>=0 and DB_ef_segue[i]!=null then
             set DB_ef_x[i]=GetWidgetX(DB_ef_segue[i])
