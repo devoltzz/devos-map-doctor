@@ -3787,7 +3787,7 @@ function JNStringCount takes string str,string sub returns integer
     //{{KK_FIMSE:KK_JN_REGEX}}
     set m=StringLength(sub)
     if m<=0 then
-        return 0
+        return StringLength(str)+1
     endif
     loop
         set p=KKJN_PosB(str, sub, i)
@@ -4505,9 +4505,38 @@ function JNUseUserRoleItemInfo takes string MapId,string SecretKey,string UserId
 endfunction
 
 function JNSetSaveCode takes string MapId,string UserId,string SecretKey,string Character,string Code returns string
+//{{KK_SE:KK_JN_SAVECODE}}
+    local string u
+    local string o
+    local string b
+    if not KKJN_pronto or UserId==null or UserId=="" or Character==null or Character=="" then
+        return ""
+    endif
+    if Code==null then
+        set Code=""
+    endif
+    set u=KKJN_UKey(UserId)
+    set o=KKJN_ObjUser(u, "jn_savecode")
+    set b=KKJN_BaseUser(u, "jn_savecode")
+    call KKJN_LoadOnce(o, b)
+    call KKJN_SetFieldS(o, Character, Code)
+    call KKJN_SaveObj(o, b)
+    return KKJN_SALVO
+//{{KK_FIMSE:KK_JN_SAVECODE}}
     return ""
 endfunction
 
 function JNGetLoadCode takes string MapId,string UserId,string SecretKey,string Character returns string
+//{{KK_SE:KK_JN_SAVECODE}}
+    local string u
+    local string o
+    if not KKJN_pronto or UserId==null or UserId=="" or Character==null or Character=="" then
+        return ""
+    endif
+    set u=KKJN_UKey(UserId)
+    set o=KKJN_ObjUser(u, "jn_savecode")
+    call KKJN_LoadOnce(o, KKJN_BaseUser(u, "jn_savecode"))
+    return KKJN_GetS(o, Character)
+//{{KK_FIMSE:KK_JN_SAVECODE}}
     return ""
 endfunction
