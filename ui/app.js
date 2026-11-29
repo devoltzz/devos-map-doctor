@@ -174,7 +174,7 @@ const state = Object.assign({
   say: '', sayAt: 0,
   mtQuality: 'best', trImages: false, cheatDurable: false,
   portMemory: true, portTextures: true, portIcons: true, portClassic: false, portOnLoad: false, portBalance: false,
-  portGameFiles: false, portLossy: false,
+  portGameFiles: false, portLossy: false, portEditorCopy: false,
   modelsTarget: 'reforged',
 }, mapState());
 
@@ -2928,7 +2928,11 @@ function renderPort() {
         optionItem({ checked: state.portIcons !== false, title: 'Fix the green icons',
           detail: 'Makes the disabled art of the imported icons (a dead hero, another unit\'s items).',
           onchange: e => { state.portIcons = e.target.checked; } }),
-        b0Item()),
+        b0Item(),
+        optionItem({ checked: state.portEditorCopy === true, title: 'Also save a copy for the World Editor',
+          detail: 'Runs Open in World Editor on the ported map in the same job: the _editor copy is the one to edit, ' +
+            'the ported map the one to play.',
+          onchange: e => { state.portEditorCopy = e.target.checked; } })),
       foldedGroup('port', 'more', 'More options', [
         optionItem({ checked: state.portClassic === true, title: 'Classic look of the game effects',
           detail: 'The game\'s own effect models the map uses keep their classic (SD) look: copied into the map under ' +
@@ -2956,7 +2960,7 @@ function renderPort() {
 }
 
 const MODEL_TARGETS = [['reforged', 'Reforged (3.0)', 'The model as it is: every version up to 1800, DDS kept.'],
-  ['reforged204', 'Reforged 2.0.4', 'Up to version 1200; a newer model is written as 800 (HD materials lost).'],
+  ['reforged204', 'Reforged 2.0.4', 'Up to version 1200; a newer model is written as 1200 with its HD materials.'],
   ['classic', 'Classic 1.24 to 1.31', 'Version 800 and BLP only (1.24, 1.26, 1.27a, 1.28, 1.29, 1.31): DDS ' +
     'textures become BLP, HD materials are lost.']];
 const MODEL_STATE_TEXT = { clean: 'Clean', fixed: 'Fixed', warning: 'Warning', failed: 'Failed',
@@ -2967,7 +2971,9 @@ const MODEL_STEP_TEXT = { kk_emam: 'KK encrypted model (EMAM) decrypted', mdb3: 
   xor4: 'masked bytes (xor4) restored', model_encrypt_name: 'name renamed by Model_Encrypt restored',
   kk_blx1: 'KK encrypted texture (BLX1) decrypted', kk_ebam: 'KK encrypted texture (EBAM) decrypted',
   matrix_groups: '256+ matrix groups fixed (the hover hang)', blp_mip_tail: 'broken mipmap tail cut',
-  dds_to_blp: 'DDS converted to BLP', tga_rle_removed: 'big RLE TGA rewritten uncompressed' };
+  dds_to_blp: 'DDS converted to BLP', tga_rle_removed: 'big RLE TGA rewritten uncompressed',
+  mdl_to_mdx: 'MDL text model converted to MDX', trailing_padding_removed: 'zero bytes after the last chunk removed',
+  geoset_split: 'geosets of too many vertex groups split', lod_geosets_dropped: 'level of detail geosets left out' };
 const MODEL_PAGE = 300;
 const TEAM_COLORS = [['Red', [1, 0.01, 0.01]], ['Blue', [0, 0.26, 1]], ['Teal', [0.11, 0.9, 0.73]],
   ['Purple', [0.33, 0, 0.51]], ['Yellow', [1, 0.99, 0]], ['Orange', [1, 0.54, 0.05]], ['Green', [0.13, 0.75, 0]]];
@@ -2978,6 +2984,10 @@ function modelStepText(s) {
   const was = m ? m[1] : '';
   const text = 'Version ' + was + ' written as 800';
   if (m) return text;
+  const h = /^version_(\d+)_to_1200$/.exec(s);
+  const was12 = h ? h[1] : '';
+  const text12 = 'Version ' + was12 + ' written as 1200';
+  if (h) return text12;
   return MODEL_STEP_TEXT[s] || s;
 }
 
@@ -3253,7 +3263,8 @@ function modelsResult(r) {
     linesView(r.lines || []),
     el('div', { class: 'foot row', style: 'margin-top:14px' },
       r.file ? el('span', { class: 'faint mono grow', text: r.file }) : null,
-      r.file ? folderButton(r.file, 'Show in folder') : null));
+      r.file ? el('button', { class: 'btn', text: web() ? 'Download the zip' : 'Show in folder',
+        onclick: () => showFile(r.file) }) : null));
 }
 
 async function loadDiagnoseLists(gen) {
@@ -3324,8 +3335,6 @@ function guideResult(r) {
     el('div', { class: 'guide-counts' }, counts.map(([label, n]) =>
       el('span', { class: 'badge' }, el('span', { text: label }), ' ' + (n || 0)))),
     (r.warnings || []).length ? reportLines(r.warnings.map(w => ['warn', w])) : null,
-    web() ? el('p', { class: 'faint', text: 'Here the preview is still: the search and the map work in the exported ' +
-      'file.' }) : null,
     frame,
     el('div', { class: 'foot row', style: 'gap:8px;margin-top:12px' },
       el('button', { class: 'btn primary needs-idle', text: 'Export HTML...', disabled: !!state.running,
@@ -3569,7 +3578,7 @@ async function runPort() {
       icons: state.portIcons !== false, textures: state.portTextures !== false, balance: state.portBalance === true,
       game_files: state.portGameFiles === true, lossy: state.portLossy === true, strip_indent: stripIndentOn(),
       classic: state.portClassic === true, on_load: state.portOnLoad === true, to: state.portTarget || '',
-      b0: state.portB0 !== false },
+      b0: state.portB0 !== false, editor_copy: state.portEditorCopy === true },
       { label: state.portTarget ? 'Porting the map to ' + state.portTarget + '...' : 'Porting the map to Reforged...' });
     state.portResult = r;
     state.results.port = r;
@@ -3614,6 +3623,7 @@ function portResult(r) {
       null,
     el('div', { class: 'foot row', style: 'margin-top:14px' },
       r.file ? folderButton(r.file) : null,
+      r.editor && r.editor.file ? folderButton(r.editor.file, 'Show the World Editor copy') : null,
       r.report ? folderButton(r.report, 'Show the report') : null,
       p.log ? folderButton(p.log, 'Show the chain log') : null,
       el('button', { class: 'btn', text: 'Copy report', onclick: async () => {
