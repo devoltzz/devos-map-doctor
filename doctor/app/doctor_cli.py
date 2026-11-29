@@ -24,6 +24,7 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
        [--strip-indent]
        (the icons and the textures are on, as in the window: --no-icons, --no-textures)
        [--remove-game-files] [--lossy] [--classic-effects] [--start-on-loading-screen] [--keep-b0]
+       [--editor-copy]
                                   Port to Reforged (KK and M16 maps): saves <map>_reforged.w3x and the report;
                                   --to=<version>: to another version of the classic game instead (1.24a to
                                   1.29.2; newer or older than the map, a Reforged map included; no platform, no
@@ -40,7 +41,10 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   textures halved and its WAV sounds mono at 22 kHz until it fits;
                                   --classic-effects: the game's own effect models the map uses keep their classic
                                   (SD) look, copied into the map under new names with the references rewritten
-                                  (Reforged shows their HD variant, another effect for many spells)
+                                  (Reforged shows their HD variant, another effect for many spells);
+                                  --editor-copy: the ported map also goes through Open in World Editor in the
+                                  same job: saves <map>_reforged_editor.w3x too (the one to open in the World
+                                  Editor; the ported map is the one to play)
   check <map> [--game=<version>]  Runs on Reforged? (what crashes or misses on 3.0, and the threads of a JASS script's
                                   start that do more work than the game lets one thread do); --game=1.27 (or
                                   --version=1.27) checks an older game instead: 1.24a to 1.28.5 and 1.29.2
@@ -665,6 +669,7 @@ def build_job(command, pos, opts, run):
                         'classic': bool(opts.get('classic-effects')),
                         'on_load': bool(opts.get('start-on-loading-screen')),
                         'b0': not opts.get('keep-b0'),
+                        'editor_copy': opts.get('editor-copy') is True,
                         'to': opts.get('to') if isinstance(opts.get('to'), str) else ''}
     if command == 'check':
         need(pos, 2, '<map>')
@@ -956,10 +961,10 @@ CONTRACT = (
      dict(_WRITES, changes='object')),
     ('port', 'port <map> [options]',
      dict(_flags('icons', 'textures', 'keep-memory', 'balance-numbers', 'strip-indent', 'remove-game-files', 'lossy',
-                 'classic-effects', 'start-on-loading-screen', 'keep-b0'),
+                 'classic-effects', 'start-on-loading-screen', 'keep-b0', 'editor-copy'),
           to=_value('a game version: 1.24a to 1.29.2, 2.0.4 (none: Reforged 3.0)'),
           package=_value('art packages, comma separated')),
-     dict(_WRITES, report='string', port='object')),
+     dict(_WRITES, report='string', port='object', editor='object|null?')),
     ('check', 'check <map> [--game=<version>]', {'game': _value('1.24a to 1.28.5, 1.29.2 or 3.0')},
      {'verdict': 'string', 'verdict_code': 'string', 'items': 'array', 'version': 'string',
       'made_for': 'object|null', 'versions': 'array'}),
@@ -1119,9 +1124,12 @@ def save_output(command, r, opts):
     if command == 'guide' and r.get('html'):
         from doctor.fix import unprotect
         out = opts['out'] if isinstance(opts.get('out'), str) else unprotect.free_output(r['map'], '_guide', '.html')
-        if isinstance(opts.get('review'), str):
-            save_text(opts['review'], r.get('review') or '')
-        return save_text(out, r['html'])
+        try:
+            if isinstance(opts.get('review'), str):
+                save_text(opts['review'], r.get('review') or '')
+            return save_text(out, r['html'])
+        finally:
+            unprotect.release_reserved(out)
     return None
 
 
