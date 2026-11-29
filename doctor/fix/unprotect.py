@@ -26,6 +26,7 @@ from doctor.mpq import ntfs_undo
 from doctor.data import slk_patch
 from doctor.mpq import kk_came
 from doctor.mpq import kk_japiw
+from doctor.mpq import w3xe
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KK = os.path.normpath(os.path.join(HERE, '..', 'kk'))
@@ -36,7 +37,7 @@ SPECIAL_FILES = ('(listfile)', '(attributes)', '(signature)')
 EDITOR_FILES = ('war3map.wtg', 'war3map.wct', 'war3map.w3r', 'war3map.w3c', 'war3mapUnits.doo')
 OBJECT_IDS_FILES = tuple('war3map.' + e for e, _n, _t in object_ids.TYPES) + ('war3map.j', 'scripts\\war3map.j')
 HEADER_MARKS = {0x504F7856: 'vexorian', 0x00200102: 'w3p', 0x2E324750: 'pg2', 0x6F725053: 'sprotect'}
-EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables', 'sprotect', 'kk_encrypted',
+EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables', 'sprotect', 'kk_encrypted', 'w3xe',
                    'scrambled_ids', 'locale_decoy', 'inflated_counts', 'invalid_doodad', 'unreadable_tables',
                    'script_kkwe', 'script_j2b')
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
@@ -468,6 +469,63 @@ def _diagnose_ntfs_copy(file_path, d, progress, depth, extra_ids):
     return r
 
 
+def restore_w3xe(file_path, d=None):
+    try:
+        hash_key = ('w3xe', os.path.abspath(file_path), os.path.getsize(file_path), os.path.getmtime(file_path))
+    except OSError:
+        hash_key = None
+    if hash_key in _RESTORED and (_RESTORED[hash_key][0] is None or os.path.isfile(_RESTORED[hash_key][0])):
+        return _RESTORED[hash_key]
+    if d is None:
+        with open(file_path, 'rb') as f:
+            d = f.read()
+    details = w3xe.probe(d)
+    if details is None:
+        res = (None, {'err': 'not a W3XE map'})
+    else:
+        try:
+            plain_name = w3xe.decrypt(d)
+        except w3xe.W3xeError as e:
+            plain_name, details = None, dict(details, err=str(e))
+        res = (None, details)
+        if plain_name is not None:
+            n = len(_RESTORED)
+            t = os.path.join(_restored_folder(), 'w3xe_%d.w3x' % n)
+            while os.path.exists(t):
+                n += 1
+                t = os.path.join(_restored_folder(), 'w3xe_%d.w3x' % n)
+            with open(t, 'wb') as f:
+                f.write(plain_name)
+            res = (t, details)
+    if hash_key:
+        _RESTORED[hash_key] = res
+    return res
+
+
+def _diagnose_w3xe(file_path, d, progress, depth, extra_ids, doodads_version):
+    if w3xe.probe(d) is None:
+        return None
+    t, details = restore_w3xe(file_path, d)
+    info = dict((k, details[k]) for k in ('header_size', 'payload_size', 'nonce_offset', 'err') if k in details)
+    info['code'] = 'w3xe'
+    if t is None:
+        return {'file_name': os.path.abspath(file_path), 'byte_size': len(d), 'mpq': None, 'fname': None,
+                'protections': [info], 'warnings': [], 'script': None, 'listfile': None,
+                'editor': {'w3i': 'ok', 'missing_items': list(EDITOR_FILES), 'imp': False, 'status': 'impossible'},
+                'err': details.get('err'), 'fixable': 'impossible', 'no_edit': None, 'jassnative': None,
+                'repacker': None, 'without_jasshelper': False}
+    r = diagnose(t, progress, depth, extra_ids, _ntfs=False, doodads_version=doodads_version)
+    r['file_name'] = os.path.abspath(file_path)
+    r['byte_size'] = len(d)
+    r['restored'] = t
+    r['protections'].insert(0, info)
+    if r['fixable'] == 'nothing':
+        r['fixable'] = 'yes'
+    if (r.get('editor') or {}).get('status') == 'ready':
+        r['editor']['status'] = 'needs_work'
+    return r
+
+
 def _is_campaign(file_path):
     try:
         with quiet():
@@ -500,8 +558,8 @@ def package_of(file_path, a, begin_pos):
         return None
     if not x['valid_entries'] or not x['free_slots']:
         return None
-    probe = carver_probe(file_path)
-    if probe.get('w3i') or probe.get('script'):
+    probe_scan = carver_probe(file_path)
+    if probe_scan.get('w3i') or probe_scan.get('script'):
         return None
     return 'mpq'
 
@@ -586,6 +644,9 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     with quiet():
         hdr, decoys = mpqdoctor.scan_header(d, file_path)
     if hdr is None:
+        rw = _diagnose_w3xe(file_path, d, progress, depth, extra_ids, doodads_version)
+        if rw is not None:
+            return rw
         inc = incomplete_file(d, file_path)
         if inc:
             r['fixable'] = 'incomplete'
@@ -702,13 +763,13 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         if x['free_slots'] == 0 and x['deleted'] == 0 and a.hash_n_read:
             prot('full_hash_table', hash_entries=a.hash_n_read)
         if a.hash_n_read and r['script'] is None and not a.find('war3map.w3i') and not a.find('war3campaign.w3f'):
-            probe = carver_probe(file_path)
+            probe_scan = carver_probe(file_path)
             prot(
                 'unreadable_tables',
                 hash_entries=a.hash_n_read,
                 free_slots=x['free_slots'],
                 live=x['live'],
-                carver=probe,
+                carver=probe_scan,
             )
         if x['alias']:
             prot('alias', block_list=x['alias'], maximum=x['alias_max'])
@@ -822,7 +883,7 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         pass
     try:
         from doctor.models import xor4
-        qimp = xor4.probe(a)
+        qimp = xor4.probe_scan(a)
         if qimp:
             prot('ydwe_qimp', assets=qimp['assets'], lua=qimp['lua'])
     except Exception:
@@ -1454,6 +1515,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_japiw(file_path, output, p, res, options)
     if 'ntfs_copy' in codes:
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
+    if 'w3xe' in codes:
+        return _unprotect_w3xe(file_path, output, p, diag, res, options)
     if not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY):
         res['status'] = 'nothing_to_do'
         return res
@@ -1593,6 +1656,21 @@ def _unprotect_ntfs_copy(file_path, output, p, diag, res, options=None):
         res['err'] = 'ntfs_desfaz: %s' % details.get('err')
         return res
     res['steps']['ntfs'] = dict((k, v) for k, v in details.items() if k in ('lznt1', 'lost', 'grown', 'tables'))
+    return _unprotect_restored(t, output, p, res, options)
+
+
+def _unprotect_w3xe(file_path, output, p, diag, res, options=None):
+    p('w3xe')
+    t, details = restore_w3xe(file_path)
+    if t is None:
+        res['status'] = 'failed'
+        res['err'] = 'w3xe: %s' % details.get('err')
+        return res
+    res['steps']['w3xe'] = dict((k, v) for k, v in details.items() if k in ('header_size', 'payload_size'))
+    return _unprotect_restored(t, output, p, res, options)
+
+
+def _unprotect_restored(t, output, p, res, options=None):
     r2 = unprotect(t, output, p, diagnose(t, _ntfs=False), options)
     if r2['status'] in ('nothing_to_do', 'nothing_selected'):
         try:
