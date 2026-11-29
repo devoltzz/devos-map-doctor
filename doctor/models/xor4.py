@@ -82,9 +82,9 @@ def _strong_mdx(d):
             if tags_at(q):
                 cands.append((v, q))
         for v, q in cands:
-            rest = advance(q, max_depth + 1)
-            if rest is not None:
-                return obs + [((p + 4 + k) // 4, d[p + 4 + k] ^ v)] + rest
+            remainder = advance(q, max_depth + 1)
+            if remainder is not None:
+                return obs + [((p + 4 + k) // 4, d[p + 4 + k] ^ v)] + remainder
         return None
 
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
@@ -169,7 +169,31 @@ ASCII_LETTERS = frozenset(b'abcdefghijklmnopqrstuvwxyz0123456789_-. ()')
 NAME_LETTERS = frozenset(b'abcdefghijklmnopqrstuvwxyz0123456789_-. ()[]#&+,=@~!$%^{}\'') | frozenset(range(0x80, 0x100))
 
 
-def _restore_blp(d, cap=200000, with_prior=False, letters=None):
+HUFFMAN_DEFAULT = tuple(bytes.fromhex(x) for x in (
+    '00010501010101010100000000000000000102030405060708090a0b',
+    '0002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a1617'
+    '18191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92'
+    '939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3'
+    'f4f5f6f7f8f9fa',
+    '00030101010101010101010000000000000102030405060708090a0b',
+    '00020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e1'
+    '25f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a8283848586878889'
+    '8a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3'
+    'f4f5f6f7f8f9fa'))
+
+
+def _note_huffman(d, begin, end_pos):
+    obs = []
+    for t in HUFFMAN_DEFAULT:
+        n = len(t)
+        for p in range(begin, max(begin, end_pos - n + 1)):
+            if all(d[p + i] == t[i] for i in range(n) if (p + i) % 4):
+                obs += [((p + i) // 4, d[p + i] ^ t[i]) for i in range(n) if (p + i) % 4 == 0]
+                break
+    return obs
+
+
+def _restore_blp(d, cap=200000, with_prior=False, letters=None, extra=()):
     import itertools
     n = len(d)
     if n < 170 or d[161] != 0xD8:
@@ -177,7 +201,7 @@ def _restore_blp(d, cap=200000, with_prior=False, letters=None):
 
     def hi(o):
         return struct.unpack_from('<I', d, o)[0] >> 8
-    strong = [(0, d[0] ^ ord('B')), (40, d[160] ^ 0xFF)]
+    strong = [(0, d[0] ^ ord('B')), (40, d[160] ^ 0xFF)] + list(extra)
     if d[162:164] == b'\xff\xdb' and d[165] == 0x43:
         strong.append((41, d[164]))
     for o, v in ((n - 2, 0xFF), (n - 1, 0xD9)):
@@ -200,10 +224,13 @@ def _restore_blp(d, cap=200000, with_prior=False, letters=None):
         h = struct.unpack_from('<I', c, 156)[0]
         if offs[0] != 160 + h:
             return False
-        for a in range(len(offs) - 1):
-            if offs[a] + sizes[a] != offs[a + 1]:
+        pairs = sorted(set(zip(offs, sizes)))
+        if len(set(o for o, _t in pairs)) != len(pairs):
+            return False
+        for a in range(len(pairs) - 1):
+            if pairs[a][0] + pairs[a][1] != pairs[a + 1][0]:
                 return False
-        return offs[-1] + sizes[-1] == n
+        return pairs[0][0] == offs[0] and pairs[-1][0] + pairs[-1][1] == n
     import math
     tail = b'.blp' + SALT
     if with_prior:
@@ -270,7 +297,274 @@ def _restore_blp(d, cap=200000, with_prior=False, letters=None):
     return None, None, 'no key the reader accepts (%d strong, %d stuffing votes)' % (len(strong), len(vote_obs))
 
 
-def restore(d, attempts=6, fname=None):
+PNG_CHUNK_TYPES = (b'IHDR', b'PLTE', b'IDAT', b'IEND', b'tRNS', b'gAMA', b'cHRM', b'sRGB', b'iCCP', b'sBIT', b'bKGD',
+                   b'pHYs', b'tIME', b'tEXt', b'zTXt', b'iTXt', b'hIST', b'sPLT', b'eXIf', b'acTL', b'fcTL', b'fdAT')
+PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
+
+
+def _png_chunks(d):
+    n = len(d)
+
+    def tag_at(q):
+        if q + 12 > n:
+            return None
+        t = bytes(d[q + 4:q + 8])
+        achou = [x for x in PNG_CHUNK_TYPES if all(x[i] == t[i] for i in range(4) if (q + 4 + i) % 4)]
+        return achou[0] if len(achou) == 1 else None
+
+    def advance(q, max_depth):
+        if max_depth > 5000:
+            return None
+        kind = tag_at(q)
+        if kind is None:
+            return None
+        k = (4 - q % 4) % 4
+        field_id = bytearray(d[q:q + 4])
+        for v in range(256):
+            field_id[k] = v
+            t = struct.unpack('>I', bytes(field_id))[0]
+            end_pos = q + 12 + t
+            if kind == b'IEND':
+                if t == 0 and end_pos == n:
+                    return [(q, t, kind)], [(q + k, v)]
+                continue
+            if end_pos > n:
+                continue
+            r = advance(end_pos, max_depth + 1)
+            if r is not None:
+                return [(q, t, kind)] + r[0], [(q + k, v)] + r[1]
+        return None
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+    r = advance(8, 0)
+    if r is None:
+        return None
+    chunks, plain_ones = r
+    for p, _t, kind in chunks:
+        plain_ones += [(p + 4 + i, kind[i]) for i in range(4) if (p + 4 + i) % 4 == 0]
+    plain_ones += [(i, PNG_SIGNATURE[i]) for i in (0, 4)]
+    return chunks, plain_ones
+
+
+def _resolve_gf2(line_list, nvar):
+    piv = {}
+    for m, b in line_list:
+        while m:
+            c = m.bit_length() - 1
+            if c not in piv:
+                break
+            pm, pb = piv[c]
+            m ^= pm
+            b ^= pb
+        if m == 0:
+            if b:
+                return None
+            continue
+        piv[m.bit_length() - 1] = (m, b)
+    val = 0
+    for c in sorted(piv):
+        m, b = piv[c]
+        rest = m & ~(1 << c) & val
+        if (b ^ (bin(rest).count('1') & 1)) & 1:
+            val |= 1 << c
+    return val, nvar - len(piv)
+
+
+def _restore_png(d):
+    import math
+    import zlib
+    r = _png_chunks(d)
+    if r is None:
+        return None, None, 'PNG: the chunk walk does not close'
+    chunks, plain_ones = r
+    tail = b'.png' + SALT
+    zero = {}
+    for m in range(len(tail) + 1, 160):
+        L = m // math.gcd(4, m)
+        s0 = m - len(tail)
+        line_list = []
+        for rr in range(L):
+            q = (4 * rr) % m
+            if q >= s0:
+                line_list += [(1 << (8 * rr + b), tail[q - s0] >> b & 1) for b in range(8)]
+        for pos, v in plain_ones:
+            kv = d[pos] ^ v
+            rr = (pos // 4) % L
+            line_list += [(1 << (8 * rr + b), kv >> b & 1) for b in range(8)]
+        if _resolve_gf2(line_list, 8 * L) is None:
+            continue
+        for p, t, _kind in chunks:
+            begin, end_pos = p + 4, p + 8 + t
+            seg = bytes(d[begin:end_pos])
+            base = zlib.crc32(seg) ^ int.from_bytes(d[end_pos:end_pos + 4], 'big')
+            if len(seg) not in zero:
+                zero[len(seg)] = zlib.crc32(bytes(len(seg)))
+            cols = []
+            for rr in range(L):
+                pos = [i for i in range((begin + 3) // 4 * 4, end_pos, 4) if (i // 4) % L == rr]
+                for b in range(8):
+                    eff = 0
+                    if pos:
+                        e = bytearray(len(seg))
+                        for i in pos:
+                            e[i - begin] = 1 << b
+                        eff = zlib.crc32(bytes(e)) ^ zero[len(seg)]
+                    for i in range(end_pos, end_pos + 4):
+                        if i % 4 == 0 and (i // 4) % L == rr:
+                            eff ^= (1 << b) << (8 * (3 - (i - end_pos)))
+                    cols.append(eff)
+            for bit in range(32):
+                mm = 0
+                for c, eff in enumerate(cols):
+                    if eff >> bit & 1:
+                        mm |= 1 << c
+                line_list.append((mm, base >> bit & 1))
+        sol = _resolve_gf2(line_list, 8 * L)
+        if sol is None or sol[1]:
+            continue
+        hash_key = bytes((sol[0] >> (8 * rr)) & 0xFF for rr in range(L))
+        c = applies(d, hash_key)
+        if c[:8] == PNG_SIGNATURE and _check_png(c):
+            return c, L, hash_key
+    return None, None, 'PNG: no key closes every CRC with nothing left free'
+
+
+def _check_png(c):
+    import zlib
+    p, idat, ihdr = 8, b'', None
+    while p + 12 <= len(c):
+        t = struct.unpack_from('>I', c, p)[0]
+        kind = c[p + 4:p + 8]
+        if p + 12 + t > len(c) or zlib.crc32(c[p + 4:p + 8 + t]) != struct.unpack_from('>I', c, p + 8 + t)[0]:
+            return False
+        if kind == b'IHDR':
+            ihdr = c[p + 8:p + 8 + t]
+        elif kind == b'IDAT':
+            idat += c[p + 8:p + 8 + t]
+        elif kind == b'IEND':
+            break
+        p += 12 + t
+    if ihdr is None or len(ihdr) != 13 or p + 12 != len(c):
+        return False
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        return False
+    w, h, max_depth, color, _c, _f, entry_rel = struct.unpack('>IIBBBBB', ihdr)
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    if channels is None:
+        return False
+    if entry_rel == 0:
+        return len(raw) == h * (1 + (w * channels * max_depth + 7) // 8)
+    return len(raw) > 0
+
+
+def _restore_paletted_blp(d, cap=200000):
+    import itertools
+    import math
+    n = len(d)
+    if n < 1180 + 1 or d[1:4] != b'LP1':
+        return None, None, 'not a BLP1'
+
+    def hi(o):
+        return struct.unpack_from('<I', d, o)[0] >> 8
+    if hi(28) != 1180 >> 8:
+        return None, None, 'not a paletted BLP1 (the first mip is not at 1180)'
+    ws = [x for x in (1 << i for i in range(14)) if x >> 8 == hi(12)]
+    hs = [x for x in (1 << i for i in range(14)) if x >> 8 == hi(16)]
+    in_use = [i for i in range(16) if hi(28 + 4 * i) or hi(92 + 4 * i) or i == 0]
+    headers = []
+    for alfa in (0, 1, 4, 8):
+        for w in ws:
+            for h in hs:
+                level_list = []
+                for k in range(16):
+                    a, b = max(1, w >> k), max(1, h >> k)
+                    level_list.append(a * b + (a * b * alfa + 7) // 8)
+                headers.append((alfa, w, h, level_list))
+    tail = b'.blp' + SALT
+    hits = []
+    for m in range(len(tail) + 1, 160):
+        L = m // math.gcd(4, m)
+        if L > 39:
+            continue
+        s0 = m - len(tail)
+        fixed_ones = {}
+        for r in range(L):
+            q = (4 * r) % m
+            if q >= s0:
+                fixed_ones[r] = tail[q - s0]
+        for alfa, w, h, level_list in headers:
+            known = {0: ord('B'), 1: 1, 2: alfa, 3: w & 0xFF, 4: h & 0xFF, 7: 1180 & 0xFF,
+                     23: level_list[0] & 0xFF}
+            for i in range(16):
+                if i not in in_use:
+                    known[7 + i] = 0
+                    known[23 + i] = 0
+            options_j = {5: (3, 4, 5), 6: (0, 1)}
+            sums = sorted(set(1180 + sum(level_list[:k]) for k in range(1, 16)))
+            for i in in_use:
+                if i:
+                    options_j[7 + i] = tuple(sorted(set(x & 0xFF for x in sums if x >> 8 == hi(28 + 4 * i))))
+                    options_j[23 + i] = tuple(sorted(set(x & 0xFF for x in level_list if x >> 8 == hi(92 + 4 * i))))
+            cand = {}
+            invalid = False
+            for r in range(L):
+                c = set(range(256)) if r not in fixed_ones else {fixed_ones[r]}
+                for j in range(r, 39, L):
+                    if j in known:
+                        c &= {d[4 * j] ^ known[j]}
+                    elif j in options_j:
+                        c &= set(d[4 * j] ^ v for v in options_j[j])
+                if not c or len(c) == 256:
+                    invalid = True
+                    break
+                cand[r] = sorted(c)
+            if invalid:
+                continue
+            total = 1
+            for r in range(L):
+                total *= len(cand[r])
+            if total > cap:
+                continue
+            for hash_key in itertools.product(*(cand[r] for r in range(L))):
+                hash_key = bytes(hash_key)
+                c = applies(d, hash_key)
+                compr, alfa2, w2, h2, _t, mips = struct.unpack_from('<IIIIII', c, 4)
+                if (compr, alfa2, w2, h2) != (1, alfa, w, h) or mips > 1:
+                    continue
+                offs = struct.unpack_from('<16I', c, 28)
+                sizes = struct.unpack_from('<16I', c, 92)
+                pairs = sorted(set((offs[i], sizes[i]) for i in in_use))
+                if pairs[0] != (1180, level_list[0]) or any(t not in level_list for _o, t in pairs):
+                    continue
+                if any(pairs[a][0] + pairs[a][1] != pairs[a + 1][0] for a in range(len(pairs) - 1)):
+                    continue
+                if pairs[-1][0] + pairs[-1][1] != n or not _check_blp(c):
+                    continue
+                if all(x[0] != c for x in hits):
+                    hits.append((c, L, hash_key))
+            if len(hits) > 1:
+                return None, None, 'paletted BLP1: more than one key passes the header'
+    if len(hits) == 1:
+        return hits[0]
+    return None, None, 'paletted BLP1: no key gives a coherent header'
+
+
+def jpeg_template(c):
+    if len(c) < 170 or c[:4] != b'BLP1' or struct.unpack_from('<I', c, 4)[0] != 0:
+        return None
+    jh = struct.unpack_from('<I', c, 156)[0]
+    return bytes(c[156:160 + jh]) if 4 <= jh <= 4096 and 160 + jh <= len(c) else None
+
+
+def _note_templates(d, templates):
+    for m in templates:
+        n = len(m)
+        if len(d) >= 156 + n and all(d[156 + i] == m[i] for i in range(n) if (156 + i) % 4):
+            yield [((156 + i) // 4, d[156 + i] ^ m[i]) for i in range(0, n, 4)]
+
+
+def restore(d, attempts=6, fname=None, templates=()):
     kind = is_masked(d)
     info = {'kind': kind, 'L': None, 'hash_key': None, 'reason': None, 'by_name': False}
     if kind is None:
@@ -283,9 +577,27 @@ def restore(d, attempts=6, fname=None):
             info.update(hash_key=P.decode('latin-1'), L=len(P), by_name=True)
             return c, info
     if kind == 'other':
+        body = bytes(d[:-len(TRAILER)])
+        if (body[:4] == b'BLP1' and _check_blp(body)) or (body[:4] == b'MDLX' and _check_mdx(body)):
+            info.update(reason=None, plaintext=True)
+            return body, info
+        if body[1:4] == b'PNG':
+            c, L, hash_key = _restore_png(body)
+            if c is not None:
+                info.update(L=L, hash_key=hash_key.decode('latin-1'), png=True)
+                return c, info
+            info['reason'] = hash_key
+            return None, info
         info['reason'] = 'masked file of another type: only its name gives the key'
         return None, info
     d = bytes(d[:-len(TRAILER)])
+    if kind == 'blp' and len(d) > 1180 and d[161] != 0xD8:
+        c, L, hash_key = _restore_paletted_blp(d)
+        if c is None:
+            info['reason'] = hash_key
+            return None, info
+        info.update(L=L, hash_key=hash_key.decode('latin-1'), given_palette=True)
+        return c, info
     if kind == 'blp':
         c, L, hash_key = _restore_blp(d, cap=4096)
         if c is None:
@@ -294,6 +606,20 @@ def restore(d, attempts=6, fname=None):
             c, L, hash_key = _restore_blp(d, cap=3000000, with_prior=True, letters=ASCII_LETTERS)
             if c is not None:
                 info['prior'] = True
+        if c is None and len(d) > 170 and d[161] == 0xD8:
+            extra = _note_huffman(d, 160, min(len(d), 160 + (struct.unpack_from('<I', d, 156)[0] >> 8 << 8) + 1024))
+            if extra:
+                for letters in (None, ASCII_LETTERS):
+                    c, L, hash_key = _restore_blp(d, cap=3000000, with_prior=True, letters=letters, extra=extra)
+                    if c is not None:
+                        info['huffman'] = True
+                        break
+        if c is None and templates and len(d) > 170 and d[161] == 0xD8:
+            for extra in _note_templates(d, templates):
+                c, L, hash_key = _restore_blp(d, cap=3000000, with_prior=True, letters=ASCII_LETTERS, extra=extra)
+                if c is not None:
+                    info['mold'] = True
+                    break
         if c is None:
             info['reason'] = hash_key
             return None, info
@@ -341,6 +667,17 @@ def has_masked(a, sample_size=400):
         if d and is_masked(d):
             return True
     return False
+
+
+def pluralize(a):
+    from doctor.mpq import mpqnames
+    c = collections.Counter()
+    for bi in sorted(a.pointed_blocks()):
+        d = mpqnames.read_unnamed(a, bi, whole=True)
+        t = is_masked(d) if d else None
+        if t:
+            c[t] += 1
+    return {'total': sum(c.values()), 'mdx': c['mdx'], 'blp': c['blp'], 'other': c['other']}
 
 
 RX_W3P_PATH = re.compile(rb'[\x21-\x7e\x80-\xff ]{1,160}?\.(?:mdx|mdl|blp|tga|dds|wav|mp3|ogg|flac)', re.I)
@@ -431,6 +768,9 @@ def names_by_pattern(a, known, targets, cap=4000000):
     return new_ones
 
 
+TEMPLATES_MAX = 400
+
+
 def to_map(entry, output, log=None):
     from doctor.mpq import mpq_rebuild
     from doctor.mpq import mpqnames
@@ -476,12 +816,22 @@ def to_map(entry, output, log=None):
         name_list.update(more)
         if not more:
             break
+    templates = set()
+    for bi in masked:
+        if bi not in name_list or len(templates) >= TEMPLATES_MAX:
+            continue
+        d = mpqnames.read_unnamed(a, bi, whole=True)
+        if is_masked(d) == 'blp':
+            m = jpeg_template(unmask(d, key_from_name(name_list[bi])))
+            if m is not None:
+                templates.add(m)
+    templates = sorted(templates)
     tally = collections.Counter()
 
     def swap(bi, d):
         if not is_masked(d):
             return d
-        c, info = restore(d, fname=name_list.get(bi))
+        c, info = restore(d, fname=name_list.get(bi), templates=templates)
         tally[(info['kind'], c is not None)] += 1
         tally['by_name'] += bool(info.get('by_name'))
         return c if c is not None else d
