@@ -42,6 +42,15 @@ class WtsEntry(object):
 
 
 def wts_entries(data):
+    return _wts_walk(data)[0]
+
+
+def wts_truncated(data):
+    cut = _wts_walk(data)[1]
+    return None if cut is None else int(cut)
+
+
+def _wts_walk(data):
     bts = isinstance(data, (bytes, bytearray))
     rx_string, rx_skip, rx_open, rx_close = (_RX_STRING_B, _RX_SKIP_B, _RX_OPEN_B, _RX_CLOSE_B) if bts else \
         (_RX_STRING_S, _RX_SKIP_S, _RX_OPEN_S, _RX_CLOSE_S)
@@ -71,13 +80,13 @@ def wts_entries(data):
         while k < n and not rx_close.match(lines[k]):
             k += 1
         if k >= n:
-            break
+            return out, m.group(1)
         body_end = max(body_start, offs[k] - 1)
         if body_end > body_start and data[body_end - 1:body_end] == cr:
             body_end -= 1
         out.append(WtsEntry(data, start, offs[k] + len(lines[k]), number, (body_start, body_end)))
         i = k + 1
-    return out
+    return out, None
 
 
 def game_names():
