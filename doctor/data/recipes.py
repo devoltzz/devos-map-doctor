@@ -1363,8 +1363,26 @@ def parse_script(text, language):
     return _Jass(jass_ast).script(jass_ast.parse(text, vjass=True))
 
 
+RX_HELPER_SIGNATURE = re.compile(r'^[ \t]*function\s+(\w+)\s+takes\s+unit\s+\w+\s*,\s*integer\s+\w+\s+returns\s+'
+                                 r'(item|boolean)\s*$', re.M)
+
+
+def own_helpers(text, language='jass'):
+    if language != 'jass':
+        return []
+    out = []
+    for m in RX_HELPER_SIGNATURE.finditer(text):
+        end = text.find('endfunction', m.end())
+        body = text[m.end():end if end > 0 else m.end() + 4000]
+        if ('UnitItemInSlot' in body and 'GetItemTypeId' in body) or 'GetInventoryIndexOfItemTypeBJ' in body:
+            out.append(m.group(1))
+    return out
+
+
 def find_text(text, language='jass', names=None, known_ids=None, all_kinds=False, helpers=None):
     names = names or {}
+    if helpers is None:
+        helpers = own_helpers(text, language) or None
     funcs, consts = parse_script(text, language)
     an = Analysis(funcs, consts, known_ids if known_ids is not None else (set(names) or None), helpers)
     sites = an.run()
@@ -1405,8 +1423,9 @@ def find(path, progress=None, game_names=True, all_kinds=False, helpers=None):
             from doctor.fix import unprotect
             from doctor.viewers import map_files
             a, notes = map_files._open(path)
-            language, _name, data, note, _compiled = map_files._script_file(a)
-            note = ' '.join(list(notes) + [note]).strip()
+            language, text, more = map_files.readable_script(a, path)
+            data = text.encode('utf-8', 'surrogateescape') if text is not None else None
+            note = ' '.join(list(notes) + more).strip()
 
             def read(name):
                 return unprotect._read(a, name)
