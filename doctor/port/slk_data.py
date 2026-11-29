@@ -105,7 +105,7 @@ def drop_empty_art(units):
 
 
 def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=None, no_dot=None, tolerant_mode=False,
-            added_models=(), carrier=False, doodads=False, empty_art=False, w3u_bearers=None):
+            added_models=(), carrier=False, doodads=False, empty_art=False, w3u_bearers=None, level_cap=None):
     exp_len = dict((k, None) for k in KEY_NAMES)
     exp_len.update(expected_count or {})
     failures = []
@@ -251,6 +251,16 @@ def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=
         if exp_len.get('empty_art') is not None and exp_len['empty_art'] != info['empty_art']:
             failures.append('empty_art: measured %d %s, expected %s' % (info['empty_art'], info['empty_art_by'],
                                                                           exp_len['empty_art']))
+    if level_cap:
+        import types
+        from doctor.port import map_port
+        r = types.SimpleNamespace(DATA=data_bytes, ROOT=os.path.join(data_bytes, '_no_root'))
+        info['level_cap'] = map_port.level_cap(r, level_cap, lambda s: None)
+        if exp_len.get('level_cap') is not None:
+            medido = info['level_cap'] and info['level_cap']['larger']
+            info['medidas']['level_cap'] = medido
+            if exp_len['level_cap'] != medido:
+                failures.append('level_cap: measured %s, expected %s' % (medido, exp_len['level_cap']))
     return failures, info
 
 
@@ -275,3 +285,8 @@ def report_data(info):
     if 'empty_art' in info:
         print('   art that is only the extension (Missileart=.mdl...) taken out of the TXT: %d %s'
               % (info['empty_art'], info['empty_art_by']))
+    if info.get('level_cap'):
+        t = info['level_cap']
+        print('   MaxUnitLevel %d -> %d (war3mapMisc.txt in port/out/kk/dados; %d type(s) above: %s)'
+              % (t['before'], t['larger'], len(t['units']), ', '.join(t['units'][:8])))
+
