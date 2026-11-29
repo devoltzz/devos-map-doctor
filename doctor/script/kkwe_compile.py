@@ -524,6 +524,7 @@ class Compiler(object):
         self.after_init = None
         self.isolate = {}
         self.begin_function = {}
+        self.shadows = {}
 
     def emit(self, op, b0=0, b1=0, b2=0, arg=0):
         self.ins.append((b0, b1, b2, op, arg))
@@ -710,6 +711,8 @@ class Compiler(object):
         if k == 'local':
             _, t, n, is_array, e = c
             self.local_vars[n] = (t, is_array)
+            if n in self.globals_block:
+                self.shadows[n] = (t, is_array)
             self.emit(5, b2=self.code_part(t) + (5 if is_array else 0), arg=Symbol(n))
             if e is not None:
                 r, te = self.expr(e)
@@ -837,6 +840,9 @@ class Compiler(object):
                 self.emit(39)
                 self.emit(4)
                 self.local_vars = None
+                if self.shadows:
+                    self.globals_block.update(self.shadows)
+                    self.shadows = {}
                 if saved:
                     self.reg, self.rot = self.isolate[fname] or saved
 
