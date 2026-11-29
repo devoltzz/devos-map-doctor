@@ -6,6 +6,15 @@ import sys
 
 
 
+def _decode(raw):
+    for enc in ('utf-8', 'gbk', 'cp949', 'latin-1'):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode('utf-8', 'surrogateescape')
+
+
 MAX_X = 999999
 
 
