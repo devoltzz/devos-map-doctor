@@ -313,11 +313,29 @@ def paren_balance(ln):
     return s
 
 
+def part_literal(p):
+    p = p.strip()
+    while p.startswith('(') and p.endswith(')') and balanced(p[1:-1]):
+        p = p[1:-1].strip()
+    if len(p) >= 2 and p[0] == '"' and skip_string(p, 0) == len(p):
+        return p[1:-1]
+    return None
+
+
+def join_trailing_literals(pieces):
+    rest = [part_literal(q) for q in pieces[2:]]
+    if any(r is None for r in rest):
+        return pieces
+    return pieces[:2] + ['"%s"' % ''.join(rest)]
+
+
 def site_parts(arg):
     pieces = split_more(arg)
     m = RX_LITERAL.match(pieces[0]) if len(pieces) == 1 else None
     if m:
         return m.group(1), m.group(3), "'%s'" % m.group(2)
+    if len(pieces) > 3:
+        pieces = join_trailing_literals(pieces)
     if len(pieces) != 3:
         return None, '%d top-level part(s) (expected 3)' % len(pieces), None
     m0 = RX_PREFIX_MATCH.match(pieces[0])
