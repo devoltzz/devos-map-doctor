@@ -24,6 +24,7 @@ HERO = frozenset(('SetHeroLevel', 'SetHeroLevelBJ', 'AddHeroXP', 'AddHeroXPSwapp
 SELECT = frozenset(('SelectUnit', 'SelectUnitSingle', 'SelectUnitForPlayerSingle', 'SelectUnitAdd', 'SelectUnitRemove',
                     'SelectGroupBJ', 'ClearSelection', 'SelectUnitAddForPlayer', 'SelectGroupForPlayerBJ'))
 LINE_MAX = 259
+SAVE_LAST = True
 RING = 32767
 ALL_FIRING = DAMAGE | LIFE | ITEM | HERO | SELECT
 RX_ISSUE = re.compile(r'^Issue')
@@ -230,10 +231,8 @@ def _bare(e):
     return e
 
 
-def _per_run(f, seq, danger):
-    names = set(d.name for d in f.locals)
-    if any(d.is_array for d in f.locals):
-        return 'kept: an array local'
+def _per_run(f, seq, danger, names=None):
+    names = set(d.name for d in f.locals) if names is None else set(names)
     first = len(f.locals)
     points = {}
     for k, _loops, why, c in danger:
@@ -245,8 +244,10 @@ def _per_run(f, seq, danger):
             return 'kept: a dangerous call inside an expression'
         if type(s) is jass_ast.SetStmt:
             t = s.target.base if type(s.target) is jass_ast.Index else s.target
-            if type(t) is not jass_ast.Name or t.name in names:
+            if type(t) is not jass_ast.Name:
                 return 'kept: a local set from a dangerous call'
+            if t.name in names:
+                return ('kept: a local set from a dangerous call', t.name)
         if why == WAIT:
             a = _bare(c.args[0]) if c.name == 'TriggerSleepAction' and len(c.args) == 1 else None
             if type(s) is not jass_ast.CallStmt or type(a) is not jass_ast.Literal or a.kind not in ('integer', 'real'):
@@ -258,6 +259,51 @@ def _per_run(f, seq, danger):
         seq[o + first][1] and any(set(seq[o + first][1]) & set(seq[j][1]) and _mentions(seq[j][0], names)
                                   for j in range(first, len(seq))))) for o in points)
     return dict((o, k) for o, k in points.items() if used[o])
+
+
+def _entry(fname, conv, kept, points, tag, named, stack, compact=False):
+    form = 'udg_%s%s' if compact else 'udg_%s_%s'
+    if points is None:
+        if not kept:
+            return [(d.name, named(form % (d.name, tag)), d.type, d.is_array) for d in conv]
+        entry = {'rename': [], 'kept': list(kept), 'decls': []}
+        for d in conv:
+            g = named(form % (d.name, tag))
+            entry['rename'].append((d.name, g))
+            entry['decls'].append((d.type, False, g, None))
+        return entry
+    if not stack and any(v == 'sync' for v in points.values()):
+        stack[:] = [named('udg_LS', True), named('udg_LSP', True)]
+    counter, inst = named(('udg_N%s' if compact else 'udg_N_%s') % tag), named(
+        ('udg_I%s' if compact else 'udg_I_%s') % tag)
+    entry = {'rename': [], 'alloc': (counter, inst), 'points': {}, 'stack': None, 'decls': [], 'kept': list(kept)}
+    entry['decls'] += [('integer', False, counter, '0'), ('integer', False, inst, '0')]
+    for d in conv:
+        g = named(form % (d.name, tag))
+        entry['rename'].append((d.name, '%s[%s]' % (g, inst)))
+        entry['decls'].append((d.type, True, g, None))
+    q = 0
+    for o, kind in sorted(points.items()):
+        if kind == 'sync':
+            entry['points'][o] = ('sync',)
+            entry['stack'] = tuple(stack)
+        else:
+            q += 1
+            sep = '' if compact else '_'
+            qv, qh, qt = (named('udg_%s%d%s%s' % (x, q, sep, tag)) for x in ('Q', 'Qh', 'Qt'))
+            entry['points'][o] = ('wait', qv, qh, qt)
+            entry['decls'] += [('integer', True, qv, None), ('integer', False, qh, '0'), ('integer', False, qt, '0')]
+    return entry
+
+
+def _move_of(entry):
+    return sorted((x[0], x[1]) for x in entry) if isinstance(entry, list) else entry
+
+
+def _globals_of(entry, local):
+    if isinstance(entry, list):
+        return [g for n, g, _t, _a in entry if n == local]
+    return [r.split('[')[0] for n, r in entry['rename'] if n == local]
 
 
 def plan(text, types=None, skip=()):
@@ -278,6 +324,8 @@ def plan(text, types=None, skip=()):
     order = dict((i, k) for k, i in enumerate(sorted(idents)))
     out, rep = {}, collections.Counter()
     taken = set(globals_)
+    lines_of = text.split('\n')
+    cache = {}
 
     def fresh(g):
         x, n = g, 2
@@ -289,6 +337,11 @@ def plan(text, types=None, skip=()):
 
     stack = []
     for name, f in fs.items():
+        def named(g, shared=False, _fn=name):
+            k = (None if shared else _fn, g)
+            if k not in cache:
+                cache[k] = fresh(g)
+            return cache[k]
         ident = owner.get(name)
         if ident is None or not f.locals or name in skip:
             continue
@@ -333,62 +386,69 @@ def plan(text, types=None, skip=()):
                         why = 'a callback or run that comes back to it'
                     if why:
                         danger.append((k, loops, why, c))
-        chosen, live_any, kept = [], [], 0
+        kept = collections.OrderedDict()
         for d in f.locals:
             if types is not None and d.type not in types:
-                rep['kept: type %s is no GUI variable' % d.type] += 1
-                kept += 1
+                kept[d.name] = 'kept: type %s is no GUI variable' % d.type
+            elif d.is_array:
+                kept[d.name] = 'kept: an array local'
+        live = collections.OrderedDict()
+        for d in f.locals:
+            if d.name in kept:
                 continue
-            live = None
             for k, loops, why, _c in danger:
                 if any(_reads(seq[j][0], d.name) for j in range(k + 1, len(seq))) or (
                         loops and any(set(loops) & set(seq[j][1]) and _reads(seq[j][0], d.name)
                                       for j in range(len(seq)))):
-                    live = why
+                    live[d.name] = why
                     break
-            if live:
-                live_any.append(live)
-            chosen.append(d)
-        if kept:
-            rep['kept: another local of the function stays'] += len(chosen)
-            continue
         tag = 'L' + _base36(order[ident])
-        if not live_any:
-            for d in chosen:
-                g = fresh('udg_%s_%s' % (d.name, tag))
-                out.setdefault(name, []).append((d.name, g, d.type, d.is_array))
-                rep['free'] += 1
+        span = lines_of[f.line - 1:min(f.end_line, len(lines_of))]
+        long_before = max(len(x.strip()) for x in span) > LINE_MAX
+        compact = False
+        for _round in range(2 * len(f.locals) + 2):
+            points = None
+            if any(n not in kept for n in live):
+                points = _per_run(f, seq, danger, set(d.name for d in f.locals if d.name not in kept))
+                if isinstance(points, tuple):
+                    kept[points[1]] = points[0]
+                    continue
+                if isinstance(points, str):
+                    for n, why in live.items():
+                        if n not in kept:
+                            kept[n] = points
+                    points = None
+            conv = [d for d in f.locals if d.name not in kept]
+            if not conv:
+                break
+            entry = _entry(name, conv, kept, points, tag if not compact else tag[1:], named, stack, compact)
+            if long_before:
+                break
+            new = rewrite_function('\n'.join(span), _move_of(entry)).split('\n')
+            too_long = [x for x in new if len(x.strip()) > LINE_MAX]
+            if not too_long:
+                break
+            if not compact:
+                compact = True
+                continue
+            hit = [d.name for d in conv if any(re.search(r'\b%s\b' % re.escape(g), x) for x in too_long
+                                               for g in _globals_of(entry, d.name))]
+            for n in hit or [d.name for d in conv]:
+                kept[n] = 'kept: a line would pass %d characters' % LINE_MAX
+            compact = False
+        else:
+            conv = []
+        for n, why in kept.items():
+            rep[why] += 1
+        if not conv:
             continue
-        points = _per_run(f, seq, danger)
-        if isinstance(points, str):
-            for why in live_any:
-                rep['kept: live across %s' % why] += 1
-            rep[points] += len(chosen)
-            continue
-        if not stack and any(v == 'sync' for v in points.values()):
-            stack = [fresh('udg_LS'), fresh('udg_LSP')]
-        counter, inst = fresh('udg_N_%s' % tag), fresh('udg_I_%s' % tag)
-        entry = {'rename': [], 'alloc': (counter, inst), 'points': {}, 'stack': None, 'decls': []}
-        entry['decls'] += [('integer', False, counter, '0'), ('integer', False, inst, '0')]
-        for d in chosen:
-            g = fresh('udg_%s_%s' % (d.name, tag))
-            entry['rename'].append((d.name, '%s[%s]' % (g, inst)))
-            entry['decls'].append((d.type, True, g, None))
-            rep['per run'] += 1
-        q = 0
-        for o, kind in sorted(points.items()):
-            if kind == 'sync':
-                entry['points'][o] = ('sync',)
-                entry['stack'] = tuple(stack)
-            else:
-                q += 1
-                qv, qh, qt = fresh('udg_Q%d_%s' % (q, tag)), fresh('udg_Qh%d_%s' % (q, tag)), \
-                    fresh('udg_Qt%d_%s' % (q, tag))
-                entry['points'][o] = ('wait', qv, qh, qt)
-                entry['decls'] += [('integer', True, qv, None), ('integer', False, qh, '0'),
-                                   ('integer', False, qt, '0')]
-                rep['per run: wait points'] += 1
-        rep['per run: sync points'] += sum(1 for v in points.values() if v == 'sync')
+        for d in conv:
+            rep['free' if isinstance(entry, list) or 'alloc' not in entry else 'per run'] += 1
+        if isinstance(entry, dict) and 'alloc' in entry:
+            rep['per run: wait points'] += sum(1 for v in entry['points'].values() if v[0] == 'wait')
+            rep['per run: sync points'] += sum(1 for v in entry['points'].values() if v[0] == 'sync')
+        if kept:
+            rep['functions with locals kept'] += 1
         out[name] = entry
     if stack:
         rep['stack'] = stack
@@ -418,7 +478,7 @@ def globalize(text, types=None, skip=()):
         n = len(entry) if free else len(entry['rename'])
         if max(len(x.strip()) for x in new) > LINE_MAX >= max(len(x.strip()) for x in old):
             rep['kept: a line would pass %d characters' % LINE_MAX] += n
-            rep['free' if free else 'per run'] -= n
+            rep['free' if free or 'alloc' not in entry else 'per run'] -= n
             continue
         rep['functions'] += 1
         lines[start - 1:min(end, len(lines))] = new
@@ -427,7 +487,7 @@ def globalize(text, types=None, skip=()):
             decls += ['    %s %s%s' % (t, 'array ' if arr else '', g) for _loc, g, t, arr in entry]
         else:
             moved[fname] = entry
-            uses_stack = uses_stack or entry['stack'] is not None
+            uses_stack = uses_stack or entry.get('stack') is not None
             decls += ['    %s %s%s%s' % (t, 'array ' if arr else '', g, '' if v is None else ' = ' + v)
                       for t, arr, g, v in entry['decls']]
     if uses_stack:
@@ -448,20 +508,74 @@ def _rx(ren):
     return re.compile(r'"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|//[^\n]*|\b(?:%s)\b' % '|'.join(re.escape(x) for x in ren))
 
 
-def _rewrite_lines(lines, ren, rx=None):
+RX_LOCAL_LINE = re.compile(r'^(\s*)local\s+(\w+)\s+(array\s+)?(\w+)\b(.*)$')
+RX_CONSTANT_INIT = re.compile(r'^\s*=\s*(?:-\s*)?(?:\d[\w.]*|\.\d+|\'[^\'\n]*\'|"(?:[^"\\\n]|\\.)*"|true|false|null)'
+                              r'\s*(?://.*)?$')
+
+
+def _hoist(lines, kept, marks=None):
+    marks = marks or [None] * len(lines)
+    first = None
+    for k, line in enumerate(lines[1:], 1):
+        m = RX_LOCAL_LINE.match(line)
+        s = line.strip()
+        if m and m.group(4) in kept or not s or s.startswith('//'):
+            continue
+        first = k
+        break
+    if first is None:
+        return lines
+    out, up = list(lines[:first]), []
+    passed, quiet = set(), True
+    for line, mark in zip(lines[first:], marks[first:]):
+        m = RX_LOCAL_LINE.match(line)
+        if not m or m.group(4) not in kept:
+            out.append(line)
+            s = line.strip()
+            if mark == 'alloc' or not s or s.startswith('//'):
+                pass
+            elif mark and mark[0] == 'set' and mark[2]:
+                passed.add(mark[1])
+            else:
+                quiet = False
+            continue
+        pad, typ, arr, name, rest = m.groups()
+        if not rest.strip() or rest.strip().startswith('//') or RX_CONSTANT_INIT.match(rest) or quiet and not (
+                passed and re.search(r'\b(?:%s)\b' % '|'.join(re.escape(x) for x in passed), _code_of(rest))):
+            up.append(line)
+            continue
+        init = re.match(r'^\s*=(.*)$', rest)
+        up.append('%slocal %s %s%s' % (pad, typ, arr or '', name))
+        out.append('%sset %s =%s' % (pad, name, init.group(1)) if init else line)
+        quiet = False
+    return out[:first] + up + out[first:]
+
+
+def _code_of(text):
+    return re.sub(r'"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|//[^\n]*', ' ', text)
+
+
+def _rewrite_lines(lines, ren, rx=None, kept=(), alloc=()):
     rx = rx or _rx(ren)
-    out = []
+    out, marks = [], []
     for line in lines:
-        m = re.match(r'^(\s*)local\s+\w+\s+(?:array\s+)?(\w+)\b(.*)$', line)
-        if m and m.group(2) in ren:
-            rest = m.group(3)
+        m = RX_LOCAL_LINE.match(line)
+        mark = None
+        if m and m.group(4) in ren:
+            rest = m.group(5)
             init = re.match(r'^\s*=(.*)$', rest)
             if init:
-                line = '%sset %s =%s' % (m.group(1), m.group(2), init.group(1))
+                line = '%sset %s =%s' % (m.group(1), m.group(4), init.group(1))
+                mark = ('set', m.group(4), bool(RX_CONSTANT_INIT.match(rest)))
             elif rest.strip().startswith('//') or not rest.strip():
                 continue
-        out.append(rx.sub(lambda x: ren.get(x.group(0), x.group(0)), line))
-    return out
+        elif alloc and re.match(r'^\s*set\s+(?:%s)\s*=' % '|'.join(re.escape(x) for x in alloc), line):
+            mark = 'alloc'
+        out.append(line)
+        marks.append(mark)
+    if kept:
+        out = _hoist(out, set(kept), marks)
+    return [rx.sub(lambda x: ren.get(x.group(0), x.group(0)), line) for line in out]
 
 
 def _per_run_lines(lines, entry):
@@ -494,10 +608,89 @@ def _per_run_lines(lines, entry):
 
 def rewrite_function(text, entry):
     if isinstance(entry, dict):
-        lines = _per_run_lines(text.split('\n'), entry)
-        return '\n'.join(_rewrite_lines(lines, dict(entry['rename'])))
+        lines = _per_run_lines(text.split('\n'), entry) if 'alloc' in entry else text.split('\n')
+        return '\n'.join(_rewrite_lines(lines, dict(entry['rename']), kept=entry.get('kept') or (),
+                                         alloc=entry.get('alloc') or ()))
     ren = dict(entry)
     return '\n'.join(_rewrite_lines(text.split('\n'), ren)) if ren else text
+
+
+ICT_NAME = 'InitCustomTriggers'
+RX_EXECUTE_FUNC = re.compile(r'\bExecuteFunc\s*\(\s*"(\w+)"\s*\)')
+RX_CONDITION_FUNCTION = re.compile(r'(?:Conditions|Func\d{3}(?:Func\d{3}|\d{3})*C)$')
+
+
+def execute_triggers(text, skip=()):
+    if 'ExecuteFunc' not in text:
+        return text, {}
+    try:
+        tree = jass_ast.parse(text)
+    except Exception:
+        return text, {}
+    fs = dict((f.name, f) for f in tree.functions)
+    if ICT_NAME not in fs:
+        return text, {}
+    sites = collections.defaultdict(list)
+    for f in tree.functions:
+        for c in _calls(f):
+            if c.name != 'ExecuteFunc':
+                continue
+            a = c.args[0] if len(c.args) == 1 else None
+            if type(a) is not jass_ast.Literal or a.kind != 'string':
+                return text, {}
+            sites[a.text[1:-1]].append(f.name)
+    edges, _unresolved = graph(tree)
+    globals_ = set(g.name for g in tree.globals)
+    code = _code_of(text)
+    strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
+    out = {}
+    for name, where in sorted(sites.items()):
+        f = fs.get(name)
+        ident = name
+        if f is None or f.params or f.return_type != 'nothing' or name.startswith(('Trig_', 'InitTrig_')) or \
+                name.endswith('_') or name in (ICT_NAME, 'main', 'config', 'InitGlobals') or \
+                'Trig_%s_Actions' % ident in skip:
+            continue
+        if any(not w.startswith('Trig_') or RX_CONDITION_FUNCTION.search(w) for w in where):
+            continue
+        if any(n in fs or n in globals_ for n in ('InitTrig_' + ident, 'Trig_%s_Actions' % ident, 'gg_trg_' + ident)):
+            continue
+        if strings[name] != len(where) or len(re.findall(r'\b%s\b' % re.escape(name), code)) != 1:
+            continue
+        reach, stack = {name}, [name]
+        while stack:
+            for y in edges.get(stack.pop(), ()):
+                if y not in reach:
+                    reach.add(y)
+                    stack.append(y)
+        if any(c.name == 'GetTriggeringTrigger' for n in reach if n in fs for c in _calls(fs[n])):
+            continue
+        out[name] = ident
+    if not out:
+        return text, {}
+    lines = text.split('\n')
+    spans = dict((f.name, (f.line, f.end_line)) for f in tree.functions)
+    for name in sorted(out, key=lambda n: -spans[n][0]):
+        start, end = spans[name]
+        ident = out[name]
+        lines[start - 1] = re.sub(r'\bfunction\s+%s\b' % re.escape(name), 'function Trig_%s_Actions' % ident,
+                                  lines[start - 1], 1)
+        lines[end:end] = ['', '//===========================================================================',
+                          'function InitTrig_%s takes nothing returns nothing' % ident,
+                          '    set gg_trg_%s = CreateTrigger(  )' % ident,
+                          '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
+                          'endfunction']
+    ict = next(f for f in jass_ast.parse('\n'.join(lines)).functions if f.name == ICT_NAME)
+    lines[ict.end_line - 1:ict.end_line - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
+    new = '\n'.join(lines)
+    new = RX_EXECUTE_FUNC.sub(lambda m: 'TriggerExecute( gg_trg_%s )' % out[m.group(1)] if m.group(1) in out
+                              else m.group(0), new)
+    eg = next((k for k, x in enumerate(new.split('\n')) if re.match(r'^\s*endglobals\b', x)), None)
+    if eg is None:
+        return text, {}
+    lines = new.split('\n')
+    lines[eg:eg] = ['    trigger gg_trg_%s = null' % out[n] for n in sorted(out)]
+    return '\n'.join(lines), out
 
 
 _BJ_SETS = []
@@ -563,6 +756,72 @@ def _top_args(inner):
 
 
 RX_BJ_SET = re.compile(r'^(\s*)set\s+(bj_\w+)\s*=\s*(.*?)\s*$')
+_SAVE_LAST = {}
+
+
+def _save_last():
+    if not _SAVE_LAST:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ref', '3.0', 'blizzard.j')
+        tree = jass_ast.parse(open(path, encoding='latin-1').read())
+        getters = collections.defaultdict(list)
+        for f in tree.functions:
+            body = [s for s in f.body if type(s) is not jass_ast.CommentStmt]
+            if not f.params and not f.locals and len(body) == 1 and type(body[0]) is jass_ast.ReturnStmt and \
+                    type(body[0].value) is jass_ast.Name and body[0].value.name.startswith('bj_'):
+                getters[body[0].value.name].append(f.name)
+        for f in tree.functions:
+            rets = [n for n in jass_ast.walk(f) if type(n) is jass_ast.ReturnStmt]
+            names = set(n.value.name if type(n.value) is jass_ast.Name else None for n in rets)
+            body = [s for s in f.body if type(s) is not jass_ast.CommentStmt]
+            if f.return_type == 'nothing' or len(names) != 1 or None in names or not body or \
+                    type(body[-1]) is not jass_ast.ReturnStmt:
+                continue
+            y = names.pop()
+            if y in getters:
+                _SAVE_LAST[f.name] = (y, getters[y])
+        _SAVE_LAST[None] = None
+    return _SAVE_LAST
+
+
+RX_PURE_INDEX_CALL = re.compile(r'^(?:Get(?!Last|Enum|Filter|Triggering)\w*|GetConvertedPlayerId|I2R|R2I|S2I|I2S|'
+                                r'ModuloInteger|IMinBJ|IMaxBJ|IAbsBJ)$')
+
+
+def _pure_target(target):
+    try:
+        e = jass_ast.parse('function F takes nothing returns nothing\nset %s = 0\nendfunction' % target)
+        s = e.functions[0].body[0]
+    except Exception:
+        return False
+    t = s.target
+    base = t.base if type(t) is jass_ast.Index else t
+    if type(base) is not jass_ast.Name or base.name.startswith('bj_'):
+        return False
+    for x in (jass_ast.walk(t.index) if type(t) is jass_ast.Index else ()):
+        if type(x) is jass_ast.Name and x.name.startswith('bj_'):
+            return False
+        if type(x) is jass_ast.Call and not RX_PURE_INDEX_CALL.match(x.name):
+            return False
+        if type(x) is jass_ast.FuncRef:
+            return False
+    return True
+
+
+RX_SAVE_LAST = re.compile(r'^(\s*)set\s+(.+?)\s*=\s*(\w+)\s*\((.*)\)\s*$')
+
+
+def save_last_call(line, actions=None, calls=None):
+    m = RX_SAVE_LAST.match(line)
+    if not m or '//' in line or '"' in m.group(2):
+        return None
+    pad, target, name, inner = m.groups()
+    hit = _save_last().get(name)
+    if hit is None or actions is not None and name not in actions:
+        return None
+    getter = next((g for g in hit[1] if calls is None or g in calls), None)
+    if getter is None or _top_args(inner) is None or not _pure_target(target):
+        return None
+    return ['%scall %s(%s)' % (pad, name, inner), '%sset %s = %s()' % (pad, target, getter)]
 
 
 def bj_call(line, actions=None):
@@ -585,7 +844,65 @@ def bj_call(line, actions=None):
     return None
 
 
-def bj_calls(text, actions=None, skip=(), changed=None):
+def bj_calls(text, actions=None, skip=(), changed=None, calls=None):
+    lines = text.split('\n')
+    out = []
+    n, inside, fname = 0, False, None
+    for line in lines:
+        m = re.match(r'^\s*function\s+(\w+)', line)
+        if m:
+            fname = m.group(1)
+            inside = fname.startswith(('Trig_', 'InitTrig_')) and fname not in skip
+            out.append(line)
+            continue
+        if re.match(r'^\s*endfunction\b', line):
+            inside = False
+            out.append(line)
+            continue
+        new = None
+        if inside and 'bj_' in line:
+            new = bj_call(line, actions)
+            new = None if new is None else [new]
+        if inside and new is None and SAVE_LAST and re.match(r'^\s*set\b', line):
+            new = save_last_call(line, actions, calls)
+        if new is None:
+            out.append(line)
+            continue
+        out.extend(new)
+        n += 1
+        if changed is not None:
+            changed.add(fname)
+    return ('\n'.join(out), n) if n else (text, 0)
+
+
+RX_GLOBAL_DECL = re.compile(r'^\s*(?:constant\s+)?(\w+)\s+(?:array\s+)?(\w+)\b')
+RX_SET_NULL = re.compile(r'^(\s*set\s+)(udg_\w+)(\s*(?:\[.*\])?\s*=\s*)null(\s*(?://.*)?)$')
+RX_CMP_NULL = re.compile(r'(?<![\w.])(?P<v1>udg_\w+)(?:\s*\[[^\[\]\n]*\])?\s*(?:==|!=)\s*(?P<n>null)\b'
+                         r'|(?<![\w.])(?P<n2>null)\s*(?:==|!=)\s*(?P<v2>udg_\w+)\b(?!\s*\()')
+
+
+def _split_comment(line):
+    for m in re.finditer(r'"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'|//', line):
+        if m.group(0) == '//':
+            return line[:m.start()], '//', line[m.start():]
+    return line, '', ''
+
+
+def _globals_of_text(text):
+    out = {}
+    for block in re.findall(r'^\s*globals\b(.*?)^\s*endglobals\b', text, re.M | re.S):
+        for line in block.split('\n'):
+            m = RX_GLOBAL_DECL.match(line)
+            if m and m.group(1) not in ('globals', 'endglobals'):
+                out[m.group(2)] = m.group(1)
+    return out
+
+
+def null_values(text, null_types, skip=(), changed=None, globals_=None, names=None):
+    declared = _globals_of_text(text) if globals_ is None else globals_
+    given = names is not None
+    names = dict(names or {})
+    taken = None
     lines = text.split('\n')
     n, inside, fname = 0, False, None
     for k, line in enumerate(lines):
@@ -597,11 +914,52 @@ def bj_calls(text, actions=None, skip=(), changed=None):
         if re.match(r'^\s*endfunction\b', line):
             inside = False
             continue
-        if inside and 'bj_' in line:
-            new = bj_call(line, actions)
-            if new is not None:
-                lines[k] = new
-                n += 1
-                if changed is not None:
-                    changed.add(fname)
-    return ('\n'.join(lines), n) if n else (text, 0)
+        if not inside or 'null' not in line or line.lstrip().startswith('//'):
+            continue
+
+        def name_of(var):
+            t = declared.get(var)
+            if not t or t not in null_types or (given and t not in names):
+                return None
+            if t not in names:
+                g, i = 'udg_null_' + t, 2
+                while g in taken or g in declared:
+                    g, i = 'udg_null_%s%d' % (t, i), i + 1
+                taken.add(g)
+                names[t] = g
+            return names[t]
+        if taken is None:
+            taken = set(re.findall(r'\b\w+\b', text))
+        m = RX_SET_NULL.match(line)
+        if m:
+            g = name_of(m.group(2))
+            new = None if g is None else m.group(1) + m.group(2) + m.group(3) + g + m.group(4)
+        else:
+            code, _sep, comment = _split_comment(line)
+            parts = re.split(r'("(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\')', code)
+            hit = [False]
+
+            def sub(mm):
+                g = name_of(mm.group('v1') or mm.group('v2'))
+                if g is None:
+                    return mm.group(0)
+                hit[0] = True
+                k = 'n' if mm.group('n') else 'n2'
+                return mm.group(0)[:mm.start(k) - mm.start(0)] + g + mm.group(0)[mm.end(k) - mm.start(0):]
+            for j in range(0, len(parts), 2):
+                parts[j] = RX_CMP_NULL.sub(sub, parts[j])
+            new = ''.join(parts) + comment if hit[0] else None
+        if new is None or len(new.strip()) > LINE_MAX:
+            continue
+        lines[k] = new
+        n += 1
+        if changed is not None:
+            changed.add(fname)
+    if not n:
+        return text, {}
+    if not given:
+        eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None)
+        if eg is None:
+            return text, {}
+        lines[eg:eg] = ['    %s %s' % (t, g) for t, g in sorted(names.items())]
+    return '\n'.join(lines), names
