@@ -235,9 +235,8 @@ def data_dir():
     _DATA['dir'] = d
     zipped = os.path.join(os.path.dirname(d), PACK_ZIP)
     if not os.path.isdir(os.path.join(d, OBJECTS)) and os.path.isfile(zipped):
-        import tempfile
-        cache = os.path.join(os.environ.get('DOCTOR_CACHE') or os.path.join(tempfile.gettempdir(),
-                                                                             'devos_map_doctor_ui'), 'wc3_versions')
+        from doctor.data import memo
+        cache = os.path.join(os.environ.get('DOCTOR_CACHE') or memo.default_folder(), 'wc3_versions')
         for target in (d, cache):
             try:
                 if not os.path.isdir(os.path.join(target, OBJECTS)):
