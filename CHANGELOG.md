@@ -3,6 +3,67 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.1 (2026-11-29)
+
+### New
+
+- **Player guide, complete guides:** the guide now says much more about each map. On all 201 of my test maps the mean guide grade went from 1.76 to 4.08 out of 5.
+  - It works on Chinese and Korean platform maps (KK, KKWE, YDWE, M16/JN). It reads their decompiled script, the units and regions the editor placed, the renamed placing functions, the numeric ids and the platform's encoded texts. A Saint Seiya map went from 0 pins to 267, and a Lusin map from 7 to 505. Maps that load their Lua through a loader now get items and recipes from that Lua.
+  - Each item shows what it does (its tooltip, with the ability values filled in), plus its class, level and price. Each hero shows its base stats, armor, damage, and every ability with its tooltip. When a map gives the abilities ready-made, they are listed as "Has (not learned)".
+  - I added "Monsters on the map", with each type's level, hit points, count and drops, and each camp gets its own pin. The atlas also has new Contact pins for units you talk to or trade with, NPC pins for neutral units a trigger places, and Boss pins. Hero types the map places for the enemy are listed as monsters.
+  - Items and units that a trigger adds to a shop now show in that shop. I added a "Difficulty modes" table, and an "About the map" section with the map's own description and loading-screen text. If a map has no minimap, the atlas draws a sketch from its terrain.
+  - I fixed broken characters at the end of long texts that old editors had cut. A text the map points to but does not have is now left out, so no raw `TRIGSTR_` shows.
+  - On the site, the guide preview is now interactive: search, the sections and the links work, as they do in the exported HTML.
+- **Export models, Reforged 2.0.4 keeps the HD materials:** the 2.0.4 target now writes models newer than version 1200 as version 1200, the version the 2.0.4 game's own models use, and keeps their HD materials. Before, it wrote them as version 800 and lost every HD layer. On my test maps the "HD materials lost" warning went from 2,626 models to 0. The strict model check now also reads version 1200 models. I have not tested the result in the 2.0.4 game yet.
+- **Export models, MDL text models:** they are now converted to binary MDX, and the preview shows them. Before, they were kept as text that the game and the preview could not use. All 202 MDL models I took from 81 maps convert on the three targets, with no failure and no warning.
+- **Export models, far fewer failures:** models with more than 255 vertex groups now export to the classic target (I split the geoset into parts version 800 can hold), and I leave out the extra LOD geosets of HD models, which the classic game drew all on top of each other. Models that ended with a few zero bytes after the last block are whole models: I cut the padding and they export. A light whose animation track has a tag no reader knows no longer makes the model fail. Together, the failures on my test corpus of 504 maps went from 45 to 1.
+  - The strict reader's findings in the zip's `MANIFEST.json` and in the report are now plain English sentences. The fix steps also have a readable label in every page language. On the site, the export now downloads the zip by itself.
+- **Port, also save a copy for the World Editor:** the Port tab has "Also save a copy for the World Editor" (`--editor-copy` on the command line): the Port also runs Open in World Editor on the ported map in the same job and saves both files.
+- **Port, `kkmap.jc1` maps:** the Port now takes whole KKWE maps that carry the newer ciphered script container (`kkmap.jc1`): a real sample now ports with every function proved by recompiling.
+- **Port, masked assets of YDWE Lua engine maps:** most of the masked textures and models that have no name anywhere in the map now come back: 266 of the 273 that stayed masked on the test map. Each one comes back only when a check proves the key (the JPEG tables and headers, the PNG checksums, a coherent paletted BLP header). "Runs on Reforged?" now says how many models and textures of a ported map are still masked.
+- **Diagnose, a security warning:** maps that carry a program (a DLL, an EXE or an installer inside the map, even when its file name was changed to look like another kind of file) now get a warning that names each file. When the map also starts the old memory exploit that the 1.2x loaders used to run that code, the warning says so, and Port removes the exploit. A map that only declares extra natives does not get the warning.
+- **Diagnose, the game's interface files:** an information item for maps that ship their own copy of one of the game's interface files (frame `.fdf`/`.toc` files and the `UI\` tables). Such a copy replaces the game's own file while the map runs. The item lists each file.
+- **Fix map and Open in World Editor, more file names in protected maps:** a deeper scan crosses the map's folders with every known file name and the extension each unnamed file's content calls for. On my protected test maps it found 219 more names, so more of the map's files are kept.
+
+### Fixed
+
+- **Fix map, the StarWE/MemHack integrity check:** Fix map now turns off the StarWE/MemHack platform plugin that checked the map against its 6,080-byte signature and closed the game when it did not match; the plugin's video, effects and saved data stop with it. Reported in issue #124.
+- **Open in World Editor, far fewer Custom script lines:** more of a map's code now comes back as real GUI triggers: 12,757 → 12,245 Custom script lines on my hardest test maps. Every rewrite is still proven by turning the triggers back into the script and comparing.
+  - The locals of a trigger now convert one at a time. A local the GUI cannot hold (a multiboard item, a frame) stays a local, and the others still become generated variables.
+  - A line that would pass the World Editor's 259-character limit now tries shorter variable names first.
+  - A rawcode in a plain integer parameter, `UnitItemInSlot(u, 0)`, `set X = CreateTextTagUnitBJ(...)`, and `set X = null` / `X == null` of a type with no "null" choice in the editor now come back as GUI.
+  - `ExecuteFunc("F")` now comes back as Run Trigger of a new trigger made of F, when that is the same program and the new trigger comes out as GUI.
+  - I fixed a local array becoming a global variable: a local array starts empty on every run, and the global would have kept the values of the run before.
+- **Open in World Editor, KKWE maps (issue #125):**
+  - Maps that use a hidden native of the old 1.2x game (`ConvertUnits`, `IgnoredUnits`, `MergeUnits`) now open. The memory libraries declare these natives to call a function by its address.
+  - A parameter or local with a broken name inside the compiled script now gets a new valid one. A text in the script with the same characters stays as it was.
+  - The check of the restored script now handles typecast functions that declare a local with the same name as a global (the old compiler's trick), and negative real constants that the old compiler made from a too large number.
+  - Maps with a memory library of the old game are no longer refused: the parts the Reforged compiler refused are the same ones the custom script already replaces.
+- **Open in World Editor, faster on big maps:** it no longer reads the map again at every step, and it no longer diagnoses a map it already diagnosed. The output is byte for byte the same.
+- **Port, xmload maps with the newer DLL:** the port stopped with "the game is in a DLL". That DLL takes the key of `game.pkg` from the map's own `game.pem`; the port now reads it from what the map ships and finishes, and the diagnosis also finds the package, so Fix map offers to unpack it. Reported in issue #122.
+- **Port to an older game, Reforged maps that closed 1.27:** three fixes from one reported map, which now plays on 1.27a.
+  - A Reforged map in SLK mode (its own unit, item and weapon tables) left every unit and item without a model. I now write those tables back in the columns the older game reads, with the values the map keeps in its text files.
+  - The unit, ability and item tables now carry exactly the columns the older game has, and the abilities and buffs only Reforged implements are left out of them: a Reforged ability table no longer closes 1.27 right after the loading screen.
+  - A compressed color mapped TGA image, or one whose size is not a power of two (a Reforged loading screen of 1920x1080), no longer closes 1.27 on the loading screen: I write it as a plain 32-bit TGA.
+- **Export models, maps with `MDX2` models:** Export models found almost no models in maps that keep them in an encrypted format loaded by a platform DLL of the map. One reported map went from 1 model listed to 1,120. Those models are now listed as "Unreadable" with the reason, and the export still writes its zip. Taking those models out is not supported yet.
+- **Export models:** no more false "HD materials lost" warning on models that have no materials at all.
+- **Unlock, Shrink:** Shrink left the old checksum file behind as unused bytes after it rewrote textures. The map now comes out a little smaller (up to about 100 KB on big maps), and a second Shrink finds nothing left to remove. Every file still reads back the same and every rewritten texture keeps the same pixels.
+- **Translate, Chinese maps (#85):** local translation now reads Chinese numbers written in words (一万, 十万) and refuses answers where the model returned web junk or left Chinese in the text. On the issue's map the texts left untranslated went from 71 to 12. A number with a thousands separator written right after a color code (`|cffffcc9910,000`) is now read as one number.
+- **Runs on Reforged?:** when the desync or lock check cannot run on a Lua script, it now says so as an item instead of passing silently.
+- **The site, memory:** before a job starts, the site now checks how much memory it will need. A browser gives a page about 2 GB; when a job would go past that (for example the Player guide or a Port of a very large map), I stop it before it starts and say how many MB it needs, instead of stopping half way with an unreadable result (#80, #81, #97). The program for Windows or Linux has no such limit.
+- **The site, decompressor:** it no longer reserves memory for the size a file claims: a forged size in a few bytes could make it take a gigabyte.
+- **The app:**
+  - Two jobs on the same map at the same time no longer pick the same output file name. A failed or cancelled job no longer leaves an empty file next to the map.
+  - Cancel now also removes the half-written file of a translation export.
+  - On Linux, without `DOCTOR_CACHE`, the cache goes to your own cache folder, not to the shared `/tmp`. The file cache tells two versions of a file apart even when they were saved in the same second.
+  - Linux: updating from a 1.x version is less likely to fail to reopen. The new version now restarts itself clean before it loads anything from the old version's temporary folder.
+  - The command line help (`CLI.md`) now names the `export-models` and `guide` commands.
+
+### Known limits
+
+- On some KK maps with the CAME container, one decrypted file starts with `EHTA`. It is encrypted a second time with a key that is not in the map (the platform keeps it inside its protected SDK), so that file stays encrypted and the Lua modules inside it do not come back.
+- Nothing in this release was tested in the game: the Reforged 2.0.4 models, the masked assets that came back, and the World Editor copy of the Port.
+
 ## 3.0.0 (2026-11-29)
 
 ### New
