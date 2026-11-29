@@ -385,8 +385,20 @@ endfunction
 
 function DzSetEffectVertexAlpha takes effect whichEffect,integer alpha returns nothing
     local integer i=DB_ef_idx(whichEffect)
+    local effect c
     if whichEffect==null then
         return
+    endif
+    if DB_ef_ht!=null then
+        set c=LoadEffectHandle(DB_ef_ht,GetHandleId(whichEffect),3)
+        if c!=null then
+            if i>=0 then
+                set DB_ef_alfa[i]=alpha
+            endif
+            call BlzSetSpecialEffectAlpha(c, alpha)
+            set c=null
+            return
+        endif
     endif
     if i>=0 then
         set DB_ef_alfa[i]=alpha
@@ -4087,6 +4099,43 @@ function DB_ex_dado_bonus takes ability abil,integer lv,integer data_type,intege
     return false
 endfunction
 
+function DB_ex_dado_le takes ability abil,integer lv,integer data_type returns real
+    local integer v=0
+    local real r=0.0
+    if data_type==108 then
+        set v=BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_ATTACK_BONUS,lv)
+        if v==0 then
+            set v=BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_DEFENSE_BONUS_IDEF,lv)
+        endif
+        if v==0 then
+            set v=BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_AGILITY_BONUS,lv)
+        endif
+        if v==0 then
+            set v=BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_HIT_POINTS_REGENERATED_PER_SECOND,lv)
+        endif
+        if v!=0 then
+            return I2R(v)
+        endif
+        set r=BlzGetAbilityRealLevelField(abil,ABILITY_RLF_ATTACK_SPEED_INCREASE_ISX1,lv)
+        if r==0.0 then
+            set r=BlzGetAbilityRealLevelField(abil,ABILITY_RLF_MOVEMENT_SPEED_INCREASE_PERCENT_UAU1,lv)
+        endif
+        if r==0.0 then
+            set r=BlzGetAbilityRealLevelField(abil,ABILITY_RLF_DAMAGE_BONUS_ISR1,lv)
+        endif
+        return r
+    elseif data_type==109 then
+        set v=BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_INTELLIGENCE_BONUS,lv)
+        if v!=0 then
+            return I2R(v)
+        endif
+        return BlzGetAbilityRealLevelField(abil,ABILITY_RLF_DAMAGE_REDUCTION_ISR2,lv)
+    elseif data_type==110 then
+        return I2R(BlzGetAbilityIntegerLevelField(abil,ABILITY_ILF_STRENGTH_BONUS_ISTR,lv))
+    endif
+    return 0.0
+endfunction
+
 //{{KK_SE:KK_VERDE}}
 function KK_atributos_verdes takes unit u,integer s,integer a,integer i returns nothing
     local integer id={{KK_VERDE_HAB}}
@@ -4141,6 +4190,9 @@ function EXGetAbilityDataReal takes ability abil,integer level,integer data_type
         return BlzGetAbilityRealLevelField(abil,ABILITY_RLF_CAST_RANGE,lv)
     endif
     call DB_exab_garante()
+    if data_type>=108 and data_type<=110 and not HaveSavedReal(DB_exab_ht,GetHandleId(abil),data_type*100+level) then
+        return DB_ex_dado_le(abil,lv,data_type)
+    endif
     return LoadReal(DB_exab_ht,GetHandleId(abil),data_type*100+level)
 endfunction
 
@@ -4183,6 +4235,9 @@ function EXGetAbilityDataInteger takes ability abil,integer level,integer data_t
     endif
     call DB_exab_garante()
     //{{KK_INCLUI:ex_ab_inteiro}}
+    if data_type>=108 and data_type<=110 and not HaveSavedInteger(DB_exab_ht,GetHandleId(abil),data_type*100+level) then
+        return R2I(DB_ex_dado_le(abil,lv,data_type))
+    endif
     return LoadInteger(DB_exab_ht,GetHandleId(abil),data_type*100+level)
 endfunction
 
@@ -4253,6 +4308,15 @@ function EXSetAbilityDataString takes ability abil,integer level,integer data_ty
         set lv=0
     endif
     set id=DB_ex_abil_id(abil)
+    //{{KK_SE:KK_EX_INSTANCIA}}
+    if data_type==204 then
+        call BlzSetAbilityStringLevelField(abil, ABILITY_SLF_ICON_NORMAL, lv, value)
+    elseif data_type==215 then
+        call BlzSetAbilityStringLevelField(abil, ABILITY_SLF_TOOLTIP_NORMAL, lv, value)
+    elseif data_type==218 then
+        call BlzSetAbilityStringLevelField(abil, ABILITY_SLF_TOOLTIP_NORMAL_EXTENDED, lv, value)
+    endif
+    //{{KK_FIMSE:KK_EX_INSTANCIA}}
     if id!=0 then
         if data_type==204 then
             call BlzSetAbilityIcon(id,value)
