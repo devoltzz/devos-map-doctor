@@ -138,9 +138,85 @@ def _rotl_n(x, n):
     return ((x << n) | (x >> (32 - n))) & 0xFFFFFFFF if n else x
 
 
-def keys(script_jx):
+PEM_NAME = 'game.pem'
+
+
+def _der(buf, p):
+    if p + 2 > len(buf):
+        raise PackError('game.pem: the key ends early')
+    tag, size, p = buf[p], buf[p + 1], p + 2
+    if size & 0x80:
+        n = size & 0x7F
+        if not 0 < n <= 4 or p + n > len(buf):
+            raise PackError('game.pem: a bad DER length')
+        size, p = int.from_bytes(buf[p:p + n], 'big'), p + n
+    if p + size > len(buf):
+        raise PackError('game.pem: the key ends early')
+    return tag, buf[p:p + size], p + size
+
+
+def rsa_public_key(der):
+    tag, body, _e = _der(der, 0)
+    if tag != 0x30:
+        raise PackError('game.pem: the key is not a DER sequence')
+    t1, b1, p = _der(body, 0)
+    if t1 == 0x30:
+        t2, b2, _p = _der(body, p)
+        if t2 != 0x03 or not b2 or b2[0]:
+            raise PackError('game.pem: no key bit string')
+        tag, body, _e = _der(b2[1:], 0)
+        t1, b1, p = _der(body, 0)
+    t2, b2, _p = _der(body, p)
+    if t1 != 0x02 or t2 != 0x02:
+        raise PackError('game.pem: the key has no modulus and exponent')
+    return int.from_bytes(b1, 'big'), int.from_bytes(b2, 'big')
+
+
+def pem_seed(pem_box, k0):
+    import base64
+    import re
+    from Crypto.Cipher import AES
+    if len(pem_box) < 12 + 16 + 64:
+        raise PackError('game.pem is too short')
+    try:
+        text = AES.new(k0, AES.MODE_GCM, nonce=pem_box[:12]).decrypt_and_verify(pem_box[12:-16], pem_box[-16:])
+    except ValueError:
+        raise PackError('game.pem does not open with the key of war3map.jx')
+
+    def block(label):
+        m = re.search(rb'-----BEGIN ' + label + rb'-----(.*?)-----END ' + label + rb'-----', text, re.S)
+        if not m:
+            raise PackError('game.pem has no %s block' % label.decode('ascii'))
+        try:
+            return base64.b64decode(b''.join(m.group(1).split()), validate=True)
+        except ValueError:
+            raise PackError('game.pem: the %s block is not base64' % label.decode('ascii'))
+    try:
+        der = block(b'PUBLIC KEY')
+    except PackError:
+        der = block(b'RSA PUBLIC KEY')
+    n, e = rsa_public_key(der)
+    size = (n.bit_length() + 7) // 8
+    c = block(b'CIPHERTEXT')
+    if len(c) != size or int.from_bytes(c, 'big') >= n:
+        raise PackError('game.pem: the CIPHERTEXT block is not of the key size')
+    m = pow(int.from_bytes(c, 'big'), e, n).to_bytes(size, 'big')
+    end = m.find(b'\0', 2)
+    if m[:2] != b'\x00\x01' or end < 10 or m[2:end].strip(b'\xff') or len(m) - end - 1 != 32:
+        raise PackError('game.pem: the CIPHERTEXT block does not open with its key')
+    return m[end + 1:]
+
+
+def keys(script_jx, pem_box=None):
     k0 = hashlib.sha256(script_jx).digest()
+    if pem_box:
+        k0 = pem_seed(pem_box, k0)
     return hashlib.sha256(SALT + k0 + b'idx').digest()[:16], hashlib.sha256(SALT + k0 + b'dat').digest()
+
+
+def archive_keys(archive):
+    pem_box = archive.read(PEM_NAME) if archive.find(PEM_NAME) else None
+    return keys(archive.read('war3map.jx'), pem_box)
 
 
 def read_index(head, index_key):
@@ -257,7 +333,7 @@ def entries(archive):
     if package[:5] == b'XMPKG':
         z = xmpkg_zip(package, archive.read('luahelper.tga') if archive.find('luahelper.tga') else None)
         return [(i.filename.replace('/', chr(92)), z.read(i)) for i in z.infolist() if not i.is_dir()]
-    index_key, data_key = keys(archive.read('war3map.jx'))
+    index_key, data_key = archive_keys(archive)
     stream = io.BytesIO(package)
     return [(item[0].decode('utf-8', 'surrogateescape').replace('/', chr(92)), open_item(stream, item, data_key))
             for item in read_index(package, index_key)]
@@ -310,7 +386,7 @@ def opens(archive):
         package = archive.read('game.pkg')
         if package[:5] == b'XMPKG':
             return bool(archive.find('luahelper.tga')) and xmpkg_zip(package, archive.read('luahelper.tga')) is not None
-        read_index(package, keys(archive.read('war3map.jx'))[0])
+        read_index(package, archive_keys(archive)[0])
         return True
     except (PackError, struct.error):
         return False
@@ -397,9 +473,8 @@ def loose_to_map(map_path, out, log=print, real_script=True):
         from doctor.mpq import xm_jx
         b = mpqread.Archive(out)
         script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'))
-        mpqadd.add_files(
-            out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES if b.find(n)], log=lambda s: None
-        )
+        mpqadd.add_files(out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES + (PEM_NAME,) if b.find(n)],
+                         log=lambda s: None)
     return {'files': sum(by_type.values()), 'lua': lua, 'unnamed': unnamed, 'by_type': dict(by_type),
             'bytes': os.path.getsize(out), 'real_script': len(script) if script else 0}
 
@@ -432,9 +507,8 @@ def unpack_to_map(map_path, out, keep_package=False, log=print, real_script=Fals
         from doctor.mpq import mpqadd
         from doctor.mpq import xm_jx
         script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'))
-        mpqadd.add_files(
-            out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES if b.find(n)], log=lambda s: None
-        )
+        mpqadd.add_files(out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES + (PEM_NAME,) if b.find(n)],
+                         log=lambda s: None)
     return {'files': len(items), 'replaced': len(replaced), 'added': len(added), 'package_kept': bool(keep_package),
             'bytes': os.path.getsize(out), 'real_script': len(script) if script else 0}
 
