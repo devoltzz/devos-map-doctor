@@ -186,7 +186,23 @@ def link_markers(mark_map):
   if alvo and alvo ~= "__neutro" and type(rawget(JENV, alvo)) == "function" then
     rawset(JENV, n, rawget(JENV, alvo))
   elseif __ydwe_japi_extra[n] then
-    rawset(JENV, n, __ydwe_japi_extra[n])
+    -- (24/11/2026, the Leimu 4 in the simulator: `GetUnitLevel(GetRealSelectUnit())` 3,577 times "unit expected, got
+    -- number 0") the runtime's japi answers the Lua modules with the handle NUMBER (`ac.unit.get_from_handle(...)`);
+    -- the JASS that calls the same name as a native gets the HANDLE (its signature returns one): the number goes back
+    -- through `__i2hf`, 0 is nil
+    local x = __ydwe_japi_extra[n]
+    if string.sub(__sig[n] or "V", 1, 1) == "H" then
+      rawset(JENV, n, function(...)
+        local r = x(...)
+        if type(r) == "number" then
+          if r == 0 or not __i2hf then return nil end
+          return __i2hf(r)
+        end
+        return r
+      end)
+    else
+      rawset(JENV, n, x)
+    end
   elseif alvo == "__neutro" then
     local r = string.sub(__sig[n] or "V", 1, 1)
     local v = nil
@@ -486,7 +502,8 @@ end
 WIDTHS = '__larguras__'
 
 
-def build_lua(final_j, collect, slk_lua='', log=None, extract=None, scale_factors=None, translation=None, stubs=None):
+def build_lua(final_j, collect, slk_lua='', log=None, extract=None, scale_factors=None, translation=None, stubs=None,
+              options=None):
     from doctor.script import jass2lua
     log = log or (lambda s: None)
     tr = jass2lua.Transpiler(_read(_ref('common.j')), _read(_ref('blizzard.j')), final_j)
@@ -573,6 +590,9 @@ def build_lua(final_j, collect, slk_lua='', log=None, extract=None, scale_factor
                                                 for k, v in sorted(((translation or {}).get(WIDTHS) or {}).items())
                                                 if k and v),
         _read(_route_data('ydwe', 'bignum.lua')), '\n',
+        ('__ydwe_opcoes = {%s}\n' % ', '.join('[%s]=%s' % (_lua_str(k), 'true' if v is True else 'false' if v is False
+                                                            else _lua_str(str(v)))
+                                              for k, v in sorted(options.items()))) if options else '',
         _read(_route_data('ydwe', 'motor.lua')), '\n',
         '\n'.join(segments), '\n',
         '__ydwe_bj = {%s}\n' % ', '.join('[%s]=true' % _lua_str(n) for n in bj),
@@ -911,7 +931,8 @@ def model_key(m):
 def interface_copies(models, ler, log=None):
     import zlib
     from doctor.models import mdx_ui
-    file_set, table, failures = {}, {}, []
+    from doctor.models import mdx_preview as _ui
+    file_set, table, failures, medidas = {}, {}, [], {}
     for m in sorted(set(model_key(x) for x in models if x and x.strip())):
         if not m.endswith('.mdx') or m in table:
             continue
@@ -919,7 +940,12 @@ def interface_copies(models, ler, log=None):
         try:
             if not data_bytes or data_bytes[:4] != b'MDLX' or not mdx_ui.is_world_model(data_bytes):
                 continue
-            copy = mdx_ui.facing_screen(data_bytes)
+            try:
+                copy, k, cx, cy = _ui.preview_copy(data_bytes)
+                medidas[m] = (k, cx, cy)
+                file_set[_ui.PV_TRANSPARENT] = transparent_tga()
+            except Exception:
+                copy = mdx_ui.facing_screen(data_bytes)
         except Exception as e:
             failures.append('%s (%s: %s)' % (m, type(e).__name__, e))
             continue
@@ -938,6 +964,12 @@ def interface_copies(models, ler, log=None):
     if table:
         segment = '\nrawset(__G, "__ydwe_modelo_ui", {%s})\n' % ', '.join(
             '[%s]=%s' % (_lua_str(k), _lua_str(v)) for k, v in sorted(table.items()))
+        if medidas:
+            segment += 'rawset(__G, "__ydwe_modelo_ui_medida", {%s})\n' % ', '.join(
+                '[%s]={%r, %r, %r}' % (_lua_str(table[m]), float(k), float(cx), float(cy))
+                for m, (k, cx, cy) in sorted(medidas.items()) if m in table)
+        if log:
+            log('   %d of them as the common UI preview copy (Stand only, measured scale and center)' % len(medidas))
     return file_set, segment
 
 
