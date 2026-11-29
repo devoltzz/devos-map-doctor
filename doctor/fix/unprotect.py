@@ -27,6 +27,7 @@ from doctor.data import slk_patch
 from doctor.mpq import kk_came
 from doctor.mpq import kk_japiw
 from doctor.mpq import w3xe
+from doctor.fix import platform_seal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KK = os.path.normpath(os.path.join(HERE, '..', 'kk'))
@@ -62,7 +63,8 @@ def step_on(options, hash_key):
 
 def steps(diag):
     code_part = set(x['code'] for x in diag.get('protections') or [])
-    mpq = code_part - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY)
+    plataforma = 'selo_plataforma' in code_part
+    mpq = code_part - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma'])
     ids = next((x for x in diag.get('protections') or [] if x['code'] == 'scrambled_ids'), None)
     ed = (diag.get('editor') or {}).get('status')
     out = []
@@ -72,6 +74,7 @@ def steps(diag):
                     'reason': reason if (locked or not applies) else None, 'default_on': bool(default_on and applies)})
 
     place('fix', 'mpq', mpq, reason=None if mpq else 'no_protection')
+    place('fix', 'plataforma', plataforma, reason=None if plataforma else 'without_seal')
     place(
         'fix', 'fake_list', mpq and 'fake_files' in code_part, reason=None if 'fake_files' in code_part else 'no_fakes'
     )
@@ -888,6 +891,12 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
             prot('ydwe_qimp', assets=qimp['assets'], lua=qimp['lua'])
     except Exception:
         pass
+    try:
+        seal = platform_seal.detect_ntfs(a)
+    except Exception:
+        seal = None
+    if seal:
+        prot('selo_plataforma', **seal)
     r['lua_engine'] = _lua_engine(a, r)
     codes = [x['code'] for x in r['protections']]
     carvable = is_carvable(r)
@@ -1501,6 +1510,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         res['status'] = {'nothing': 'nothing_to_do'}.get(diag['fixable'], diag['fixable'])
         return res
     codes = set(x['code'] for x in diag['protections'])
+    seal = next((x for x in diag['protections'] if x['code'] == 'selo_plataforma'), None)
+    make_platform = bool(seal and seal.get('plugin')) and step_on(options, 'plataforma')
     res['for_button3'] = sorted(codes & set(BUTTON3_ONLY))
     if 'xm_package' in codes and step_on(options, 'xm_unpack'):
         return _unpack_xm_package(file_path, output, p, res, options)
@@ -1517,21 +1528,27 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
-    if not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY):
+    if not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma']) and not make_platform:
         res['status'] = 'nothing_to_do'
         return res
     if 'unreadable_tables' in codes:
         return _unprotect_by_carving(file_path, output, p, diag, res)
-    remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY)) and step_on(options, 'mpq')
+    remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma'])) \
+        and step_on(options, 'mpq')
     data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'dados:' + x)]
     prot_ids = next((x for x in diag['protections'] if x['code'] == 'scrambled_ids'), None)
     do_ids = bool(prot_ids and prot_ids.get('fixable')) and step_on(options, 'ids')
-    if not (remove_mpq or data_only or do_ids):
+    if not (remove_mpq or data_only or do_ids or make_platform):
         res['status'] = 'nothing_selected'
         return res
     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_')
     try:
         src = file_path
+        if make_platform:
+            p('plataforma')
+            t = os.path.join(tmp, '0_plataforma.w3x')
+            res['steps']['plataforma'] = platform_seal.unbind(src, t, seal)
+            src = t
         if 'sector512' in codes and remove_mpq:
             p('sector_bytes')
             t = os.path.join(tmp, '0_sector.w3x')
@@ -1757,19 +1774,19 @@ def _unprotect_by_carving(file_path, output, p, diag, res):
     return res
 
 
-def target_version(file_path, version_num):
+def target_version(file_path, version_num, open_archive=None):
     from doctor.fix import editor_version
     v = editor_version.normalize(version_num)
     if v != 'auto':
         return v
     try:
-        a = _open(file_path)
+        a = (open_archive or _open)(file_path)
         return editor_version.made_for(file_path, _read(a, 'war3map.w3i'))[0]
     except Exception:
         return None
 
 
-def opens_in_editor(d, version_num=None):
+def opens_in_editor(d, version_num=None, open_archive=None):
     ed = d.get('editor') or {}
     if ed.get('status') == 'ready':
         return True
@@ -1781,21 +1798,33 @@ def opens_in_editor(d, version_num=None):
         return False
     try:
         from doctor.fix import editor_version
-        a = _open(d['file_name'])
+        a = (open_archive or _open)(d['file_name'])
         return not wtg_triggers.needs_regeneration(_read(a, 'war3map.wtg'), wtg_triggers.arities(
             editor_version.trigger_data_text(version_num)))
     except Exception:
         return False
 
 
-def version_block(file_path, version_num):
+def version_block(file_path, version_num, open_archive=None):
     from doctor.fix import editor_version
     try:
-        a = _open(file_path)
+        a = (open_archive or _open)(file_path)
         c = editor_version.check_map(version_num, lambda n: _read(a, n))
     except Exception:
         return None
     return '; '.join(t for _c, t in c['blocks']) or None
+
+
+def _opener():
+    aberto = {}
+
+    def open_archive(file_path):
+        hash_key = os.path.normcase(os.path.abspath(file_path))
+        if hash_key not in aberto:
+            aberto.clear()
+            aberto[hash_key] = _open(file_path)
+        return aberto[hash_key]
+    return open_archive, aberto
 
 
 def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=True, unprotection=None, extra_ids=(),
@@ -1806,7 +1835,8 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
         safe_units = step_on(options, 'safe_units')
     res = {'status': None, 'output': None, 'before': diag, 'unprotection': None, 'editor': None, 'after_diag': None,
            'err': None}
-    version_num = target_version(file_path, version_num)
+    open_archive, aberto = _opener()
+    version_num = target_version(file_path, version_num, open_archive)
     res['editor_version_used'] = version_num
     if _same_file(file_path, output) or _same_file(file_path, _part(output)):
         res['status'], res['err'] = 'failed', 'the output is the input map itself: the original is never written'
@@ -1850,10 +1880,10 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
         return _prepare_campaign_for_editor(file_path, output, p, diag, res, safe_units, unprotection, options)
     data_bytes = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if step_on(options, 'dados:' + x)) & \
         set(x['code'] for x in diag['protections'])
-    if version_num is not None and opens_in_editor(diag, version_num):
+    if version_num is not None and opens_in_editor(diag, version_num, open_archive):
         status = 'ready'
     if version_num is not None and status == 'ready':
-        block_reason = version_block(file_path, version_num)
+        block_reason = version_block(file_path, version_num, open_archive)
         if block_reason:
             res['status'], res['err'] = 'wrong_editor_version', block_reason
             return res
@@ -1880,6 +1910,7 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
                 if any(x['code'] == 'kk_came' for x in diag['protections']) and \
                         (options is None or 'came_todos' not in options):
                     options_d = dict(options or {}, came_todos=False)
+                aberto.clear()
                 r1 = unprotect(file_path, t, p, diag, options_d)
             res['unprotection'] = r1
             if r1['status'] in ('done', 'partial'):
@@ -1887,7 +1918,7 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
             elif r1['status'] not in ('nothing_to_do', 'nothing_selected'):
                 raise RuntimeError('unprotect: %s' % (r1['err'] or r1['status']))
             if src != file_path:
-                b = _open(src)
+                b = open_archive(src)
                 lf = _read(b, '(listfile)') or b''
                 name_list = [
                     line.strip() for line in lf.decode('utf-8', 'surrogateescape').splitlines() if line.strip()
@@ -1901,13 +1932,13 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
             t = os.path.join(tmp, '2_script.w3x')
             with quiet():
                 res['script'] = editor_prep.script_restore(src, t, script_kind, log=_nothing,
-                                                           classic=bool(version_num))
+                                                           classic=bool(version_num), aberto=open_archive(src))
             src = t
             name_list = None
         t = os.path.join(tmp, '2b_texts.w3x')
         try:
             with quiet():
-                r_texts = editor_prep.texts_back(src, t, log=_nothing)
+                r_texts = editor_prep.texts_back(src, t, log=_nothing, aberto=open_archive(src))
         except (Exception, SystemExit) as e:
             r_texts = None
             res['texts_back'] = {'err': _error(e)}
@@ -1916,14 +1947,15 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
             src = t
         if name_list is None:
             p('name_list')
-            name_list = map_names(_open(src))
+            name_list = map_names(open_archive(src))
         if step_on(options, 'slk_objects'):
-            _b = _open(src)
+            _b = open_archive(src)
             _slk = any(_b.find(_t) for _t in ('Units\\UnitData.slk', 'Units\\ItemData.slk',
                                               'Units\\AbilityData.slk'))
             del _b
             if _slk:
                 p('slk_objects')
+                aberto.clear()
                 from doctor.fix import slk_objects
                 t = os.path.join(tmp, '3_slk_objects.w3x')
                 with quiet():
@@ -1944,7 +1976,8 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
         with quiet():
             details, _assembled = editor_prep.prepare(src, part, name_list, log=lambda s: _warnings.append(str(s)),
                                                    safe_units=safe_units, extra_ids=extra_ids,
-                                                   options=options, version_num=version_num)
+                                                   options=options, version_num=version_num, aberto=open_archive(src))
+        aberto.clear()
         details['warnings'] = list(dict.fromkeys(([TEXTS_NOT_BACK] if (res.get('texts_back') or {}).get('err')
                                                    else []) + list(details.get('warnings') or []) + [
             x for x in _warnings if ': ' in x and ('Error' in x or 'error' in x or 'failed' in x or 'not ' in x)]))[:12]
@@ -1967,6 +2000,7 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
         res['err'] = str(e) if isinstance(e, (editor_prep.ScriptNotRestored, editor_prep.EditorVersionMismatch)) else \
             _error(e)
     finally:
+        aberto.clear()
         if res['err'] is not None:
             _remove_quietly(res['output'])
             res['output'] = None
@@ -2074,7 +2108,40 @@ def free_output(file_path, suffix, ext=None):
         ext = ext0 if ext0.lower() in ('.w3x', '.w3m', '.w3n') else '.w3x'
     cand = base + suffix + ext
     k = 2
-    while os.path.exists(cand):
+    while True:
+        if not os.path.exists(cand):
+            try:
+                fd = os.open(cand, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0))
+            except FileExistsError:
+                pass
+            except OSError:
+                return cand
+            else:
+                os.close(fd)
+                _RESERVED_OUTPUTS.add(os.path.normcase(os.path.abspath(cand)))
+                return cand
         cand = '%s%s (%d)%s' % (base, suffix, k, ext)
         k += 1
-    return cand
+
+
+_RESERVED_OUTPUTS = set()
+
+
+def is_reserved(file_path):
+    return bool(file_path) and os.path.normcase(os.path.abspath(file_path)) in _RESERVED_OUTPUTS
+
+
+def release_reserved(file_path):
+    if not file_path:
+        return False
+    hash_key = os.path.normcase(os.path.abspath(file_path))
+    if hash_key not in _RESERVED_OUTPUTS:
+        return False
+    _RESERVED_OUTPUTS.discard(hash_key)
+    try:
+        if os.path.isfile(file_path) and os.path.getsize(file_path) == 0:
+            os.remove(file_path)
+            return True
+    except OSError:
+        pass
+    return False
