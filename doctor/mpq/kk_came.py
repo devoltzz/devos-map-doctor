@@ -61,6 +61,20 @@ def is_came(d):
     return layout(d) is not None
 
 
+def is_came_file(file_path):
+    f = open(file_path, 'rb')
+    try:
+        d = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    except (OSError, ValueError):
+        f.close()
+        return False
+    try:
+        return layout(d) is not None
+    finally:
+        d.close()
+        f.close()
+
+
 def _i32(d, off):
     return struct.unpack_from('<i', d, off)[0]
 
