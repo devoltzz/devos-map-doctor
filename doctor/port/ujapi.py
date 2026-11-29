@@ -631,5 +631,19 @@ def warnings(info, body_text=''):
     if re.search(r'\bJASS_MAX_ARRAY_SIZE\b', _code(body_text)) or 'GetJassArrayLimit' in used_entries:
         out.append('the map reads JASS_MAX_ARRAY_SIZE: UjAPI arrays go up to 262144 entries, Reforged arrays to 32768; '
                    'an index above that is lost')
+    code_part = _code(body_text)
+    high_values = sorted(
+        set(int(v) for rx in RX_HIGH_RESOURCE for v in rx.findall(code_part) if int(v) > REFORGED_RESOURCE_CAP)
+    )
+    if high_values:
+        out.append('the map gives gold or lumber above 1,000,000 (%s): UjAPI 1.1.39.385+ allows up to 100,000,000, '
+                   'Reforged stops at 1,000,000' % ', '.join('{:,}'.format(v) for v in high_values[:6]))
     return out
+
+
+REFORGED_RESOURCE_CAP = 1000000
+RX_HIGH_RESOURCE = (
+    re.compile(r'\b(?:SetPlayerState|SetPlayerStateBJ|AdjustPlayerStateSimpleBJ)\s*\([^\n]*?'
+               r'PLAYER_STATE_RESOURCE_(?:GOLD|LUMBER)\s*,\s*(\d{7,})\s*\)'),
+    re.compile(r'\bAdjustPlayerStateBJ\s*\(\s*(\d{7,})\s*,[^\n]*?PLAYER_STATE_RESOURCE_(?:GOLD|LUMBER)\s*\)'))
 
