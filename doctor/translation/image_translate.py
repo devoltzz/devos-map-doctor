@@ -67,7 +67,41 @@ def decode(name, data):
         im, _info = blpread.read_bytes(data)
         return im.convert('RGBA')
     im = Image.open(io.BytesIO(data))
-    im.load()
+    try:
+        im.load()
+    except OSError:
+        if not name.lower().endswith('.tga'):
+            raise
+        return _tga_tolerante(data)
+    return im.convert('RGBA')
+
+
+def _tga_tolerante(d):
+    import struct
+    idl, tipo = d[0], d[2]
+    w, h = struct.unpack('<HH', d[12:16])
+    bp, desc = d[16] // 8, d[17]
+    if tipo not in (2, 10) or bp not in (3, 4):
+        raise OSError('TGA type %d / %d bits: no tolerant reader' % (tipo, bp * 8))
+    p, total = 18 + idl + (d[5] | d[6] << 8) * ((d[7] + 7) // 8) * (d[1] == 1), w * h * bp
+    if tipo == 2:
+        out = bytearray(d[p:p + total])
+    else:
+        out = bytearray()
+        while len(out) < total and p < len(d):
+            c = d[p]
+            p += 1
+            n = (c & 0x7F) + 1
+            if c & 0x80:
+                out += d[p:p + bp] * n
+                p += bp
+            else:
+                out += d[p:p + n * bp]
+                p += n * bp
+    out = bytes(out[:total]).ljust(total, b'\0')
+    im = Image.frombytes('RGBA' if bp == 4 else 'RGB', (w, h), out, 'raw', 'BGRA' if bp == 4 else 'BGR')
+    if not desc & 0x20:
+        im = im.transpose(Image.FLIP_TOP_BOTTOM)
     return im.convert('RGBA')
 
 
