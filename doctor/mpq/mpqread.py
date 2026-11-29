@@ -34,6 +34,7 @@ def clear_cache():
     _CACHE.clear()
     _CACHE_BYTES[0] = 0
     _TABLES_CACHE.clear()
+    _W3XE.clear()
 
 
 def _crypt(data, key):
@@ -403,6 +404,36 @@ def bytes_of_map(path):
         return f.read()
 
 
+_W3XE = collections.OrderedDict()
+
+
+def open_w3xe(path):
+    from doctor.mpq import w3xe
+    ident = _file_identity(path)
+    if ident is not None and ident in _W3XE:
+        _W3XE.move_to_end(ident)
+        return _W3XE[ident]
+    try:
+        if os.path.getsize(path) < w3xe.MIN_HEADER + w3xe.TAIL_SIZE:
+            return None
+        with open(path, 'rb') as f:
+            data_bytes = f.read()
+    except (OSError, TypeError, ValueError):
+        return None
+    info = w3xe.probe(data_bytes)
+    if info is None:
+        return None
+    try:
+        res = (w3xe.decrypt(data_bytes), info)
+    except w3xe.W3xeError as e:
+        raise M.MPQError('W3XE map that does not decrypt: %s' % e)
+    if ident is not None:
+        _W3XE[ident] = res
+        while len(_W3XE) > 2:
+            _W3XE.popitem(last=False)
+    return res
+
+
 def sector_slice(d, begin, end_pos):
     return d[begin:end_pos] if isinstance(d, BytesOnDisk) else memoryview(d)[begin:end_pos]
 
@@ -418,6 +449,12 @@ class Archive:
             self.h, self.skipped = M.file_header(path)
         else:
             self.h, self.skipped = M.find_header(self.d, path)
+        self.w3xe = None
+        if self.h is None:
+            plain_name = open_w3xe(path)
+            if plain_name is not None:
+                self.d, self.w3xe = plain_name
+                self.h, self.skipped = M.find_header(self.d, path)
         if self.h is None:
             raise M.MPQError('no valid MPQ header')
         if M.header_sector(self.h.block_shift) == 0:
