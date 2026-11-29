@@ -120,6 +120,8 @@ def heat_of(tree, code_vars=True):
                     edges[f.name].update(r for r in _refs(a) if r in funcs)
             else:
                 for a in c.args:
+                    while type(a) is jass_ast.Paren:
+                        a = a.inner
                     if (
                         type(a) is jass_ast.FuncRef
                         or type(a) is jass_ast.Call
