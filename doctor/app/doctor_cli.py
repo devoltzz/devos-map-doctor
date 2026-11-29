@@ -80,8 +80,18 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   the item recipes the script makes (result = ingredients, with ids and names);
                                   --out writes them: .txt (one per line), .json or .csv by the extension;
                                   --all also lists one item for another and the blocks that make several items
+  guide <map> [--sections=<s>,...] [--out=<file.html>] [--review=<file.md>]
+                                  a player guide as one web page made from what the map says (quests, recipes,
+                                  where items come from, shops, heroes, chat commands and choices, the minimap with
+                                  pins): saves <map>_guide.html and prints the review; --sections: quests, items,
+                                  heroes, modes, atlas (none given: all); --review also saves the review
   card <map>                      name, author, players, loading screen
   compare <map> <other map>       what differs between two maps
+  export-models <map> [<map>...] [--target=reforged|reforged204|classic] [--to=<file.zip>]
+                                  every model free to use: protections undone, crash fixes, written for the game
+                                  (reforged: 3.0, as it is; reforged204: up to version 1200; classic: 1.24 to 1.31,
+                                  MDX 800 and BLP), one folder per model with its textures, in one zip (none given:
+                                  <map>_models.zip); MANIFEST.json in it says what was done to each model
   diagnose <map> [--all]          the diagnostic copy: saves <map>_diag.w3x, which writes a log to
                                   CustomMapData\\DevosMapDoctor while it is played (--all: every function marked)
   diagnose <map> --init           the same, and every step of the load marked in its own file (a load that hangs)
@@ -387,7 +397,7 @@ def show(command, r):
         if r.get('log'):
             print('The game\'s log: %s' % r['log'])
         return
-    if command in ('diag', 'fix', 'editor', 'port', 'cheat', 'qol apply', 'diagnose'):
+    if command in ('diag', 'fix', 'editor', 'port', 'cheat', 'qol apply', 'diagnose', 'export models'):
         print_lines(r.get('lines'))
         if command in ('fix', 'editor'):
             print_changes(r.get('changes'))
@@ -444,6 +454,9 @@ def show(command, r):
         if r.get('error'):
             print(r['error'])
         sys.stdout.write(r.get('text') or '')
+        return
+    if command == 'guide':
+        sys.stdout.write(r.get('review') or r.get('error') or '')
         return
     if command == 'translation groups':
         if r.get('error'):
@@ -609,6 +622,22 @@ def need(pos, n, what):
             raise UsageError('no such %s: %s' % ('map' if what.startswith('<map') else 'file', p))
 
 
+def guide_job(pos, opts):
+    from doctor.data import player_guide
+    need(pos, 2, '<map>')
+    for k in ('out', 'review', 'sections'):
+        if opts.get(k) is True:
+            raise UsageError('--%s needs =<%s>' % (k, 'section>,<section>...' if k == 'sections' else 'file'))
+    sections = list(player_guide.SECTIONS)
+    if isinstance(opts.get('sections'), str):
+        sections = [x.strip() for x in opts['sections'].split(',') if x.strip()]
+        bad = [x for x in sections if x not in player_guide.SECTIONS]
+        if bad or not sections:
+            raise UsageError('--sections takes %s (not: %s)' % (', '.join(player_guide.SECTIONS),
+                                                                ', '.join(bad) or 'nothing'))
+    return 'guide', {'task': 'guide', 'map': pos[1], 'sections': sections}
+
+
 def build_job(command, pos, opts, run):
     if command == 'diag':
         need(pos, 2, '<map>')
@@ -749,6 +778,8 @@ def build_job(command, pos, opts, run):
         if opts.get('out') is True:
             raise UsageError('--out needs a file: --out=<file.txt|.json|.csv>')
         return 'recipes', {'task': 'recipes', 'map': pos[1], 'all': opts.get('all') is True}
+    if command == 'guide':
+        return guide_job(pos, opts)
     if command == 'card':
         need(pos, 2, '<map>')
         return 'card', {'task': 'card', 'map': pos[1]}
@@ -757,6 +788,21 @@ def build_job(command, pos, opts, run):
         if not os.path.isfile(pos[2]):
             raise UsageError('no such map: %s' % pos[2])
         return 'compare', {'task': 'compare', 'map': pos[1], 'other': pos[2]}
+    if command == 'export-models':
+        need(pos, 2, '<map> [<map>...]')
+        target = opts.get('target') if isinstance(opts.get('target'), str) else 'reforged'
+        if target not in ('reforged', 'reforged204', 'classic'):
+            raise UsageError('--target=reforged, --target=reforged204 or --target=classic')
+        for p in pos[2:]:
+            if not os.path.isfile(p):
+                raise UsageError('no such map: %s' % p)
+        out = (
+            os.path.abspath(opts['to'])
+            if isinstance(opts.get('to'), str)
+            else os.path.splitext(os.path.abspath(pos[1]))[0] + '_models.zip'
+        )
+        return 'export models', {'task': 'models_export', 'map': pos[1], 'maps': [os.path.abspath(p) for p in pos[2:]],
+                                 'target': target, 'zip': out}
     if command == 'diagnose':
         need(pos, 2, '<map>')
         mode = 'all' if opts.get('all') is True else 'init' if opts.get('init') is True else 'entry'
@@ -788,9 +834,33 @@ def build_job(command, pos, opts, run):
     raise UsageError('unknown command %r' % command)
 
 
-COMMANDS = ('diag', 'fix', 'editor', 'port', 'check', 'cheatpacks', 'cheat', 'qol', 'translation', 'files', 'extract',
-            'script', 'rawcodes', 'recipes', 'card', 'compare', 'diagnose', 'log', 'crash', 'replay',
-            'replay-compare', 'save', 'schema')
+COMMANDS = (
+    'diag',
+    'fix',
+    'editor',
+    'port',
+    'check',
+    'cheatpacks',
+    'cheat',
+    'qol',
+    'translation',
+    'files',
+    'extract',
+    'script',
+    'rawcodes',
+    'recipes',
+    'guide',
+    'card',
+    'compare',
+    'export-models',
+    'diagnose',
+    'log',
+    'crash',
+    'replay',
+    'replay-compare',
+    'save',
+    'schema',
+)
 
 
 def cli_command(argv):
@@ -935,10 +1005,18 @@ CONTRACT = (
     ('rawcodes', 'rawcodes <map>', {}, {'total': 'integer', 'text': 'string', 'error': 'string|null'}),
     ('recipes', 'recipes <map> [--out=<file>] [--all]', dict(_flags('all'), out=_value('a .txt, .json or .csv file')),
      {'recipes': 'array', 'text': 'string', 'csv': 'string', 'json': 'string', 'error': 'string|null'}),
+    ('guide', 'guide <map> [--sections=<s>,...] [--out=<file.html>] [--review=<file.md>]',
+     {'sections': _value('sections, comma separated (none: all)', ['quests', 'items', 'heroes', 'modes', 'atlas']),
+      'out': _value('the .html file (none: <map>_guide.html)'), 'review': _value('a file for the review')},
+     {'map': 'string', 'name': 'string', 'sections': 'array', 'coverage': 'object', 'warnings': 'array',
+      'html': 'string|null', 'review': 'string', 'language': 'string|null', 'error': 'string|null'}),
     ('card', 'card <map>', {}, {'name': 'string?', 'author': 'string?', 'players_suggested': 'string?'}),
     ('compare', 'compare <map> <other map>', {},
      {'files': 'object', 'script': 'object', 'info': 'object', 'strings': 'object', 'objects': 'object',
       'error': 'string|null'}),
+    ('export models', 'export-models <map> [<map>...] [--target=reforged|reforged204|classic] [--to=<file.zip>]',
+     {'target': _value('the game', ['reforged', 'reforged204', 'classic']), 'to': _value('a .zip file')},
+     dict(_WRITES, counts='object', duplicates='integer?')),
     ('diagnose', 'diagnose <map> [--all|--init]', _flags('all', 'init'), dict(_WRITES)),
     ('log', 'log [<file.pld>|<folder _init>]', {}, {'text': 'string?', 'error': 'string|null?'}),
     ('crash list', 'crash', {}, {'folder': 'string', 'reports': 'array', 'log': 'string|null'}),
@@ -1038,6 +1116,12 @@ def save_output(command, r, opts):
         return save_text(opts['out'], data or '', newline='')
     if command == 'script' and isinstance(opts.get('to'), str) and r.get('text'):
         return save_text(opts['to'], r['text'], newline='\r\n' if r.get('line_endings') == 'crlf' else '\n')
+    if command == 'guide' and r.get('html'):
+        from doctor.fix import unprotect
+        out = opts['out'] if isinstance(opts.get('out'), str) else unprotect.free_output(r['map'], '_guide', '.html')
+        if isinstance(opts.get('review'), str):
+            save_text(opts['review'], r.get('review') or '')
+        return save_text(out, r['html'])
     return None
 
 
@@ -1133,8 +1217,9 @@ def main(argv, window, version=''):
     try:
         saved = None if refused else save_output(command, r, opts)
     except OSError as e:
-        message = 'cannot write %s: %s' % (os.path.abspath(opts['out' if command == 'recipes' else 'to']),
-                                           e.strerror or e)
+        where = str(e.filename or opts.get('out' if command in ('recipes', 'guide') else 'to') or '.')
+        where = where[:-5] if where.endswith('.part') else where
+        message = 'cannot write %s: %s' % (os.path.abspath(str(where)), e.strerror or e)
         sys.stderr.write('doctor: %s\n' % message)
         if as_json:
             print_json(failure(version, command, message, 'exception', 1))
@@ -1164,6 +1249,12 @@ def _print_result(command, r, opts, refused, saved, as_json, version):
         print(r.get('error'))
     elif command == 'recipes' and saved:
         print('%d recipes saved as: %s' % (len(r.get('recipes') or []), saved))
+    elif command == 'guide':
+        sys.stdout.write(r.get('review') or r.get('error') or '')
+        if saved:
+            print('\nGuide saved as: %s' % saved)
+            if isinstance(opts.get('review'), str):
+                print('Review saved as: %s' % os.path.abspath(opts['review']))
     elif command == 'script' and saved:
         print('Saved as: %s' % saved)
     elif command == 'script':
