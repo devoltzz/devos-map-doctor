@@ -283,7 +283,7 @@ BLOCK_VETO = {
                 ('DB_cova_passa', 'DB_cova_poe'),
                 'with this block a destroyed frame is only hidden (the probe clock cannot read a dead frame): in a '
                 'map that destroys frames the hidden ones would pile up, and a direct `BlzDestroyFrame` would kill the buttons with '
-                'probe',
+                'probe_scan',
             ),
             (
                 ('DzFrameSetTooltip',),
