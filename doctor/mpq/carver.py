@@ -355,6 +355,8 @@ def identify(b, w3e_dims=None):
         return 'war3map.doo', '.doo', 'doo'
     if c4 == b'MDLX':
         return None, '.mdx', 'mdx'
+    if c4 == b'MDX2' and len(b) >= 0xa0 and struct.unpack_from('<I', b, 8)[0] == 0xa0:
+        return None, '.mdx', 'mdx2'
     if c4 in (b'BLP1', b'BLP2'):
         try:
             w, hh = struct.unpack_from('<II', b, 12)
