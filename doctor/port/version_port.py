@@ -406,6 +406,19 @@ def downport_lines(d, tgt):
     for kind, info in sorted((m.get('objects') or {}).items()):
         L.append('- war3map.%s: version 2 (%d object(s)%s)' % (kind, info['objects'], ('; %d merged and %d added from '
                  'war3mapSkin.%s' % (info['merged'], info['added'], kind)) if info['merged'] or info['added'] else ''))
+    for fname, info in sorted((m.get('slk') or {}).items()):
+        if info.get('dropped'):
+            L.append('- %s: %d column(s) %s does not have taken out (its table reader expects its own columns): %s' % (
+                fname, len(info['dropped']), tgt, _short_list(info['dropped'])))
+        if info.get('rows_out'):
+            L.append('- %s: %d row(s) whose code %s does not have taken out (abilities or buffs only the newer game '
+                     'implements): %s' % (fname, len(info['rows_out']), tgt, _short_list(info['rows_out'])))
+        if not info['missing']:
+            continue
+        L.append('- %s: the %d column(s) %s reads from this table and the newer game keeps in the profile text files '
+                 'written back (%d value(s) from the map\'s text files, %d from the %s table): %s' % (
+                     fname, len(info['missing']), tgt, info['from_profile'], info['from_game'], tgt,
+                     _short_list(info['missing'])))
     if m.get('w3e'):
         L.append('- war3map.w3e: the terrain in version 11 (%d points, from version %d)' % (m['w3e']['points'],
                                                                                         m['w3e']['from']))
@@ -428,6 +441,9 @@ def downport_lines(d, tgt):
     if m.get('models'):
         L.append('- %d model(s) of version 900 or later written as version 800 (an HD material keeps only its diffuse '
                  'map)' % m['models'])
+    if m.get('tga'):
+        L.append('- %d TGA image(s) the older game may not read (color mapped, RLE or not a power of two in size) '
+                 'written as plain 32-bit TGA in power of two sizes: %s' % (len(m['tga']), _short_list(m['tga'])))
     if m.get('dds'):
         L.append('- %d DDS texture(s) written as BLP, the references moved to the new names' % m['dds'])
     if m.get('sounds'):
