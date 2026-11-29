@@ -228,6 +228,26 @@ a.binaries = [b for b in a.binaries if not _system_lib(b) or str(b[0]) in _reach
 """ % (SYSTEM_LIBS,)
 
 
+RESTART_HOOK = """import os
+import sys
+
+
+def _restart_clean():
+    mei = getattr(sys, '_MEIPASS', None)
+    if os.name == 'nt' or not getattr(sys, 'frozen', False) or not mei or '--worker' in sys.argv[1:]:
+        return
+    if os.environ.get('DEVOS_MAP_DOCTOR_RESTARTED'):
+        return
+    if os.path.isfile(os.path.join(mei, 'doctor', 'ref', '3.0', 'common.ai')):
+        return
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1', DEVOS_MAP_DOCTOR_RESTARTED='1')
+    os.execve(sys.executable, [sys.executable] + sys.argv[1:], env)
+
+
+_restart_clean()
+"""
+
+
 def linux_spec(args, work):
     from PyInstaller.utils.cliutils import makespec
     spec_args, skip = [], False
@@ -274,6 +294,10 @@ def main():
         with Image.open(icon) as im:
             im.save(png)
         args += ['--add-data', png + os.pathsep + '.']
+        hook = os.path.join(work, 'restart_clean.py')
+        with open(hook, 'w', encoding='utf-8') as f:
+            f.write(RESTART_HOOK)
+        args += ['--runtime-hook', hook]
     if not LINUX:
         version_file = os.path.join(work, 'version.txt')
         with open(version_file, 'w', encoding='utf-8') as f:
