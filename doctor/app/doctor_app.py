@@ -73,10 +73,8 @@ def worker_command():
 
 
 def cache_base():
-    if os.name == 'nt':
-        return os.path.join(tempfile.gettempdir(), 'devos_map_doctor_ui')
-    base = os.environ.get('XDG_CACHE_HOME') or os.path.join(os.path.expanduser('~'), '.cache')
-    return os.path.join(base, 'DevosMapDoctor', 'ui')
+    from doctor.data import memo
+    return memo.default_folder()
 
 
 def _cache_file(path):
@@ -155,6 +153,10 @@ SCRIPT_LABEL = {'jass': 'JASS', 'lua': 'Lua', 'kkwe': 'KK compiled (KKWE)', 'j2b
                 'kk_encrypted': 'KK encrypted outside the map', 'none': 'none'}
 STEP_TEXT = {
     'mpq': ('Remove the MPQ protection', 'Header, file tables and the read-only tricks.'),
+    'plataforma': (
+        'Turn off the platform integrity check',
+        'The StarWE/MemHack plugin (MemHackLoader.dll) that verifies the map and closes the game.',
+    ),
     'fake_list': ('Remove the fake files', 'Junk the protector added.'),
     'listing': ('Write a real file list', 'A (listfile) with every real name.'),
     'ids': ('Restore the object ids', 'The ids scrambled in the map data.'),
@@ -204,6 +206,7 @@ REASON_TEXT = {
     'editor_crashes': 'Required: the editor 3.0 crashes or hangs without it.',
     'editor_is_ready': 'Not needed: the map already opens.',
     'no_protection': 'Not needed: no MPQ protection.',
+    'without_seal': 'Not needed: no platform signature after the archive.',
     'no_fakes': 'Not needed: no fake files.',
     'no_ids': 'Not needed: no scrambled ids.',
     'not_compiled': 'Not needed: the script is not compiled.',
@@ -594,7 +597,13 @@ def run_action(D, G, job, path, task, progress, emit):
                 x = D.apply_extras(base, os.path.join(tmp, 'extras.w3x'), before, progress)
                 if x['output']:
                     base = x['output']
-                r = D.prepare_for_editor(base, out, progress, None, True, None, (), options, version, base != path)
+                known = (
+                    d if base == path else (r1 or {}).get('after_diag') if base == (r1 or {}).get('output') else None
+                )
+                if known is not None and os.path.normcase(str(known.get('file_name'))) != \
+                        os.path.normcase(os.path.abspath(base)):
+                    known = None
+                r = D.prepare_for_editor(base, out, progress, known, True, None, (), options, version, base != path)
                 r['before'] = d
                 if r1 is not None:
                     r['unprotection'] = r1
@@ -613,12 +622,11 @@ def run_action(D, G, job, path, task, progress, emit):
 
 
 def write_port_failure(report, message, trace=''):
+    text = 'Port to Reforged 3.0 - report\n' + '=' * 30 + '\n\nResult: stopped\n\nThe port stopped: %s\n' % message
+    if trace:
+        text += '\nWhat the program saw last:\n' + trace.rstrip() + '\n'
     try:
-        with open(report, 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write('Port to Reforged 3.0 - report\n' + '=' * 30 + '\n\nResult: stopped\n\nThe port stopped: %s\n'
-                    % message)
-            if trace:
-                f.write('\nWhat the program saw last:\n' + trace.rstrip() + '\n')
+        write_atomic(report, text, '\r\n')
     except OSError:
         pass
 
@@ -629,7 +637,8 @@ def page_stub(s):
 
 
 def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, textures=False, balance=False,
-             strip_indent=False, game_files=False, lossy=False, classic=False, to='', on_load=False, b0=True):
+             strip_indent=False, game_files=False, lossy=False, classic=False, to='', on_load=False, b0=True,
+             editor_copy=False):
     if to:
         from doctor.data import wc3_versions
         if wc3_versions.normalize(to) != wc3_versions.REFORGED:
@@ -681,8 +690,7 @@ def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, 
         try:
             with open(report, encoding='utf-8') as f:
                 text = f.read()
-            with open(report, 'w', encoding='utf-8') as f:
-                f.write(text.replace(source, path))
+            write_atomic(report, text.replace(source, path), None)
         except OSError:
             pass
     lines = page_lines(G.port_text(r))
@@ -701,13 +709,19 @@ def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, 
         lines += game_files_step(r['output'], progress, game_files)
     if ported and strip_indent:
         lines += strip_indent_step(r['output'], progress)
-    if ported:
+    pair = None
+    if ported and editor_copy:
+        pair = editor_pair_step(D, G, r['output'], progress, emit)
+        lines += pair['lines']
+        append_report(report, pair['report'])
+    elif ported:
         editor = editor_hint(r['output'])
         if editor:
             lines.append(['info', editor])
             append_report(report, [editor])
     return {'lines': lines, 'file': r.get('output') if ported else None, 'report': report,
             'outcome': 'ok' if ported else 'failed',
+            'editor': {'file': pair['file'], 'outcome': pair['outcome']} if pair else None,
             'port': {'g1': r.get('g1'), 'g2': r.get('g2'), 'stubs': [page_stub(s) for s in r.get('stubs') or []],
                      'warnings': r.get('warnings') or [], 'error': r.get('err'), 'log': r.get('log'),
                      'removed': (r.get('dead_type') or {}).get('types') or [], 'form': r.get('forma'),
@@ -734,6 +748,34 @@ def b0_step(path, work, on, progress):
 
 
 EDITOR_FILES = ('war3map.wtg', 'war3mapUnits.doo')
+
+
+def editor_pair_step(D, G, ported, progress, emit):
+    def emit_more(ev):
+        emit(dict(ev, more=True) if isinstance(ev, dict) and ev.get('type') == 'output' else ev)
+
+    try:
+        d = cached_diagnosis(D, ported, progress)
+        options = {}
+        for s in page_steps(D, d):
+            if s['action'] == 'editor':
+                options[s['key']] = s['applies'] if s['locked'] else s['applies'] and s['on']
+        r = run_action(D, G, {'task': 'editor', 'options': options, 'extras': {}}, ported, 'editor', progress,
+                       emit_more)
+    except Exception as e:
+        text = 'World Editor copy: not made (%s: %s). The ported map is saved; run Open in World Editor on it.' % (
+            type(e).__name__, e)
+        return {'lines': [['bad', text]], 'report': [text], 'file': None, 'outcome': 'failed'}
+    made = r.get('outcome') == 'ok' and r.get('file') and os.path.isfile(r['file'])
+    if made:
+        text = 'World Editor copy: saved as %s (open this one in the World Editor; play the ported map).' % r['file']
+    elif r.get('outcome') == 'nothing':
+        text = 'World Editor copy: not needed, the ported map already opens in the World Editor.'
+    else:
+        text = 'World Editor copy: not made. The ported map is saved; run Open in World Editor on it.'
+    return {'lines': [['', ''], ['good' if made else 'info' if r.get('outcome') == 'nothing' else 'bad', text]] +
+            list(r.get('lines') or []),
+            'report': [text], 'file': r.get('file') if made else None, 'outcome': r.get('outcome')}
 
 
 def editor_hint(out):
@@ -872,10 +914,20 @@ def run_job(job, emit, G):
         else:
             job_progress.legacy(str(code))
 
+    named = []
+
+    def emit_named(ev):
+        if isinstance(ev, dict) and ev.get('type') == 'output':
+            ev = dict(ev, reserved=D.is_reserved(ev.get('path')))
+            named.append(ev.get('path'))
+        emit(ev)
+
     try:
-        return _run_job(job, emit, G, D, task, path, progress)
+        return _run_job(job, emit_named, G, D, task, path, progress)
     finally:
         job_progress.unbind()
+        for p in named:
+            D.release_reserved(p)
 
 
 def _run_job(job, emit, G, D, task, path, progress):
@@ -901,7 +953,7 @@ def _run_job(job, emit, G, D, task, path, progress):
                         job.get('icons', False), job.get('textures', False), job.get('balance', False),
                         job.get('strip_indent', False), job.get('game_files', False), job.get('lossy', False),
                         job.get('classic', False), job.get('to') or '', job.get('on_load', False),
-                        job.get('b0', True) is not False)
+                        job.get('b0', True) is not False, job.get('editor_copy') is True)
     if task == 'cheatpack_inject':
         return _cheatpack_inject(job, progress, emit)
     if task == 'qol_apply':
@@ -920,6 +972,9 @@ def _run_job(job, emit, G, D, task, path, progress):
     if task in ('extract', 'extract_all', 'script_export'):
         from doctor.viewers import map_files
         map_files.writing_hook = lambda p: emit({'type': 'writing', 'path': p})
+    if task == 'translation_export':
+        from doctor.translation import translation_io
+        translation_io.writing_hook = lambda p: emit({'type': 'writing', 'path': p})
     return tool(job, progress)
 
 
@@ -1605,6 +1660,13 @@ def _leftovers_writing(target):
             part_of(target + '.attributes.part')]
 
 
+def _filled(path):
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+    except (OSError, TypeError, ValueError):
+        return False
+
+
 def leftovers_of(output):
     out = _leftovers_writing(output) + _leftovers_writing(part_of(output))
     for s in LEFTOVER_STEPS:
@@ -1794,6 +1856,8 @@ class Job:
         self.proc = None
         self.tmp = tmp or tempfile.mkdtemp(prefix='devos_map_doctor_job_')
         self.output = None
+        self.reserved = False
+        self.more = []
         self.cancelled = False
         self.started = time.time()
         self.log = None
@@ -2030,8 +2094,12 @@ class Api:
                     continue
                 if not isinstance(ev, dict):
                     continue
+                if ev.get('type') == 'output' and ev.get('more'):
+                    job.more.append((ev.get('path'), bool(ev.get('reserved'))))
+                    continue
                 if ev.get('type') == 'output':
                     job.output = ev.get('path')
+                    job.reserved = bool(ev.get('reserved'))
                     continue
                 if ev.get('type') == 'writing':
                     job.writing = ev.get('path')
@@ -2048,7 +2116,7 @@ class Api:
                 final = {'type': 'cancelled', 'job': job.ident}
                 if job.output:
                     self._drop_part(job)
-                    final['kept'] = os.path.isfile(job.output)
+                    final['kept'] = _filled(job.output)
                     final['output'] = job.output
                 self._drop_writing(job)
             elif final is None:
@@ -2098,6 +2166,17 @@ class Api:
                 os.remove(p)
             except OSError:
                 pass
+        if getattr(job, 'reserved', False) and not _filled(job.output):
+            try:
+                os.remove(job.output)
+            except OSError:
+                pass
+        for more, reserved in getattr(job, 'more', ()):
+            for p in leftovers_of(more) + ([more] if reserved and not _filled(more) else []):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
 
     @staticmethod
     def _drop_writing(job):
