@@ -23,6 +23,8 @@ RX_MULT = re.compile(r'(\d+(?:\.\d+)?)[ \t]*([百千万亿]|[wW](?![A-Za-z]))')
 MULT = {'百': 100, '千': 1000, '万': 10000, '亿': 100000000, 'w': 10000, 'W': 10000,
         '백': 100, '천': 1000, '만': 10000, '억': 100000000}
 RX_MULT_KO = re.compile(r'(\d+(?:\.\d+)?)([천백]?[만억](?!큼)|[천백])')
+RX_MULT_VI = re.compile(r'(\d+(?:\.\d+)?)[ \t]+(vạn|triệu|tỷ)(?![^\W\d_])', re.I)
+MULT_VI = {'vạn': 10000, 'triệu': 1000000, 'tỷ': 1000000000}
 def _expande_mult(m):
     v = float(m.group(1)) * MULT[m.group(2)]
     return ' %d ' % round(v) if abs(v - round(v)) < 1e-6 else ' %s ' % v
@@ -42,6 +44,45 @@ def numbers(t, origin=True):
     if origin:
         t = RX_MULT.sub(_expande_mult, t)
     return sorted(RX_NUMBER.findall(t))
+
+
+def _expand_mult_vi(m):
+    v = float(m.group(1)) * MULT_VI[m.group(2).lower()]
+    return ' %d ' % round(v) if abs(v - round(v)) < 1e-6 else ' %s ' % v
+
+
+def vi_readings(t, out_limit=8):
+    t = RX_COLOR.sub(' ', t)
+    ms = list(RX_MULT_VI.finditer(t))
+    clusters = sorted(set(m.group(0).lower() for m in ms))
+    if not ms or len(clusters) > out_limit:
+        return []
+    out = []
+    for bitmask in range(1, 2 ** len(clusters)):
+        step_on = set(g for i, g in enumerate(clusters) if bitmask >> i & 1)
+        pieces, end_pos = [], 0
+        for m in ms:
+            if m.group(0).lower() in step_on:
+                pieces += [t[end_pos:m.start()], _expand_mult_vi(m)]
+                end_pos = m.end()
+        pieces.append(t[end_pos:])
+        out.append(numbers(''.join(pieces)))
+    return out
+
+
+def _vi_levels_match(t, en):
+    if not isinstance(en, str) or not RX_MULT_VI.search(RX_COLOR.sub(' ', t)) or ',' not in t:
+        return False
+    quoted = list_with_quotes(t)
+    nv, ne = levels_of(t, quoted), levels_of(en, quoted)
+    if len(nv) != len(ne):
+        return False
+    for v, e in zip(nv, ne):
+        b = collections.Counter(numbers(without_thousands(e) if not quoted else e, origin=False))
+        if not any(set((collections.Counter(lst) - b) + (b - collections.Counter(lst))) <= {'1'}
+                   for lst in [numbers(v)] + vi_readings(v)):
+            return False
+    return True
 
 
 def _value_ko(m):
@@ -331,12 +372,13 @@ def errors_of(item, entry, en):
         a, b = collections.Counter(zh_n), collections.Counter(en_n)
         if set((a - b) + (b - a)) <= {'1'}:
             zh_n = en_n
-        elif RX_MULT_KO.search(item['t']) or RX_DECIMAL_VIRGULA.search(item['t']):
+        elif RX_MULT_KO.search(item['t']) or RX_DECIMAL_VIRGULA.search(item['t']) or \
+                RX_MULT_VI.search(RX_COLOR.sub(' ', item['t'])):
             text_ko = without_gradient_color(item['t']) if tg.e_gradient(item['t']) else \
                 RX_COLOR.sub(' ', item['t'] if item.get('level_list') else without_thousands(item['t']))
             for tk in texts_ko(text_ko):
                 achou = False
-                for listing in [numbers(tk)] + readings_ko(tk) + compound_readings_ko(tk):
+                for listing in [numbers(tk)] + readings_ko(tk) + compound_readings_ko(tk) + vi_readings(tk):
                     ko = collections.Counter(listing)
                     if set((ko - b) + (b - ko)) <= {'1'}:
                         achou = True
@@ -344,6 +386,8 @@ def errors_of(item, entry, en):
                 if achou:
                     zh_n = en_n
                     break
+            if zh_n != en_n and _vi_levels_match(item['t'], en):
+                zh_n = en_n
         if zh_n != en_n:
             errs.append('numbers differ (%s -> %s)' % (' '.join(numbers(item['t']))[:40],
                                                        ' '.join(numbers(en, origin=False))[:40]))
