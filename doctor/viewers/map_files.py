@@ -1,6 +1,7 @@
 # The viewers: the files of a map with a preview, the script, and the trigger tree.
 import base64
 import io
+import math
 import os
 import re
 import struct
@@ -21,6 +22,18 @@ SPECIAL = ('(listfile)', '(attributes)', '(signature)')
 RX_NOT_ASCII = re.compile(r'[^\x00-\x7f]')
 RX_HIGH_BYTE = re.compile(rb'[\x80-\xff]')
 RX_SCRIPT_TEXT = re.compile(rb'"(?:[^"\\\r\n]|\\.)*"|//[^\r\n]*|--[^\r\n]*')
+FREQUENT_HANGUL = (
+    '이의다지력가스공니용격초레아사시기해마에능을벨치피킬미대를화증리로명데주어과수템하전성형타소적상강신구효재는유고드동합자장한만도보인체트은최모속정게간개입무중라조요위설방회서부영비첩급나제터복률있힘일'
+    '배법습원확안추종환군반발우물각오민크착으감거당면여계브쿨티호변파폭내진천량경세임든운령료본그단류불등혼검닛버카클투음할범연프석창저받들특웅됩식작월포건표차생막션갑바술날현패득역번릭래선광며매토후왕되병'
+    '획줍블노근르야디목태와심직히때더업같활절러관금분액옵율문큼외된악약키점없두옷않힙승망양올련루통행려혈던까괴킵실몬머필컬권살테열린너낭돌순워교메처별험준철골죽멸산캐함극른귀항암달결염빛슬울네걸돈쪽몽탈풍'
+    '따탄총옥봉벤얻궁택텟플예베집림완룡턴립백향록책판횟언및품충룬빙알담말코허엘흑존것억챈락평퍼람펫축었랍난킨랑켜얼황페출깃손잠질란독씩꽃족탯즈쿠앞온새져녀했곤또흡참청팡줄늘길빨볼갈커냥콤채츠눈높밀누겨북링')
+FREQUENT_HANZI = (
+    '的伤害级等能击之性力技魔法攻一属物成时装天人点生秒神命位备值战加单造色型目高类标敌对提数使可每有取赋间灵次品效用无死该倍得会复护获在果围大动持地续为看自化增速到后查者率量甲中附以度特详细光你智不定捡和'
+    '圣来强石上身习内学个火恢消并与是精暗术出冷了却理剑最英施唯暴女杀已外减我全唤活进金范士召主放星要于限额移下面雄所需耗界幻血周龙被分空方将白计立发层重黑风前这运行红冰概领本合王离巨兵亡免手炎真闪初则心入'
+    '小通即当材灭世其恶升防开捷敏距狱想吸水影失具域经源任少军受蓝道换妖就团斯爵紫启魂雷至料皮环师体友挑远带种拳爆区变肤终元低态永碎戒殊皇过晕同子建头隔几破实衣打宠粉焰斗制多积守如宝感副弹夜触盔降基处族极日'
+    '骑而必素绝杖御只意达场让解射器己拉混损花言若项结树黄疫阶们异状激还尔兽新炼此弓回避也请穿机虚眩切梦都练波选视乱程长月轻流明着向部卡狂式箭怪功再链形抗里致存利幸家说从传现城格冥图系奖遗吧普橙电更记币第未')
+SHORT_PAIRS = 4
+INCOMPLETE = ('unexpected end of data', 'incomplete multibyte sequence')
 CAMPAIGN_SEEDS = tuple('war3campaign.' + e for e in ('w3f', 'w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q', 'wts',
                                                       'imp')) + ('war3campaignSkin.txt', 'war3campaignMisc.txt')
 
@@ -346,6 +359,32 @@ def _decodes(data, encoding):
     return None
 
 
+def _cjk_tail(sample):
+    try:
+        sample.decode('utf-8')
+        return False
+    except UnicodeDecodeError as e:
+        if e.reason in INCOMPLETE and e.end == len(sample):
+            return False
+    for enc in ('gbk', 'cp949', 'big5'):
+        try:
+            sample.decode(enc)
+            return True
+        except UnicodeDecodeError:
+            pass
+    return False
+
+
+def _frequency(text, frequent):
+    rank = _RANKS.get(frequent)
+    if rank is None:
+        rank = _RANKS[frequent] = dict((c, i) for i, c in enumerate(frequent))
+    return -sum(math.log(rank.get(c, 8 * len(frequent)) + 10) for c in text if ord(c) > 127)
+
+
+_RANKS = {}
+
+
 def guess_encoding(data, script=False):
     sample = data[:1 << 20]
     if script and not sample.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')):
@@ -356,7 +395,7 @@ def guess_encoding(data, script=False):
         return 'utf-8-sig'
     if sample.startswith((b'\xff\xfe', b'\xfe\xff')):
         return 'utf-16'
-    if _decodes(sample, 'utf-8') is not None:
+    if _decodes(sample, 'utf-8') is not None and not _cjk_tail(sample):
         return 'utf-8'
     loose = sample.decode('utf-8', 'replace')
     bad = loose.count('\ufffd')
@@ -377,6 +416,10 @@ def guess_encoding(data, script=False):
         else:
             i += 1
     ok = dict((e, _decodes(sample, e) is not None) for e in ('gbk', 'big5', 'euc-kr', 'cp949', 'cp1252'))
+    if pairs and pairs <= SHORT_PAIRS and ok['gbk'] and (ok['euc-kr'] or ok['cp949']):
+        korean = 'euc-kr' if ok['euc-kr'] else 'cp949'
+        return korean if _frequency(sample.decode(korean, 'replace'), FREQUENT_HANGUL) > \
+            _frequency(sample.decode('gbk', 'replace'), FREQUENT_HANZI) else 'gbk'
     if pairs and rows and high_lead <= 0.03 * rows and (ok['euc-kr'] or ok['cp949']):
         return 'euc-kr' if ok['euc-kr'] else 'cp949'
     if pairs and ok['big5'] and low_trail > 0.15 * pairs:
@@ -876,6 +919,62 @@ def _script_file(a):
     if a.find('war3campaign.w3f'):
         return 'none', None, None, 'This is a campaign: each map inside it has its own script.', None
     return 'none', None, None, 'The map has no script (war3map.j, scripts\\war3map.j or war3map.lua).', None
+
+
+def readable_script(a, path):
+    language, _name, data, note, _compiled = _script_file(a)
+    notes = [note] if note and language not in ('kkwe', 'j2b') else []
+    if language in ('kkwe', 'j2b'):
+        try:
+            from doctor.fix import editor_prep
+            text = editor_prep.decompiled_script(a, language, False, False)[0]
+        except Exception as e:
+            return language, None, ['The real script is compiled (%s) and could not be turned back into JASS to read '
+                                    'it: %s' % (language, e)]
+        notes.append('The real script is compiled (%s): it was turned back into JASS to read it (in memory, not '
+                     'proven like Open in World Editor does).' % language)
+        return 'jass', text.lstrip('﻿'), notes
+    if language not in ('jass', 'lua') or not data:
+        return language, None, notes
+    text = data.decode('utf-8', 'surrogateescape').lstrip('﻿')
+    if language == 'jass' and 'LoadStr(' in text:
+        try:
+            kk = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kk')
+            from doctor.port import text_table
+            if text_table.detect(text):
+                with unprotect.quiet():
+                    back, info = text_table.prepare(data.decode('latin-1'), path)
+                if info:
+                    text = back.encode('latin-1').decode('utf-8', 'surrogateescape').lstrip('﻿')
+                    notes.append('The script keeps its texts in a table a platform DLL fills in while the game runs: '
+                                 '%d texts and %d numbers were put back to read it.'
+                                 % (info['str_swaps'], info['int_swaps']))
+        except Exception as e:
+            notes.append('The script keeps its texts in a table a platform DLL fills in, and they could not be read '
+                         'back (%s: %s): its texts are missing here.' % (type(e).__name__, e))
+    return language, text, notes
+
+
+def loader_modules(a, text):
+    try:
+        from doctor.script import ydwe_lua
+        entries = ydwe_lua.RX_EXEC.findall(text or '')
+    except Exception:
+        return {}, {}, []
+    if not entries:
+        return {}, {}, []
+    kk = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kk')
+    try:
+        from doctor.port import ydwe_modules
+        with unprotect.quiet():
+            col = ydwe_modules.collect(a, entries)
+    except Exception as e:
+        return {}, {}, ['The script loads Lua modules (exec-lua: %s) that could not be read (%s: %s).'
+                        % (', '.join(entries), type(e).__name__, e)]
+    modules = dict((n, (m['forma'], m['data_bytes'])) for n, m in col['lua_modules'].items())
+    return modules, dict(col.get('file_set') or {}), [
+        'The script loads its game in Lua (exec-lua: %s): %d Lua modules were read too (the calls with fixed '
+        'arguments; what a module computes at run time is not seen).' % (', '.join(entries), len(modules))]
 
 
 def script(path, max_bytes=SCRIPT_MAX):
