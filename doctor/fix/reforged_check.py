@@ -452,7 +452,36 @@ def check_items(path, made_for=None):
                                ', '.join(sorted(g['found'])),
                                '; '.join('%s: %s' % (k, REMOVED_IDS[k]) for k in sorted(g['found']))), 'none',
                            found=g['found']))
+    from doctor.fix import order_collision
+    oc = safe(order_collision.scan)
+    if oc and oc.get('collisions'):
+        shown = '; '.join('%s: %s (%s)' % (u['unit'], ', '.join(u['abilities'][:4]), u['order'])
+                          for u in oc['units'][:3])
+        items.append(
+            _item(
+                'order_collision',
+                'info',
+                '%d unit types carry two or more abilities with the same order '
+                'string (Base Order ID of Channel, Spell Book or Neutral Spell): the game casts by the order, '
+                'so the key of one can cast the other, or one never casts. %s.' % (oc['unit_count'], shown),
+                'none',
+                count=oc['unit_count'],
+                units=[dict(u) for u in oc['units'][:30]],
+            )
+        )
+    w = safe(wts_cut_scan)
+    if w and w.get('string') is not None:
+        items.append(_item('wts_truncated', 'info', 'The string table (war3map.wts) is cut short: STRING %d has no '
+                           'closing line, so a reader that needs it drops that text, and where the map uses it '
+                           'TRIGSTR_%03d can show as raw text (not measured in game).' % (w['string'], w['string']),
+                           'none', string=w['string']))
     return items
+
+
+def wts_cut_scan(path):
+    from doctor.data import object_names
+    b = unprotect._read(unprotect._open(path), 'war3map.wts')
+    return {'string': object_names.wts_truncated(b) if b else None}
 
 
 REMOVED_IDS = {'Udrb': 'the Balnazzar/Tichondrius skin of the 2.0 data'}
@@ -709,6 +738,8 @@ def import_items(path):
 _ARCHIVE = {
     'ntfs_copy': ('ntfs_copy', 'blocker', 'The file was copied with the bytes of the NTFS compression inside, so the '
                   'archive does not read. The Doctor restores it.', 'doctor'),
+    'w3xe': ('w3xe', 'blocker', 'The map is encrypted (W3XE, AES-256-CCM, the container of the Reforged campaigns): '
+             'the game opens it only for the account it was made for. The Doctor decrypts it.', 'doctor'),
     'unreadable_tables': ('unreadable_tables', 'blocker', 'No entry of the archive tables points to a file the game '
                           'would read.', 'none'),
     'kk_encrypted': ('kk_encrypted', 'blocker', 'The map is encrypted by the KK platform: its real content is outside '
@@ -932,7 +963,7 @@ def _script_items(src, diag, progress, version=None, extra=None):
                                'port', entries=lua['entries'], modules=[m['name'] for m in lua['modules']]))
         try:
             from doctor.models import xor4
-            qimp = xor4.probe(a)
+            qimp = xor4.probe_scan(a)
         except Exception:
             qimp = None
         if qimp:
@@ -991,6 +1022,14 @@ def _source(path, diag, codes):
         try:
             with unprotect.quiet():
                 src = unprotect.restore_copy(path)[0]
+        except Exception:
+            src = None
+        if src:
+            return src
+    if 'w3xe' in codes:
+        try:
+            with unprotect.quiet():
+                src = unprotect.restore_w3xe(path)[0]
         except Exception:
             src = None
         if src:
