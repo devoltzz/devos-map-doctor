@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REF_DIR = os.path.normpath(os.path.join(HERE, '..', 'ref', '3.0'))
 TARGET = {'ref_dir': None, 'editor': None, 'jasshelper': True, 'sound_labels': None}
 LOCALS_AS_GLOBALS = True
+EXECUTE_FUNC_TRIGGERS = True
+NULL_VALUES = True
 JASS, LUA = 'jass', 'lua'
 CATEGORY = 'Restored triggers'
 ICT, RIT = 'InitCustomTriggers', 'RunInitializationTriggers'
@@ -2711,6 +2713,26 @@ def standard_script(text, players=None, say=None, doo=None, ref_dir=None):
     return new, rep
 
 
+def _execute_triggers(res, text, skip, ref_dir):
+    from doctor.triggers import jass_locals
+    new, moved = jass_locals.execute_triggers(text, skip)
+    if not moved:
+        return text
+    ok, detail = _pjass_proof(new, text, ref_dir)
+    if not ok:
+        res.report['execute_triggers'] = {'refused': detail[:300]}
+        return text
+    res.report['execute_triggers'] = moved
+    res.report['execute_functions'] = sorted('Trig_%s_Actions' % x for x in moved.values())
+    sites = collections.Counter(m.group(1) for m in jass_locals.RX_EXECUTE_FUNC.finditer(text))
+    res.report['execute_sites'] = dict((f, sites[f]) for f in moved)
+    res.proofs['execute_triggers'] = (True, (
+        '%d ExecuteFunc("F") target(s) as a trigger with no event whose actions are F, the calls as Run Trigger '
+        '(TriggerExecute: a new thread at once, back at the first wait, the event responses kept; measured in the '
+        'game; F never asks for the triggering trigger); pjass: %s' % (len(moved), detail)))
+    return new
+
+
 def _locals_as_globals(res, text, td, ref_dir, skip=()):
     from doctor.triggers import jass_locals
     if td is None:
@@ -2721,7 +2743,9 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
             return text
     types = set(n for n, t in td.types.items() if t.can_be_global)
     changed = set()
-    bj, count = jass_locals.bj_calls(text, set(td.actions), skip, changed)
+    if EXECUTE_FUNC_TRIGGERS:
+        text = _execute_triggers(res, text, skip, ref_dir)
+    bj, count = jass_locals.bj_calls(text, set(td.actions), skip, changed, set(td.calls))
     if count:
         ok, detail = _pjass_proof(bj, text, ref_dir)
         if ok:
@@ -2731,7 +2755,8 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
                 True,
                 (
                     '%d `set bj_X = v` line(s) of the trigger functions as the call of the GUI action whose Blizzard.j body '
-                    'they are (Set Destroy Next); pjass: %s' % (count, detail)
+                    'they are (Set Destroy Next), and `set X = F(...)` of a Blizzard.j creator as the action F and X set to '
+                    'its getter (Last created floating text); pjass: %s' % (count, detail)
                 ),
             )
             text = bj
@@ -2739,11 +2764,11 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
             res.report['bj_calls'] = {'refused': detail[:300]}
     new, rep = jass_locals.globalize(text, types, skip)
     if new == text:
-        return text
+        return _null_values(res, text, td, ref_dir, skip)
     ok, detail = _pjass_proof(new, text, ref_dir)
     if not ok:
         res.report['locals_as_globals'] = {'refused': detail[:300]}
-        return text
+        return _null_values(res, text, td, ref_dir, skip)
     n = len(rep.get('globals') or ())
     res.report['locals_as_globals'] = dict((k, v) for k, v in rep.items() if k not in ('globals', 'moves'))
     res.report['locals_moves'] = rep.get('moves') or {}
@@ -2751,7 +2776,51 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
         '%d local(s) of %d trigger function(s) as generated globals: free (none read after a wait, a native that fires '
         "the trigger's own event or a run that comes back to the function) or per run (vectors indexed by the run, its "
         'number on a stack around a synchronous re-run and in a queue around a wait of constant duration; measured in '
-        'the game: sonda_threads); pjass: %s' % (n, rep.get('functions', 0), detail)))
+        'the game); pjass: %s' % (n, rep.get('functions', 0), detail)))
+    return _null_values(res, new, td, ref_dir, skip)
+
+
+_NULL_TYPES = {}
+
+
+def null_types(td, lang='jass'):
+    key = id(td)
+    if key not in _NULL_TYPES:
+        from doctor.triggers import gui_render
+        from doctor.triggers import wtg
+        preset = set(p.type for p in td.presets.values() if p.code == 'null')
+        out = set()
+        for n, t in td.types.items():
+            if not t.can_be_global or n in preset:
+                continue
+            mt = wtg.MapTriggers(variables=[wtg.Variable(name='x', type=n, is_array=False, array_size=1,
+                                                         initialized=False, initial_value='')])
+            decl = [x.strip() for x in gui_render.render_globals(mt, td, lang).split('\n') if 'udg_x' in x]
+            init = [x for x in gui_render.render_init_globals(mt, td, lang).split('\n') if 'udg_x' in x]
+            if len(decl) == 1 and re.match(r'^%s\s+udg_x\s*=\s*null$' % re.escape(n), decl[0]) and not init:
+                out.add(n)
+        _NULL_TYPES[key] = frozenset(out)
+    return _NULL_TYPES[key]
+
+
+def _null_values(res, text, td, ref_dir, skip=()):
+    if not NULL_VALUES:
+        return text
+    from doctor.triggers import jass_locals
+    changed = set()
+    new, names = jass_locals.null_values(text, null_types(td), skip, changed)
+    if not names:
+        return text
+    ok, detail = _pjass_proof(new, text, ref_dir)
+    if not ok:
+        res.report['null_values'] = {'refused': detail[:300]}
+        return text
+    res.report['null_values'] = dict(names)
+    res.report['null_functions'] = sorted(changed)
+    res.proofs['null_values'] = (True, (
+        '`set X = null` of %d type(s) with no null preset (%s) in %d trigger function(s) as X set to a new global of '
+        'that type nothing sets (the editor declares it `= null`); pjass: %s' % (
+            len(names), ', '.join(sorted(names)), len(changed), detail)))
     return new
 
 
@@ -2768,13 +2837,32 @@ def _outside_gui(res, names):
     return set(names) & found
 
 
+def _executed_not_worth(res):
+    moved = res.report.get('execute_triggers')
+    if not isinstance(moved, dict) or 'refused' in moved or res.triggers is None:
+        return set()
+    from doctor.triggers import wtg
+    sites = res.report.get('execute_sites') or {}
+    by_name = dict((t.name, t) for t in res.triggers.triggers if not t.is_comment)
+    out = set()
+    for f, ident in moved.items():
+        t = by_name.get(ident)
+        if t is None or t.is_text:
+            continue
+        custom = sum(1 for x in wtg.iter_functions(t.functions) if x.name == 'CustomScriptCode')
+        if custom > sites.get(f, 0):
+            out.add('Trig_%s_Actions' % ident)
+    return out
+
+
 def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names):
     import copy
     before = copy.deepcopy(res)
     out = _restore(res, _locals_as_globals(res, text, td, ref_dir), td, init_per_trigger, say, matcher,
                    editor_files, object_names)
-    names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ())
-    skip = _outside_gui(out, names)
+    names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ()) | set(
+        out.report.get('execute_functions') or ()) | set(out.report.get('null_functions') or ())
+    skip = _outside_gui(out, names) | _executed_not_worth(out)
     if not skip or out.reason:
         return out
     say('the 2.6 rewrites again without %d function(s) left in the header or as text' % len(skip))
