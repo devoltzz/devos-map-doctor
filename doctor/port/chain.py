@@ -9,6 +9,7 @@ import time
 
 from doctor.port import layer
 from doctor.port import class1
+from doctor.port import xlsx_table
 from doctor.port import desync
 from doctor.port import effects
 from doctor.port import statuses
@@ -193,6 +194,116 @@ def strip_bom(body_text):
     return (re.sub(r'(?m)^(?:\xef\xbb\xbf)+', '', body_text), n) if n else (body_text, 0)
 
 
+def spreadsheets(r, t, raw_data):
+    paths = xlsx_table.script_files(to_utf8(t))
+    if not paths:
+        aborts(
+            '2b (spreadsheets)',
+            ['`out/xlsx_tabela.j` in PARTS, but the script opens no spreadsheet (`DzXlsxOpen("...")`)'],
+        )
+    read_back = []
+    for c in paths:
+        file_ = os.path.join(r.EXTRACT, *c.replace('/', '\\').split('\\'))
+        if not os.path.isfile(file_):
+            aborts(
+                '2b (spreadsheets)',
+                [
+                    '%s is not in the extraction (%s): `common/scripts/mpqextract.py <map> %s "%s"`'
+                    % (c, file_, r.EXTRACT, c)
+                ],
+            )
+        read_back.append((c, xlsx_table.read_xlsx(open(file_, 'rb').read())))
+    all_entries = all_texts(r)
+    alias_names = tab_aliases(r, [a for _c, sheet_tabs in read_back for a in sheet_tabs], all_entries)
+    body_text, info = xlsx_table.build_part(
+        read_back,
+        generator=getattr(r, 'GENERATOR', 'common/kk/cadeia.py'),
+        translation=spreadsheet_translation(r),
+        script=to_utf8(raw_data),
+        all_entries=all_entries,
+        alias_names=alias_names,
+        unlocked=xlsx_table.read_config(getattr(r, 'TR_DIR', None)).get('unlocked'),
+    )
+    open(os.path.join(r.OUT, 'xlsx_tabela.j'), 'wb').write(body_text.encode('utf-8'))
+    print(
+        '2b: %d spreadsheet(s), %d cell(s) in %d load function(s); %d translated, %d by texto_en_todas; '
+        '%d tab(s) with the translated name accepted -> out/xlsx_tabela.j'
+        % (
+            len(read_back),
+            info['slk_cells'],
+            info['functions'],
+            info['translated'],
+            info['all_entries'],
+            len(alias_names),
+        )
+    )
+    return info['slk_cells']
+
+
+def all_texts(r):
+    tr_dir = getattr(r, 'TR_DIR', None)
+    p = os.path.join(tr_dir, 'texto_en_todas.json') if tr_dir else None
+    if not getattr(r, 'TR_EXTRAS', False) or not p or not os.path.isfile(p):
+        return {}
+    return {k: v for k, v in json.load(open(p, encoding='utf-8')).items() if not k.startswith('_') and v and v != k}
+
+
+def tab_aliases(r, sheet_tabs, all_entries):
+    tr_dir = getattr(r, 'TR_DIR', None)
+    by_text_map = {}
+    if tr_dir and os.path.isfile(os.path.join(tr_dir, 'strings.json')):
+        os.environ['TR_DIR'] = tr_dir
+        from doctor.translation import tr_apply as ta
+        by_text_map = ta.translation_map(json.load(open(os.path.join(tr_dir, 'strings.json'), encoding='utf-8')),
+                                         ta.load_translations())
+    out = {}
+    for a in sheet_tabs:
+        name_list = sorted(set(n for n in (by_text_map.get(a), all_entries.get(a)) if n and n != a))
+        if name_list:
+            out[a] = name_list
+    return out
+
+
+def swap_all_hashes(t, all_entries):
+    from doctor.script import sstrhash
+    u = to_utf8(t)
+    hexes = collections.Counter(m.group(0).upper() for m in re.finditer(r'0[xX][0-9A-Fa-f]{8}\b', u))
+    by_en = collections.defaultdict(list)
+    for k, v in all_entries.items():
+        by_en[v.upper()].append(k)
+    failures = []
+    replacements = {}
+    new = t
+    for k, v in sorted(all_entries.items()):
+        hk = '0X%08X' % (sstrhash.sstrhash2_bytes(k.encode('utf-8')) & 0xFFFFFFFF)
+        if not hexes.get(hk):
+            continue
+        hv = '0x%08X' % (sstrhash.sstrhash2(v) & 0xFFFFFFFF)
+        if len(by_en[v.upper()]) > 1:
+            failures.append('%r and %r have the same English %r: the two keys would become one' % (
+                k, [x for x in by_en[v.upper()] if x != k], v))
+            continue
+        if hexes.get(hv.upper()):
+            failures.append('the English hash %r (%s) is already in the script: another entry' % (v, hv))
+            continue
+        new, n = re.subn(r'(?i)\b%s\b' % re.escape(hk), hv, new)
+        replacements[k] = n
+    if failures:
+        aborts('3b (hash of the translated keys)', failures)
+    return new, replacements
+
+
+def spreadsheet_translation(r):
+    tr_dir = getattr(r, 'TR_DIR', None)
+    if not tr_dir or not os.path.isfile(os.path.join(tr_dir, 'strings.json')):
+        return {}
+    os.environ['TR_DIR'] = tr_dir
+    from doctor.translation import tr_apply as ta
+    tr = ta.load_translations()
+    entries = json.load(open(os.path.join(tr_dir, 'strings.json'), encoding='utf-8'))
+    return {e['text']: tr[e['id']] for e in entries if e.get('src') == 'xlsx' and e['id'] in tr}
+
+
 def assemble(r, argv=None):
     argv = sys.argv[1:] if argv is None else argv
     t0 = time.time()
@@ -320,10 +431,22 @@ def assemble(r, argv=None):
     print('3d: %d EXExecuteScript -> DB_slk_get' % info['swapped'])
     medidas['class1'] = info['swapped']
 
+    if any(str(p) == 'out/xlsx_tabela.j' for p in r.PARTS if not isinstance(p, (list, tuple))):
+        n = spreadsheets(r, t, raw_data)
+        verify('2b spreadsheets', exp_len.get('xlsx'), n)
+        medidas['xlsx'] = n
+
     job_progress.step_size('3', 'Building the script: Lua hooks')
     t, n = r.traduz(t, raw_data) if hasattr(r, 'traduz') else traduz(r, t, raw_data)
     verify('3h swaps', exp_len.get('translation'), n)
     medidas['translation'] = n
+
+    if getattr(r, 'TR_ALL_HASH', False):
+        t, replacements = swap_all_hashes(t, all_texts(r))
+        n = sum(replacements.values())
+        print('3b: %d hash constant(s) of %d translated key(s) -> the English hash' % (n, len(replacements)))
+        verify('3b key hashes', exp_len.get('all_entries_hash'), n)
+        medidas['all_entries_hash'] = n
 
     job_progress.step_size('4a', 'Building the script: dotted model names')
     listing = getattr(r, 'NO_DOT', None)
