@@ -1,0 +1,31 @@
+working
+{0} ({1} script)
+{0} files, {1} without a name
+{0} files
+{0} texts
+editor-only
+script
+text
+image
+model
+sound
+other
+map data
+han
+kana
+hangul
+cyrillic
+greek
+arabic
+thai
+latin
+rewritten
+added
+changed
+removed
+applied
+{0} item drop roll(s) found. {1} item(s) in the item tables of the World Editor.
+{0} and {1}
+1.23 or older
+1.24 to 1.28
+1.30 or newer (Reforged)

@@ -103,3 +103,5 @@ From 1.7.6 to 1.10.0 no option was renamed: every option of 1.7.6 still works wi
 - `fix` writes `<map>_fixed.<ext>` next to the map it was given (`<map>_fixed (2).<ext>` and so on when that name is
   taken: nothing is overwritten); read the path from `file` in the result rather than guessing it (`null` when
   `outcome` is `nothing`).
+- `guide` writes `<map>_guide.html` next to the map the same way (or the file of `--out`), and only reads the map; with
+  `--json` the path is in `saved`, and the page itself is also in `html`.
