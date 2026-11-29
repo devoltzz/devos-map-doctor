@@ -69,6 +69,27 @@ def lua_unit_models(texts, window=20):
     return list(dict.fromkeys(out))
 
 
+def hero_unit_models(units, ids_citados=None):
+    if not units or not os.path.isdir(units):
+        return []
+    ui = _tables(units).get('unitui.slk')
+    if not ui:
+        return []
+    _path, _lines, _crlf, col, x_id, ids, cells = ui
+    x_file = next((x for x, n in col.items() if n.lower() == 'file'), None)
+    if x_id is None or x_file is None:
+        return []
+    out = []
+    for uid, y in ids.items():
+        if not uid[:1].isupper() or len(uid) != 4 or (ids_citados is not None and uid not in ids_citados):
+            continue
+        v = dict(cells.get(y, [])).get(x_file)
+        v = (v or '').strip().strip('"').replace('\\\\', '\\')
+        if v and v != '-' and v != '_':
+            out.append(v if v.lower().endswith(('.mdx', '.mdl')) else v + '.mdl')
+    return list(dict.fromkeys(out))
+
+
 def _files(units):
     return dict((f.lower(), os.path.join(units, f)) for f in os.listdir(units) if f.lower() in ID_COLUMNS)
 
