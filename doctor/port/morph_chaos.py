@@ -65,6 +65,44 @@ def _calls(body, fname):
     return out
 
 
+def _rawcode_value(expr):
+    e = expr.strip()
+    h = re.match(r'^(?:\$|0[xX])([0-9A-Fa-f]{8})$', e)
+    if h:
+        raw_data = bytes.fromhex(h.group(1))
+        if all(48 <= c <= 57 or 65 <= c <= 90 or 97 <= c <= 122 for c in raw_data):
+            return raw_data.decode('ascii')
+    r = RX_RAW.match(e)
+    return r.group(1) if r else None
+
+
+def _variable_values(body_text, body, fname):
+    local = re.search(r'(?m)^\s*local\s+integer\s+%s\b\s*(?:=\s*([^\r\n]+?))?\s*$' % re.escape(fname), body)
+    where = body if local else body_text
+    exprs = [m.group(1) for m in re.finditer(r'(?m)^\s*set\s+%s\s*=\s*([^\r\n]+?)\s*$' % re.escape(fname), where)]
+    if local:
+        if local.group(1):
+            exprs.append(local.group(1))
+    else:
+        g = re.search(r'(?ms)^globals\b(.*?)^endglobals\b', body_text)
+        if g:
+            begin = re.search(
+                r'(?m)^\s*(?:constant\s+)?integer\s+%s\s*=\s*([^\r\n]+?)\s*$' % re.escape(fname), g.group(1)
+            )
+            if begin:
+                exprs.append(begin.group(1))
+            elif not re.search(r'(?m)^\s*integer\s+%s\s*$' % re.escape(fname), g.group(1)):
+                return set(), ['%s is not an integer local or global' % fname]
+    vals, bad_ones = set(), []
+    for e in exprs:
+        v = _rawcode_value(e)
+        if v:
+            vals.add(v)
+        elif e.strip() not in ('0', 'null'):
+            bad_ones.append(e)
+    return vals, bad_ones
+
+
 def targets(body_text, native='DzSetUnitID'):
     starts = [(m.start(), m.group(1)) for m in RX_FUNC.finditer(body_text)] + [(len(body_text), None)]
     all_items, sitios, failures = set(), [], []
@@ -88,6 +126,16 @@ def targets(body_text, native='DzSetUnitID'):
             if m:
                 sitios.append((fname, arg, {m.group(1)}))
                 all_items.add(m.group(1))
+                continue
+            v = re.match(r'^[A-Za-z_]\w*$', arg.strip())
+            if v and not RX_RAW.match(arg):
+                vals, bad_ones = _variable_values(body_text, body, v.group(0))
+                if bad_ones or not vals:
+                    failures.append('%s: target in variable %s without a rawcode-only value (%s)'
+                                    % (fname, v.group(0), (bad_ones[0][:80] if bad_ones else 'no literal `set`')))
+                    continue
+                sitios.append((fname, arg, vals))
+                all_items |= vals
                 continue
             d = re.match(r'^LoadInteger\((\w+), (.*), (0x[0-9A-Fa-f]+|-?\d+)\)$', arg)
             if not d:
