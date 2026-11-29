@@ -299,6 +299,12 @@ def jnuse_gate(body_text):
         for ln in body.split('\n'):
             if re.match(r'[ \t]*(?:if|elseif)\b', ln) and rx.search(ln):
                 return 'true'
+    if name_list:
+        rx_var = re.compile(r'\b(?:%s)\b' % '|'.join(re.escape(n) for n in name_list))
+        for body in re.findall(r'(?ms)^[ \t]*function\s+\w+.*?^[ \t]*endfunction', t):
+            if re.search(r'\bJNObjectCharacter(?:Init|Save)[ \t]*\(', body) and any(
+                    re.match(r'[ \t]*(?:if|elseif)\b', line) and rx_var.search(line) for line in body.split('\n')):
+                return 'true'
     return 'false'
 
 
