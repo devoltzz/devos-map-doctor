@@ -15,12 +15,14 @@ def onefile_restart(argv, env, mei, frozen):
 
 _restart = onefile_restart(sys.argv[1:], os.environ, getattr(sys, '_MEIPASS', None), getattr(sys, 'frozen', False))
 if _restart:
+    if os.name != 'nt':
+        os.execve(_restart[0][0], _restart[0], _restart[1])
     import subprocess
     subprocess.Popen(_restart[0], env=_restart[1], close_fds=True)
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.0'
+VERSION = '3.0.1'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -251,6 +253,12 @@ def describe(p):
         return ('Compiled script (KKWE): the real script is kkmap.jc (%s) as bytecode.' % mb(p.get('byte_size', 0)))
     if c == 'script_j2b':
         return ('Compiled script (j2b): the real script is war3map.bin (%s) as bytecode.' % mb(p.get('byte_size', 0)))
+    if c == 'selo_plataforma':
+        plugin = p.get('plugin') or {}
+        return ('Platform integrity check (StarWE/MemHack): %s after the archive end (not a Blizzard signature) and '
+                'the MemHackLoader.dll plugin (%s) that reads it and closes the game when the map was changed. '
+                '"Fix map" turns the plugin off, so the check cannot run.'
+                % (pluralize(p.get('seal', 0), 'byte', 'bytes'), mb(plugin.get('byte_size', 0))))
     if c == 'full_hash_table':
         return 'The file index is 100%% full (%s entries): the MPQ Editor cannot add files.' % num(p['hash_entries'])
     if c == 'unreadable_tables':
@@ -710,6 +718,9 @@ def unprotection_text(r):
     if not data_only:
         for line in _fixes_done(r['steps'].get('repair') or {}, r['steps'], d):
             out.append(('info', '  - ' + line))
+    if r['steps'].get('plataforma'):
+        out.append(('info', '  - Turned off the platform plugin (MemHackLoader.dll, main_init -> ret): its map '
+                            'verification and the popup that closes the game cannot run.'))
     for line in data_done(r['steps']):
         out.append(('info', '  - ' + line))
     c = r.get('content') or {}
@@ -1176,13 +1187,17 @@ def execute(action_code, map_path, progress=None, safe_units=True, statuses=None
     if no_edit.read(map_path):
         statuses.append(NO_EDIT_TEXT)
         return [('heading', os.path.basename(map_path)), ('invalid', NO_EDIT_TEXT)]
-    if action_code == 'unprotect':
-        r = D.unprotect(map_path, D.free_output(map_path, '_fixed'), progress)
+    output = D.free_output(map_path, '_fixed' if action_code == 'unprotect' else '_editor')
+    try:
+        if action_code == 'unprotect':
+            r = D.unprotect(map_path, output, progress)
+            statuses.append(r.get('status'))
+            return unprotection_text(r)
+        r = D.prepare_for_editor(map_path, output, progress, safe_units=safe_units)
         statuses.append(r.get('status'))
-        return unprotection_text(r)
-    r = D.prepare_for_editor(map_path, D.free_output(map_path, '_editor'), progress, safe_units=safe_units)
-    statuses.append(r.get('status'))
-    return editor_text(r)
+        return editor_text(r)
+    finally:
+        D.release_reserved(output)
 
 
 def window(initial_map_path=None):
