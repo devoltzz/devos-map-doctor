@@ -288,3 +288,41 @@ def fix(entry, output, progress=None, casc=None, scope='all'):
     if own:
         res['lines'].append(kept_line(own))
     return res
+
+
+CORE_CLASSES = ('frames', 'interface')
+
+
+def core_class(name):
+    n = name.replace('/', '\\').lstrip('\\').lower()
+    ext = os.path.splitext(n)[1]
+    if ext in ('.fdf', '.toc'):
+        return 'frames'
+    if n.startswith('ui\\') and ext in ('.txt', '.slk'):
+        return 'interface'
+    return None
+
+
+def core_files(map_path, progress=None, casc=None, names=None):
+    from doctor.fix import unprotect
+    from doctor.fix import game_paths
+    from doctor.models import model_check
+    p = progress or _nothing
+    out = {'files': [], 'counts': dict((c, 0) for c in CORE_CLASSES), 'game': False}
+    g = game_paths.open_game(casc)
+    if g is None:
+        return out
+    out['game'] = True
+    a, err = model_check._open(map_path) if isinstance(map_path, str) else (map_path, None)
+    if a is None:
+        out['error'] = err
+        return out
+    p('Finding the file names')
+    have = g.names()
+    for n in (names if names is not None else model_check._names(a)):
+        c = core_class(n)
+        if c and n.replace('/', '\\').lstrip('\\').lower() in have and unprotect._valid_for_game(a, n) is not None:
+            out['files'].append(n)
+            out['counts'][c] += 1
+    out['files'].sort(key=str.lower)
+    return out
