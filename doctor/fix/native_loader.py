@@ -1,0 +1,162 @@
+# Finds the code that loads native code (a DLL) on the player's computer: the Windows programs inside the map, a memory exploit AI script the map starts, a program name spelled in integer constants.
+import os
+import re
+import struct
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KK = os.path.normpath(os.path.join(HERE, '..', 'kk'))
+
+PROGRAM_EXTS = ('.dll', '.exe', '.asi', '.mix', '.sys', '.ocx', '.cpl', '.scr')
+RX_AI_CALL = re.compile(r'\b(?:StartCampaignAI|StartMeleeAI)[ \t]*\([^\r\n]*?,[ \t]*"([^"\r\n]+)"[ \t]*\)')
+RX_INT32 = re.compile(r'(?<![\w$.])(?:0[xX]([0-9A-Fa-f]{1,8})|\$([0-9A-Fa-f]{1,8})|([1-9][0-9]{0,9}))(?![\w.])')
+RX_PROGRAM_NAME = re.compile(r'[\w.\-]{1,64}\.(?:dll|exe|asi)\b', re.I)
+RX_OFFSET = re.compile(r'[ \t]*\+[ \t]*(?:0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+)?[ \t]*,?[ \t]*$|[ \t,]+$')
+RX_FILE_NAME = re.compile(r'[\w\-]{1,64}\.[A-Za-z0-9]{2,4}\b')
+SYSTEM_DLLS = frozenset(('kernel32.dll', 'kernelbase.dll', 'ntdll.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll',
+                         'shell32.dll', 'ole32.dll', 'oleaut32.dll', 'msvcrt.dll', 'ws2_32.dll', 'wininet.dll',
+                         'winmm.dll', 'version.dll', 'psapi.dll', 'comctl32.dll', 'storm.dll', 'game.dll',
+                         'war3.exe', 'warcraft iii.exe'))
+INSTALLERS = ((b'NullsoftInst', 'NSIS'), (b'Nullsoft Install System', 'NSIS'), (b'Inno Setup Setup Data', 'Inno Setup'))
+
+
+def _nothing(*_a, **_k):
+    pass
+
+
+def pe_kind(head):
+    if len(head) < 0x40 or head[:2] != b'MZ':
+        return None
+    off = struct.unpack_from('<I', head, 0x3C)[0]
+    if off < 0x40 or off + 24 > len(head) or head[off:off + 4] != b'PE\0\0':
+        return None
+    characteristics = struct.unpack_from('<H', head, off + 22)[0]
+    return 'dll' if characteristics & 0x2000 else 'exe'
+
+
+def installer_of(data):
+    for mark, name in INSTALLERS:
+        if mark in data:
+            return name
+    return None
+
+
+def spelled_names(text, rx=RX_PROGRAM_NAME):
+    out = []
+    run = []
+
+    def flush():
+        if len(run) >= 2:
+            for m in rx.finditer(''.join(run)):
+                out.append(m.group(0))
+        del run[:]
+
+    def text_bytes(b):
+        return bool(b) and all(32 < c < 127 for c in b)
+    last, last_target = -1, None
+    for m in RX_INT32.finditer(text):
+        if m.group(3):
+            v = int(m.group(3))
+            if not run or v > 0xFFFFFFFF or m.start() - last >= 400:
+                continue
+            if not text_bytes(struct.pack('<I', v).rstrip(b'\0')):
+                continue
+        else:
+            v = int(m.group(1) or m.group(2), 16)
+        line_start = text.rfind('\n', 0, m.start()) + 1
+        target = RX_OFFSET.sub('', text[line_start:m.start()])
+        if last >= 0 and (m.start() - last >= 400 or target != last_target):
+            flush()
+        last, last_target = m.end(), target
+        parts = struct.pack('<I', v).split(b'\0')
+        if not text_bytes(parts[0]) and parts[0]:
+            flush()
+            continue
+        if parts[0]:
+            run.append(parts[0].decode('ascii'))
+        if len(parts) > 1:
+            flush()
+            for rest in parts[1:]:
+                if text_bytes(rest):
+                    flush()
+                    run.append(rest.decode('ascii'))
+    flush()
+    seen, uniq = set(), []
+    for n in out:
+        if n.lower() not in seen:
+            seen.add(n.lower())
+            uniq.append(n)
+    return uniq
+
+
+def _read(a, name):
+    from doctor.fix import unprotect
+    try:
+        return unprotect._read(a, name)
+    except Exception:
+        return None
+
+
+def scan(path, text=None, progress=None, names=None):
+    from doctor.mpq import mpqread
+    from doctor.mpq import mpqnames
+    from doctor.models import model_check
+    p = progress or _nothing
+    out = {'binaries': [], 'exploit_scripts': [], 'spelled': [], 'found': False}
+    a = mpqread.Archive(path) if isinstance(path, str) else path
+    if text is None:
+        raw = _read(a, 'war3map.j') or _read(a, 'scripts\\war3map.j') or _read(a, 'war3map.lua') or b''
+        text = raw.decode('latin-1')
+    names = set(names if names is not None else model_check._names(a))
+    calls = sorted(set(m.group(1).replace('\\\\', '\\') for m in RX_AI_CALL.finditer(text)))
+    names.update(calls)
+    names.update(m.group(0) for m in RX_PROGRAM_NAME.finditer(text))
+    p('Reading the scripts the map starts')
+    from doctor.port import map_ai_exploit
+    spelled = spelled_names(text)
+    files = spelled_names(text, RX_FILE_NAME)
+    for n in calls:
+        ai = _read(a, n)
+        if not ai:
+            continue
+        ai = ai.decode('latin-1')
+        if map_ai_exploit.signature(ai.replace('\r\n', '\n').replace('\r', '\n')):
+            out['exploit_scripts'].append(n)
+        spelled += spelled_names(ai)
+        files += spelled_names(ai, RX_FILE_NAME)
+    names.update(files)
+    p('Looking for programs inside the map')
+    by_block = {}
+    for n in sorted(names, key=str.lower):
+        try:
+            r = a.find(n)
+        except Exception:
+            r = None
+        if r is not None:
+            by_block.setdefault(r[1], n)
+    for bi in a.pointed_blocks():
+        name = by_block.get(bi)
+        try:
+            if name is not None:
+                state, head = a.validate_light(bi, name)
+                if state != 'ok':
+                    continue
+            else:
+                head = mpqnames.read_unnamed(a, bi, whole=False)
+        except Exception:
+            continue
+        kind = pe_kind(head or b'')
+        if not kind:
+            continue
+        data = (_read(a, name) if name is not None else mpqnames.read_unnamed(a, bi)) or b''
+        inst = installer_of(data)
+        ext = os.path.splitext(name or '')[1].lower()
+        out['binaries'].append({'name': name or '#%d' % bi, 'size': len(data) or a.blocks[bi][2],
+                                'kind': 'installer' if inst else kind, 'installer': inst,
+                                'disguised': bool(name) and ext not in PROGRAM_EXTS})
+    seen = set()
+    out['spelled'] = [n for n in spelled if n.lower() not in SYSTEM_DLLS
+                      and not (n.lower() in seen or seen.add(n.lower()))]
+    out['binaries'].sort(key=lambda b: (b['name'].startswith('#'), b['name'].lower()))
+    out['found'] = bool(out['binaries'] or out['exploit_scripts'] or out['spelled'])
+    return out
