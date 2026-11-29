@@ -136,6 +136,12 @@ function rgbaCanvas(img, maxSide) {
   return c;
 }
 
+const GUIDE_SECTIONS = [['quests', 'Quests', 'The quest log and the objectives of each quest.'],
+  ['items', 'Items, recipes and shops', 'The recipes, where each item comes from and what each shop sells.'],
+  ['heroes', 'Heroes', 'The heroes the map offers and the abilities they learn.'],
+  ['modes', 'Commands and choices', 'The chat commands, the choices of the dialogs and where the difficulty is read.'],
+  ['atlas', 'Map', 'The minimap with pins: shops, heroes, items on the ground, units that drop items, trigger regions.']];
+
 function mapState() {
   return {
     map: null, open: null, results: {}, lastError: null,
@@ -154,6 +160,9 @@ function mapState() {
     portB0: null,
     diag: { mode: 'entry', result: null, logs: null, log: null, crashes: null, crash: null, replays: null, replay: null,
       checkMap: true },
+    models: { maps: [], list: null, filter: '', mapFilter: -1, hidePortraits: false, page: 1, sel: new Set(),
+      pick: null, preview: null, previewSeq: 0, original: false, result: null },
+    guide: { sections: GUIDE_SECTIONS.map(x => x[0]), result: null, review: false },
   };
 }
 
@@ -166,6 +175,7 @@ const state = Object.assign({
   mtQuality: 'best', trImages: false, cheatDurable: false,
   portMemory: true, portTextures: true, portIcons: true, portClassic: false, portOnLoad: false, portBalance: false,
   portGameFiles: false, portLossy: false,
+  modelsTarget: 'reforged',
 }, mapState());
 
 const api = () => new Proxy(window.pywebview.api, { get(target, name) {
@@ -573,10 +583,12 @@ async function openMap(path) {
     renderCompare();
     renderPort();
     renderDiagnose();
+    renderGuide();
     setTabState('translation', 'ready');
     setTabState('compare', 'ready');
     setTabState('port', 'ready');
     setTabState('diagnose', 'ready');
+    setTabState('guide', 'ready');
     loadDiagnoseLists(gen);
     loadThumb(gen);
     checkReforgedQuietly(gen);
@@ -593,13 +605,15 @@ async function openMap(path) {
 
 function openPackage(gen) {
   for (const n of TABS) {
-    if (n === 'files') continue;
+    if (n === 'files' || n === 'models') continue;
     tabBody(n, el('div', { class: 'card muted', text: PACKAGE_NOTE }));
     setTabState(n, 'ready');
   }
-  loadFiles(gen).then(() => { if (gen === state.gen && state.tabState.files === 'ready') selectTab('files'); });
+  loadFiles(gen).then(() => { if (gen === state.gen && state.tabState.files === 'ready') selectTab('files'); })
+    .then(() => gen === state.gen && loadModels(gen));
 }
-const PACKAGE_NOTE = 'This is an art package, not a map: only its files can be seen and extracted (Inspect, Files).';
+const PACKAGE_NOTE = 'This is an art package, not a map: only its files can be seen and extracted (Inspect, Files) ' +
+  'and its models exported (Export models).';
 
 function openNoEdit(gen) {
   for (const n of TABS) {
@@ -1315,18 +1329,18 @@ function offerIndex(release, missing) {
 }
 
 const TABS = ['card', 'reforged', 'files', 'script', 'cheatpacks', 'qol', 'triggers', 'translation', 'compare', 'port',
-  'diagnose'];
+  'models', 'diagnose', 'guide'];
 const TAB_DATA = { card: loadCard, files: loadFiles, script: loadScript, cheatpacks: loadCheatpacks, qol: loadQol,
-  triggers: loadTriggers, reforged: checkReforgedQuietly };
+  triggers: loadTriggers, reforged: checkReforgedQuietly, models: loadModels };
 
 const MODES = { fix: ['fix', 'reforged'], editor: ['editor', 'card', 'triggers'], port: ['port'],
   cheatpacks: ['cheatpacks'], qol: ['qol'], translation: ['translation'], inspect: ['files', 'script', 'compare'],
-  diagnose: ['diagnose'] };
+  models: ['models'], diagnose: ['diagnose'], guide: ['guide'] };
 const modeOf = name => Object.keys(MODES).find(m => MODES[m].includes(name));
 
 const TAB_WHAT = { card: 'Reading the map card', files: 'Listing the files', script: 'Reading the script',
   cheatpacks: 'Reading the cheat packs', qol: 'Reading the map for the QoL edits', triggers: 'Reading the triggers',
-  reforged: 'Checking whether it runs on Reforged' };
+  reforged: 'Checking whether it runs on Reforged', models: 'Listing the models' };
 
 function setTabState(name, st) {
   state.tabState[name] = st;
@@ -1341,7 +1355,7 @@ function setTabState(name, st) {
 
 async function loadTabsInBackground(gen) {
   const groups = loadTranslationGroups(gen);
-  for (const name of ['card', 'files', 'script', 'cheatpacks', 'qol', 'triggers']) {
+  for (const name of ['card', 'files', 'script', 'cheatpacks', 'qol', 'triggers', 'models']) {
     if (gen !== state.gen) return;
     const before = new Set(state.quietJobs);
     let limit;
@@ -2941,6 +2955,307 @@ function renderPort() {
     r ? portResult(r) : null);
 }
 
+const MODEL_TARGETS = [['reforged', 'Reforged (3.0)', 'The model as it is: every version up to 1800, DDS kept.'],
+  ['reforged204', 'Reforged 2.0.4', 'Up to version 1200; a newer model is written as 800 (HD materials lost).'],
+  ['classic', 'Classic 1.24 to 1.31', 'Version 800 and BLP only (1.24, 1.26, 1.27a, 1.28, 1.29, 1.31): DDS ' +
+    'textures become BLP, HD materials are lost.']];
+const MODEL_STATE_TEXT = { clean: 'Clean', fixed: 'Fixed', warning: 'Warning', failed: 'Failed',
+  not_model: 'Not a model', unreadable: 'Unreadable' };
+const MODEL_STATE_CLASS = { clean: 'good', fixed: 'info', warning: 'warn', failed: 'bad', not_model: '',
+  unreadable: '' };
+const MODEL_STEP_TEXT = { kk_emam: 'KK encrypted model (EMAM) decrypted', mdb3: 'MDB3 package model converted',
+  xor4: 'masked bytes (xor4) restored', model_encrypt_name: 'name renamed by Model_Encrypt restored',
+  kk_blx1: 'KK encrypted texture (BLX1) decrypted', kk_ebam: 'KK encrypted texture (EBAM) decrypted',
+  matrix_groups: '256+ matrix groups fixed (the hover hang)', blp_mip_tail: 'broken mipmap tail cut',
+  dds_to_blp: 'DDS converted to BLP', tga_rle_removed: 'big RLE TGA rewritten uncompressed' };
+const MODEL_PAGE = 300;
+const TEAM_COLORS = [['Red', [1, 0.01, 0.01]], ['Blue', [0, 0.26, 1]], ['Teal', [0.11, 0.9, 0.73]],
+  ['Purple', [0.33, 0, 0.51]], ['Yellow', [1, 0.99, 0]], ['Orange', [1, 0.54, 0.05]], ['Green', [0.13, 0.75, 0]]];
+let modelsView = null;
+
+function modelStepText(s) {
+  const m = /^version_(\d+)_to_800$/.exec(s);
+  const was = m ? m[1] : '';
+  const text = 'Version ' + was + ' written as 800';
+  if (m) return text;
+  return MODEL_STEP_TEXT[s] || s;
+}
+
+async function loadModels(gen) {
+  const m = state.models;
+  try {
+    const r = await run('models_list', { maps: m.maps }, { quiet: true });
+    if (gen !== state.gen) return;
+    m.list = r;
+    setTabState('models', 'ready');
+    renderModels();
+  } catch (e) {
+    if (gen !== state.gen) return;
+    tabFailed('models', e);
+  }
+}
+
+async function addModelMap() {
+  if (state.running) return;
+  const p = await api().pick_file('map');
+  if (!p) return;
+  const m = state.models;
+  if (p === state.map || m.maps.includes(p)) return;
+  m.maps.push(p);
+  await relistModels();
+}
+
+async function relistModels() {
+  const m = state.models;
+  try {
+    m.list = await run('models_list', { maps: m.maps }, { label: 'Listing the models...' });
+  } catch (e) {
+    failed(e, 'Listing the models');
+  }
+  renderModels();
+}
+
+function modelKey(x) { return x.map + '|' + x.name; }
+
+function modelsShown() {
+  const m = state.models;
+  const all = (m.list && m.list.models) || [];
+  const q = m.filter.trim().toLowerCase();
+  return all.filter(x => (m.mapFilter < 0 || x.map === m.mapFilter) && (!m.hidePortraits || !x.portrait) &&
+    (!q || x.name.toLowerCase().includes(q)));
+}
+
+function renderModels() {
+  const m = state.models;
+  const list = m.list;
+  const maps = (list && list.maps) || [];
+  const all = (list && list.models) || [];
+  const picked = all.filter(x => m.sel.has(modelKey(x))).length;
+  const targetRow = el('div', { class: 'chips' }, MODEL_TARGETS.map(([id, label, detail]) =>
+    el('button', { class: 'chip' + (state.modelsTarget === id ? ' on' : ''), title: detail, onclick: () => {
+      state.modelsTarget = id;
+      renderModels();
+      if (m.pick) previewModel(m.pick);
+    } }, label)));
+  const tdetail = (MODEL_TARGETS.find(t => t[0] === state.modelsTarget) || MODEL_TARGETS[0])[2];
+  const mapRows = maps.map((x, i) => el('div', { class: 'row', style: 'gap:10px;align-items:center' },
+    el('span', { class: 'grow mono faint', translate: 'no', text: base(x.path) }),
+    x.error ? el('span', { class: 'badge bad', text: x.error }) : el('span', { class: 'badge', text: x.models +
+      ' models' }),
+    i > 0 ? el('button', { class: 'btn small needs-idle', text: 'Remove', disabled: !!state.running, onclick: () => {
+      m.maps.splice(i - 1, 1);
+      m.sel = new Set([...m.sel].filter(k => !k.startsWith(i + '|')));
+      m.pick = null;
+      relistModels();
+    } }) : null));
+  tabBody('models',
+    el('div', { class: 'card' },
+      el('h2', { text: 'Export models' }),
+      el('p', { class: 'lead', text: 'Every model of the map taken out free to use: the protections undone (KK ' +
+        'encrypted models and textures, masked files, renamed names), the known crash fixes applied, written for ' +
+        'the game version you pick. Each model goes in a folder of its own with its textures, in one zip.' }),
+      el('h3', { text: 'Game version' }), targetRow, el('p', { class: 'muted', text: tdetail }),
+      el('h3', { text: 'Maps' }), el('div', { class: 'report' }, mapRows),
+      el('div', { class: 'foot row' },
+        el('button', { class: 'btn needs-idle', text: 'Add a map...', disabled: !!state.running, onclick: addModelMap }),
+        el('span', { class: 'grow' }),
+        el('button', { class: 'btn primary needs-idle', disabled: !!state.running || !all.length,
+          text: picked ? 'Export ' + picked + ' models...' : 'Export all ' + all.length + ' models...',
+          onclick: runModelsExport }))),
+    m.result ? modelsResult(m.result) : null,
+    el('div', { class: 'card' },
+      el('div', { class: 'row', style: 'gap:10px;align-items:center;flex-wrap:wrap' },
+        el('input', { type: 'search', placeholder: 'Search models', value: m.filter, style: 'flex:1;min-width:180px',
+          'aria-label': 'Search models', oninput: e => { m.filter = e.target.value; m.page = 1; renderModelList(); } }),
+        maps.length > 1 ? el('select', { 'aria-label': 'Map', onchange: e => { m.mapFilter = +e.target.value; m.page = 1;
+          renderModelList(); } }, el('option', { value: '-1', text: 'All maps', selected: m.mapFilter < 0 }),
+        maps.map((x, i) => el('option', { value: String(i), text: base(x.path), selected: m.mapFilter === i,
+          translate: 'no' }))) : null,
+        el('label', { class: 'row', style: 'gap:6px;align-items:center' }, el('input', { type: 'checkbox',
+          checked: m.hidePortraits, onchange: e => { m.hidePortraits = e.target.checked; m.page = 1;
+            renderModelList(); } }), 'Hide portraits')),
+      el('div', { class: 'row', style: 'gap:14px;align-items:flex-start;margin-top:10px;flex-wrap:wrap' },
+        el('div', { style: 'flex:1 1 300px;min-width:260px' },
+          el('div', { class: 'row', style: 'gap:8px;margin-bottom:6px' },
+            el('span', { class: 'grow faint', id: 'modelCount' }),
+            el('button', { class: 'btn small', text: 'Select shown', onclick: () => {
+              modelsShown().forEach(x => m.sel.add(modelKey(x))); renderModels(); } }),
+            el('button', { class: 'btn small', text: 'Clear', onclick: () => { m.sel.clear(); renderModels(); } })),
+          el('div', { class: 'scroll', id: 'modelList', tabindex: '0', style: 'max-height:62vh',
+            onkeydown: modelListKey })),
+        el('div', { style: 'flex:2 1 420px;min-width:320px', id: 'modelPreview' }))));
+  renderModelList();
+  renderModelPreview();
+}
+
+function modelCountText(n, picked) {
+  const all = n + ' models';
+  const some = n + ' models, ' + picked + ' selected';
+  return picked ? some : all;
+}
+
+function renderModelList() {
+  const m = state.models;
+  const box = $('#modelList');
+  if (!box) return;
+  const shown = modelsShown();
+  const n = Math.min(shown.length, m.page * MODEL_PAGE);
+  $('#modelCount').textContent = modelCountText(shown.length, m.sel.size);
+  box.replaceChildren(...[...shown.slice(0, n).map(x => {
+    const k = modelKey(x);
+    const on = m.pick && modelKey(m.pick) === k;
+    return el('div', { class: 'row', style: 'gap:8px;align-items:center;padding:3px 8px;cursor:pointer' +
+      (on ? ';background:var(--card-2)' : ''), onclick: e => { if (e.target.tagName !== 'INPUT') previewModel(x); } },
+    el('input', { type: 'checkbox', checked: m.sel.has(k), 'aria-label': x.name, onchange: e => {
+      if (e.target.checked) m.sel.add(k); else m.sel.delete(k);
+      $('#modelCount').textContent = modelCountText(shown.length, m.sel.size);
+    } }),
+    el('span', { class: 'grow mono', translate: 'no', style: 'word-break:break-all;font-size:12.5px', text: x.name }),
+    x.magic && x.magic !== 'MDLX' ? el('span', { class: 'badge info', translate: 'no', text: x.magic }) : null,
+    x.portrait ? el('span', { class: 'badge', text: 'portrait' }) : null);
+  }), n < shown.length ? el('button', { class: 'btn small', style: 'margin:8px', text: 'Show more',
+    onclick: () => { m.page += 1; renderModelList(); } }) : null].filter(Boolean));
+}
+
+function modelListKey(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const shown = modelsShown();
+  if (!shown.length) return;
+  e.preventDefault();
+  const m = state.models;
+  const i = m.pick ? shown.findIndex(x => modelKey(x) === modelKey(m.pick)) : -1;
+  const j = Math.max(0, Math.min(shown.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+  previewModel(shown[j]);
+}
+
+async function previewModel(x) {
+  const m = state.models;
+  m.pick = x;
+  const seq = m.previewSeq = (m.previewSeq || 0) + 1;
+  m.preview = null;
+  renderModelList();
+  renderModelPreview();
+  const maps = (m.list && m.list.maps) || [];
+  try {
+    const p = await run('models_preview', { source: (maps[x.map] || {}).path, name: x.name,
+      target: state.modelsTarget, original: m.original }, { quiet: true });
+    if (m.previewSeq !== seq) return;
+    m.preview = p;
+  } catch (e) {
+    if (m.previewSeq !== seq) return;
+    m.preview = { error: (e && e.message) || String(e) };
+  }
+  renderModelPreview();
+}
+
+function renderModelPreview() {
+  const m = state.models;
+  const box = $('#modelPreview');
+  if (!box) return;
+  if (modelsView) { try { modelsView.destroy(); } catch (e) { } modelsView = null; }
+  if (!m.pick) {
+    box.replaceChildren(el('div', { class: 'muted', style: 'padding:20px', text: 'Pick a model to see it in 3D ' +
+      'with its textures, as it will be in the zip.' }));
+    return;
+  }
+  const p = m.preview;
+  const head = el('div', { class: 'row', style: 'gap:8px;align-items:center;margin-bottom:8px' },
+    el('span', { class: 'grow mono', translate: 'no', style: 'word-break:break-all', text: m.pick.name }),
+    el('div', { class: 'chips', style: 'margin:0' },
+      el('button', { class: 'chip' + (m.original ? '' : ' on'), onclick: () => { m.original = false;
+        previewModel(m.pick); } }, 'Exported model'),
+      el('button', { class: 'chip' + (m.original ? ' on' : ''), onclick: () => { m.original = true;
+        previewModel(m.pick); } }, 'Original')));
+  if (!p) { box.replaceChildren(head, el('span', { class: 'faint', text: 'Loading...' })); return; }
+  const rec = p.record;
+  const canvas = el('canvas', { style: 'width:100%;height:400px;display:block;background:#222;touch-action:none;' +
+    'border-radius:6px' });
+  const controls = el('div', { class: 'row', style: 'gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center' });
+  const why = p.error || (!p.drawable ? (p.reason || 'This model cannot be shown in 3D') : null);
+  const stage = why ? el('div', { class: 'card muted', style: 'margin:0', text: why }) : canvas;
+  const texs = Object.entries(p.textures || {});
+  const strip = el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-top:8px' },
+    texs.map(([path, img]) => el('div', { title: path, style: 'text-align:center;width:104px' },
+      el('div', { style: 'width:96px;height:96px;display:flex;align-items:center;justify-content:center;' +
+        'background:#111;border:1px solid var(--line);border-radius:4px;overflow:hidden' }, rgbaCanvas(img, 96)),
+      el('div', { class: 'faint mono', translate: 'no', style: 'font-size:11px;word-break:break-all',
+        text: path.split('\\').pop() + ' ' + img.width + 'x' + img.height }))),
+    (p.outside || []).map(path => el('div', { title: path, style: 'text-align:center;width:104px' },
+      el('div', { style: 'width:96px;height:96px;display:flex;align-items:center;justify-content:center;' +
+        'background:#111;border:1px dashed var(--line);border-radius:4px', class: 'faint', text: 'game file' }),
+      el('div', { class: 'faint mono', translate: 'no', style: 'font-size:11px;word-break:break-all',
+        text: path.split('\\').pop() }))));
+  box.replaceChildren(...[head, stage, controls, p.note ? el('p', { class: 'faint', text: p.note }) : null,
+    el('h3', { text: 'Textures' }), texs.length || (p.outside || []).length ? strip :
+      el('p', { class: 'faint', text: 'No texture files (team colour or none).' }),
+    rec ? modelRecord(rec, p.files || []) : null].filter(Boolean));
+  if (!why) {
+    window.Model3D.t = s => (window.doctorI18n ? window.doctorI18n.tr(s) : s);
+    Promise.resolve(window.Model3D.show(canvas, p.model, p.textures)).then(ctl => {
+      if (state.models.preview !== p) { try { ctl.destroy(); } catch (e) { } return; }
+      modelsView = ctl;
+      if (ctl.sequences && ctl.sequences.length) {
+        controls.append(el('select', { 'aria-label': 'Animation', onchange: e => ctl.setSequence(+e.target.value) },
+          ctl.sequences.map((s, i) => el('option', { value: String(i), text: s, translate: 'no',
+            selected: i === ctl.sequence }))));
+      }
+      controls.append(el('select', { 'aria-label': 'Team colour', onchange: e => ctl.setTeamColor(
+        TEAM_COLORS[+e.target.value][1]) }, TEAM_COLORS.map(([n], i) => el('option', { value: String(i), text: n }))),
+      el('button', { class: 'btn small', text: 'Reset view', onclick: () => ctl.resetView() }));
+    }).catch(e => { stage.replaceWith(el('div', { class: 'card bad', text: (e && e.message) || String(e) })); });
+  }
+}
+
+function modelRecord(rec, files) {
+  const steps = [...(rec.protection || []), ...(rec.fixes || [])];
+  (rec.textures || []).forEach(t => (t.steps || []).forEach(s => { if (!steps.includes(s)) steps.push(s); }));
+  return el('div', { class: 'report', style: 'margin-top:10px' },
+    el('div', { class: 'row', style: 'gap:8px;align-items:center' },
+      el('span', { class: 'badge ' + (MODEL_STATE_CLASS[rec.state] || ''), text: MODEL_STATE_TEXT[rec.state] ||
+        rec.state }),
+      el('span', { class: 'faint', text: 'Version ' + (rec.version_in || '?') + ' → ' + (rec.version_out ||
+        '?') }),
+      el('span', { class: 'faint mono', translate: 'no', text: rec.folder + '\\' })),
+    rec.reason ? el('div', { class: 'l bad', text: rec.reason }) : null,
+    steps.map(s => el('div', { class: 'l good', text: modelStepText(s) })),
+    (rec.warnings || []).map(w => el('div', { class: 'l warn', text: w })),
+    (rec.notes || []).length ? el('details', {}, el('summary', { class: 'faint', text: rec.notes.length +
+      ' notes on the original' }), rec.notes.map(w => el('div', { class: 'l info', text: w }))) : null,
+    files.length ? el('details', {}, el('summary', { class: 'faint', text: files.length + ' files in the zip' }),
+      files.map(f => el('div', { class: 'l mono faint', translate: 'no', text: f.path + '  (' + f.size + ' B)' })))
+      : null);
+}
+
+async function runModelsExport() {
+  if (state.running) return;
+  const m = state.models;
+  const all = (m.list && m.list.models) || [];
+  const sel = all.filter(x => m.sel.has(modelKey(x))).map(x => [x.map, x.name]);
+  const p = await api().pick_save(base(state.map).replace(/\.\w+$/, '') + '_models.zip', 'zip');
+  if (!p) return;
+  status('Exporting the models...');
+  try {
+    m.result = await run('models_export', { maps: m.maps, target: state.modelsTarget, zip: p,
+      selection: sel.length ? sel : null }, { label: 'Exporting the models...' });
+    status(m.result.outcome === 'ok' ? 'Models exported.' : 'The models were not exported.');
+  } catch (e) {
+    failed(e, 'Exporting the models');
+    m.result = { outcome: 'failed', lines: [['bad', (e && e.message) || String(e)]] };
+  }
+  renderModels();
+}
+
+function modelsResult(r) {
+  const ok = r.outcome === 'ok';
+  return el('div', { class: 'card' + (ok ? '' : ' bad') },
+    el('div', { class: 'row' }, el('h2', { class: 'grow', text: 'Export models: result' }),
+      el('span', { class: 'badge ' + (ok ? 'good' : 'bad'), text: ok ? 'Saved' : 'Stopped' })),
+    linesView(r.lines || []),
+    el('div', { class: 'foot row', style: 'margin-top:14px' },
+      r.file ? el('span', { class: 'faint mono grow', text: r.file }) : null,
+      r.file ? folderButton(r.file, 'Show in folder') : null));
+}
+
 async function loadDiagnoseLists(gen) {
   try {
     const [logs, crashes, replays] = await Promise.all([run('diag_logs', {}, { quiet: true }).catch(() => null),
@@ -2951,6 +3266,91 @@ async function loadDiagnoseLists(gen) {
     state.diag.replays = replays;
     renderDiagnose();
   } catch (e) { }
+}
+
+function renderGuide() {
+  const g = state.guide;
+  const r = g.result && state.open && g.result.map === state.open.map ? g.result : null;
+  tabBody('guide',
+    el('div', { class: 'card' },
+      el('h2', { text: 'Player guide' }),
+      el('p', { class: 'lead', text: 'Makes one web page for players from what the map itself says: the quests, the ' +
+        'recipes, where items come from, the shops, the heroes, the chat commands and a map with pins. The map is only ' +
+        'read, never changed.' }),
+      el('ul', { class: 'steps', style: 'margin:6px 0 4px' }, GUIDE_SECTIONS.map(([key, title, detail]) =>
+        optionItem({ checked: g.sections.includes(key), title, detail, onchange: e => {
+          g.sections = GUIDE_SECTIONS.map(x => x[0]).filter(k => k === key ? e.target.checked : g.sections.includes(k));
+          renderGuide();
+        } }))),
+      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: 'Make the guide',
+        disabled: !!state.running || !g.sections.length, 'data-off': g.sections.length ? null : true,
+        onclick: runGuide }),
+      g.sections.length ? null : el('span', { class: 'faint', style: 'margin-left:10px',
+        text: 'Choose at least one section.' }))),
+    r ? guideResult(r) : null);
+}
+
+async function runGuide() {
+  if (state.running) return;
+  const g = state.guide;
+  const sections = GUIDE_SECTIONS.map(x => x[0]).filter(k => g.sections.includes(k));
+  if (!sections.length) return;
+  const gen = state.gen, map = state.open && state.open.map;
+  try {
+    const r = await run('guide', { sections }, { label: 'Making the guide...' });
+    if (gen !== state.gen || !state.open || state.open.map !== map) return;
+    if (r.error) { failed({ message: r.error }, 'Making the guide'); return; }
+    g.result = Object.assign({}, r, { map });
+    g.review = false;
+    status('The guide is ready.');
+  } catch (e) {
+    if (gen !== state.gen) return;
+    failed(e, 'Making the guide');
+  }
+  renderGuide();
+}
+
+function guideResult(r) {
+  const g = state.guide;
+  const c = r.coverage || {};
+  const counts = [['Quests', c.quests], ['Recipes', c.recipes], ['Items', c.items], ['Shops', c.shops],
+    ['Heroes', c.heroes], ['Commands', c.commands], ['Choices', c.dialogs], ['Map pins', c.pins]];
+  const frame = el('iframe', { class: 'guide-preview', title: 'Guide preview', sandbox: 'allow-scripts',
+    referrerpolicy: 'no-referrer' });
+  frame.srcdoc = r.html || '';
+  return el('div', { class: 'card' },
+    el('div', { class: 'row' }, el('h2', { class: 'grow', text: 'Preview' }),
+      el('span', { class: 'badge info', text: 'Read from the map' })),
+    el('div', { class: 'guide-counts' }, counts.map(([label, n]) =>
+      el('span', { class: 'badge' }, el('span', { text: label }), ' ' + (n || 0)))),
+    (r.warnings || []).length ? reportLines(r.warnings.map(w => ['warn', w])) : null,
+    web() ? el('p', { class: 'faint', text: 'Here the preview is still: the search and the map work in the exported ' +
+      'file.' }) : null,
+    frame,
+    el('div', { class: 'foot row', style: 'gap:8px;margin-top:12px' },
+      el('button', { class: 'btn primary needs-idle', text: 'Export HTML...', disabled: !!state.running,
+        onclick: () => exportGuide(r) }),
+      el('button', { class: 'btn', text: g.review ? 'Hide the review' : 'Review',
+        'aria-expanded': g.review ? 'true' : 'false', onclick: () => { g.review = !g.review; renderGuide(); } }),
+      el('span', { class: 'faint', text: 'Read the review before you publish the guide.' })),
+    g.review ? el('div', {},
+      el('div', { class: 'row', style: 'margin-top:12px' }, el('h3', { class: 'grow', text: 'Review' }),
+        el('button', { class: 'btn small', text: 'Copy', onclick: async () => {
+          await copyText(r.review); toast('The review is in the clipboard.'); } })),
+      el('pre', { class: 'code guide-review', translate: 'no', text: r.review })) : null);
+}
+
+async function exportGuide(r) {
+  const gen = state.gen;
+  if (!state.open || r.map !== state.open.map || state.guide.result !== r) return;
+  const p = await api().pick_save(base(state.map).replace(/\.\w+$/, '') + '_guide.html', 'guide');
+  if (!p || gen !== state.gen) return;
+  try {
+    await api().write_text(p, r.html);
+    toast('Saved ' + base(p) + '.', web() ? {} : { actions: [['Show in folder', () => showFile(p)]] });
+  } catch (e) {
+    failed(e, 'Saving the guide');
+  }
 }
 
 function renderDiagnose() {
