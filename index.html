@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- The page of Devo's Map Doctor. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devo's Map Doctor</title>
+<link rel="stylesheet" href="devoltz.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <aside class="side">
+    <div class="brand">
+      <nav class="sites hidden" aria-label="Sites" translate="no"><a href="https://devoltz.party">Home</a><span aria-current="page">Doctor</span><a href="https://protect.devoltz.party">Protect</a><a href="https://releases.devoltz.party">Releases</a></nav>
+      <h1>DEVO'S MAP DOCTOR</h1>
+      <div class="ver"><span id="version"></span><span id="where"></span></div>
+      <select class="lang" id="lang" aria-label="Language" translate="no"></select>
+    </div>
+    <nav class="modes" id="modes" aria-label="Modes">
+      <button data-mode="fix"><span class="code">01</span><span class="name">FIX</span>
+        <span class="hint">unprotect and fix</span></button>
+      <button data-mode="editor"><span class="code">02</span><span class="name">EDITOR</span>
+        <span class="hint">open in World Editor</span></button>
+      <button data-mode="port" data-tab="port"><span class="code">03</span><span class="name">PORT</span>
+        <span class="hint">to Reforged or another version</span></button>
+      <button data-mode="cheatpacks" data-tab="cheatpacks"><span class="code">04</span><span class="name">CHEATPACKS</span>
+        <span class="hint">add cheats</span></button>
+      <button data-mode="qol" data-tab="qol"><span class="code">05</span><span class="name">QOL</span>
+        <span class="hint">easier to play</span></button>
+      <button data-mode="translation" data-tab="translation"><span class="code">06</span><span class="name">TRANSLATION</span>
+        <span class="hint">export and import</span></button>
+      <button data-mode="inspect"><span class="code">07</span><span class="name">INSPECT</span>
+        <span class="hint">files, script and compare</span></button>
+      <button data-mode="diagnose" data-tab="diagnose"><span class="code">08</span><span class="name">DIAGNOSE</span>
+        <span class="hint">why it fails in game</span></button>
+      <button data-mode="guide" data-tab="guide"><span class="code">09</span><span class="name">GUIDE CREATOR</span>
+        <span class="hint">player guide as a web page</span></button>
+    </nav>
+    <div class="cat" id="cat" aria-hidden="true">
+      <div class="zz"><span>z</span><span>z</span><span>Z</span></div>
+<pre class="asleep">  /\_/\
+ ( -.- )_______
+ (  u u        )~
+  `-----------'</pre>
+<pre class="awake">  /\_/\
+ ( o.o )_______
+ (  u u        )~~
+  `-----------'</pre>
+      <div class="catline" id="catline">idle</div>
+    </div>
+  </aside>
+
+  <div class="column">
+    <header class="top">
+      <span id="update" class="hidden"></span>
+      <div class="grow"></div>
+      <button class="btn hidden" id="btnOpen">Open another map...</button>
+      <button class="btn ghost" id="btnAbout" title="What this program is, its version and its licenses">About</button>
+      <button class="btn ghost" id="btnReport" title="Open a GitHub issue with this report">Report a problem</button>
+    </header>
+
+    <main id="main">
+      <section id="welcome">
+        <div class="drop" id="drop">
+          <div class="code">$ doctor open <span class="cursor"></span></div>
+          <h2>Drop a Warcraft III map here</h2>
+          <p>Or open one: .w3x, .w3m and .w3n. The map is checked as soon as it opens.</p>
+          <p class="faint">Art packages (.mix, .asi, .dll, .mpq, .w3mod) open too: their files can be seen and extracted.</p>
+          <button class="btn primary" id="btnOpen2">Open map...</button>
+          <p class="faint" style="margin-top:22px">Your map is never changed: results are saved as new files next to it.</p>
+        </div>
+        <div class="recent hidden" id="recent"><h3 class="muted">Recent maps</h3><ul id="recentList"></ul></div>
+      </section>
+
+      <section id="mapview" class="hidden">
+        <div class="card maphead">
+          <canvas class="thumb" id="thumb" width="96" height="96"></canvas>
+          <div class="grow">
+            <div class="title" id="mapTitle" translate="no"></div>
+            <div class="path" id="mapPath" translate="no"></div>
+            <div class="badges" id="badges"></div>
+            <details class="diag" id="diagBox"><summary>Diagnosis</summary><div class="report" id="diagLines"></div></details>
+          </div>
+        </div>
+
+        <div class="card hidden" id="jobCard">
+          <div class="job"><div class="spinner"></div><div class="label" id="jobLabel"></div>
+            <span class="time" id="jobTime">0:00</span><button class="btn danger small" id="btnCancel">Cancel</button></div>
+        </div>
+
+        <section class="mode" id="mode-fix">
+          <div class="modehead"><div class="code">01 / FIX</div><h2>Fix the map</h2></div>
+          <nav class="subtabs"><button data-tab="fix">Fix map</button><button data-tab="reforged">Runs on Reforged?</button></nav>
+          <div class="tab" id="tab-fix"><div id="action-fix"></div><div id="results-fix"></div></div>
+          <div class="tab hidden" id="tab-reforged"></div>
+        </section>
+        <section class="mode hidden" id="mode-editor">
+          <div class="modehead"><div class="code">02 / EDITOR</div><h2>Open in World Editor</h2></div>
+          <nav class="subtabs"><button data-tab="editor">Prepare</button><button data-tab="card">Map card</button>
+            <button data-tab="triggers">Triggers</button></nav>
+          <div class="tab" id="tab-editor"><div id="action-editor"></div><div id="results-editor"></div></div>
+          <div class="tab hidden" id="tab-card"></div>
+          <div class="tab hidden" id="tab-triggers"></div>
+        </section>
+        <section class="mode hidden" id="mode-port">
+          <div class="modehead"><div class="code">03 / PORT</div><h2>Port</h2></div>
+          <div class="tab" id="tab-port"></div>
+        </section>
+        <section class="mode hidden" id="mode-cheatpacks">
+          <div class="modehead"><div class="code">04 / CHEATPACKS</div><h2>Cheat packs</h2></div>
+          <div class="tab" id="tab-cheatpacks"></div>
+        </section>
+        <section class="mode hidden" id="mode-qol">
+          <div class="modehead"><div class="code">05 / QOL</div><h2>Quality of life</h2></div>
+          <div class="tab" id="tab-qol"></div>
+        </section>
+        <section class="mode hidden" id="mode-translation">
+          <div class="modehead"><div class="code">06 / TRANSLATION</div><h2>Translation</h2></div>
+          <div class="tab" id="tab-translation"></div>
+        </section>
+        <section class="mode hidden" id="mode-inspect">
+          <div class="modehead"><div class="code">07 / INSPECT</div><h2>Inspect</h2></div>
+          <nav class="subtabs"><button data-tab="files">Files</button><button data-tab="script">Script</button>
+            <button data-tab="compare">Compare</button></nav>
+          <div class="tab" id="tab-files"></div>
+          <div class="tab hidden" id="tab-script"></div>
+          <div class="tab hidden" id="tab-compare"></div>
+        </section>
+        <section class="mode hidden" id="mode-diagnose">
+          <div class="modehead"><div class="code">08 / DIAGNOSE</div><h2>Diagnose</h2></div>
+          <div class="tab" id="tab-diagnose"></div>
+        </section>
+        <section class="mode hidden" id="mode-guide">
+          <div class="modehead"><div class="code">09 / GUIDE CREATOR</div><h2>Guide Creator</h2></div>
+          <div class="tab" id="tab-guide"></div>
+        </section>
+      </section>
+    </main>
+
+  </div>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script src="i18n_data.js"></script>
+<script src="i18n.js"></script>
+<script src="model3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -3,6 +3,12 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## Unreleased
+
+### Added
+
+- **09 Guide Creator:** a new mode after Diagnose makes one web page for players from what the open map itself says: the quest log and objectives, the recipes, where items come from and what the shops sell, the placed heroes and the abilities they can learn, where the script tests the difficulty, and a map of the minimap with pins for vendors, contacts, trigger regions and pickups. You choose the sections, preview the guide in the window and export it as a single .html file that needs nothing else to open. A recipe export from Inspect, Files, Item recipes (Save as... .txt) can be imported: its recipes are checked against the script and the ones only the export has are listed with their line. "Review findings" says what was found, what could not be read and what to check by hand before publishing. The map is only read, through the same reader as the other tabs, and nothing is written next to it. It is a static reading of the JASS script and the string tables: Lua scripts, the object files (.w3u, .w3a, .w3t) and recipe systems other than YDWE's are not read yet, and the guide says so. On the command line: `doctor guide <map> [--sections=...] [--recipes=<file.txt>] [--out=<file.html>] [--review=<file.md>]`. On the map I tested, 141 of the 151 recipes of its export matched the script.
+
 ## 2.5.10 (2026-11-28)
 
 ### Fixed
