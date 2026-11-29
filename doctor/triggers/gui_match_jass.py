@@ -27,7 +27,8 @@ RX_EDITOR_HELPER = re.compile(r'^Func\d{3}(?:Func\d{3}|\d{3})*(?:C|A|\d{3})$')
 RX_TRIGGER_BANNER = re.compile(r'^//\s?Trigger:\s?(.*)$')
 RX_LINE_BREAK = re.compile(r'\r\n|\r|\n')
 ONE_LINE_DEFAULT = {'A': False, 'B': False, 'Var': False, 'callback': False}
-CUSTOM_SCRIPT_IDIOMS = frozenset(('RemoveLocation', 'DestroyGroup'))
+CUSTOM_SCRIPT_IDIOMS = frozenset()
+REWRAP = True
 RAWCODE_VARIABLE_TYPE = 'unitcode'
 RAWCODE_TYPES = frozenset(
     ('abilcode', 'unitcode', 'itemcode', 'buffcode', 'heroskillcode', 'destructablecode', 'techcode', 'doodadcode')
@@ -411,7 +412,7 @@ class _Matcher(object):
             inner = _bare(e.operand)
             if type(inner) is jass_ast.Literal and inner.kind in ('integer', 'real') and inner is e.operand:
                 p = self.literal_param(e, inner.kind, t)
-        if p is None and again and self.relaxed and cls is not jass_ast.Literal:
+        if p is None and again and (self.relaxed or REWRAP) and cls is not jass_ast.Literal:
             p = self.uninlined(e, t)
         return p
 
@@ -906,7 +907,7 @@ class _Matcher(object):
         if call.name in CUSTOM_SCRIPT_IDIOMS:
             return None
         a = self.plain_action(call)
-        if a is None and again and self.relaxed:
+        if a is None and again and (self.relaxed or REWRAP):
             for other in self.rewrapped(call, 'action') + self.rewrapped(call, 'event'):
                 m = self.mark()
                 a = self.plain_action(other)
@@ -1101,7 +1102,7 @@ class _Matcher(object):
                 params = self.params(call.args[1:], c.arg_types)
                 if params is not None:
                     return wtg.Function(EVENT, c.name, 1, params)
-        for other in (self.rewrapped(call, 'event') if again and self.relaxed else ()):
+        for other in (self.rewrapped(call, 'event') if again and (self.relaxed or REWRAP) else ()):
             e = self.event(other, False)
             if e is not None:
                 return e
