@@ -20,11 +20,12 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '2.5.10'
+VERSION = '3.0.0'
 
 STAGES = {
     'read_map': 'Reading the map...',
     'ntfs': 'Undoing the NTFS compression...',
+    'w3xe': 'Decrypting the W3XE map...',
     'carver': 'Rebuilding the archive from the file data...',
     'tables': 'Checking the MPQ archive...',
     'fake_files': 'Checking for fake files...',
@@ -222,6 +223,11 @@ def describe(p):
     if c == 'xm_loose':
         return ('Encrypted files of an xmload map (no game.pkg): "Fix map" opens its Lua modules, models and textures '
                 'in place and puts the real script back.')
+    if c == 'w3xe':
+        if p.get('err'):
+            return 'Encrypted map (W3XE) that does not decrypt: %s.' % p['err']
+        return ('Encrypted map (W3XE): the MPQ archive (%s) is encrypted with AES-256-CCM, like the Reforged '
+                'campaign maps. "Fix map" decrypts it into a normal map.' % mb(p.get('payload_size', 0)))
     if c == 'kk_came':
         sdk = p.get('sdk') or {}
         return (
@@ -595,6 +601,8 @@ def _fixes_done(details, steps, before):
         out.append('Unpacked game.pkg: %s into the map (%s).'
                    % (pluralize(steps['xm'].get('files') or 0, 'file', 'files'),
                       'the package was kept' if steps['xm'].get('package_kept') else 'the package was removed'))
+    if steps.get('w3xe'):
+        out.append('Decrypted the W3XE map: the MPQ archive inside (%s).' % mb(steps['w3xe'].get('payload_size') or 0))
     if steps.get('came'):
         cv = steps['came']
         if cv.get('all_items'):
