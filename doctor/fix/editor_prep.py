@@ -671,7 +671,36 @@ def _pjass_check(body_text, clashes):
     )
 
 
-def script_restore(entry, output, kind, log=print, classic=False):
+def script_restore(entry, output, kind, log=print, classic=False, aberto=None):
+    body_text, details, compiled, j_name = decompiled_script(entry if aberto is None else aberto, kind, classic)
+    clashes = [c for c in details['clashes'] if c not in (details.get('renamed') or [])]
+    ok, details['pjass'] = _pjass_check(body_text, clashes)
+    if not ok:
+        without_memory, done = memory_reforged(body_text, log)
+        if done:
+            ok2, after_diag = _pjass_check(without_memory, clashes)
+            if ok2:
+                ok, details['pjass'] = True, '%s; all of them in the memory hacks the Reforged route replaces (%s)' % (
+                    details['pjass'], after_diag)
+                details['pjass_memory'] = done
+    log('script back (%s): %d instructions, %d functions; %d global(s) renamed; pjass %s'
+        % (kind, details['instructions'], details['functions'], len(details.get('renamed') or []), details['pjass']))
+    if not ok:
+        raise ScriptNotRestored(
+            'the script came back, but the Reforged compiler (pjass) rejects it: %s' % details['pjass']
+        )
+    new = body_text.encode('utf-8', 'surrogateescape')
+    shutil.copyfile(entry, output)
+    no_slot = []
+    mpqadd.add_files(output, [(j_name, new)], to_delete=[compiled], log=log, no_slot=no_slot)
+    s = mpqread.Archive(output)
+    if no_slot or s.read(j_name) != new or s.find(compiled):
+        raise ScriptNotRestored('the new %s could not be written into the map' % j_name)
+    details.update({'kind': kind, 'file_name': compiled, 'bytes': len(new)})
+    return details
+
+
+def decompiled_script(a, kind, classic=False, proof=True):
     try:
         from doctor.script import j2b
         from doctor.script import kkwe
@@ -680,7 +709,8 @@ def script_restore(entry, output, kind, log=print, classic=False):
     except ImportError as e:
         raise ScriptNotRestored('the decompiler is not part of this build (%s)' % e)
     compiled = COMPILED_SCRIPT[kind]
-    a = mpqread.Archive(entry)
+    if not hasattr(a, 'read'):
+        a = mpqread.Archive(a)
     if kind == 'kkwe':
         compiled = kkwe.file_in_map(a) or compiled
     j_name = 'war3map.j' if a.find('war3map.j') else 'scripts\\war3map.j'
@@ -706,7 +736,7 @@ def script_restore(entry, output, kind, log=print, classic=False):
             bc = kkwe.bytecode(data_bytes)
             map_own = ''
         body_text, details = kkwe_decompile.recover(bc, common, blizzard, None, map_own, no_clash=True,
-                                                    classic_reals=classic)
+                                                    classic_reals=classic, proof=proof)
     except kkwe_decompile.DecompileError as e:
         raise ScriptNotRestored(str(e))
     except OSError as e:
@@ -721,27 +751,12 @@ def script_restore(entry, output, kind, log=print, classic=False):
     body_text, info = return_fixes.applies(body_text)
     details['real_returns'] = info['real_blocks']
     details['return_fixes'] = info
-    ok, details['pjass'] = _pjass_check(body_text, [c for c in details['clashes'] if c not in rename_items])
-    log('script back (%s): %d instructions, %d functions; %d global(s) renamed; pjass %s'
-        % (kind, details['instructions'], details['functions'], len(rename_items), details['pjass']))
-    if not ok:
-        raise ScriptNotRestored(
-            'the script came back, but the Reforged compiler (pjass) rejects it: %s' % details['pjass']
-        )
-    new = body_text.encode('utf-8', 'surrogateescape')
-    shutil.copyfile(entry, output)
-    no_slot = []
-    mpqadd.add_files(output, [(j_name, new)], to_delete=[compiled], log=log, no_slot=no_slot)
-    s = mpqread.Archive(output)
-    if no_slot or s.read(j_name) != new or s.find(compiled):
-        raise ScriptNotRestored('the new %s could not be written into the map' % j_name)
-    details.update({'kind': kind, 'file_name': compiled, 'bytes': len(new)})
-    return details
+    return body_text, details, compiled, j_name
 
 
-def texts_back(entry, output, log=print):
+def texts_back(entry, output, log=print, aberto=None):
     from doctor.port import text_table
-    a = mpqread.Archive(entry)
+    a = aberto if aberto is not None else mpqread.Archive(entry)
     j_name = 'war3map.j' if a.find('war3map.j') else 'scripts\\war3map.j'
     raw_bytes = a.read(j_name) or b''
     body_text = raw_bytes.decode('latin-1')
@@ -962,11 +977,11 @@ def fit_to_editor(header_text, file_set, original, log=print, tgt=None):
 
 
 def prepare(entry, output, extra_names=(), log=print, method='attach', safe_units=True, extra_ids=(),
-            options=None, version_num=None):
+            options=None, version_num=None, aberto=None):
     def step_on(hash_key):
         return options is None or options.get(hash_key, True) is not False
     del _skipped[:]
-    a = mpqread.Archive(entry)
+    a = aberto if aberto is not None else mpqread.Archive(entry)
     details = {}
     tgt = target_editor(version_num)
     if tgt is not None:
