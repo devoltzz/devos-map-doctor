@@ -52,8 +52,9 @@ def _groups_from_skin(m, g):
     d = m.data
     nv = g['parts']['VRTX'][0]
     cnt, at, width = g['skin']
-    if width != 1 or cnt != 8 * nv:
+    if width not in (1, 2) or cnt != 8 * nv:
         raise ValueError('a SKIN of %d entries of %d bytes for %d vertices' % (cnt, width, nv))
+    skin = list(struct.unpack_from('<%dH' % cnt, d, at)) if width == 2 else list(d[at:at + cnt])
     mats_n, mats_at = g['parts']['MATS']
     mats = list(struct.unpack_from('<%dI' % mats_n, d, mats_at))
     mtgc_n, mtgc_at = g['parts']['MTGC']
@@ -62,15 +63,15 @@ def _groups_from_skin(m, g):
         raise ValueError('a SKIN geoset whose matrix groups are not one bone each')
     groups, index, gndx = [], {}, bytearray()
     for v in range(nv):
-        bones = d[at + 8 * v:at + 8 * v + 4]
-        weights = d[at + 8 * v + 4:at + 8 * v + 8]
+        bones = skin[8 * v:8 * v + 4]
+        weights = skin[8 * v + 4:8 * v + 8]
         key = tuple(sorted(set(mats[b] for b, w in zip(bones, weights) if w and b < len(mats)))) or (mats[0],)
         if key not in index:
+            if len(groups) >= 256:
+                raise ValueError('more than 256 vertex groups from the SKIN')
             index[key] = len(groups)
             groups.append(key)
         gndx.append(index[key])
-        if len(groups) > 256:
-            raise ValueError('more than 256 vertex groups from the SKIN')
     flat = [b for k in groups for b in k]
     return (b'GNDX' + struct.pack('<I', nv) + bytes(gndx),
             b'MTGC' + struct.pack('<I', len(groups)) + struct.pack('<%dI' % len(groups), *[len(k) for k in groups]),
