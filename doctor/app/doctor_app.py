@@ -326,6 +326,7 @@ MAP_ONLY = (
     'translation_override',
     'rawcodes',
     'recipes',
+    'guide',
     'diag_make',
     'downgrade_w3i',
     'port_targets',
@@ -907,6 +908,8 @@ def _run_job(job, emit, G, D, task, path, progress):
         return _qol_apply(job, progress, emit)
     if task == 'diag_make':
         return _diag_make(job, progress, emit, G)
+    if task == 'models_export':
+        return _models_export(job, progress, emit)
     if task == 'downgrade_w3i':
         return _downgrade_w3i(job, progress, emit)
     if task == 'translation_override':
@@ -1066,6 +1069,17 @@ def _recipes(job, progress):
     return r
 
 
+def _guide(job, progress):
+    from doctor.data import player_guide
+    sections = job.get('sections') or list(player_guide.SECTIONS)
+    if not isinstance(sections, list) or not set(sections) <= set(player_guide.SECTIONS):
+        raise ValueError('the guide sections are %s' % ', '.join(player_guide.SECTIONS))
+    d = player_guide.build(job['map'], sections, progress)
+    return {'map': d['map'], 'name': d['title'], 'language': d['language'], 'sections': d['sections'],
+            'coverage': player_guide.coverage(d), 'warnings': d['warnings'], 'error': d['error'],
+            'html': None if d['error'] else player_guide.render(d), 'review': player_guide.review(d)}
+
+
 def _extract(job, progress):
     from doctor.viewers import map_files
     return map_files.extract(job['map'], job['names'], job['folder'], progress)
@@ -1216,6 +1230,67 @@ def _model3d(job, progress):
     return model_3d.payload(job['map'], job['name'])
 
 
+def _models_maps(job):
+    out = [job['map']]
+    for p in job.get('maps') or []:
+        if p and p not in out:
+            out.append(p)
+    return out
+
+
+def _models_list(job, progress):
+    from doctor.models import model_export
+    return model_export.listing(_models_maps(job), progress)
+
+
+def _models_preview(job, progress):
+    from doctor.models import model_export
+    source = job.get('source') or job['map']
+    if os.path.abspath(source) != os.path.abspath(job['map']) and no_edit_of(source):
+        return {'name': job.get('name'), 'error': NO_EDIT_REFUSED, 'record': None, 'files': [],
+                'drawable': False, 'textures': {}, 'outside': []}
+    return model_export.preview(source, job['name'], job.get('target') or model_export.DEFAULT_TARGET,
+                                 bool(job.get('original')))
+
+
+def _models_export(job, progress, emit):
+    from doctor.models import model_export
+    out = job['zip']
+    emit({'type': 'output', 'path': out})
+    target = job.get('target') or model_export.DEFAULT_TARGET
+    r = model_export.export(_models_maps(job), target, out, job.get('selection'), progress)
+    if r['error']:
+        return {'lines': [['bad', 'The models were not exported: %s' % r['error']]], 'file': None,
+                'outcome': 'failed', 'counts': r['counts']}
+    c = r['counts']
+    total = sum(c.values()) - c.get('not_model', 0) - c.get('unreadable', 0)
+    lines = [['good', '%d models exported for %s, in %d folders.' % (total - c.get('failed', 0),
+                                                                      model_export.TARGETS[target]['label'],
+                                                                      r['folders'])]]
+    if c.get('fixed'):
+        lines.append(['info', '%d had a protection undone or a fix applied.' % c['fixed']])
+    if c.get('warning'):
+        lines.append(['warn', '%d have a warning: MANIFEST.json in the zip says which and why.' % c['warning']])
+    if c.get('failed'):
+        lines.append(['bad', '%d could not be exported: MANIFEST.json in the zip says why.' % c['failed']])
+    if r['duplicates']:
+        lines.append(['info', '%d were the same model found again and went once.' % r['duplicates']])
+    if c.get('not_model'):
+        lines.append(['info', '%d files named like models are something else (a sound, an image, text) and were left '
+                              'out.' % c['not_model']])
+    if c.get('unreadable'):
+        lines.append(['info', '%d unnamed files the map encrypts with their names could not be read and were left '
+                              'out.' % c['unreadable']])
+    for m in r['maps']:
+        if m.get('error'):
+            lines.append(['bad', '%s: %s' % (os.path.basename(m['path']), m['error'])])
+    lines.append(['info', 'Each folder is one model with its textures, and the model looks for them in war3mapImported '
+                          'under a folder of the same name: import them with that path. Textures the game already has '
+                          'are not included.'])
+    return {'lines': lines, 'file': out, 'outcome': 'ok' if total - c.get('failed', 0) else 'nothing', 'counts': c,
+            'duplicates': r['duplicates']}
+
+
 def _diag_make(job, progress, emit, G):
     from doctor.fix import diagnose
     from doctor.fix import unprotect as D
@@ -1339,6 +1414,7 @@ TOOLS = {
     'cheatpack_inject': _cheatpack_inject,
     'rawcodes': _rawcodes,
     'recipes': _recipes,
+    'guide': _guide,
     'qol': _qol,
     'qol_apply': _qol_apply,
     'translation_export': _translation_export,
@@ -1354,6 +1430,8 @@ TOOLS = {
     'crash_list': _crash_list,
     'crash_read': _crash_read,
     'model3d': _model3d,
+    'models_list': _models_list,
+    'models_preview': _models_preview,
     'replay_list': _replay_list,
     'replay_read': _replay_read,
     'save_read': _save_read,
@@ -1789,7 +1867,9 @@ class Api:
         types = {'translation': ('Translation files (*.json)',),
                  'translation_html': ('Web page for machine translation (*.html)',),
                  'script': ('Scripts (*.j;*.lua)', 'All files (*.*)'),
-                 'recipes': ('Text (*.txt)', 'JSON (*.json)', 'CSV (*.csv)')}.get(kind, ('All files (*.*)',))
+                 'recipes': ('Text (*.txt)', 'JSON (*.json)', 'CSV (*.csv)'),
+                 'zip': ('Zip files (*.zip)',),
+                 'guide': ('Web page (*.html)',)}.get(kind, ('All files (*.*)',))
         return self._dialog(webview.FileDialog.SAVE, save_filename=suggested or '', file_types=types)
 
     def pick_folder(self):
