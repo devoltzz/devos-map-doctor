@@ -23,7 +23,7 @@
   const say = (text, opts) => (typeof window.toast === 'function' ? window.toast(text, opts) : window.alert(text));
   const mb = n => Math.round(n / 1048576) + ' MB';
 
-  const BOOT_TEXT = ['Loading Python...', 'Loading numpy and Pillow...', 'Loading the engine...'];
+  const BOOT_TEXT = ['Loading Python...', 'Loading numpy, Pillow and pycryptodome...', 'Loading the engine...'];
   void BOOT_TEXT;
 
   function tellBoot(key, label, only) {
@@ -183,12 +183,41 @@
     try { return JSON.parse(localStorage.getItem(SETTINGS) || '{}'); } catch (e) { return {}; }
   }
 
+  const MEMORY = {
+    "editor": [[0,68],[1,119],[47,167],[54,878],[148,1230],[421,2668],[450,2668]],
+    "files": [[0,82],[12,143],[47,293],[54,826],[148,1085],[421,1238],[450,1238]],
+    "fix": [[0,68],[1,99],[47,167],[54,260],[148,604],[421,715],[450,715]],
+    "guide": [[0,68],[12,82],[47,140],[54,382],[148,429],[280,3483],[450,3483]],
+    "models_export": [[0,82],[12,143],[47,289],[54,826],[148,905],[280,1060],[421,1238],[450,1238]],
+    "open": [[0,68],[12,99],[47,201],[54,260],[76,344],[148,457],[150,607],[421,608],[450,608]],
+    "port": [[0,82],[1,119],[12,143],[47,316],[54,572],[148,928],[280,3533],[450,3533]],
+    "script": [[0,47],[1,57],[12,69],[47,117],[54,151],[76,184],[148,207],[150,301],[450,301]]
+  } ;
+  const MEMORY_BUDGET = 2048;
+  function memoryNeed(task, job) {
+    const h = MEMORY[task];
+    const sizes = [job.map].concat(Array.isArray(job.maps) ? job.maps : [])
+      .map(p => picked.get(p)).filter(Boolean).map(f => f.size / 1048576);
+    if (!h || !sizes.length) return 0;
+    const x = Math.max(...sizes);
+    let i = 1;
+    while (i < h.length - 1 && h[i][0] < x) i++;
+    const [[x0, y0], [x1, y1]] = [h[i - 1], h[i]];
+    return Math.round(Math.max(y0, y0 + (y1 - y0) * (x - x0) / (x1 - x0)));
+  }
+
   function startJob(task, params, silent) {
     const id = 'job' + (++next);
     const key = params && params.quiet ? 'quiet' : 'main';
     const job = Object.assign({}, params || {}, { task, id });
     delete job.quiet;
-    const outs = [job.file, job.folder].filter(p => typeof p === 'string' && p.startsWith('/out/'));
+    const need = memoryNeed(task, job);
+    if (need > MEMORY_BUDGET) {
+      const ev = { type: 'error', job: id, message: 'This needs about ' + need + ' MB of memory and a browser gives a page about 2 GB: it would stop half way. The program for Windows or Linux has no such limit (Download on GitHub).' };
+      setTimeout(() => (silent ? silent.resolve(ev) : emit(ev)), 0);
+      return id;
+    }
+    const outs = [job.file, job.folder, job.zip].filter(p => typeof p === 'string' && p.startsWith('/out/'));
     jobs.set(id, { key, outs, silent });
     const rec = worker(key);
     rec.ready.catch(e => {
