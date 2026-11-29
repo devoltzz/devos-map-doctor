@@ -28,7 +28,7 @@ async function boot() {
   post({ type: 'boot', label: 'Loading Python...' });
   py = await loadPyodide({ indexURL: new URL('pyodide/', import.meta.url).href, stdout: () => {}, stderr: () => {} });
   windowsRules(py.FS);
-  post({ type: 'boot', label: 'Loading numpy and Pillow...' });
+  post({ type: 'boot', label: 'Loading numpy, Pillow and pycryptodome...' });
   await py.loadPackage(['numpy', 'pillow', 'pycryptodome'], { messageCallback: () => {} });
   post({ type: 'boot', label: 'Loading the engine...' });
   await unpack('engine.zip', ENGINE, true);
