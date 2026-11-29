@@ -20,6 +20,7 @@ from doctor.triggers import wtg
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF_DIR = os.path.normpath(os.path.join(HERE, '..', 'ref', '3.0'))
 TARGET = {'ref_dir': None, 'editor': None, 'jasshelper': True, 'sound_labels': None}
+LOCALS_AS_GLOBALS = True
 JASS, LUA = 'jass', 'lua'
 CATEGORY = 'Restored triggers'
 ICT, RIT = 'InitCustomTriggers', 'RunInitializationTriggers'
@@ -2710,6 +2711,79 @@ def standard_script(text, players=None, say=None, doo=None, ref_dir=None):
     return new, rep
 
 
+def _locals_as_globals(res, text, td, ref_dir, skip=()):
+    from doctor.triggers import jass_locals
+    if td is None:
+        from doctor.triggers import triggerdata
+        try:
+            td = triggerdata.load()
+        except FileNotFoundError:
+            return text
+    types = set(n for n, t in td.types.items() if t.can_be_global)
+    changed = set()
+    bj, count = jass_locals.bj_calls(text, set(td.actions), skip, changed)
+    if count:
+        ok, detail = _pjass_proof(bj, text, ref_dir)
+        if ok:
+            res.report['bj_calls'] = count
+            res.report['bj_functions'] = sorted(changed)
+            res.proofs['bj_calls'] = (
+                True,
+                (
+                    '%d `set bj_X = v` line(s) of the trigger functions as the call of the GUI action whose Blizzard.j body '
+                    'they are (Set Destroy Next); pjass: %s' % (count, detail)
+                ),
+            )
+            text = bj
+        else:
+            res.report['bj_calls'] = {'refused': detail[:300]}
+    new, rep = jass_locals.globalize(text, types, skip)
+    if new == text:
+        return text
+    ok, detail = _pjass_proof(new, text, ref_dir)
+    if not ok:
+        res.report['locals_as_globals'] = {'refused': detail[:300]}
+        return text
+    n = len(rep.get('globals') or ())
+    res.report['locals_as_globals'] = dict((k, v) for k, v in rep.items() if k not in ('globals', 'moves'))
+    res.report['locals_moves'] = rep.get('moves') or {}
+    res.proofs['locals_as_globals'] = (True, (
+        '%d local(s) of %d trigger function(s) as generated globals: free (none read after a wait, a native that fires '
+        "the trigger's own event or a run that comes back to the function) or per run (vectors indexed by the run, its "
+        'number on a stack around a synchronous re-run and in a queue around a wait of constant duration; measured in '
+        'the game: sonda_threads); pjass: %s' % (n, rep.get('functions', 0), detail)))
+    return new
+
+
+def _outside_gui(res, names):
+    if not names or res.triggers is None:
+        return set()
+    from doctor.triggers import wtg
+    texts = [res.header or '']
+    try:
+        texts += [x or '' for x in wtg.read_wct(res.wct).texts] if res.wct else []
+    except Exception:
+        return set()
+    found = set(re.findall(r'^\s*function\s+(\w+)', '\n'.join(texts), re.M))
+    return set(names) & found
+
+
+def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names):
+    import copy
+    before = copy.deepcopy(res)
+    out = _restore(res, _locals_as_globals(res, text, td, ref_dir), td, init_per_trigger, say, matcher,
+                   editor_files, object_names)
+    names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ())
+    skip = _outside_gui(out, names)
+    if not skip or out.reason:
+        return out
+    say('the 2.6 rewrites again without %d function(s) left in the header or as text' % len(skip))
+    again = _restore(before, _locals_as_globals(before, text, td, ref_dir, skip), td, init_per_trigger, say,
+                     matcher, editor_files, object_names)
+    again.report['rewrites_skipped'] = len(skip)
+    return again if again.ok or not out.ok and not again.reason else out
+
+
 def jasshelper_unshadow(text):
     if 'l__' not in text:
         return text, []
@@ -2742,7 +2816,7 @@ def jasshelper_unshadow(text):
 
 def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, matcher=None, editor_files=None,
             players=None, standard=None, object_names=None, ref_dir=None, editor=None, jasshelper=True,
-            sound_labels=None):
+            sound_labels=None, locals_as_globals=None):
     lang = LUA if lang == LUA else JASS
     res = Restoration(lang)
     say = log or (lambda *a: None)
@@ -2771,6 +2845,10 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
                         res.proofs['jasshelper_shadow'] = (True, (
                             '%d local(s) l__X of the trigger functions named X again, which JassHelper renames back; '
                             'pjass: %s' % (len(unshadowed), detail)))
+            if editor is None and matcher is None and (LOCALS_AS_GLOBALS if locals_as_globals is None
+                                                       else locals_as_globals):
+                return _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files,
+                                          object_names)
         return _restore(res, text, td, init_per_trigger, say, matcher, editor_files, object_names)
     except Exception as e:
         import traceback
