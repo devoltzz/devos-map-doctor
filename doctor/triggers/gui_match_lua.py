@@ -33,7 +33,7 @@ PRESET_PREFERENCE = {('unitorderptarg', '"rainoffire"'): 'UnitOrderRainOfFire',
                      ('unitordernotarg', '"ravenform"'): 'UnitOrderMedivhRavenForm',
                      ('unitordernotarg', '"unravenform"'): 'UnitOrderMedivhUnRavenForm',
                      ('heroskillcode', "'ANrf'"): 'HeroSkillVarimRainOfFire'}
-CUSTOM_SCRIPT_IDIOMS = frozenset(('RemoveLocation', 'DestroyGroup'))
+CUSTOM_SCRIPT_IDIOMS = frozenset()
 REGISTRATION = frozenset(('CreateTrigger', 'DisableTrigger', 'TriggerAddCondition', 'TriggerAddAction'))
 RX_EDITOR_HELPER = re.compile(r'^Func\d{3}(?:Func\d{3}|\d{3})*(?:C|A|\d{3})$')
 RX_LINE_BREAK = re.compile(r'\r\n|\r|\n')
