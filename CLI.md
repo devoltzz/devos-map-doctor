@@ -13,6 +13,10 @@ doctor --json-schema          # the contract below, as JSON (also: doctor schema
 The report goes to stdout, the progress to stderr. `--quiet` drops the progress. The map you give is never written:
 every output is a new file next to it (`<map>_fixed.w3x`, `<map>_editor.w3x`, `<map>_reforged.w3x`...).
 
+Since 3.0.0 two more jobs of the window have commands: `doctor export-models <map> [<map>...] [--target=reforged|reforged204|classic] [--to=<zip>]`
+(the models of one or more maps in a zip, `<map>_models.zip` by default) and `doctor guide <map>` (the Player guide).
+`doctor --help` lists their options.
+
 ## Exit codes
 
 | code | meaning |
