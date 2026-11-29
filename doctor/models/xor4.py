@@ -315,7 +315,7 @@ def restore(d, attempts=6, fname=None):
     return None, info
 
 
-def probe(a, sample_size=400):
+def probe_scan(a, sample_size=400):
     from doctor.mpq import mpqnames
     from doctor.script import ydwe_aes
     achou = {'assets': False, 'lua': False}
