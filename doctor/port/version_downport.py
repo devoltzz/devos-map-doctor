@@ -707,6 +707,52 @@ def models_800(entry, output):
     return out
 
 
+def _power_of_two(n, cap=2048):
+    import math
+    return max(1, min(cap, 1 << int(round(math.log2(max(1, n))))))
+
+
+def classic_tga(entry, output):
+    import shutil
+    from doctor.models import model_check
+    from doctor.mpq import mpqadd
+    from doctor.viewers import map_card
+    from PIL import Image
+    shutil.copyfile(entry, output)
+    out = {'converted': [], 'refused_files': {}}
+    a, _err = model_check._open(entry)
+    if a is None:
+        return out
+    write_out = []
+    for fname in model_check._names(a):
+        if not fname.lower().endswith('.tga'):
+            continue
+        try:
+            d = a.read(fname)
+        except Exception:
+            continue
+        if not d or len(d) < 18:
+            continue
+        kind, bpp = d[2], d[16]
+        w, h = d[12] | d[13] << 8, d[14] | d[15] << 8
+        pw, ph = _power_of_two(w), _power_of_two(h)
+        if kind == 2 and bpp in (24, 32) and (pw, ph) == (w, h):
+            continue
+        try:
+            w, h, rgba, _fmt = map_card.tga_decode(d)
+        except ValueError as e:
+            out['refused_files'][fname] = str(e)[:100]
+            continue
+        im = Image.frombytes('RGBA', (w, h), rgba)
+        if (pw, ph) != (w, h):
+            im = im.resize((pw, ph), Image.LANCZOS)
+        write_out.append((fname, map_card.tga_bytes(pw, ph, im.tobytes())))
+    if write_out:
+        mpqadd.add_files(output, write_out, log=lambda *x: None)
+    out['converted'] = [n for n, _d in write_out]
+    return out
+
+
 def media_step(output, tgt, warnings, log=print):
     from doctor.fix import downgrade
     k = wc3_versions._key(tgt)
@@ -720,6 +766,10 @@ def media_step(output, tgt, warnings, log=print):
             'the model %s was left in version %s (%s)' % (n, v, e) for n, (v, e) in sorted(r['rejected'].items())
         ]
     if k < downgrade.FIRST_PATCH['dds']:
+        r = _replace_in_place(output, classic_tga)
+        if r['converted']:
+            out['tga'] = r['converted']
+        warnings += ['the TGA image %s was left as it is (%s)' % (n, e) for n, e in sorted(r['refused_files'].items())]
         from doctor.models import dds_to_blp
         try:
             r = _replace_in_place(output, lambda e, s: dds_to_blp.converte(e, s, log=lambda *x: None))
@@ -747,6 +797,27 @@ def source_dir(detail):
         return os.path.join(os.path.dirname(HERE), 'ref', '3.0')
     folder = wc3_versions.scripts_dir(detail.get('version') or '1.24a')
     return folder or os.path.join(os.path.dirname(HERE), 'ref', '3.0')
+
+
+def _classic_tables(a, tgt, new_ones, warnings):
+    from doctor.data import slk_classic
+    name_list = [n for n in slk_classic.TABLES if _read(a, (n,))[1] is not None]
+    if not name_list:
+        return {}
+    if getattr(sys, 'frozen', False):
+        wc3_versions.ensure(lambda s: None)
+    editor_profile = slk_classic.map_profile(lambda n: _read(a, (n,))[1])
+    done_names = {}
+    for n in name_list:
+        of_target = wc3_versions.read(tgt, n)
+        if of_target is None:
+            warnings.append('%s was left as it is (the %s game data are not here to compare its columns)' % (n, tgt))
+            continue
+        new, info = slk_classic.convert(_read(a, (n,))[1], of_target, editor_profile)
+        if new is not None:
+            new_ones.append((n, new))
+            done_names[n] = info
+    return {'slk': done_names} if done_names else {}
 
 
 def port_down(map_path, tgt, output, an, log=print):
@@ -866,6 +937,8 @@ def port_down(map_path, tgt, output, an, log=print):
                                             (', ...' if len(bases) > 12 else '')))
     else:
         chg['objects'] = obj_info
+    if not game:
+        chg.update(_classic_tables(a, tgt, new_ones, warnings))
     doo = _read(a, ('war3map.doo',))[1]
     if doo is not None:
         try:
