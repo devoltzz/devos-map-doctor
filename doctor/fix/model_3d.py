@@ -53,20 +53,53 @@ def payload(path, name, max_side=SIDES[0]):
                 found.append((ref, map_files._read(a, got[0])[0], os.path.splitext(got[0])[1].lower()))
             except Exception as e:
                 out['outside'].append('%s (%s)' % (ref, map_files._error(e)))
-        for side in SIDES:
-            total, textures, bad = 0, {}, []
-            for ref, tex, ext in found:
-                try:
-                    im = map_files._image(tex, ext, 0, side, 'rgba')
-                except Exception as e:
-                    bad.append('%s (%s)' % (ref, map_files._error(e)))
-                    continue
-                total += im['width'] * im['height'] * 4
-                textures[ref] = {'width': im['width'], 'height': im['height'], 'rgba': im['rgba']}
-            if total <= TOTAL_MAX or side == SIDES[-1]:
-                out['textures'] = textures
-                out['outside'] += bad
-                break
+        _rgba(out, found)
+    except (Exception, SystemExit) as e:
+        out['error'] = map_files._error(e)
+    return out
+
+
+def _rgba(out, found):
+    for side in SIDES:
+        total, textures, bad = 0, {}, []
+        for ref, tex, ext in found:
+            try:
+                im = map_files._image(tex, ext, 0, side, 'rgba')
+            except Exception as e:
+                bad.append('%s (%s)' % (ref, map_files._error(e)))
+                continue
+            total += im['width'] * im['height'] * 4
+            textures[ref] = {'width': im['width'], 'height': im['height'], 'rgba': im['rgba']}
+        if total <= TOTAL_MAX or side == SIDES[-1]:
+            out['textures'] = textures
+            out['outside'] += bad
+            break
+
+
+def payload_bytes(name, data, textures, outside=()):
+    out = {'name': name, 'size': len(data), 'version': _version(data), 'drawable': False, 'reason': None,
+           'model': None, 'textures': {}, 'outside': list(outside), 'error': None, 'note': None}
+    try:
+        if len(data) > MODEL_MAX:
+            out['reason'] = 'the model is larger than %d MB' % (MODEL_MAX >> 20)
+            return out
+        draw = data
+        v = out['version']
+        if v is not None and v > VERSIONS[1]:
+            try:
+                from doctor.models import mdx_800
+                draw, _info = mdx_800.convert(data)
+                out['note'] = 'version %d drawn as 800 (the HD materials are not shown)' % v
+            except Exception as e:
+                out['reason'] = ('model version %d: the 3D preview draws versions %d to %d (%s)'
+                                 % (v, VERSIONS[0], VERSIONS[1], map_files._error(e)))
+                return out
+        elif v is not None and v < VERSIONS[0]:
+            out['reason'] = 'model version %d: the 3D preview draws versions %d to %d' % (v, VERSIONS[0], VERSIONS[1])
+            return out
+        out['drawable'] = True
+        out['model'] = map_files._b64(draw)
+        _rgba(out, list(textures))
     except (Exception, SystemExit) as e:
         out['error'] = map_files._error(e)
     return out
