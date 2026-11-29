@@ -490,10 +490,12 @@ def translate_sources(sources, lang, engine, progress=None):
             else:
                 lost.append(k)
         cut = cut_translations([inputs[k] for k in lost], lang, engine)
+        rest = [inputs[k] for k in lost if not (cut.get(inputs[k]) and good_output(inputs[k], cut[inputs[k]]))]
+        cut.update(cut_translations(rest, lang, engine, RX_SYMBOL_CUT))
         for k in lost:
             if cut.get(inputs[k]) and good_output(inputs[k], cut[inputs[k]]):
                 outs[k] = cut[inputs[k]]
-            elif '\u2047' in outs[k] or outs[k].strip().rstrip('.').lower() in JUNK:
+            elif '\u2047' in outs[k] or outs[k].strip().rstrip('.').lower() in JUNK or junk_output(inputs[k], outs[k]):
                 outs[k] = ''
     by_src = {}
     for i, o in zip(inputs, outs):
@@ -516,13 +518,22 @@ def translate_sources(sources, lang, engine, progress=None):
 RX_NUMBER_TOKEN = re.compile(r'((?:[A-Za-z]+[.-]?\s*)?[-+]?\d+(?:\.\d+)?%?)')
 
 
-def cut_translations(inputs, lang, engine):
-    cuts = {s: RX_NUMBER_TOKEN.split(s) for s in inputs}
+def cut_translations(inputs, lang, engine, at=None):
+    rx = at or RX_NUMBER_TOKEN
+    cuts = {s: rx.split(s) for s in inputs}
     words = list(collections.OrderedDict.fromkeys(
         p.strip() for parts in cuts.values() for p in parts[0::2] if SCRIPT_OF[lang].search(p)))
     if not words:
         return {}
     tw = {w: clean_output(w, o) for w, o in zip(words, engine.translate(words, None))}
+
+    def bad(w, t):
+        return not t or '\u2047' in t or SCRIPT_OF[lang].search(t) or junk_output(w, t)
+    again = [w for w in words if bad(w, tw[w])]
+    if again:
+        for w, hyps in zip(again, engine.translate(again, None, beam=8, n=8)):
+            ok = [h for h in (clean_output(w, x) for x in hyps) if not bad(w, h)]
+            tw[w] = ok[0] if ok else None
     out = {}
     for s, parts in cuts.items():
         en = []
@@ -530,15 +541,32 @@ def cut_translations(inputs, lang, engine):
             p = p.strip()
             if i % 2 == 0 and SCRIPT_OF[lang].search(p):
                 t = tw.get(p)
-                if not t or '\u2047' in t or SCRIPT_OF[lang].search(t):
+                if bad(p, t):
                     en = None
                     break
-                en.append(t)
+                en.append((0, t))
             elif p:
-                en.append(p)
+                en.append((i % 2, p if at is None else _ascii_punct(p)))
         if en:
-            out[s] = ' '.join(en)
+            out[s] = ' '.join(t for _k, t in en) if at is None else _join_cut(en)
     return out
+
+
+RX_SYMBOL_CUT = re.compile(r'(\s*(?:[+=\u00b7/\uff0c,\u3001\uff1a:\-~\uff5e]|(?<!\d)\.(?!\d))\s*)')
+
+
+def _join_cut(parts):
+    out = ''
+    for k, p in parts:
+        if k:
+            out += {'+': ' + ', '=': ' = ', '-': ' - ', '~': '~', ',': ', ', ':': ': ', '.': '. '}.get(p, p)
+        else:
+            out += p
+    return out.strip()
+
+
+def junk_output(i, o):
+    return bool(RX_CJK_OUTPUT.search(o) or (RX_JUNK_OUTPUT.search(o) and not RX_JUNK_OUTPUT.search(i)))
 
 
 RX_END = re.compile(r'[.!?\u3002\uff01\uff1f]$')
@@ -551,11 +579,23 @@ JUNK = frozenset(('about us', 'contact us', 'home', 'main page', 'shh', 'see als
 def good_output(i, o):
     if '\u2047' in o or not o.strip() or o.strip().rstrip('.').lower() in JUNK:
         return False
+    if junk_output(i, o):
+        return False
     from doctor.translation import tr_pair_check
     o = fix_numbers(i, o)
-    a = collections.Counter(tr_pair_check.numbers(tr_pair_check.without_thousands(i)))
     b = collections.Counter(tr_pair_check.numbers(tr_pair_check.without_thousands(o), origin=False))
-    return set((a - b) + (b - a)) <= {'1'}
+    for lst in [tr_pair_check.numbers(tr_pair_check.without_thousands(i))] + tr_pair_check.zh_readings(
+        tr_pair_check.without_thousands(i), list(b.elements())
+    ):
+        a = collections.Counter(lst)
+        if set((a - b) + (b - a)) <= {'1'}:
+            return True
+    return False
+
+
+RX_CJK_OUTPUT = re.compile('[' + HAN + KANA + HANGUL + ']')
+RX_JUNK_OUTPUT = re.compile(r'\[email[^\]]*\]|@[A-Za-z0-9-]+\.[A-Za-z]{2,}|\bOVERSEAS WEDDING\b|https?://|www\.|'
+                            r'\bPowered by\b|\bWordPress\b|\bPage Top\b|[■-◿]', re.I)
 
 
 RX_LANG_TAG = re.compile(r'>>\w+<<\s*')
