@@ -9,7 +9,9 @@ RUN apt-get update -q \
     libgirepository1.0-dev libcairo2-dev gir1.2-gtk-3.0 gir1.2-webkit2-4.1 flex bison git binutils ca-certificates \
     cmake curl \
  && rm -rf /var/lib/apt/lists/*
-RUN curl -sL https://github.com/zlib-ng/zlib-ng/archive/refs/tags/2.2.4.tar.gz | tar xz -C /tmp \
+RUN git clone -q --depth 1 --branch 2.2.4 https://github.com/zlib-ng/zlib-ng /tmp/zlib-ng-2.2.4 \
+ && test "$(git -C /tmp/zlib-ng-2.2.4 rev-parse HEAD)" = 860e4cff7917d93f54f5d7f0bc1d0e8b1a3cb988 \
+ && rm -rf /tmp/zlib-ng-2.2.4/.git \
  && cmake -S /tmp/zlib-ng-2.2.4 -B /tmp/zng -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DWITH_GTEST=OFF \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local >/dev/null \
  && cmake --build /tmp/zng -j >/dev/null && cmake --install /tmp/zng >/dev/null && ldconfig \
