@@ -32,8 +32,12 @@
         <span class="hint">export and import</span></button>
       <button data-mode="inspect"><span class="code">07</span><span class="name">INSPECT</span>
         <span class="hint">files, script and compare</span></button>
-      <button data-mode="diagnose" data-tab="diagnose"><span class="code">08</span><span class="name">DIAGNOSE</span>
+      <button data-mode="models" data-tab="models"><span class="code">08</span><span class="name">EXPORT MODELS</span>
+        <span class="hint">clean models for your map</span></button>
+      <button data-mode="diagnose" data-tab="diagnose"><span class="code">09</span><span class="name">DIAGNOSE</span>
         <span class="hint">why it fails in game</span></button>
+      <button data-mode="guide" data-tab="guide"><span class="code">10</span><span class="name">PLAYER GUIDE</span>
+        <span class="hint">a web page for players</span></button>
     </nav>
     <div class="cat" id="cat" aria-hidden="true">
       <div class="zz"><span>z</span><span>z</span><span>Z</span></div>
@@ -125,9 +129,17 @@
           <div class="tab hidden" id="tab-script"></div>
           <div class="tab hidden" id="tab-compare"></div>
         </section>
+        <section class="mode hidden" id="mode-models">
+          <div class="modehead"><div class="code">08 / EXPORT MODELS</div><h2>Export models</h2></div>
+          <div class="tab" id="tab-models"></div>
+        </section>
         <section class="mode hidden" id="mode-diagnose">
-          <div class="modehead"><div class="code">08 / DIAGNOSE</div><h2>Diagnose</h2></div>
+          <div class="modehead"><div class="code">09 / DIAGNOSE</div><h2>Diagnose</h2></div>
           <div class="tab" id="tab-diagnose"></div>
+        </section>
+        <section class="mode hidden" id="mode-guide">
+          <div class="modehead"><div class="code">10 / PLAYER GUIDE</div><h2>Player guide</h2></div>
+          <div class="tab" id="tab-guide"></div>
         </section>
       </section>
     </main>
