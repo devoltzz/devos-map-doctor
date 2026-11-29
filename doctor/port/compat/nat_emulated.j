@@ -110,8 +110,6 @@ function DzUnitCanPlaceAround takes widget obj,real x,real y returns boolean
     return not IsTerrainPathable(x,y,PATHING_TYPE_WALKABILITY)
 endfunction
 
-hashtable KKN_vinc_ht=InitHashtable()
-
 function KKN_vinc_modelo takes effect e returns string
     local string m=LoadStr(DB_ef_ht,GetHandleId(e),2)
     if m==null or m=="" then
@@ -122,37 +120,56 @@ endfunction
 
 function DzUnbindEffect takes effect whichEffect returns nothing
     local effect c
-    if whichEffect==null then
+    local integer i
+    if whichEffect==null or DB_ef_ht==null then
         return
     endif
-    set c=LoadEffectHandle(KKN_vinc_ht,GetHandleId(whichEffect),0)
+    set c=LoadEffectHandle(DB_ef_ht,GetHandleId(whichEffect),3)
     if c!=null then
         call DestroyEffect(c)
-        call RemoveSavedHandle(KKN_vinc_ht,GetHandleId(whichEffect),0)
+        call RemoveSavedHandle(DB_ef_ht,GetHandleId(whichEffect),3)
+        set i=DB_ef_idx(whichEffect)
+        if i<0 then
+            call BlzSetSpecialEffectAlpha(whichEffect,255)
+        elseif DB_ef_car[i]==null then
+            call BlzSetSpecialEffectAlpha(whichEffect,DB_ef_alfa[i])
+        endif
     endif
     set c=null
 endfunction
 
 function DzBindEffect takes widget parent,string attachPoint,effect whichEffect returns nothing
-    local string m
+    local string mdl
+    local effect c
+    local integer k
     if whichEffect==null or parent==null or DB_ef_ht==null then
         return
     endif
     call DzUnbindEffect(whichEffect)
-    set m=KKN_vinc_modelo(whichEffect)
-    if m==null or m=="" then
+    set mdl=KKN_vinc_modelo(whichEffect)
+    if mdl==null or mdl=="" then
         return
     endif
+    set k=DB_ef_idx(whichEffect)
+    //{{KK_SE:KK_FX_LOCAL}}
+    set mdl=KK_fx_m_vaga(mdl,k)
+    //{{KK_FIMSE:KK_FX_LOCAL}}
+    set c=AddSpecialEffectTarget(mdl,parent,attachPoint)
+    call BlzSetSpecialEffectScale(c,BlzGetSpecialEffectScale(whichEffect))
+    if k>=0 then
+        call BlzSetSpecialEffectAlpha(c,DB_ef_alfa[k])
+    endif
     call BlzSetSpecialEffectAlpha(whichEffect,0)
-    call SaveEffectHandle(KKN_vinc_ht,GetHandleId(whichEffect),0,AddSpecialEffectTarget(m,parent,attachPoint))
+    call SaveEffectHandle(DB_ef_ht,GetHandleId(whichEffect),3,c)
+    set c=null
 endfunction
 
 function DzSetEffectAttachedModelScale takes effect whichEffect,real scaleX,real scaleY,real scaleZ returns boolean
     local effect c
-    if whichEffect==null then
+    if whichEffect==null or DB_ef_ht==null then
         return false
     endif
-    set c=LoadEffectHandle(KKN_vinc_ht,GetHandleId(whichEffect),0)
+    set c=LoadEffectHandle(DB_ef_ht,GetHandleId(whichEffect),3)
     if c==null then
         return false
     endif
