@@ -5,7 +5,9 @@
 https://github.com/ladislav-zezula/StormLib
 
 The MPQ rules this program follows come from StormLib, and `doctor/mpq/pkware.py` and `doctor/mpq/mpq_wave.py` are Python
-ports of its PKWARE DCL ("implode") and WAVE (Huffman/ADPCM) decompressors.
+ports of its PKWARE DCL ("implode") and WAVE (Huffman/ADPCM) decompressors. `doctor/mpq/w3xe.py`, which opens the W3XE
+container (the encrypted map of the Reforged campaigns), is a Python port of its `src/w3xe/` (StormLib 9.41), which in
+turn credits the w3xd-toolkit (MIT).
 
 ```
 The MIT License (MIT)
@@ -278,7 +280,9 @@ SOFTWARE.
 - wc3ctl, https://github.com/GodMephisto/wc3ctl, Copyright 2026 GodMephisto: the ten natives renamed in patch 1.29
   (`script_lint.NATIVE_RENAMES`, from NativeRenames.cs), changed into a Python table; the other checks taken from it
   (the inherited requirement, the abilities kept on the object, the model paths, the loops, the leaks, the portrait
-  versions, the load markers) are reimplemented from its descriptions.
+  versions, the load markers) are reimplemented from its descriptions; so are the abilities of one unit that share an
+  order string (`order_collision`, from AbilityOrderAuditCommand: the rule only), the truncated `.wts` check and the
+  naming of unnamed button images from their twins.
 - 5211MapCheck, https://github.com/sumneko/5211MapCheck, Copyright sumneko: the six signatures of `cheat_signs`
   (src/check.lua), changed into a Python table; the lobby rule of `map_rules` is reimplemented.
 
