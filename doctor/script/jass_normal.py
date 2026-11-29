@@ -13,6 +13,7 @@ _PURE_PREFIXES = ('Get', 'Is', 'Convert', 'BlzGet', 'BlzIs', 'I2', 'R2', 'S2', '
 _PURE_NAMES = frozenset(('Player', 'Condition', 'Filter'))
 _CREATED_TYPES = frozenset(('location', 'group', 'force', 'rect', 'region', 'timer', 'trigger', 'effect'))
 _DEPTH = 16
+FOLD_INTEGERS = True
 PLAYERS = {12: {'GetBJMaxPlayers': 12, 'GetBJPlayerNeutralVictim': 13, 'GetBJPlayerNeutralExtra': 14,
                 'GetBJMaxPlayerSlots': 16, 'GetPlayerNeutralPassive': 15, 'GetPlayerNeutralAggressive': 12},
            24: {'GetBJMaxPlayers': 24, 'GetBJPlayerNeutralVictim': 25, 'GetBJPlayerNeutralExtra': 26,
@@ -316,7 +317,13 @@ def unify(pattern, e, params):
                 return same(out[p.name], x)
             out[p.name] = x
             return True
-        if number(p) is not None or number(x) is not None:
+        nx = number(x)
+        if FOLD_INTEGERS and type(p) is existing.Binary and p.op in ('+', '-') and nx and nx[0] == 'integer':
+            q, k = bare(p.left), number(p.right)
+            if type(q) is existing.Name and q.name in params and q.name not in out and k and k[0] == 'integer':
+                out[q.name] = integer_node(nx[1] + k[1] if p.op == '-' else nx[1] - k[1])
+                return True
+        if number(p) is not None or nx is not None:
             return same(p, x)
         tp = type(p)
         if tp is not type(x):
@@ -402,6 +409,10 @@ class _Normalizer(object):
                     return a if (b.text == 'true') == (op == '==') else self.unary('not', a)
                 if type(b) is existing.Literal and b.kind == 'null' and self.boolean(a):
                     return a if op == '!=' else self.unary('not', a)
+        na, nb = number(lb), number(rb)
+        if op in ('+', '-') and FOLD_INTEGERS and na and nb and na[0] == nb[0] == 'integer':
+            v = (na[1] + nb[1] if op == '+' else na[1] - nb[1]) & 0xFFFFFFFF
+            return integer_node(v - (1 << 32) if v >= 1 << 31 else v)
         if op == '+' and number(lb) is not None and number(rb) is None:
             if number(lb)[1] < 0:
                 positive = lb
