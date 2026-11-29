@@ -2008,6 +2008,12 @@ impl<'r, 'a> Norm<'r, 'a> {
                 }
             }
         }
+        if op == Op::Add || op == Op::Sub {
+            if let (Some(Num::Int(a)), Some(Num::Int(b))) = (number(&lb), number(&rb)) {
+                let v = if op == Op::Add { a.wrapping_add(b) } else { a.wrapping_sub(b) };
+                return integer_node((v as u32 as i32) as i64);
+            }
+        }
         if op == Op::Add {
             if let Some(nl) = number(&lb) {
                 if number(&rb).is_none() {
