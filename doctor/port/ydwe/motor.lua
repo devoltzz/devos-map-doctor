@@ -661,7 +661,7 @@ local function pai_padrao(nome, f)
   end
 end
 
-local SOBREPOE = { FrameSetAlpha = true, FrameShow = true }
+local SOBREPOE = { FrameSetAlpha = true, FrameShow = true, GetTriggerKey = true }
 
 
 
@@ -999,8 +999,43 @@ for i = 1, 12 do teclas["F" .. i] = 111 + i end
 local message = {}
 message.keyboard = message.keyboard or teclas
 message.mouse = message.mouse or { LEFT = 1, RIGHT = 2, MIDDLE = 4 }
-message.selection = message.selection or function()
+
+
+
+
+
+
+
+function __ydwe_sel_evento(lider)
+  if not (GetTriggerEventId and GetTriggerPlayer and GetTriggerUnit) then return nil end
+  local ok, ev = pcall(GetTriggerEventId)
+  if not ok or ev == nil then return nil end
+  local e = GetHandleId(ev)
+  local sel = rawget(G, "EVENT_PLAYER_UNIT_SELECTED")
+  local des = rawget(G, "EVENT_PLAYER_UNIT_DESELECTED")
+  local eh_sel = sel ~= nil and e == GetHandleId(sel)
+  local eh_des = des ~= nil and e == GetHandleId(des)
+  if not (eh_sel or eh_des) or GetTriggerPlayer() ~= GetLocalPlayer() then return nil end
+  local u = GetTriggerUnit()
+  if eh_sel then return u or false end
+  if u ~= nil and (lider == nil or lider == 0 or lider == u or lider == GetHandleId(u)) then return false end
+  return nil
+end
+function __ydwe_selecao_local()
+  local ev = __ydwe_sel_evento and __ydwe_sel_evento(nil)
+  if ev == false then return nil end
+  if ev then return ev end
   local u = __sel_first and __sel_first(GetLocalPlayer())
+  if u == nil then
+    local f = __JENV and rawget(__JENV, "DzGetSelectedLeaderUnit")
+    if type(f) == "function" then u = f() end
+  end
+  if u == 0 then return nil end
+  if type(u) == "number" then u = __i2hf and __i2hf(u) or nil end
+  return u
+end
+message.selection = message.selection or function()
+  local u = __ydwe_selecao_local()
   if u == nil then return 0 end
   return GetHandleId(u)
 end
@@ -1037,7 +1072,7 @@ local function cartao(u)
   return t
 end
 message.button = message.button or function(x, y)
-  local u = __sel_first and __sel_first(GetLocalPlayer())
+  local u = __ydwe_selecao_local()
   if u == nil or type(x) ~= "number" or type(y) ~= "number" then return 0, 0 end
   botoes_n = botoes_n + 1
   if u ~= botoes_u or botoes_t == nil or botoes_n > 24 then
@@ -1094,6 +1129,7 @@ end
 
 
 
+VISTA_CY = 0.25
 message.world_to_screen = function(x, y, z)
   local c = camera_local()
   if c == nil then return -1.0, -1.0, 0.0 end
@@ -1105,13 +1141,29 @@ message.world_to_screen = function(x, y, z)
 
 
 
-  return 0.4 + sx * 0.4, 0.3 - sy * 0.4, c.dist / d
+
+
+
+  return 0.4 + sx * 0.4, VISTA_CY - sy * 0.4, c.dist / d
+end
+
+
+
+message.unit_overhead = message.unit_overhead or function(h)
+  local u = h
+  if type(h) == "number" then u = __i2hf and __i2hf(h) or nil end
+  if u == nil or u == 0 then return 0.0 end
+  local ok, esc = pcall(BlzGetUnitRealField, u, UNIT_RF_SCALING_VALUE)
+  if not ok or type(esc) ~= "number" or esc <= 0 then esc = 1.0 end
+  local ok2, voo = pcall(GetUnitFlyHeight, u)
+  if not ok2 or type(voo) ~= "number" then voo = 0.0 end
+  return 200.0 * esc + voo
 end
 
 message.screen_to_world = function(sx, sy)
   local c = camera_local()
   if c == nil then return nil end
-  local a, b = ((sx or 0.4) - 0.4) / 0.4 * c.t, (0.3 - (sy or 0.3)) / 0.4 * c.t
+  local a, b = ((sx or 0.4) - 0.4) / 0.4 * c.t, (VISTA_CY - (sy or VISTA_CY)) / 0.4 * c.t
   local dx, dy, dz = c.fx + a * c.rx + b * c.ux, c.fy + a * c.ry + b * c.uy, c.fz + b * c.uz
   if dz >= -1e-6 then return nil end
   local k = -c.ez / dz
@@ -1483,6 +1535,8 @@ package.loaded["jass.runtime"] = runtime
 package.loaded["jass.console"] = console
 package.loaded["jass.storm"] = storm
 package.loaded["jass.message"] = message
+
+__ydwe_message = message
 package.loaded["jass.bignum"] = bignum
 package.loaded["jass.lni"] = lni
 package.loaded["jass.log"] = log
@@ -1522,8 +1576,31 @@ do
     return f(id)
   end
   X.FrameSetLevel = function(f, l) local h = fh(f) if h then BlzFrameSetLevel(h, l) end end
-  X.FrameSetWidth = function(f, w) local h = fh(f) if h then BlzFrameSetSize(h, w, BlzFrameGetHeight(h)) end end
-  X.FrameSetHeight = function(f, v) local h = fh(f) if h then BlzFrameSetSize(h, BlzFrameGetWidth(h), v) end end
+
+
+
+
+
+  __ydwe_tamanho = {}
+  do
+    local function poe_tamanho(f, h, w, v)
+      __ydwe_tamanho[f] = { w, v }
+      local d = __JENV and rawget(__JENV, "DzFrameSetSize")
+      if type(d) == "function" then d(f, w, v) else BlzFrameSetSize(h, w, v) end
+    end
+    X.FrameSetWidth = function(f, w)
+      local h = fh(f)
+      if not h then return end
+      local t = __ydwe_tamanho[f]
+      poe_tamanho(f, h, w, t and t[2] or BlzFrameGetHeight(h))
+    end
+    X.FrameSetHeight = function(f, v)
+      local h = fh(f)
+      if not h then return end
+      local t = __ydwe_tamanho[f]
+      poe_tamanho(f, h, t and t[1] or BlzFrameGetWidth(h), v)
+    end
+  end
   X.FrameGetWidth = function(f) local h = fh(f) if h then return BlzFrameGetWidth(h) end return 0.0 end
   X.FrameGetHeight = function(f) local h = fh(f) if h then return BlzFrameGetHeight(h) end return 0.0 end
 
@@ -1580,6 +1657,10 @@ do
       local f = __JENV and rawget(__JENV, "DzGetSelectedLeaderUnit")
       if type(f) == "function" then u = f() end
     end
+
+    local ev = __ydwe_sel_evento and __ydwe_sel_evento(u)
+    if ev == false then return 0 end
+    if ev then return GetHandleId(ev) end
     if u == nil or u == 0 then return 0 end
     if type(u) == "number" then return u end
     return GetHandleId(u)
@@ -1599,6 +1680,13 @@ do
   X.GetMapPath = function() return "" end
   X.GetWar3Path = function() return "" end
   X.GetChatState = function() return false end
+
+  X.GetTriggerKey = function()
+    if __ydwe_tecla_wcb then return __ydwe_tecla_wcb end
+    local d = __JENV and rawget(__JENV, "DzGetTriggerKey")
+    if type(d) == "function" then return d() end
+    return 0
+  end
   X.SetHeroLevels = function() end
   X.EnableWideScreen = function() end
   X.VirtualMpqRegisterPath = function() end
@@ -1635,6 +1723,9 @@ do
   __ydwe_modelos_quadro = __ydwe_modelos_quadro or {}
   __ydwe_modelo_ui = __ydwe_modelo_ui or {}
   local interno, multiplica, cam_o, cam_a, pedido, aplicado = {}, {}, {}, {}, {}, {}
+
+  __ydwe_quadro_modelo = { interno = interno, pedido = pedido, aplicado = aplicado, cam_o = cam_o, cam_a = cam_a,
+                           ancora = {}, solto = {}, vivo = {} }
   local ALTURA_UNIDADE = 240.0
   local VISTA_POR_DISTANCIA = 1.2
   local function modelo_de(f) return interno[f] or f end
@@ -1678,12 +1769,37 @@ do
     end
     if p and usa ~= aplicado[f] then
       local set = __JENV and rawget(__JENV, "DzFrameSetModel")
-      if type(set) == "function" then set(i, usa, p[2] or 0, p[3] or 0) end
+
+
+
+      if type(set) == "function" then set(i, usa, 0, p[3] or 0) end
+
+
+      if type(BlzFrameSetSpriteAnimate) == "function" then pcall(BlzFrameSetSpriteAnimate, hi, 2, 0) end
       aplicado[f] = usa
     end
     esc = esc * (multiplica[i] or 1.0)
+
+
+    local med = usa and __ydwe_modelo_ui_medida and __ydwe_modelo_ui_medida[usa]
+
+
+
+
+    local ha = fh(__ydwe_quadro_modelo.ancora[f])
+    local alvo, pa = hf, ponto
+    if med then
+      esc = med[1] * alt * (multiplica[i] or 1.0)
+      pa, dx, dy = FRAMEPOINT_BOTTOMLEFT, -med[2] * esc, -med[3] * esc
+      ponto = FRAMEPOINT_CENTER
+    end
+    if ha then
+      BlzFrameClearAllPoints(ha)
+      BlzFrameSetPoint(ha, pa, hf, ponto, dx, dy)
+      alvo, ponto, dx, dy = ha, pa, 0.0, 0.0
+    end
     BlzFrameClearAllPoints(hi)
-    BlzFrameSetPoint(hi, ponto, hf, ponto, dx, dy)
+    BlzFrameSetPoint(hi, pa, alvo, ponto, dx, dy)
     BlzFrameSetScale(hi, esc)
   end
   X.FrameSetModel2 = function(f, m, t, fl)
@@ -1742,6 +1858,46 @@ do
     local h = s and apagado[s] and fh(s)
     if h then BlzFrameSetVisible(h, false) end
   end
+
+
+
+  __ydwe_quadro_modelo.sincroniza = function()
+    local raiz = BlzGetOriginFrame(ORIGIN_FRAME_GAME_UI, 0)
+    local vivo = __ydwe_quadro_modelo.vivo
+    local fid = __JENV and rawget(__JENV, "DB_fid")
+
+
+    for f, i in pairs(interno) do
+      if __ydwe_quadro_modelo.solto[f] and not vivo[f] and raiz and type(fid) == "function" then
+        vivo[f] = true
+        local hg = BlzCreateFrameByType("SPRITE", "ydwe_model_g", raiz, "", 0)
+        local gid = hg and fid(hg)
+        if gid and gid ~= 0 then
+          local velho = fh(i)
+          if velho then BlzFrameSetVisible(velho, false) end
+          BlzFrameSetSize(hg, 0.001, 0.001)
+          BlzFrameSetLevel(hg, 101)
+          interno[f] = gid
+          multiplica[gid], apagado[gid] = multiplica[i], apagado[i]
+          aplicado[f] = nil
+          if pedido[f] then refaz(f) end
+        end
+      end
+    end
+    for f, i in pairs(interno) do
+      local hs = __ydwe_quadro_modelo.solto[f] and fh(i)
+      if hs then
+        local v = not apagado[i]
+        local h, k = fh(f), 0
+        while v and h ~= nil and h ~= raiz and k < 24 do
+          if not BlzFrameIsVisible(h) then v = false end
+          h = BlzFrameGetParent(h)
+          k = k + 1
+        end
+        if v ~= BlzFrameIsVisible(hs) then BlzFrameSetVisible(hs, v) end
+      end
+    end
+  end
   for _, n in ipairs({ "FrameSetModelZ", "FramePlayAnimation" }) do
     X[n] = function() end
   end
@@ -1787,8 +1943,11 @@ do
     if do_fdf then
       moldura = do_fdf("DevosModeloMoldura", pai or 0, n_modelo)
       if moldura and moldura ~= 0 then
-        spr = do_fdf("DevosModeloSprite", moldura, n_modelo)
-        if not spr or spr == 0 then spr = criar("SPRITE", "ydwe_model_s" .. n_modelo, moldura, "", 0) end
+
+
+
+        spr = criar("SPRITE", "ydwe_model_s" .. n_modelo, moldura, "", 0)
+        if not spr or spr == 0 then spr = do_fdf("DevosModeloSprite", moldura, n_modelo) end
       end
     end
     if not moldura or moldura == 0 then
@@ -1798,9 +1957,25 @@ do
     end
     local hm, hs = fh(moldura), fh(spr)
     if hm and hs then
+
+
+
+      BlzFrameSetVisible(hm, true)
+      BlzFrameSetVisible(hs, true)
       BlzFrameSetSize(hs, 0.001, 0.001)
       BlzFrameSetPoint(hs, FRAMEPOINT_BOTTOM, hm, FRAMEPOINT_BOTTOM, 0.0, 0.0)
       interno[moldura] = spr
+
+      local anc = criar("FRAME", "ydwe_model_a" .. n_modelo, moldura, "", 0)
+      local ha = anc and anc ~= 0 and fh(anc)
+      if ha then
+        BlzFrameSetSize(ha, 0.001, 0.001)
+        BlzFrameSetPoint(ha, FRAMEPOINT_BOTTOM, hm, FRAMEPOINT_BOTTOM, 0.0, 0.0)
+        __ydwe_quadro_modelo.ancora[moldura] = anc
+      end
+
+
+      __ydwe_quadro_modelo.solto[moldura] = true
     end
     return moldura
   end
@@ -1815,14 +1990,18 @@ do
     local t = h and BlzFrameGetText(h) or ""
     t = sgsub(sgsub(t or "", "|[cC]%x%x%x%x%x%x%x%x", ""), "|[rR]", "")
     t = sgsub(t, "\r?\n", "|n")
+
     local alt = altura_fonte[f] or 0.011
+    if alt < 0.006 or alt > 0.03 then alt = 0.011 end
     local larguras = {}
     for trecho in sgmatch(t .. "|n", "(.-)|[nN]") do
       local w = 0.0
       local ok = pcall(function()
-        for _, c in utf8.codes(trecho) do w = w + (c < 128 and alt * 0.5 or alt) end
+
+
+        for _, c in utf8.codes(trecho) do w = w + (c < 128 and alt * 0.45 or alt) end
       end)
-      if not ok then w = #trecho * alt * 0.5 end
+      if not ok then w = #trecho * alt * 0.45 end
       larguras[#larguras + 1] = w
     end
     return h, alt, larguras
@@ -1837,7 +2016,9 @@ do
   end
   X.FrameGetTextHeight = function(f)
     local h, alt, larguras = trechos_do_texto(f)
-    local caixa = h and BlzFrameGetWidth(h) or 0.0
+
+    local t = __ydwe_tamanho and __ydwe_tamanho[f]
+    local caixa = (t and t[1] and t[1] > 0.01) and t[1] or (h and BlzFrameGetWidth(h) or 0.0)
     local linhas = 0
     for _, w in ipairs(larguras) do
       if caixa > 0.01 and w > 0 then
@@ -1993,7 +2174,64 @@ do
 
 
 
-  X.GetMouseVectorX = function() return BlzPixelToFrameX(BlzGetMouseScreenPosX()) / 0.8 * 1024.0 end
+  do
+    local function unidade_de(u)
+      if type(u) == "number" then return __i2hf and __i2hf(u) or nil end
+      return u
+    end
+    X.GetUnitAbilityCool = function(u, aid)
+      u = unidade_de(u)
+      if u and aid then return BlzGetUnitAbilityCooldownRemaining(u, aid) end
+      return 0.0
+    end
+    X.GetUnitAbilityMaxCool = function(u, aid)
+      u = unidade_de(u)
+      if not (u and aid) then return 0.0 end
+      return BlzGetUnitAbilityCooldown(u, aid, math.max(GetUnitAbilityLevel(u, aid) - 1, 0))
+    end
+    X.SetUnitAbilityCool = function(u, aid, atual, max)
+      u = unidade_de(u)
+      if not (u and aid) or GetUnitAbilityLevel(u, aid) <= 0 then return end
+      if max and max > 0 then BlzSetUnitAbilityCooldown(u, aid, GetUnitAbilityLevel(u, aid) - 1, max) end
+      if (atual or 0) <= 0 then BlzEndUnitAbilityCooldown(u, aid) else BlzStartUnitAbilityCooldown(u, aid, atual) end
+    end
+
+
+
+
+
+    X.DzSetUnitAbilityArt = function(u, aid, arte)
+      u = unidade_de(u)
+      if not (u and aid and type(arte) == "string") then return false end
+      local a = BlzGetUnitAbility(u, aid)
+      if a == nil then return false end
+      local n = math.max(BlzGetAbilityIntegerField(a, ABILITY_IF_LEVELS) or 1, GetUnitAbilityLevel(u, aid), 1)
+      for nivel = 0, n - 1 do BlzSetAbilityStringLevelField(a, ABILITY_SLF_ICON_NORMAL, nivel, arte) end
+      return true
+    end
+    X.DzSetUnitAbilityUpdate = function(u, aid)
+      u = unidade_de(u)
+      if not (u and aid) or GetUnitAbilityLevel(u, aid) <= 0 then return false end
+      BlzUnitHideAbility(u, aid, true)
+      BlzUnitHideAbility(u, aid, false)
+      return true
+    end
+  end
+
+
+
+
+
+
+
+  X.GetMouseVectorX = function()
+    local fx = BlzPixelToFrameX(BlzGetMouseScreenPosX())
+    if __JENV and rawget(__JENV, "DB_larga_ok") then
+      local sx = rawget(__JENV, "DB_larga_sx") or 1.0
+      if sx > 0 then fx = (fx + (rawget(__JENV, "DB_larga_dx") or 0.0)) / sx end
+    end
+    return fx / 0.8 * 1024.0
+  end
   X.GetMouseVectorY = function() return BlzPixelToFrameY(BlzGetMouseScreenPosY()) / 0.6 * 768.0 end
 
 
@@ -2076,6 +2314,9 @@ do
     end
     __ydwe_traduz = traduz
 
+
+    rawset(LENV, "__ydwe_traduz", traduz)
+
     local onde = { BlzFrameSetText = 2, BlzFrameAddText = 2, DisplayTextToPlayer = 4, DisplayTimedTextToPlayer = 5,
       DisplayTimedTextFromPlayer = 5, SetTextTagText = 2, DialogSetMessage = 2, DialogAddButton = 2,
       DialogAddQuitButton = 3, MultiboardSetTitleText = 2, MultiboardSetItemValue = 2, LeaderboardSetLabel = 2,
@@ -2119,7 +2360,46 @@ do
     end
     local function cabe(frame, original, traduzido)
       if frame == nil or type(original) ~= "string" or type(traduzido) ~= "string" then return end
-      if sfind(original, "|[nN]") or sfind(original, "\n") then return end
+
+
+
+      if sfind(original, "|[nN]") or sfind(original, "\n") then
+        if encolhidos[frame] then BlzFrameSetScale(frame, 1.0) encolhidos[frame] = nil end
+        return
+      end
+
+
+
+
+      if rawget(LENV, "__ydwe_cabe_pela_largura") and BlzFrameGetWidth then
+        local fw = BlzFrameGetWidth(frame) or 0.0
+        if fw <= 0.005 and BlzFrameGetParent then
+          local p = BlzFrameGetParent(frame)
+          fw = p and BlzFrameGetWidth(p) or 0.0
+        end
+        if fw > 0.005 then
+          local fid = __JENV and rawget(__JENV, "DB_fid")
+          local id = type(fid) == "function" and fid(frame) or nil
+          local af = rawget(G, "__ydwe_altura_fonte")
+          local alt = (id and type(af) == "table" and af[id]) or 0.011
+          if alt < 0.006 or alt > 0.03 then alt = 0.011 end
+          local limpo = sgsub(sgsub(traduzido, "|[cC]%x%x%x%x%x%x%x%x", ""), "|[rR]", "")
+          local w, i, n = 0.0, 1, #limpo
+          while i <= n do
+            local l = largo(limpo, i)
+            if l > 0 then w = w + alt i = i + l else w = w + alt * 0.45 i = i + 1 end
+          end
+          local r = (w > 0) and (fw / (w * 1.05)) or 1.0
+          if r >= 0.98 then
+            if encolhidos[frame] then BlzFrameSetScale(frame, 1.0) encolhidos[frame] = nil end
+            return
+          end
+          if r < 0.6 then r = 0.6 end
+          BlzFrameSetScale(frame, r)
+          encolhidos[frame] = true
+          return
+        end
+      end
       local wo
       if original == traduzido then
         wo = largura_original(traduzido)
@@ -2165,6 +2445,104 @@ end
 
 
 
+
+
+
+
+
+
+
+
+do
+  local function tem(f) return f ~= nil and f ~= 0 end
+  local feito = false
+  function __ydwe_console_do_mapa()
+    if feito or type(BlzGetFrameByName) ~= "function" then return end
+    feito = true
+    local ui = BlzGetFrameByName("ConsoleUI", 0)
+    if not tem(ui) then return end
+    local barra = BlzGetFrameByName("ConsoleBottomBar", 0)
+    local topo = BlzGetFrameByName("ConsoleTopBar", 0)
+    local inv = BlzGetFrameByName("SimpleInventoryBar", 0)
+    local capa = BlzGetFrameByName("SimpleInventoryCover", 0)
+    local leva = { BlzGetFrameByName("CommandBarFrame", 0), inv, BlzGetOriginFrame(ORIGIN_FRAME_UBERTOOLTIP, 0),
+                   BlzGetOriginFrame(ORIGIN_FRAME_TOOLTIP, 0) }
+    BlzEnableUIAutoPosition(false)
+    if BlzFrameGetChildrenCount(ui) > 5 then
+      local dz = BlzFrameGetChild(ui, 5)
+      if tem(dz) and BlzFrameGetChildrenCount(dz) == 0 and BlzFrameGetWidth(dz) > 0.15 and BlzFrameGetWidth(dz) < 0.2 then
+        BlzFrameSetVisible(dz, false)
+        BlzFrameClearAllPoints(dz)
+        BlzFrameSetSize(dz, 0.0001, 0.0001)
+        BlzFrameSetAbsPoint(dz, FRAMEPOINT_TOPRIGHT, -0.5, -0.5)
+      end
+    end
+    for i = 1, 4 do
+      if tem(leva[i]) then BlzFrameSetParent(leva[i], ui) end
+    end
+    if tem(inv) then BlzFrameSetVisible(inv, true) end
+    if tem(barra) then BlzFrameSetVisible(barra, false) end
+    if tem(topo) then BlzFrameSetVisible(topo, false) end
+    if tem(capa) then
+      BlzFrameClearAllPoints(capa)
+      BlzFrameSetAbsPoint(capa, FRAMEPOINT_BOTTOMLEFT, 0.0, -6.0)
+      BlzFrameSetAbsPoint(capa, FRAMEPOINT_BOTTOMRIGHT, 0.1, -6.0)
+    end
+    local fundo = BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    if tem(fundo) then
+      local faixa = BlzCreateFrameByType("BACKDROP", "YDWEFaixaPreta", fundo, "", 0)
+      if tem(faixa) then
+        BlzFrameSetTexture(faixa, "ui\\base\\black.tga", 0, true)
+        BlzFrameClearAllPoints(faixa)
+        BlzFrameSetAbsPoint(faixa, FRAMEPOINT_BOTTOMLEFT, 0.0, 0.0)
+        BlzFrameSetAbsPoint(faixa, FRAMEPOINT_TOPRIGHT, 0.8, 0.13)
+        BlzFrameSetLevel(faixa, 0)
+      end
+      BlzFrameSetSize(fundo, 0.0, 0.0001)
+    end
+    local t = CreateTimer()
+    TimerStart(t, 1.0, false, function()
+      DestroyTimer(t)
+      local sui = BlzGetOriginFrame(ORIGIN_FRAME_SIMPLE_UI_PARENT, 0)
+      local d = BlzGetFrameByName("SimpleInfoPanelUnitDetail", 0)
+      local esc = BlzCreateFrameByType("SIMPLEFRAME", "YDWEPainelEscondido", sui, "", 0)
+      BlzEnableUIAutoPosition(false)
+      BlzFrameSetVisible(esc, false)
+      if tem(d) then
+        local p = BlzFrameGetParent(d)
+        if tem(p) and p ~= sui and tem(inv) then
+          BlzFrameSetParent(inv, sui)
+          BlzFrameSetParent(p, esc)
+        else
+          BlzFrameSetParent(d, esc)
+        end
+      end
+    end)
+  end
+  function __ydwe_esconde_barras_heroi()
+    if type(BlzGetOriginFrame) ~= "function" then return end
+    for i = 0, 6 do
+      for _, tipo in ipairs({ ORIGIN_FRAME_HERO_HP_BAR, ORIGIN_FRAME_HERO_MANA_BAR }) do
+        local f = tipo and BlzGetOriginFrame(tipo, i)
+        if tem(f) then
+          BlzFrameClearAllPoints(f)
+          BlzFrameSetAbsPoint(f, FRAMEPOINT_CENTER, -1.0, -1.0)
+          BlzFrameSetVisible(f, false)
+        end
+      end
+    end
+  end
+  rawset(LENV, "__ydwe_console_do_mapa", __ydwe_console_do_mapa)
+  rawset(LENV, "__ydwe_esconde_barras_heroi", __ydwe_esconde_barras_heroi)
+end
+
+
+
+
+
+
+
+
 do
   local CLICAVEIS = { GLUETEXTBUTTON = true, GLUEBUTTON = true, BUTTON = true, TEXTBUTTON = true, CHECKBOX = true,
     GLUECHECKBOX = true, POPUPMENU = true, GLUEPOPUPMENU = true, SLIDER = true, MENU = true, EDITBOX = true,
@@ -2193,7 +2571,11 @@ do
 
 
   local function foco_do_framework()
+
+
+
     local cls = rawget(LENV, "class")
+    if type(cls) ~= "table" or type(cls.button) ~= "table" then cls = rawget(LENV, "FRAME_CLASS") end
     local mapa = type(cls) == "table" and type(cls.button) == "table" and cls.button.button_map
     if type(mapa) ~= "table" then return nil end
     local melhor, area = nil, nil
@@ -2208,9 +2590,11 @@ do
     end
     return melhor
   end
-  local function poe_foco()
+
+
+  local function poe_foco(zera)
     local ok, fid = pcall(foco_do_framework)
-    if ok and fid and __JENV then rawset(__JENV, "DB_mouse_focus", fid) end
+    if ok and __JENV and (fid or zera) then rawset(__JENV, "DB_mouse_focus", fid or 0) end
   end
   local function quadro_clicado()
     if GetTriggerPlayer() ~= GetLocalPlayer() then return end
@@ -2275,6 +2659,9 @@ do
     end
     local aus = __ydwe_textura_ausente
     if aus and (aus[q] or aus[string.lower(q)]) then return modelo and "" or (__ydwe_transparente or "") end
+
+
+    if not modelo and q ~= "" and not string.find(q, "[\\/%.]") then return __ydwe_transparente or "" end
     return q
   end
   for _, nome in ipairs({ "BlzFrameSetTexture", "BlzFrameSetModel" }) do
@@ -2317,9 +2704,43 @@ do
       mundo_em = os.clock()
       local desce = GetTriggerEventId() == EVENT_PLAYER_MOUSE_DOWN
       local dir = BlzGetTriggerPlayerMouseButton() == MOUSE_BUTTON_TYPE_RIGHT
-      poe_foco()
+      poe_foco(true)
       wcb(dir and (desce and 3 or 4) or (desce and 1 or 2))
     end)
+
+
+
+    if type(BlzTriggerRegisterPlayerKeyEvent) == "function" then
+      local codigos = { 8, 9, 13, 27, 32, 33, 34, 35, 36, 37, 38, 39, 40, 45, 46 }
+      for c = 48, 57 do codigos[#codigos + 1] = c end
+      for c = 65, 90 do codigos[#codigos + 1] = c end
+      for c = 96, 105 do codigos[#codigos + 1] = c end
+      for c = 112, 123 do codigos[#codigos + 1] = c end
+      local tk = CreateTrigger()
+      local por_tecla = {}
+      for _, c in ipairs(codigos) do
+        local k = ConvertOsKeyType(c)
+        por_tecla[#por_tecla + 1] = { k, c }
+        for i = 0, bj_MAX_PLAYERS - 1 do
+          local p = Player(i)
+          if GetPlayerController(p) == MAP_CONTROL_USER and GetPlayerSlotState(p) == PLAYER_SLOT_STATE_PLAYING then
+            for _, m in ipairs({ 0, 1, 2, 4 }) do
+              BlzTriggerRegisterPlayerKeyEvent(tk, p, k, m, true)
+              BlzTriggerRegisterPlayerKeyEvent(tk, p, k, m, false)
+            end
+          end
+        end
+      end
+      TriggerAddAction(tk, function()
+        if GetTriggerPlayer() ~= GetLocalPlayer() then return end
+        local k, code = BlzGetTriggerPlayerKey(), 0
+        for _, t in ipairs(por_tecla) do if t[1] == k then code = t[2] break end end
+        if code == 0 then return end
+        __ydwe_tecla_wcb = code
+        wcb(BlzGetTriggerPlayerIsKeyDown() and 7 or 8)
+        __ydwe_tecla_wcb = nil
+      end)
+    end
 
 
 
@@ -2340,7 +2761,8 @@ do
               local hb = BlzGetOriginFrame(ORIGIN_FRAME_HERO_BAR, 0)
               if hb then
                 BlzFrameClearAllPoints(hb)
-                BlzFrameSetAbsPoint(hb, FRAMEPOINT_TOPLEFT, 0.0, 0.575)
+
+                BlzFrameSetAbsPoint(hb, FRAMEPOINT_TOPLEFT, 0.006, 0.575)
               end
             end)
           end
@@ -2348,6 +2770,18 @@ do
         end
       end
       wcb(10)
+
+      __ydwe_bate_n = (__ydwe_bate_n or 0) + 1
+
+
+      local op = rawget(G, "__ydwe_opcoes")
+      if type(op) == "table" and op.console_do_mapa then
+        if __ydwe_bate_n == 1 then pcall(__ydwe_console_do_mapa) end
+        if __ydwe_bate_n == 50 or __ydwe_bate_n == 150 then pcall(__ydwe_esconde_barras_heroi) end
+      end
+      if __ydwe_bate_n % 10 == 0 and __ydwe_quadro_modelo and __ydwe_quadro_modelo.sincroniza then
+        pcall(__ydwe_quadro_modelo.sincroniza)
+      end
     end)
   end
 end
