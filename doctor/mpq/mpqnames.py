@@ -919,10 +919,200 @@ def derived_names(a, name_list, log=None, crossed=True):
     return matches
 
 
-def full_closure(a, seeds=None, log=None):
+RX_TGA_TYPE = frozenset((1, 2, 3, 9, 10, 11))
+DEEP_CEILING = 30000000
+DEEP_CEILING_PY = 2000000
+DEEP_STEM_MAX = 80
+DEEP_MINE_MAX = 16 << 20
+
+
+def extensions_of_content(d):
+    if not d:
+        return ()
+    if d[:4] == b'MDLX':
+        return ('.mdx',)
+    if d[:4] in (b'BLP1', b'BLP2', b'BLX1'):
+        return ('.blp',)
+    if d[:4] == b'DDS ':
+        return ('.dds',)
+    if d[:4] == b'RIFF':
+        return ('.wav',) if d[8:12] == b'WAVE' else ()
+    if d[:4] == b'OggS':
+        return ('.ogg',)
+    if d[:4] == b'fLaC':
+        return ('.flac',)
+    if d[:3] == b'ID3':
+        return ('.mp3', '.flac', '.wav')
+    if d[:2] in (b'\xff\xfb', b'\xff\xf3', b'\xff\xf2', b'\xff\xfa'):
+        return ('.mp3',)
+    if d[:4] == b'FORM':
+        return ('.aif', '.aiff')
+    if d[:4] == b'wOFF':
+        return ('.woff',)
+    if d[:3] == b'\xff\xd8\xff':
+        return ('.jpg', '.jpeg')
+    if d[:4] == b'\x89PNG':
+        return ('.png',)
+    if d[:6] in (b'GIF87a', b'GIF89a'):
+        return ('.gif',)
+    if d[:4] == b'HM3W':
+        return ('.w3x', '.w3m')
+    if d[:4] == b'W3do':
+        return ('.doo',)
+    if d[:4] == b'W3E!':
+        return ('.w3e',)
+    if d[:4] == b'MP3W':
+        return ('.wpm',)
+    if d[:2] == b'MZ':
+        return ()
+    body_text = content_matches('x.txt', d[:4096])
+    if not body_text:
+        if len(d) >= 18 and d[1] in (0, 1) and d[2] in RX_TGA_TYPE and d[16] in (8, 15, 16, 24, 32):
+            w, h = struct.unpack_from('<HH', d, 12)
+            if 0 < w <= 8192 and 0 < h <= 8192:
+                return ('.tga',)
+        return ()
+    header = d[:4096]
+    if header.startswith(b'ID;'):
+        return ('.slk',)
+    if re.search(rb'(?m)^\s*(?:Version\s*\{|Model\s+"|Textures\s+\d+\s*\{)', header):
+        return ('.mdl',)
+    if re.search(rb'(?m)^\s*(?:constant\s+)?function\s+\w+\s+takes\b|^\s*globals\s*$|^\s*endfunction\b', header):
+        return ('.j', '.ai')
+    if re.search(rb'(?m)^\s*(?:local\s+\w|require\s*[\(\'"]|return\s+\w|end\s*$)', header) or b'--[[' in header:
+        return ('.lua',)
+    if re.search(rb'(?m)^\s*(?:Frame|IncludeFile|StringList)\s', header):
+        return ('.fdf',)
+    if re.search(rb'(?mi)^[^\r\n]+\.fdf\s*$', header):
+        return ('.toc',)
+    if re.search(rb'(?m)^\s*\[[^\]\r\n]+\]\s*$', header):
+        return ('.txt', '.ini')
+    return ('.txt',)
+
+
+def stems(name_list):
+    seen = {}
+    for n in name_list:
+        b = n.replace('/', '\\').rsplit('\\', 1)[-1].strip()
+        r = RX_HAS_EXT.sub('', b) if RX_HAS_EXT.search(b) else b
+        if r and len(r) <= DEEP_STEM_MAX and not any(ord(c) < 32 for c in r):
+            seen.setdefault(r.upper(), r)
+    return [seen[k] for k in sorted(seen)]
+
+
+def _unnamed_pairs(a, nameless):
+    ht, n_ht = getattr(a, 'ht', None), getattr(a, 'hash_n_read', None)
+    if ht is None or n_ht is None:
+        return set()
+    return set((ht[4 * i], ht[4 * i + 1]) for i in range(n_ht)
+               if ht[4 * i + 3] < 0xFFFFFFFE and (ht[4 * i + 3] & 0x0FFFFFFF) in nameless)
+
+
+def deep_scan(a, known, nameless, cited=(), log=None, native=True):
+    nameless = set(nameless)
+    if not nameless:
+        return {}
+    expected = {}
+    for bi in sorted(nameless):
+        e = extensions_of_content(read_unnamed(a, bi, whole=False) or b'')
+        if e:
+            expected[bi] = e
+    if not expected:
+        return {}
+    exts = []
+    for e in expected.values():
+        exts.extend(x for x in e if x not in exts)
+    pairs = _unnamed_pairs(a, set(expected))
+    if not pairs:
+        return {}
+    sources = set(n.replace('/', '\\') for n in known) | set(cited)
+    for n, bi in sorted(known.items()):
+        ext = os.path.splitext(n)[1].lower()
+        if ext not in EXT_TO_MINE:
+            continue
+        try:
+            d = (a.read(n, bi=bi) or b'')[:DEEP_MINE_MAX]
+        except Exception:
+            continue
+        sources |= mine_bytes(d)
+        if n.lower().rsplit('\\', 1)[-1] in ('war3map.j', 'war3map.lua'):
+            sources |= path_prefixes(d)
+    stems_n = stems(sources)
+    folders = [p + '\\' if p else '' for p in crossed_folders(list(known))]
+    product = len(folders) * len(stems_n) * len(exts)
+    cand = []
+    search_names = None
+    native_done = False
+    if native:
+        try:
+            from doctor.script import jass_native
+            search_names = jass_native.load_names()
+        except Exception:
+            search_names = None
+    if search_names is not None and product <= DEEP_CEILING:
+        enc = [[s.encode('utf-8', 'surrogateescape') for s in lst] for lst in (folders, stems_n, exts)]
+        r = search_names(enc[0], enc[1], enc[2], pairs)
+        if r is not None:
+            native_done = True
+            cand = [folders[i] + stems_n[j] + exts[k] for i, j, k, _r in sorted(r)]
+    if not native_done:
+        from doctor.mpq import mpqlib as M
+        done = 0
+        batch = []
+
+        def flush():
+            enc = [n.encode('utf-8', 'surrogateescape') for n in batch]
+            h1, h2 = M.hashstr_batch(enc, 1), M.hashstr_batch(enc, 2)
+            cand.extend(n for n, x, y in zip(batch, h1, h2) if (int(x), int(y)) in pairs)
+            del batch[:]
+
+        for e in exts:
+            for p in folders:
+                for rr in stems_n:
+                    if done >= DEEP_CEILING_PY:
+                        break
+                    batch.append(p + rr + e)
+                    done += 1
+                    if len(batch) >= CROSS_BATCH:
+                        flush()
+        if batch:
+            flush()
+        if log and done >= DEEP_CEILING_PY:
+            log('deep scan: cut at %d names (%d folders x %d stems x %d extensions)'
+                % (done, len(folders), len(stems_n), len(exts)))
+    good = []
+    for n in cand:
+        r = a.find(n)
+        if r and r[1] in expected and os.path.splitext(n)[1].lower() in expected[r[1]]:
+            good.append(n)
+    if not good:
+        if log:
+            log('deep scan: %d folders x %d stems x %d extensions, 0 names (%d left)'
+                % (len(folders), len(stems_n), len(exts), len(nameless)))
+        return {}
+    accepted, _cat = dictionary_leftovers(a, dict(known), sorted(set(good)))
+    matches = dict((n, bi) for n, bi in accepted.items() if bi in nameless)
+    if log:
+        log(
+            'deep scan: %d folders x %d stems x %d extensions, +%d names (%d left)'
+            % (len(folders), len(stems_n), len(exts), len(set(matches.values())), len(nameless - set(matches.values())))
+        )
+    return matches
+
+
+def full_closure(a, seeds=None, log=None, deep=True):
     closure = referenced_closure(a, seeds, log)
     for n, bi in sorted(derived_names(a, closure, log).items()):
         closure.setdefault(n, bi)
+    if deep:
+        with_name = set(closure.values())
+        with_name.update(r[1] for r in (a.find(n) for n in ('(listfile)', '(attributes)', '(signature)')) if r)
+        nameless = unnamed_blocks(a, with_name)
+        if nameless:
+            for n, bi in sorted(deep_scan(a, closure, nameless, log=log).items()):
+                if bi not in with_name:
+                    closure.setdefault(n, bi)
+                    with_name.add(bi)
     return closure
 
 
