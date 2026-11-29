@@ -9,8 +9,10 @@ RX_CJK = re.compile('[぀-ヿ㐀-鿿豈-﫿가-힯]')
 RX_CYRILLIC = re.compile('[Ѐ-ӿ]')
 RX_CYRILLIC_SEQ = re.compile('[Ѐ-ӿ]{3,}')
 RX_VIETNAMESE = re.compile('[ăĂđĐơƠưƯẠ-ỹ]')
+RX_LATIN_ACCENT = re.compile('[À-ÖØ-öø-ɏḀ-ỿ]')
 CJK_TARGETS = ('zh', 'ko', 'ja')
 LETTER_WEIGHT = 0.3
+LATIN = None
 
 
 def target_of(language):
@@ -42,6 +44,8 @@ def lang(t):
         return 'ru'
     if RX_VIETNAMESE.search(t):
         return 'vi'
+    if LATIN and RX_LATIN_ACCENT.search(t):
+        return LATIN
     return None
 
 
