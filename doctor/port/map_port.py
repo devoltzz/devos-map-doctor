@@ -211,6 +211,22 @@ def route_text_table(original, extract, raw_data, body_text, scripts_dir, log):
     return info, new_raw, new_text
 
 
+def mend_lua_modules(lua, log):
+    f = lua.get('mend')
+    if not f:
+        return
+    from doctor.port import ydwe_port
+    mods = lua['collect']['lua_modules']
+    by_key = dict((ydwe_port.hash_key(n), n) for n, m in mods.items() if m.get('forma') != 'bytecode')
+    texts = dict((k, mods[n]['data_bytes'].decode('utf-8', 'surrogateescape')) for k, n in by_key.items())
+    new_ones = f(texts) or {}
+    for k, t in sorted(new_ones.items()):
+        if k not in by_key:
+            raise Aborts('the recipe changed a Lua module the map does not have: %s' % k)
+        mods[by_key[k]]['data_bytes'] = t.encode('utf-8', 'surrogateescape')
+    log('5b. the recipe changed %d Lua module(s)' % len(new_ones))
+
+
 def build_lua_route(r, lua, original, extract, log, details):
     from doctor.port import ydwe_port
     from doctor.port import slk_tables
@@ -226,6 +242,7 @@ def build_lua_route(r, lua, original, extract, log, details):
                         % (type(e).__name__, e))
     lado = os.path.join(r.OUT, 'layer_stubs.json')
     stubs = json.load(open(lado, encoding='utf-8')) if os.path.isfile(lado) else []
+    mend_lua_modules(lua, log)
     body_text, info = ydwe_port.build_lua(
         final,
         lua['collect'],
@@ -235,6 +252,7 @@ def build_lua_route(r, lua, original, extract, log, details):
         scale_factors=lua.get('scale_factors'),
         translation=lua.get('translation'),
         stubs=stubs,
+        options=lua.get('engine'),
     )
     if info['translation_errors']:
         WARNINGS.append('%d Lua module(s) could not be translated from bytecode: %s'
@@ -300,6 +318,9 @@ def build_lua_route(r, lua, original, extract, log, details):
                     if m.get('forma') != 'bytecode' and m.get('data_bytes')
                 ]
             )
+            cited = set(re.findall(r'''['"]([A-Z][A-Za-z0-9]{3})['"]''', body_text))
+            models += [x for x in model_carriers.hero_unit_models(os.path.join(extract, 'Units'), cited)
+                       if x not in models]
             map_file = mpqread.Archive(original)
             try:
                 from doctor.data import casc_wc3
@@ -656,6 +677,7 @@ def map_part(
     memory_hacks=None,
     lua_modules=None,
     wide_screen=False,
+    parameters=None,
 ):
     for p in new.inclusion_points():
         _writes(os.path.join(compat, 'kk_%s.j' % p), b'')
@@ -811,6 +833,12 @@ def map_part(
         if new.jnplugin_gate(body_text) is not None:
             pair['KK_JN_PLUGIN_VER'] = str(new.jnplugin_gate(body_text))
         new.save(os.path.join(compat, 'kk_sv_prepara_tde.j'), '    call KKJN_init()\n')
+    if parameters:
+        pair.update((k, str(v)) for k, v in parameters.items())
+        log(
+            '4. the recipe sets the layer parameter(s): %s'
+            % ', '.join('%s=%s' % kv for kv in sorted(parameters.items()))
+        )
     new.save(os.path.join(root, 'port', 'kk_parametros.json'), json.dumps(pair, ensure_ascii=False, indent=1) + '\n')
     log('4. the map part of the layer: %d natives of the engine, save folder %r%s'
         % (len(engine_lines), pair['KK_SAVE_RAIZ'], ' (M16 route)' if diag['jn'] else ''))
@@ -1768,7 +1796,8 @@ def write_local_art(folder, output, log=print):
 
 def map_port(map_path, work, output=None, stats=None, heading=None, log=print, packages=(), shrink_large=True,
              memory_hacks='neutralize', balance_numbers=False, lua_translation=None, shrink_with_loss=False,
-             sd_models=False, main_on_load=False, only_lua=False, wide_screen=False):
+             sd_models=False, main_on_load=False, only_lua=False, wide_screen=False, mend_modules=None,
+             parameters=None, engine=None):
     t0 = time.time()
     map_path = os.path.abspath(map_path)
     base = os.path.splitext(map_path)[0]
@@ -1866,7 +1895,8 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                'SLK' if diag['slk'] else 'w3u'))
         job_progress.topo('layer', 'Writing the map\'s part of the port layer')
         blz, _pair = map_part(root, compat, extract, raw_data, body_text, diag, heading, log, memory_hacks=memory_hacks,
-                              lua_modules=(lua or {}).get('collect', {}).get('lua_modules'), wide_screen=wide_screen)
+                              lua_modules=(lua or {}).get('collect', {}).get('lua_modules'), wide_screen=wide_screen,
+                              parameters=parameters)
         from doctor.port import name_without_dot
         listing = name_without_dot.map_models(set(name_list))
         from doctor.port import model_carriers
@@ -2104,6 +2134,8 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         script = None
         if lua:
             lua['translation'] = lua_translation
+            lua['mend'] = mend_modules
+            lua['engine'] = engine
             script = build_lua_route(r, lua, original, extract, log, details)
             to_remove += [
                 n for n in ('war3map.j', 'scripts\\war3map.j') if a.find(n) is not None and n not in to_remove
