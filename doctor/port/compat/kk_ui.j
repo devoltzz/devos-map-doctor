@@ -192,6 +192,8 @@ integer KKU_i_menu=0
 integer KKU_menu_ancora=0
 real KKU_menu_dx=0.0
 real KKU_menu_dy=0.004
+integer KKU_menu_pai=0
+integer KKU_menu_nivel=0
 integer KKU_dica_ver=0
 timer KKU_tm_local=null
 integer KKU_m_ult=0
@@ -1638,6 +1640,17 @@ function KKU_menu_prende takes framehandle h returns nothing
     set c=null
 endfunction
 
+function KKU_menu_pai_quadro takes nothing returns framehandle
+    local framehandle f=null
+    if KKU_menu_pai == 1 then
+        set f=BlzGetFrameByName("Leaderboard", 0)
+    endif
+    if f == null then
+        set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    endif
+    return f
+endfunction
+
 function KKU_menu_botao takes nothing returns integer
     local framehandle f
     local integer b
@@ -1648,7 +1661,7 @@ function KKU_menu_botao takes nothing returns integer
         return KKU_i_menu
     endif
     if KKU_i_borda <= 0 then
-        set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+        set f=KKU_menu_pai_quadro()
         if f == null or not KKU_livres(5) then
             set f=null
             return 0
@@ -1662,6 +1675,9 @@ function KKU_menu_botao takes nothing returns integer
     endif
     set KKU_i_menu=b
     set KKU_preso[b]=true
+    if KKU_menu_nivel > 0 then
+        call KKU_nivel(b, KKU_menu_nivel)
+    endif
     if KKU_alvo_solto[KKU_ult_alvo] then
         set KKU_alvo_solto[KKU_ult_alvo]=false
         set KKU_n_solto=KKU_n_solto - 1
@@ -2416,7 +2432,7 @@ function KKU_recria takes nothing returns nothing
         set KKU_rc_fb=null
         set KKU_rc_fh=null
         if KKU_i_borda > 0 then
-            set KKU_rc_fb=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+            set KKU_rc_fb=KKU_menu_pai_quadro()
             if KKU_menu_ancora == 1 then
                 set KKU_rc_fh=BlzGetOriginFrame(ORIGIN_FRAME_MINIMAP, 0)
             else
