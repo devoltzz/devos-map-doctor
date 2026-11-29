@@ -468,9 +468,10 @@ def map_names(a):
     if not path or not os.path.isfile(path):
         return []
     st = os.stat(path)
-    key = hashlib.sha1(('%s|%d|%d' % (os.path.abspath(path).lower(), st.st_size, int(st.st_mtime))).encode())
-    import tempfile
-    folder = os.environ.get('DOCTOR_CACHE') or os.path.join(tempfile.gettempdir(), 'devos_map_doctor_ui')
+    key = hashlib.sha1(('%s|%d|%d|%d' % (os.path.abspath(path).lower(), st.st_size, st.st_mtime_ns,
+                                         st.st_ctime_ns)).encode())
+    from doctor.data import memo
+    folder = os.environ.get('DOCTOR_CACHE') or memo.default_folder()
     cache = os.path.join(folder, 'names_%s.json' % key.hexdigest())
     try:
         with open(cache, encoding='utf-8') as f:
@@ -1042,6 +1043,17 @@ def add_images(mt, path, progress=None):
     return n, lang, None
 
 
+writing_hook = None
+
+
+def _writing(path):
+    if writing_hook is not None:
+        try:
+            writing_hook(path)
+        except Exception:
+            pass
+
+
 def export(path, out_file, progress=None, only=None, images=False):
     p = progress or _nothing
     rep = {'state': None, 'error': None, 'file': None, 'map_name': None, 'script': None, 'entries': 0,
@@ -1075,6 +1087,7 @@ def export(path, out_file, progress=None, only=None, images=False):
                                    ('entries', entries)])
     p('writing')
     part = out_file + '.part'
+    _writing(part)
     try:
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -1117,6 +1130,7 @@ def export_html(path, out_file, progress=None, only=None):
     rep = export(path, tmp, progress, only)
     if rep['state'] != 'done':
         return rep
+    _writing(tmp)
     try:
         with open(tmp, encoding='utf-8') as f:
             doc = json.load(f)
@@ -1150,6 +1164,7 @@ def export_html(path, out_file, progress=None, only=None):
         )
     )
     part = out_file + '.part'
+    _writing(part)
     try:
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
             f.write(body)
