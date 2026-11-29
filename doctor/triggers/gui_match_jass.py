@@ -30,6 +30,7 @@ ONE_LINE_DEFAULT = {'A': False, 'B': False, 'Var': False, 'callback': False}
 CUSTOM_SCRIPT_IDIOMS = frozenset()
 REWRAP = True
 RAWCODE_VARIABLE_TYPE = 'unitcode'
+RAWCODE_AS_NUMBER = True
 RAWCODE_TYPES = frozenset(
     ('abilcode', 'unitcode', 'itemcode', 'buffcode', 'heroskillcode', 'destructablecode', 'techcode', 'doodadcode')
 )
@@ -535,6 +536,9 @@ class _Matcher(object):
             value = _editor_unescape(text[1:-1])
             return None if value is None else wtg.Parameter(LITERAL, value)
         if kind == 'rawcode' and len(text) == 3 and self.relaxed and t is not None and base in ('integer', 'real'):
+            return wtg.Parameter(LITERAL, str(jass_normal.number(e)[1]))
+        if kind == 'rawcode' and RAWCODE_AS_NUMBER and len(text) == 6 and t is not None and base == 'integer' and \
+                t not in RAWCODE_TYPES and '\\' not in text:
             return wtg.Parameter(LITERAL, str(jass_normal.number(e)[1]))
         if kind == 'rawcode':
             if t is not None and t not in RAWCODE_TYPES:
