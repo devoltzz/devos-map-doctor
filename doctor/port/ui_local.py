@@ -338,6 +338,15 @@ def applies(
         info['functions'] += 1
         info['wrapped'].append(fname)
     matches = list(RX_INITCT.finditer(body_text)) if boot_info else []
+    if (
+        matches
+        and RX_MAIN.search(body_text)
+        and not re.search(
+            r'(?m)^[ \t]*(?:set\s+\w+\s*=\s*)?call\s+InitCustomTriggers\s*\(|ExecuteFunc\s*\(\s*"InitCustomTriggers"\s*\)',
+            body_text,
+        )
+    ):
+        matches = []
     if not boot_info:
         pass
     elif len(matches) > 1:
