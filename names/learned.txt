@@ -564,6 +564,7 @@ BingShuangZhenDang.blp
 bingyan.mdx
 BingYanSH.blp
 BingYuanSu.blp
+bin\star_native\tone.ogg
 bjwz1.blp
 bjwz2.blp
 BJZ.mdx
@@ -850,6 +851,12 @@ BTNMari_E.blp
 BTNMari_Q.blp
 BTNMari_R.blp
 BTNMari_W.blp
+BTNN005.blp
+BTNN160.blp
+BTNN211.blp
+BTNN345.blp
+BTNN509.blp
+BTNN512.blp
 BTNnvhuang.blp
 BTNPatchNoteSDB.blp
 BTNRB_Armor.blp
@@ -1037,6 +1044,18 @@ btn\btnfmzj00109.blp
 btn\btnfmzj00110.blp
 btn\btnfmzj00111.blp
 btn\btnfmzj00112.blp
+BTN_HOSHI3_ABILITY1.blp
+BTN_HOSHI3_ABILITY10.blp
+BTN_HOSHI3_ABILITY14.blp
+BTN_HOSHI3_ABILITY16.blp
+BTN_HOSHI3_ABILITY17.blp
+BTN_HOSHI3_ABILITY19.blp
+BTN_HOSHI3_ABILITY2.blp
+BTN_HOSHI3_ABILITY5.blp
+BTN_HOSHI3_ABILITY6.blp
+BTN_HOSHI3_ABILITY7.blp
+BTN_HOSHI3_ABILITY8.blp
+BTN_HOSHI3_ABILITY9-1.blp
 budongrushan.blp
 BuMieJS.blp
 BuSiXQ.blp
@@ -1748,6 +1767,7 @@ Desperado_new_Skin_Portrait.blp
 devos\kk_modelos.fdf
 devos\kk_texto.fdf
 devos\kk_texto.toc
+dff2bd493414f3e9d84bb7c250e8b4d5.mdx
 DGJ.blp
 DGZJ.blp
 dianranxinhai.blp
@@ -5593,6 +5613,7 @@ Hero_Butcher_N5_Weapon2.blp
 Hero_CrystalMaiden_N2_Flare.blp
 hero_data\UI_HERO_DATA_75.blp
 Hero_DwarvenSniper_N6S_star.blp
+hero_kotori_PORTRAIT.mdx
 hero_tlbk_PORTRAIT.mdx
 hero_ying.mdx
 hero_ying1.blp
@@ -5613,6 +5634,7 @@ HND.mdx
 Honglian.mdx
 HongLongDX.blp
 hongxz.mdx
+hpbar_img.blp
 HSQT.blp
 HS\2HS20.blp
 HS\3HS15.blp
@@ -5635,6 +5657,7 @@ HuoYanBINGshuang.blp
 HUOYU.mdx
 huzhang68.mdx
 huzhang68_PORTRAIT.mdx
+HXX\UI_ICO_HXX_94.tga
 HYE1.blp
 HYJZ14.mdx
 HYQ1.blp
@@ -7367,6 +7390,7 @@ kiva_PORTRAIT.mdx
 klj.mdx
 KLuo.blp
 KongBuLieSha.blp
+Konjiki No Yami_PORTRAIT.mdx
 ktxyrenquanjian.mdx
 ktxyshenquanjian.mdx
 ktxyyiquanjian.mdx
@@ -7478,6 +7502,7 @@ Madara_vfx7.mdx
 madara_vfx8.mdx
 madara_vfx_1.mdx
 madara_vfx_w.mdx
+manabar_img.blp
 Marco_Bullet_O.blp
 Mari Sportswear Bag.blp
 Mari Sportswear Body.blp
@@ -7511,6 +7536,14 @@ MJTY.blp
 MJX.blp
 MJZhuanJing.blp
 mkg.mdx
+mlingmeng1.blp
+mlingmeng2.blp
+mlingmeng3.blp
+mlingmeng4.blp
+mlingmeng5.blp
+mlingmeng6.blp
+mlingmeng7.blp
+mlingmeng8.blp
 modaoyi.blp
 moerbaonutx.blp
 moerzhinaich.mdx
@@ -7549,6 +7582,7 @@ mttlzd_PORTRAIT.mdx
 MuMaNiu.blp
 MuOUTX.blp
 MuYeShanGuang.blp
+MuzzleFlash_M (0;00;00;00).blp
 MWZZ.blp
 MX-WPshenhuazhuangbei3.blp
 MX-WPshenhuazhuangbei4.blp
@@ -7556,6 +7590,7 @@ mxcaoren.mdx
 mxxiaoqiao.mdx
 naiwatx.blp
 NaJiaYuanHun.blp
+ncow_model_sasukems_PORTRAIT.mdx
 NengLiangQH.blp
 new - Zeus_PORTRAIT.mdx
 NFS_Icon_number_9.blp
@@ -9252,6 +9287,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNshengminghongxi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNshengmingzhi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNshoulei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNshufusheji.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSIcon1239.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSK2_Dawn.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSK2_Q.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSK2_R.blp
@@ -10615,6 +10651,7 @@ ReplaceableTextures\CommandButtons\BTNMonghwan.blp
 ReplaceableTextures\CommandButtons\BTNNarutoESC.blp
 ReplaceableTextures\CommandButtons\BTNRareCosmetics.blp
 ReplaceableTextures\CommandButtons\BTNResetButton.blp
+ReplaceableTextures\CommandButtons\BTNSIcon1239.blp
 ReplaceableTextures\CommandButtons\BTNSkinShowcase.blp
 ReplaceableTextures\CommandButtons\BTNSkinsTitles3.blp
 ReplaceableTextures\CommandButtons\BTNSkinsTitles4.blp
@@ -11149,9 +11186,12 @@ sound\signal\ksct.wav
 sound\signal\miss.wav
 sound\signal\qqzy.wav
 sound\signal\zzxj.wav
+sp_qiye_PORTRAIT.mdx
 SR-GNB-Smst.mdx
 SR-JLZS.mdx
 sss_PORTRAIT.mdx
+star-bing (21).mdx
+Star-bing (5).mdx
 StarIVFResources.lua
 starlua.lua
 StarLuaVideoResources.lua
@@ -11365,6 +11405,7 @@ TitleMod\Textures\zxxy4_00015.blp
 TitleMod\Title_M543.mdx
 TitleMod\xyhy4_00000.mdx
 TitleMod\zxxy4_00000.mdx
+tjkpstlykp.tga
 tl_b.blp
 tl_jt.blp
 TongKuZhiYuan.blp
@@ -11376,6 +11417,7 @@ tub_1_1.blp
 tub_3_1.blp
 tub_4_1.blp
 tx (447).mdx
+Txyi (438)_PORTRAIT.mdx
 TZzjy.mdx
 tz_m.mdx
 ui\board\tab_pool_on.png
@@ -11394,6 +11436,10 @@ ui\frame\icon-event.tga
 UI\gongjian1.tga
 UI\gongjian2.tga
 UI\gongyong1.tga
+UI\hero\c_header_close-PUSH.blp
+UI\hero\c_header_close-PUSH.tga
+UI\hero\c_header_close.blp
+UI\hero\c_header_close.tga
 UI\jindutiao.tga
 UI\jindutiaodi.tga
 ui\Load.toc
@@ -11421,6 +11467,10 @@ UI\toukui1.tga
 UI\toukui2.tga
 ui\ui_background_color_Nashi.png
 ui\ui_background_color_shadow.jpg
+ui\ui_btn_bg_01.blp
+ui\ui_hero_bllm.tga
+ui\ui_hero_houshi3.tga
+ui\ui_hero_houshi4.tga
 UI\wuqi1.tga
 UI\wuqi2.tga
 UI\XRAB\Monghwan128.blp
@@ -11470,6 +11520,22 @@ ui_guide_homepageA.tga
 ui_guide_homepageB.tga
 ui_guide_homepageC.tga
 ui_guide_homepageD.tga
+ui_hero-mftx01.tga
+ui_hero-mftx02.tga
+ui_hero-mftx03.tga
+ui_hero-mftx04.tga
+ui_hero-mftx05.tga
+ui_hero-mftx08.tga
+ui_hero-mftx09.tga
+ui_hero-mftx10.tga
+ui_hero-mftx13.tga
+ui_hero-mftx14.tga
+ui_hero-mftx22.tga
+ui_heromfsnxypt.tga
+ui_herotabisdyizhi.tga
+ui_herotx05.tga
+ui_herotx07.tga
+ui_herotx27.tga
 ui_highlights.tga
 ui_lock.tga
 ui_MLBar.mdx
@@ -13879,6 +13945,7 @@ war3mapImported\Mr.War3_LdDt2.mdx
 war3mapImported\mr.war3_qlb0.mdx
 war3mapImported\Mr.War3_TZ2.mdx
 war3mapImported\muramasa3_PORTRAIT.mdx
+war3mapimported\MuzzleFlash_M (0;00;00;00).blp
 war3mapImported\Naruto7.mdx
 war3mapImported\NECancelDeath_ty.mdx
 war3mapImported\Neji animated.mdx
@@ -14206,6 +14273,7 @@ war3mapImported\thucuoi_tuyetlang.mdx
 war3mapImported\tianchishui011.blp
 war3mapImported\tianchishui0111.blp
 war3mapImported\tianchishui0211.blp
+war3mapImported\tjkpstlykp.tga
 war3mapImported\toaky_thienma.mdx
 war3mapImported\Tokisaki_1.mdx
 war3mapImported\tongchang.blp
