@@ -37,6 +37,7 @@ MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3, MAGIC_MDX2 = b'MDLX', b'EMAM', b'MDB3', b'MD
 MAGIC_BLP1, MAGIC_EBAM, MAGIC_BLX1 = b'BLP1', b'EBAM', b'BLX1'
 RX_PORTRAIT = re.compile(r'_portrait(?=\.md[lx]$)', re.I)
 RX_FOLDER_BAD = re.compile(r'[^A-Za-z0-9_\-]+')
+RX_KNOWN_EXT = re.compile(r'\.(mdx|mdl|blp|tga|dds|png|jpe?g|bmp|tif|tiff|webp)$', re.I)
 
 
 def _quiet(*_a, **_k):
@@ -54,6 +55,8 @@ class MapSource(object):
         self.notes_ = []
         self._keystream = None
         self._keystream_error = None
+        self._release = None
+        self._release_done = False
         say = progress or _quiet
         to_open = self.path
         from doctor.mpq import kk_came
@@ -88,6 +91,41 @@ class MapSource(object):
             except Exception as e:
                 self._keystream_error = _error(e)
         return self._keystream
+
+    def release(self):
+        if self._release_done:
+            return self._release
+        self._release_done = True
+        try:
+            from doctor.models import mdx2_release
+        except Exception as e:
+            self.notes_.append('release: %s' % _error(e))
+            return None
+        try:
+            index = bytes(self.read(mdx2_release.index_name()))
+        except Exception:
+            return None
+        candidatos = [f for f in self.listing.get('files') or [] if (f.get('size') or 0) >= 262144]
+        candidatos += [u for u in self.listing.get('unnamed') or []
+                       if u.get('kind') == 'other' and (u.get('size') or 0) >= 262144]
+        candidatos.sort(key=lambda f: -(f.get('size') or 0))
+        dlls = []
+        for f in candidatos:
+            try:
+                d = bytes(self.read(f['name']))
+            except Exception:
+                continue
+            if d[:2] == b'MZ' and mdx2_release.pe_key(d):
+                dlls.append(d)
+                try:
+                    self._release = mdx2_release.release_key(index, dlls)
+                except mdx2_release.Mdx2Error as e:
+                    self.notes_.append('release: %s' % e)
+                    return None
+                self.notes_.append('release key from %s' % f['name'])
+                return self._release
+        self.notes_.append('release: no DLL of the map has the RSA-3072 key')
+        return None
 
     def models(self):
         out = []
@@ -134,15 +172,24 @@ def unprotect_model(data, name, src):
             done.append('xor4')
             continue
         if head == MAGIC_MDX2:
-            raise EncryptedModel(MDX2_REASON)
+            from doctor.models import mdx2_release
+            chave = getattr(src, 'release', lambda: None)() if src is not None else None
+            if chave is None:
+                raise EncryptedModel(MDX2_REASON)
+            try:
+                data, _undone = mdx2_release.unprotect(data, chave)
+            except mdx2_release.Mdx2Error as e:
+                raise EncryptedModel('%s (%s)' % (MDX2_REASON, e))
+            done.append('mdx2')
+            continue
         if _is_mdl(data):
             return data, done
         raise NotAModel('named like a model, but it is %s' % _what_it_is(data))
     raise ValueError('too many protection layers')
 
 
-MDX2_REASON = ("MDX2 model: encrypted and compressed for the map's own model renderer (a DLL the map loads at start, "
-               "e.g. mprender.dll); its key is in that native code, so the model cannot be taken out")
+MDX2_REASON = ("MDX2 model: encrypted for the map's own renderer (a War3JS protected release). The map has no "
+               "readable release key: it needs its war3-release.index and the RSA-3072 key in a DLL the map carries")
 
 
 class EncryptedModel(ValueError):
@@ -609,13 +656,13 @@ def _out_name_of(base, ext):
             base = clean
     except Exception:
         pass
-    stem = os.path.splitext(base)[0]
+    stem = RX_KNOWN_EXT.sub('', base)
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', stem).strip(' .') or 'file'
     try:
         stem.encode('ascii')
     except UnicodeEncodeError:
         stem = 'f_' + hashlib.md5(stem.encode('utf-8', 'surrogateescape')).hexdigest()[:12]
-    return stem + ext
+    return re.sub(r'\.+', '_', stem) + ext
 
 
 def _unique(fname, used, data):
