@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.3'
+VERSION = '3.0.4'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -246,6 +246,11 @@ def describe(p):
         return ('JAPIW appendix (KK platform): %s (%s) stored after the MPQ archive, where only the platform plugin '
                 'reads them. "Fix map" puts them into the map.'
                 % (pluralize(p.get('record_count', 0), 'file', 'files'), mb(p.get('bytes', 0))))
+    if c == 'jrp1':
+        return (
+            'Files of the map wrapped by the resource protection of the platform (JRP1): %s, AES-256-GCM with a key that comes from the platform session and is not in the map. The game reads them only through the platform client: Fix map and Port cannot open them, so a game that runs inside them (Lua modules) stays unreadable. Ask the author for a copy without the platform protection.'
+            % pluralize(p.get('file_set', 0), 'file', 'files')
+        )
     if c == 'kk_virtual_mpq':
         return ('%s hidden after the MPQ (KK virtual MPQ, %s): "files" lists them and "extract" takes them out.'
                 % (pluralize(p.get('file_set', 0), 'file', 'files'), mb(p.get('byte_size', 0))))
