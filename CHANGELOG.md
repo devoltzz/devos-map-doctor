@@ -3,6 +3,21 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.2 (2026-11-29)
+
+### New
+
+- **Export models, `MDX2` models of War3JS protected releases:** maps whose models are kept in the encrypted `MDX2` format for the map's own renderer (a DLL the map loads at start) now export them. 3.0.1 only listed these models as "Unreadable". The Doctor reads the key chain from what the map itself ships (the release index and the key inside the map's renderer), decrypts each model (XChaCha20-Poly1305), decompresses it (zstd) and sends it through the normal export: the three targets, the preview and `MANIFEST.json`. The renderer is never run. I worked it out on the map that was reported, whose 1,120 models showed as "Unreadable".
+
+### Fixed
+
+- **Export models, file names with several dots:** each exported file now has one dot, before its extension. Models and textures whose original names contain dots (for example `Mr.War3_JW.mdx`, or a texture saved as `x.png.bak`) now come out as `Mr_War3_JW.mdx` and `x_png_bak.blp`, and the texture paths inside the models match. A name with a dot and no extension is no longer cut at the first dot.
+
+### Known limits
+
+- The `MDX2` decryption needs zstd. The Windows and Linux programs have it; on the site, where the page runs Python in the browser, an `MDX2` model whose zstd cannot be read is still listed as "Unreadable" with the reason.
+- Nothing in this release was tested in the game, and I did not run the test battery for it.
+
 ## 3.0.1 (2026-11-29)
 
 ### New
