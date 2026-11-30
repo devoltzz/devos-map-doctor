@@ -36,13 +36,14 @@ BLIZZARD_HEADER = None
 LAYER_HEADER = None
 GATE = None
 NO_STUB = set()
+TYPES = {}
 
 
 def configure_layer(root, pieces, wave1_parts=(), ref=None, analise=None, output=None, parameters=None,
                     map_natives=None, compat=None, out=None, generator=None, injector=None, blizzard_header=None,
-                    layer_header=None, gate=None, no_stub=()):
+                    layer_header=None, gate=None, no_stub=(), types=None):
     global ROOT, PARTS, WAVE1_PARTS, REF, ANALYSIS, DEFAULT_OUTPUT, PARAMETROS, MAP_NATIVES, COMPAT, OUT
-    global GENERATOR, INJECTOR, BLIZZARD_HEADER, LAYER_HEADER, GATE, NO_STUB
+    global GENERATOR, INJECTOR, BLIZZARD_HEADER, LAYER_HEADER, GATE, NO_STUB, TYPES
     ROOT = os.path.abspath(root)
     PARTS = list(pieces)
     WAVE1_PARTS = list(wave1_parts)
@@ -59,6 +60,7 @@ def configure_layer(root, pieces, wave1_parts=(), ref=None, analise=None, output
     LAYER_HEADER = list(layer_header) if layer_header else None
     GATE = list(gate) if gate else None
     NO_STUB = set(no_stub or ())
+    TYPES = dict(types or {})
 
 
 def _demand_check():
@@ -889,6 +891,8 @@ def main(argv=None):
         print('engine natives declared by us: %d | variables in globals: %d'
               % (len(natives), len(g)))
 
+    if TYPES:
+        natives = ['type %s extends %s' % (t, TYPES[t]) for t in sorted(TYPES)] + list(natives)
     before = '\n'.join(natives)
     after_diag = functions_block
     g = '\n'.join(line for line in g if line.strip())
