@@ -384,6 +384,25 @@ def write_objects_bytes(ver, objects, with_levels):
     return b''.join(out)
 
 
+def replace_texts(d, with_levels, function, fname='(bytes)'):
+    ver, objs, _ = read_objects_bytes(d, with_levels, fname=fname, with_end=True)
+    n = 0
+    new_ones = []
+    for table, orig, new, mods in objs:
+        ms = []
+        for m in mods:
+            if m[1] == 3:
+                v = function(m[4])
+                if v != m[4]:
+                    n += 1
+                    m = m[:4] + (v,) + m[5:]
+            ms.append(m)
+        new_ones.append((table, orig, new, with_item_sets(ms, mods)))
+    if not n:
+        return d, 0
+    return write_objects_bytes(ver, new_ones, with_levels), n
+
+
 def legacy_value(kind, val):
     if kind == 0:
         return str(val)
