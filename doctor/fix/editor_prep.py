@@ -685,6 +685,8 @@ def script_restore(entry, output, kind, log=print, classic=False, aberto=None):
                 details['pjass_memory'] = done
     log('script back (%s): %d instructions, %d functions; %d global(s) renamed; pjass %s'
         % (kind, details['instructions'], details['functions'], len(details.get('renamed') or []), details['pjass']))
+    for score in details.get('notes') or []:
+        log('script back: %s' % score)
     if not ok:
         raise ScriptNotRestored(
             'the script came back, but the Reforged compiler (pjass) rejects it: %s' % details['pjass']
