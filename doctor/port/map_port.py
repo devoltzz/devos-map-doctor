@@ -868,6 +868,7 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
         UI_TOLERANT=True,
         CLASS1_TOLERANT=True,
         SAVE_WIRING=not diag['jn'],
+        MAIN_LOCALS=True,
         LAYER_GLOBALS_ON_TOP=blz,
         SLK_BY_NAME='EXExecuteScript' in diag['plataforma'] and 'EXExecuteScript' not in diag['implemented_count'],
     )
@@ -897,13 +898,6 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
         r.data_report = slk_data.report_data
     else:
         from doctor.port import classic_data
-        if no_dot_name_list:
-            WARNINGS.append(
-                '%d model(s) with dots in the name: the script now loads the copies Reforged accepts, but the '
-                'object data (w3u/w3t/w3a...) still asks for the dotted names, which Reforged does not load; '
-                'change those model paths in the object editor: %s'
-                % (len(no_dot_name_list), '; '.join(sorted(no_dot_name_list))[:300])
-            )
         regras = tuple((file_, entry, obj_kind, dict((c, None) for c in locks))
                        for file_, entry, obj_kind, locks in
                        classic_data.regras_padrao(extract, os.path.join(root, 'port', 'out', 'extract_en')))
@@ -1019,6 +1013,49 @@ def scripts_folder_files(original, name_list=()):
     return sorted(out, key=str.lower)
 
 
+OBJECTS = ('war3map.w3u', 'war3map.w3t', 'war3map.w3b', 'war3map.w3d', 'war3map.w3a', 'war3map.w3h', 'war3map.w3q',
+           'war3mapskin.w3u', 'war3mapskin.w3t', 'war3mapskin.w3b', 'war3mapskin.w3d', 'war3mapskin.w3a',
+           'war3mapskin.w3h', 'war3mapskin.w3q')
+
+
+def object_models_without_dot(original, item_entries, listing, log):
+    from doctor.port import map_path
+    from doctor.port import name_without_dot
+    if not listing:
+        return item_entries
+    a = mpqread.Archive(original)
+    by = dict((n.lower(), k) for k, (n, _v) in enumerate(item_entries))
+    total = 0
+    item_entries = list(item_entries)
+    for fname in OBJECTS:
+        k = by.get(fname)
+        try:
+            d = map_path.content(item_entries[k][1]) if k is not None else (a.read(fname) if a.find(fname) else None)
+        except Exception:
+            d = None
+        if not d:
+            continue
+        try:
+            new, tally = name_without_dot.swap_objects(d, fname, listing)
+        except Exception as e:
+            WARNINGS.append(
+                'the model paths with dots in %s were not changed (the file does not read: %s)' % (fname, e)
+            )
+            continue
+        n = sum(tally.values())
+        if not n or new == d:
+            continue
+        total += n
+        real = item_entries[k][0] if k is not None else fname
+        if k is not None:
+            item_entries[k] = (real, new)
+        else:
+            item_entries.append((real, new))
+    if total:
+        log('6. object data: %d model path(s) with dots in the name now ask for the copy Reforged loads' % total)
+    return item_entries
+
+
 def build_w3x(original, output, r, to_remove, no_dot_list, log, name_list=(), script=None):
     from doctor.port import map_path
     from doctor.port import name_without_dot
@@ -1047,6 +1084,7 @@ def build_w3x(original, output, r, to_remove, no_dot_list, log, name_list=(), sc
         WARNINGS.append('%d model(s) with dots in the name could not be copied under a name Reforged loads: %s'
                         % (len(gaps), '; '.join(gaps)[:300]))
     item_entries.extend(copies)
+    item_entries = object_models_without_dot(original, item_entries, no_dot_list, log)
     entra = [
         (n, v) for n, v, status_kind, _t in map_path.classify_items(item_entries, original) if status_kind != 'equal'
     ]
