@@ -3,6 +3,17 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.3 (2026-11-30)
+
+### Fixed
+
+- **Port to Reforged 3.0, a start-up that declares local variables:** the map's start (its `main` function) used to stay on the loading screen when it declared a local variable (the report said "it could not be moved past it (a local variable in main: local weathereffect we)"). Those variables now become globals, and the start runs after the loading screen like on every other map.
+- **Port to Reforged 3.0, models with several dots in the name, in the object data:** the port already gave these models a copy under a name Reforged loads, and the script asked for the copy, but the unit, item and ability data (`war3map.w3u`, `w3t`, `w3a` and the rest) still named the dotted files, so those units and effects had no model in Reforged. The object data now names the copies too, and the "change those model paths in the object editor" warning is gone. On the map that was reported, 50 model paths were fixed (47 in the units, 3 in the abilities).
+
+### Known limits
+
+- Nothing in this release was tested in the game, and I did not run the tests or the battery for it.
+
 ## 3.0.2 (2026-11-29)
 
 ### New
