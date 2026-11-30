@@ -1345,6 +1345,7 @@ def prove_map(bc, ref, common, blizzard, map_text, maximum=5):
             ins = [x for n, _ks in orig for x in mine[n]]
         ins = _original_labels(bc, ins, only_problems)
     ins = fold_negatives(bc, ins, only_problems)
+    ins, c.register_stall = fold_register_stall(bc, ins, only_problems)
     real_blocks = []
     identical, diffs = KC.compare(bc, ins, maximum=maximum, real_blocks=real_blocks, where=only_problems)
     return len(ins), len(only_problems), identical, structure + diffs, real_blocks, c, grafts
@@ -1368,6 +1369,83 @@ def fold_negatives(bc, ins, only_problems):
         i += 1
         j += 1
     return out
+
+
+_REGS = {12: ((2, 0, 1),), 13: ((1, 1, 0), (2, 0, 1)), 14: ((2, 0, 1),), 15: ((2, 0, 1),),
+         16: ((1, 1, 0), (2, 0, 1)), 17: ((2, 1, 0),), 18: ((1, 1, 0), (2, 1, 0)), 19: ((2, 1, 0),),
+         20: ((2, 0, 1),), 23: ((2, 1, 1),), 37: ((2, 1, 1),), 38: ((2, 1, 1),), 41: ((2, 1, 0),), 42: ((2, 1, 0),)}
+for _op in range(24, 37):
+    _REGS[_op] = ((0, 1, 0), (1, 1, 0), (2, 0, 1))
+
+
+def _next_register(r):
+    return r % 255 + 1
+
+
+def fold_register_stall(bc, ins, only_problems):
+    n = min(len(ins), len(only_problems))
+    j = None
+    for i in range(n):
+        x, k = ins[i], only_problems[i]
+        if x[3] != bc.op[k] or x[3] not in _REGS:
+            continue
+        orig = (bc.b0[k], bc.b1[k], bc.b2[k])
+        if any(x[c] != orig[c] for c, _l, _e in _REGS[x[3]]):
+            j = i
+            break
+    if j is None:
+        return ins, None
+    k = only_problems[j]
+    m = bc.b2[k]
+    if bc.op[k] not in ALLOCATING or not m or ins[j][2] != _next_register(m):
+        return ins, None
+    before = None
+    for i in range(j - 1, -1, -1):
+        if bc.op[only_problems[i]] == FUNCTION:
+            break
+        if bc.op[only_problems[i]] in ALLOCATING and bc.b2[only_problems[i]]:
+            before = bc.b2[only_problems[i]]
+            break
+    if before != m:
+        return ins, None
+    out = list(ins[:j])
+    swapped = 0
+    for i in range(j, len(ins)):
+        x = ins[i]
+        if i >= len(only_problems) or x[3] != bc.op[only_problems[i]] or x[3] not in _REGS:
+            out.append(x)
+            continue
+        kk = only_problems[i]
+        orig = (bc.b0[kk], bc.b1[kk], bc.b2[kk])
+        new = list(x)
+        for c, _l, _e in _REGS[x[3]]:
+            if (orig[c] == 0 and x[c] != 0) or (orig[c] != 0 and x[c] != _next_register(orig[c])):
+                return ins, None
+            new[c] = orig[c]
+        new = tuple(new)
+        swapped += new != x
+        out.append(new)
+    labels_before = set()
+    for kk in range(k - 1, -1, -1):
+        if bc.op[kk] == FUNCTION:
+            break
+        if bc.op[kk] == LABEL:
+            labels_before.add(bc.arg[kk])
+    written = set()
+    for kk in range(k, bc.n):
+        op = bc.op[kk]
+        if op in (FUNCTION, ENDFUNCTION):
+            break
+        if op in (JIT, JIF, JUMP) and bc.arg[kk] in labels_before:
+            return ins, None
+        fields = (bc.b0[kk], bc.b1[kk], bc.b2[kk])
+        for c, read_value, _e in _REGS.get(op, ()):
+            if read_value and fields[c] and fields[c] not in written:
+                return ins, None
+        for c, _l, writes_reg in _REGS.get(op, ()):
+            if writes_reg and fields[c]:
+                written.add(fields[c])
+    return out, {'instruction': k, 'function': KC.function_of(bc, k), 'kv_record': 'r%02x' % m, 'swapped': swapped}
 
 
 def _readable_difference(bc, d):
@@ -2238,9 +2316,11 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
     try:
         if proof:
             n, total, identical, diffs, real_blocks, _c, grafted = prove_map(bc, ref, common, blizzard, faithful)
+            stall = getattr(_c, 'register_stall', None)
         else:
             n = total = bc.n
             diffs, real_blocks, grafted = [], [], []
+            stall = None
     except (SyntaxError, NameError, ValueError, OverflowError, KeyError, RecursionError) as e:
         raise DecompileError('the restored script does not compile again (%s: %s)' % (type(e).__name__, e))
     if diffs or real_blocks or n != total:
@@ -2285,7 +2365,12 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
               'grafts_of': [g for g in grafted if g not in constant_calls and g not in bc.removed_conditions
                             and g not in bc.constant_comparisons],
               'constant_calls': constant_calls, 'constant_calls_skipped': constants_skipped,
-              'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons}
+              'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons,
+              'register_stall': stall, 'notes': []}
+    if stall:
+        report['notes'].append("the map's bytecode was patched after compile: one register reused in `%s` (%s at "
+                               "instruction %d); the restored text compiles with the normal numbering"
+                               % (stall['function'], stall['kv_record'], stall['instruction']))
     if not proof:
         report['unproven'] = True
     return body_text, report
