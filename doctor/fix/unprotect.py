@@ -43,6 +43,7 @@ EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables',
                    'script_kkwe', 'script_j2b')
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
 LUA_ROUTE_ONLY = ('ydwe_qimp',)
+LIMIT_ONLY = ('jrp1',)
 EDITOR_SCRIPTS = ('jass', 'lua', 'kkwe', 'j2b')
 TEXTS_NOT_BACK = ('the texts the platform DLL fills in at startup did not come back into the script, so the '
                   'triggers show the table reads instead')
@@ -64,7 +65,14 @@ def step_on(options, hash_key):
 def steps(diag):
     code_part = set(x['code'] for x in diag.get('protections') or [])
     plataforma = 'selo_plataforma' in code_part
-    mpq = code_part - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma'])
+    mpq = (
+        code_part
+        - set(BUTTON3_ONLY)
+        - set(DATA_ONLY)
+        - set(LUA_ROUTE_ONLY)
+        - set(LIMIT_ONLY)
+        - set(['selo_plataforma'])
+    )
     ids = next((x for x in diag.get('protections') or [] if x['code'] == 'scrambled_ids'), None)
     ed = (diag.get('editor') or {}).get('status')
     out = []
@@ -898,13 +906,21 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     if seal:
         prot('selo_plataforma', **seal)
     r['lua_engine'] = _lua_engine(a, r)
+    if r.get('lua_engine'):
+        try:
+            from doctor.mpq import kk_jrp1
+            jrp = kk_jrp1.probe_scan(a)
+            if jrp:
+                prot('jrp1', **jrp)
+        except Exception:
+            pass
     codes = [x['code'] for x in r['protections']]
     carvable = is_carvable(r)
     if 'kk_encrypted' in codes:
         r['fixable'] = 'impossible'
     elif 'unreadable_tables' in codes and not carvable:
         r['fixable'] = 'unreadable'
-    elif codes:
+    elif [c for c in codes if c not in LIMIT_ONLY]:
         r['fixable'] = 'yes'
     else:
         r['fixable'] = 'nothing'
@@ -1528,12 +1544,16 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
-    if not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma']) and not make_platform:
+    if (
+        not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY) - set(['selo_plataforma'])
+        and not make_platform
+    ):
         res['status'] = 'nothing_to_do'
         return res
     if 'unreadable_tables' in codes:
         return _unprotect_by_carving(file_path, output, p, diag, res)
-    remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(['selo_plataforma'])) \
+    remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY)
+                      - set(['selo_plataforma'])) \
         and step_on(options, 'mpq')
     data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'dados:' + x)]
     prot_ids = next((x for x in diag['protections'] if x['code'] == 'scrambled_ids'), None)
