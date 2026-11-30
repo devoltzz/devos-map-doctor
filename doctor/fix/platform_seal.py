@@ -1,7 +1,8 @@
-# The StarWE/MemHack platform seal after the MPQ: turns the platform plugin off, so its map check cannot run.
+# The StarWE/MemHack platform seal after the MPQ: turns the platform plugin off, so its map check cannot run, and decodes the platform models only the plugin could read.
 import hashlib
 import struct
 
+from doctor.models import mhec
 from doctor.mpq import mpqread
 from doctor.mpq import mpqreplace
 
@@ -139,7 +140,7 @@ def detect_ntfs(a):
     return info
 
 
-def unbind(file_path, output, info, log=_nothing):
+def unbind(file_path, output, info, log=_nothing, models=True):
     p = (info or {}).get('plugin') or {}
     bi = p.get('bi')
     if bi is None:
@@ -154,16 +155,30 @@ def unbind(file_path, output, info, log=_nothing):
     new = bytearray(dll)
     new[off] = RET
     log('turning the plugin off: main_init at RVA 0x%X (byte 0x%02X -> 0x%02X)' % (rva, former_id, RET))
-    r = mpqreplace.swap(file_path, None, bytes(new), output, bi=bi)
-    if not r or not r.get('ok'):
-        raise RuntimeError('replacing the plugin block failed: %s' % (r or {}))
+    replacements = [(bi, bytes(new), a.unnamed_key(bi) if a.blocks[bi][3] & mpqread.FLAG_ENCRYPT else None)]
+    mod = {'total': 0, 'decoded_count': 0, 'failures': [], 'hash_key': None}
+    if models:
+        hash_key = mhec.plugin_key(dll)
+        mod['hash_key'] = hash_key['sha256'] if hash_key else None
+        if hash_key is None:
+            log('the plugin carries no model key: the MHEC models stay as they are')
+        log('decoding the MHEC models')
+        ms, failures = mhec.decode_mhec_blocks(a, hash_key, log)
+        replacements += [t for t in ms if t[0] != bi]
+        mod.update(total=len(ms) + len(failures), decoded_count=len(ms), failures=failures)
+    del a
+    replaced = mpqreplace.swap_many(file_path, replacements, output)
+    bad_ones = [f['bi'] for f in replaced if not f.get('ok')]
+    if bad_ones:
+        raise RuntimeError('swapping blocks %s failed' % bad_ones[:10])
+    r = replaced[0]
     b = mpqread.Archive(output)
     read_value = bytes(b._read_uncached('', r['bi']))
     if not read_value or read_value[off] != RET:
         raise RuntimeError('block %d of the output does not have main_init turned off' % r['bi'])
     return {'bi': r['bi'], 'sha256_antes': hashlib.sha256(dll).hexdigest(),
             'sha256_depois': hashlib.sha256(read_value).hexdigest(), 'export_rva': rva, 'export_off': off,
-            'byte_before': former_id, 'byte_after': RET, 'in_place': bool(r.get('in_place'))}
+            'byte_before': former_id, 'byte_after': RET, 'in_place': bool(r.get('in_place')), 'models': mod}
 
 
 def report(info, done=None):
@@ -183,4 +198,11 @@ def report(info, done=None):
         line_list.append('main_init of the plugin turned into ret (RVA 0x%X, byte 0x%02X -> 0x%02X); the plugin never '
                          'starts, so the platform check and its failure path cannot run.'
                          % (done['export_rva'], done['byte_before'], done['byte_after']))
+        m = done.get('models') or {}
+        if m.get('total'):
+            line_list.append('%d of %d platform-encoded models (MHEC) decoded to plain MDX, since only the plugin read '
+                             'them.' % (m['decoded_count'], m['total']))
+            if m.get('failures'):
+                line_list.append('%d models could not be decoded and stay MHEC (they will not show in game).'
+                                 % len(m['failures']))
     return line_list
