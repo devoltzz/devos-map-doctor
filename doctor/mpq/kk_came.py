@@ -28,6 +28,7 @@ PROFILES = {
     '90c4c56bd5c5828df81c473f04cf68544fde662a6e6e117186706ae48c654522': ('CAME SDK (auto, .rdata)', 0x3C52A0),
 }
 CACHE = os.environ.get('KK_CAME_CACHE') or os.path.join(HERE, '..', 'cache', 'came_sdk.json')
+KNOWN_KEKS = (bytes.fromhex('e00de31b4f3a2d0a1f9bbc004f56ceee1cb00ea67b658a42e278c5b6dae49920'),)
 
 
 class CameError(Exception):
@@ -266,21 +267,23 @@ def search_kek(pe, blob, progress=None, out_limit=None):
              [s for s in secs if not (s['chars'] & 0x80000000) and (s['chars'] & 0x20000000)],
              [s for s in secs if s['chars'] & 0x80000000])
     seen = 0
-    for cluster in order:
-        for s in cluster:
-            begin = s['rptr']
-            end_pos = min(s['rptr'] + s['rsize'], len(pe)) - KEY_SIZE
-            if end_pos <= begin:
-                continue
-            for fo in range(begin, end_pos + 1, 4):
-                seen += 1
-                if out_limit and seen > out_limit:
-                    return None, None
-                window = pe[fo:fo + KEY_SIZE]
-                if tries(window):
-                    return window, s['va'] + (fo - s['rptr'])
-            if progress and seen % 20000 == 0:
-                progress('key search: %d windows' % seen)
+    for deviations in ((0,), (1, 2, 3)):
+        for cluster in order:
+            for s in cluster:
+                begin = s['rptr']
+                end_pos = min(s['rptr'] + s['rsize'], len(pe)) - KEY_SIZE
+                if end_pos <= begin:
+                    continue
+                for dv in deviations:
+                    for fo in range(begin + dv, end_pos + 1, 4):
+                        seen += 1
+                        if out_limit and seen > out_limit:
+                            return None, None
+                        window = pe[fo:fo + KEY_SIZE]
+                        if tries(window):
+                            return window, s['va'] + (fo - s['rptr'])
+                if progress and seen % 20000 == 0:
+                    progress('key search: %d windows' % seen)
     return None, None
 
 
@@ -340,6 +343,17 @@ def hash_key(d, lay, progress=None, pe_info=None):
             if k:
                 return {'key': k, 'kek': kek, 'kek_rva': cache.get('rva'), 'sdk': cache.get('fname'),
                         'origin': 'cache', 'blob': o}
+    for kek in KNOWN_KEKS:
+        k, o = open_blob(kek)
+        if k:
+            fo = pe.find(kek)
+            rva = None
+            for s in pe_sections(pe) if fo >= 0 else ():
+                if s['rptr'] <= fo < s['rptr'] + s['rsize']:
+                    rva = s['va'] + fo - s['rptr']
+            fname = 'auto (RVA 0x%X)' % rva if rva is not None else 'known key'
+            _cache_write(sha, fname, rva, kek)
+            return {'key': k, 'kek': kek, 'kek_rva': rva, 'sdk': fname, 'origin': 'known_key_hit', 'blob': o}
     if progress:
         progress('CAME: the SDK %s is not in the table; searching for the key' % sha[:12])
     blob = bytes(d[blobs[0]:blobs[0] + KEY_BLOCK])
