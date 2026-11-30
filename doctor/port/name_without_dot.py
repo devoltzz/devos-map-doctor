@@ -62,6 +62,21 @@ def _rx(map_path, sep):
     return re.compile(r'(?i)(?<![0-9A-Za-z_\-.])(' + '|'.join(alternatives) + r')\.(mdl|mdx)(?![0-9A-Za-z_])')
 
 
+def swap_objects(d, fname, map_path):
+    import os
+    kk = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kk'))
+    from doctor.data import objects
+    tally = dict((o, 0) for o in map_path)
+
+    def f(v):
+        t, c = swap(v.decode('utf-8', 'surrogateescape'), map_path)
+        for k, x in c.items():
+            tally[k] += x
+        return t.encode('utf-8', 'surrogateescape')
+    new, _n = objects.replace_texts(d, objects.uses_levels(fname), f, fname=fname)
+    return new, tally
+
+
 def swap(body_text, map_path, sep=B):
     by_base = dict((o[:-4].lower(), a[:-4]) for o, a in map_path.items())
     tally = dict((o, 0) for o in map_path)
