@@ -91,3 +91,60 @@ def swap(map_path, fname, data_bytes, out, bi=None, hash_key=None):
     return {'bi': bi, 'slot': r[0], 'old_off': off, 'old_cs': cs, 'old_fs': fs, 'flags': fl,
             'new_offset': new_off, 'leftover': leftover, 'new_flags': new_fl, 'blob': len(blob),
             'in_place': in_place, 'ok': got == data_bytes}
+
+
+def swap_many(map_path, replacements, out):
+    d = bytearray(open(map_path, 'rb').read())
+    ar = R.Archive(map_path)
+    bt = list(ar.bt)
+    done = []
+    seen = set()
+    for bi, data_bytes, hash_key in replacements:
+        if bi in seen:
+            raise ValueError('block %d appears twice' % bi)
+        seen.add(bi)
+        off, cs, fs, fl = ar.blocks[bi]
+        key = None
+        if fl & R.FLAG_ENCRYPT:
+            if fl & R.FLAG_FIXKEY:
+                raise SystemExit('file encrypted with FIX_KEY: not implemented')
+            if hash_key is None:
+                raise SystemExit('block %d is encrypted and has no name: pass the key (unnamed_key)' % bi)
+            key = hash_key
+        blob, new_fl = build_block(data_bytes, fl, key, ar.sector_size)
+        if len(blob) <= cs:
+            p = (ar.h.offset + off) & 0xFFFFFFFF
+            d[p:p + len(blob)] = blob
+            new_off, in_place, leftover = off, True, cs - len(blob)
+        else:
+            new_off = len(d) - ar.h.offset
+            d += blob
+            in_place, leftover = False, 0
+        bt[bi * 4:bi * 4 + 4] = [new_off, len(blob), len(data_bytes), new_fl]
+        done.append(
+            {
+                'bi': bi,
+                'old_off': off,
+                'old_cs': cs,
+                'old_fs': fs,
+                'flags': fl,
+                'new_offset': new_off,
+                'leftover': leftover,
+                'new_flags': new_fl,
+                'blob': len(blob),
+                'in_place': in_place,
+                'hash_key': key,
+                'data_bytes': data_bytes,
+            }
+        )
+    if any(not f['in_place'] for f in done):
+        struct.pack_into('<I', d, ar.h.offset + 0x08, len(d) - ar.h.offset)
+    enc = M.encrypt(bt, M.BLOCK_TABLE_KEY)
+    bp = (ar.h.offset + ar.h.block_pos) & 0xFFFFFFFF
+    d[bp:bp + len(enc)] = enc
+    open(out, 'wb').write(bytes(d))
+    del d
+    read_value = R.Archive(out)
+    for f in done:
+        f['ok'] = read_value.read('', bi=f['bi'], hash_key=f.pop('hash_key')) == f.pop('data_bytes')
+    return done
