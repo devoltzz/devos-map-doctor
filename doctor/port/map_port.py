@@ -134,6 +134,16 @@ def lua_route(a, raw_data, body_text, scripts_dir, log):
         finding['modules'] = []
         msg = ('the map calls the YDWE Lua engine (%s) but its Lua modules are not in the archive, so there is nothing '
                'to port' % ', '.join(finding['entries'][:6]))
+        try:
+            from doctor.mpq import kk_jrp1
+            jrp = kk_jrp1.probe_scan(a)
+        except Exception:
+            jrp = None
+        if jrp:
+            msg = ('the map\'s files are wrapped by the platform\'s resource protection (JRP1): %d files, '
+                   'AES-256-GCM with a key that comes from the platform session and is not in the map. The Lua modules '
+                   'are inside them, so the port cannot read the game; ask the author for a copy without the platform '
+                   'protection' % jrp['file_set'])
         if finding['all_lua']:
             raise Aborts(msg)
         WARNINGS.append(msg + '; the rest of the map (its JASS) runs')
@@ -1554,6 +1564,14 @@ def report_text(details):
         L += ['', 'Removed (dead platform code)', '-' * 28,
               '- the type(s) %s, used only by code nothing calls: %d function(s), %d global(s), %d native(s)'
               % (', '.join(tm['types']), len(tm['functions']), len(tm['globals_block']), len(tm['natives']))]
+    if tm and tm.get('declare_types'):
+        L += [
+            '',
+            'Platform types declared by the port layer',
+            '-' * 41,
+            '- %s: the map uses it but does not declare it; its natives are stubs (in the stub list when the map calls them)'
+            % ', '.join('%s (extends %s)' % kv for kv in sorted(tm['declare_types'].items())),
+        ]
     lvl = details.get('level')
     if lvl and lvl.get('saved'):
         L += ['', 'Unit level cap', '-' * 14,
@@ -1998,7 +2016,8 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         m0f = re.search(r'0f dead type: (\d+) type', chain_log)
         decl, order = __import__('doctor.port.layer', fromlist=['layer']).map_native_declarations(raw_data)
         details['dead_type'] = dead_type.applies(body_text, dead_type.engine_types(
-            open(os.path.join(new.REF, 'common.j'), 'rb').read().decode('latin-1')))[1] if m0f else {}
+            open(os.path.join(new.REF, 'common.j'), 'rb').read().decode('latin-1')),
+            pais=dead_type.platform_parents())[1] if m0f else {}
         details['stubs'] = stubs_and_dependents(r, order)
         lado = os.path.join(r.OUT, 'layer_stubs.json')
         if os.path.isfile(lado):
