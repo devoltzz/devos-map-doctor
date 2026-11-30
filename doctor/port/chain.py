@@ -372,11 +372,13 @@ def assemble(r, argv=None):
 
     job_progress.step_size('0f', 'Building the script: dead types')
     t, info = dead_type.applies(t, dead_type.engine_types(
-        open(os.path.join(layer.REF_30, 'common.j'), 'rb').read().decode('latin-1')))
+        open(os.path.join(layer.REF_30, 'common.j'), 'rb').read().decode('latin-1')),
+        pais=dead_type.platform_parents())
     if info['failures']:
         aborts('0f (dead type)', info['failures'])
     dead_type.report_data(info)
     no_stub = list(info['natives'])
+    layer_types = dict(info['declare_types'])
     if 'dead_type' in exp_len or info['types']:
         verify('0f dead type', exp_len.get('dead_type'), len(info['functions']))
         medidas['dead_type'] = len(info['functions'])
@@ -614,7 +616,8 @@ def assemble(r, argv=None):
     job_progress.step_size('10-12', 'Building the script: the port layer')
     source = ['--source=' + r.NATIVES_SOURCE] if getattr(r, 'NATIVES_SOURCE', None) else []
     layer.configure_layer(r.ROOT, r.PARTS, compat=r.COMPAT, out=r.OUT, output=blizzard, analise=r.OUT,
-                          map_natives=map_natives, generator=r.GENERATOR, no_stub=no_stub)
+                          map_natives=map_natives, generator=r.GENERATOR, no_stub=no_stub,
+                          types=layer_types)
     texts = [to_utf8(t)] + [layer.read_part_utf8(p) for p in layer.layer_files()
                             if os.path.basename(p) != os.path.basename(chars)]
     n_chars, sha_chars = char_table.make_table(texts, chars, generator=r.GENERATOR)
