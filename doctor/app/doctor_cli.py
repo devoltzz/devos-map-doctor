@@ -106,6 +106,14 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
   save <file.w3z|file.w3v> [--to=<folder>]
                                   reads a save game or a campaign save (the container, the map, the game); --to
                                   writes its parts
+  savecode <map> [--name=<player>]
+                                  the map's save/load system: its commands, what it accepts and what its code keeps
+                                  (the map's own save and load run here)
+  savecode <map> --read=<code>|--read-file=<file> [--name=<player>]
+                                  what a save code (or a save file) holds, read by the map's own load
+  savecode <map> --make=<state.json> [--name=<player>] [--to=<file>]
+                                  the code the map's own save makes for that state (hero, level, items, gold...),
+                                  checked by its own load; --to writes it (the save file of a file system)
   crash [<folder|Crash.txt|War3Log.txt>] [--map=<map>]
                                   reads the game's crash report or log (none given: lists the crash reports);
                                   --map: counts that map's files at the game's own paths
@@ -385,6 +393,36 @@ def show(command, r):
         return
     if command in ('log', 'crash', 'replay'):
         print(r.get('text') or r.get('error') or '')
+        return
+    if command in ('savecode', 'savecode read', 'savecode make'):
+        print_lines(r.get('lines'))
+        if command == 'savecode':
+            for k in ('heroes', 'items'):
+                ids = r.get(k) or []
+                if ids:
+                    print('%s it accepts (%d): %s' % (k.capitalize(), len(ids), ', '.join(
+                        '%s%s' % (x['id'], ' (%s)' % x['name'] if x.get('name') else '') for x in ids[:30])))
+            if r.get('values'):
+                print('Map values in the code: %s' % ', '.join(r['values']))
+        if command == 'savecode read' and r.get('state'):
+            st = r['state']
+            for u in r.get('units') or []:
+                print('  unit %s%s level %s xp %s str %s agi %s int %s%s' % (
+                    u['type'], ' (%s)' % u['name'] if u.get('name') else '', u.get('level'), u.get('xp'),
+                    u.get('str'), u.get('agi'), u.get('int'), ' in %s' % u['slot'] if u.get('slot') else ''))
+                for x in u.get('items') or []:
+                    print('    item %s%s charges %s' % (x['type'], ' (%s)' % x['name'] if x.get('name') else '',
+                                                     x.get('charges')))
+            for k, v in sorted((st.get('values') or {}).items()):
+                print('  %s = %s' % (k, v))
+        if command == 'savecode make':
+            if r.get('code'):
+                print('Code: %s' % r['code'])
+            for path, text in sorted((r.get('files') or {}).items()):
+                print('Save file (%s):' % path)
+                print(text)
+            if r.get('written'):
+                print('Saved as: %s' % r['written'])
         return
     if command == 'save':
         for line in r.get('lines') or []:
@@ -820,6 +858,30 @@ def build_job(command, pos, opts, run):
         need(pos, 2, '<file.w3z|file.w3v>')
         folder = os.path.abspath(opts['to']) if isinstance(opts.get('to'), str) else None
         return 'save', {'task': 'save_read', 'file': os.path.abspath(pos[1]), 'folder': folder}
+    if command == 'savecode' and savecode_on():
+        need(pos, 2, '<map>')
+        name = opts.get('name') if isinstance(opts.get('name'), str) else None
+        if isinstance(opts.get('make'), str):
+            try:
+                with open(opts['make'], encoding='utf-8-sig') as f:
+                    state = json.load(f)
+            except (OSError, ValueError) as e:
+                raise UsageError('--make takes a state file (JSON): %s' % e)
+            to = os.path.abspath(opts['to']) if isinstance(opts.get('to'), str) else None
+            return 'savecode make', {'task': 'savecode_make', 'map': pos[1], 'state': state, 'name': name, 'to': to}
+        if isinstance(opts.get('read-file'), str):
+            try:
+                with open(opts['read-file'], encoding='utf-8', errors='surrogateescape') as f:
+                    text = f.read()
+            except OSError as e:
+                raise UsageError('--read-file: %s' % e)
+            return 'savecode read', {'task': 'savecode_read', 'map': pos[1], 'file_text': text, 'name': name}
+        if isinstance(opts.get('read'), str):
+            return 'savecode read', {'task': 'savecode_read', 'map': pos[1], 'code': opts['read'], 'name': name}
+        for k in ('make', 'read', 'read-file'):
+            if opts.get(k) is True:
+                raise UsageError('--%s needs =<value>' % k)
+        return 'savecode', {'task': 'savecode', 'map': pos[1], 'name': name}
     if command == 'replay-compare':
         need(pos, 3, '<a.w3g> <b.w3g>')
         return 'replay compare', {'task': 'replay_compare', 'a': os.path.abspath(pos[1]), 'b': os.path.abspath(pos[2])}
@@ -864,8 +926,30 @@ COMMANDS = (
     'replay',
     'replay-compare',
     'save',
+    'savecode',
     'schema',
 )
+
+
+def usage_text():
+    if savecode_on():
+        return USAGE
+    lines = USAGE.split('\n')
+    out, skip = [], False
+    for line in lines:
+        if line.startswith('  savecode '):
+            skip = True
+            continue
+        if skip and line.startswith('    '):
+            continue
+        skip = False
+        out.append(line)
+    return '\n'.join(out)
+
+
+def savecode_on():
+    from doctor.app import doctor_app
+    return doctor_app.SAVECODE_ON
 
 
 def cli_command(argv):
@@ -1032,6 +1116,16 @@ CONTRACT = (
     ('replay compare', 'replay-compare <a.w3g> <b.w3g>', {}, {'text': 'string?'}),
     ('save', 'save <file.w3z|file.w3v> [--to=<folder>]', {'to': _value('a folder')},
      {'lines': 'array', 'ok': 'boolean', 'written': 'array'}),
+    ('savecode', 'savecode <map> [--name=<player>]', {'name': _value('the player name the code is made for')},
+     {'kind': 'string|null', 'limit': 'string|null', 'save': 'array', 'load': 'array', 'name_read': 'boolean',
+      'heroes': 'array', 'items': 'array', 'fields': 'object', 'values': 'array', 'lines': 'array'}),
+    ('savecode read', 'savecode <map> --read=<code>|--read-file=<file> [--name=<player>]',
+     {'read': _value('a save code'), 'read-file': _value('a save file'), 'name': _value('a player name')},
+     {'took': 'boolean', 'state': 'object?', 'units': 'array?', 'limit': 'string|null', 'lines': 'array'}),
+    ('savecode make', 'savecode <map> --make=<state.json> [--name=<player>] [--to=<file>]',
+     {'make': _value('a state file (JSON)'), 'name': _value('a player name'), 'to': _value('a file')},
+     {'took': 'boolean', 'code': 'string|null', 'files': 'object|null', 'loaded': 'object|null',
+      'differences': 'array', 'limit': 'string|null', 'lines': 'array'}),
 )
 ALIASES = {'check': {'version': 'game'}}
 CONTRACT_BY_NAME = dict((c[0], c) for c in CONTRACT)
@@ -1040,6 +1134,8 @@ CONTRACT_BY_NAME = dict((c[0], c) for c in CONTRACT)
 def contract(version=''):
     commands = []
     for name, usage, options, result in CONTRACT:
+        if name.startswith('savecode') and not savecode_on():
+            continue
         x = {'command': name, 'usage': 'doctor ' + usage, 'options': options, 'result': result}
         if ALIASES.get(name):
             x['aliases'] = ALIASES[name]
@@ -1088,6 +1184,10 @@ def outcome_code(command, r):
         return 1
     r = r or {}
     if command == 'check' and any((it or {}).get('code') in ('not_a_map', 'unreadable') for it in r.get('items') or []):
+        return 1
+    if command in ('savecode read', 'savecode make') and not r.get('took'):
+        return 1
+    if command == 'savecode' and r.get('limit'):
         return 1
     if command == 'qol' and r.get('unreadable'):
         return 1
@@ -1166,7 +1266,7 @@ def main(argv, window, version=''):
             print(version)
         return 0
     if opts.get('help') or not pos:
-        sys.stdout.write(USAGE.replace('{version}', version))
+        sys.stdout.write(usage_text().replace('{version}', version))
         return 0 if opts.get('help') else 2
     asked = ' '.join(pos[:2]) if pos[0] == 'translation' and len(pos) > 1 else pos[0]
     out = Out(bool(opts.get('quiet')) or bool(opts.get('json')) and not sys.stderr.isatty())
