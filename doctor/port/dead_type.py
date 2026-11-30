@@ -6,6 +6,8 @@ RX_FUNC = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?function[ \t]+([A-Za-z_]\w*
 RX_END = re.compile(r'(?m)^[ \t]*endfunction\b[^\n]*\n?')
 RX_TYPE_CHECK = re.compile(r'(?m)^[ \t]*type[ \t]+([A-Za-z_]\w*)[ \t]+extends[ \t]+([A-Za-z_]\w*)[^\n]*\n?')
 RX_NATIVE = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?native[ \t]+([A-Za-z_]\w*)[ \t]+takes[^\n]*\n?')
+RX_SIGNATURE = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?native[ \t]+[A-Za-z_]\w*[ \t]+takes[ \t]+(.*?)[ \t]+returns'
+                          r'[ \t]+([A-Za-z_]\w*)')
 RX_LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 RX_ID = re.compile(r'[A-Za-z_]\w*')
 RX_COMMENT = re.compile(r'//[^\n]*')
@@ -69,9 +71,49 @@ def engine_types(common_j):
     }
 
 
-def applies(body_text, engine_type_set):
-    info = {'types': [], 'kept': [], 'functions': [], 'globals_block': [], 'natives': [], 'failures': []}
+def undeclared_types(body_text, engine_type_set):
+    declared = set(m.group(1) for m in RX_TYPE_CHECK.finditer(body_text))
+    out = []
+    for m in RX_SIGNATURE.finditer(RX_COMMENT.sub('', body_text)):
+        tak = m.group(1).strip()
+        types = [] if tak == 'nothing' else [p.split()[0] for p in tak.split(',') if p.split()]
+        for t in types + [m.group(2)]:
+            if t not in engine_type_set and t not in declared and t not in out:
+                out.append(t)
+    return out
+
+
+def published_parents(*texts):
+    out = {}
+    for t in texts:
+        for m in RX_TYPE_CHECK.finditer(t):
+            out.setdefault(m.group(1), m.group(2))
+    return out
+
+
+def platform_parents():
+    import os
+    import sys
+    p = os.path.join(getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__))), 'kk_natives.j')
+    try:
+        return published_parents(open(p, 'rb').read().decode('latin-1'))
+    except OSError:
+        return {}
+
+
+def applies(body_text, engine_type_set, pais=None):
+    info = {
+        'types': [],
+        'kept': [],
+        'functions': [],
+        'globals_block': [],
+        'natives': [],
+        'declare_types': {},
+        'failures': [],
+    }
     own = [m.group(1) for m in RX_TYPE_CHECK.finditer(body_text) if m.group(1) not in engine_type_set]
+    undeclared = undeclared_types(body_text, engine_type_set)
+    own += undeclared
     if not own:
         return body_text, info
     fs = functions(body_text)
@@ -84,9 +126,12 @@ def applies(body_text, engine_type_set):
             r'(?m)^[ \t]*(?:constant[ \t]+)?%s[ \t]+(?:array[ \t]+)?([A-Za-z_]\w*)[^\n]*\n?' % re.escape(X)
         )
         globals_block = [m.group(1) for m in rx_global.finditer(new)]
-        rx_uso = re.compile(r'\b(?:%s)\b' % '|'.join([re.escape(X)] + [re.escape(g) for g in globals_block]))
+        nats = [m.group(1) for m in RX_NATIVE.finditer(new) if rx.search(m.group(0))]
+        rx_uso = re.compile(r'\b(?:%s)\b' % '|'.join([re.escape(X)] + [re.escape(g) for g in globals_block + nats]))
         if any(rx_uso.search(_without_text(body[n])) for n in alive if n in body):
             info['kept'].append(X)
+            if X in undeclared:
+                info['declare_types'][X] = (pais or {}).get(X, 'handle')
             continue
         out_path = set(n for n in body if n not in alive and rx_uso.search(_without_text(body[n])))
         changed = True
@@ -141,5 +186,8 @@ def report_data(info):
                 ', '.join(info['kept']) or '-',
             )
         )
+        if info.get('declare_types'):
+            print('0f dead type: not declared in the script and used by live code, the layer declares: %s'
+                  % ', '.join('%s extends %s' % kv for kv in sorted(info['declare_types'].items())))
     else:
         print('0f dead type: no own type of the platform')
