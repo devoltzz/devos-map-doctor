@@ -154,6 +154,7 @@ function mapState() {
     trGroups: null, trSkip: new Set(), trReview: null, trOverride: null,
     cheatpacks: null, cheatPack: { id: null, options: {}, result: null },
     qol: null, qolOpt: {}, qolResult: null,
+    saveCode: null, saveCodeName: '', saveCodeText: '', saveCodeRead: null, saveCodeState: null, saveCodeMade: null,
     rawcodes: null, recipes: null,
     editorVersion: 'reforged',
     portResult: null, portPackages: [], portTargets: null, portTarget: '',
@@ -2379,7 +2380,10 @@ function renderQol() {
     d.supported ? null : el('p', { class: 'muted', text: d.reason || 'The map script is not one the Doctor can edit.' }),
     f.kk_mall || (d.reason || '').indexOf('KK') >= 0 ? el('p', { class: 'faint', text: 'Port to Reforged already ' +
       'unlocks the KK mall items, the map level and the VIP of the platform for every player.' }) : null);
-  if (!d.supported) { tabBody('qol', head, state.qolResult ? qolResult(state.qolResult) : null); return; }
+  if (!d.supported) {
+    tabBody('qol', head, state.qolResult ? qolResult(state.qolResult) : null, saveCodeCard());
+    return;
+  }
   const rows = [];
   for (const [key, label, detail] of QOL_NUMBERS) {
     const hint = qolHint(key, f);
@@ -2409,8 +2413,174 @@ function renderQol() {
         el('div', { class: 'shell', id: 'qol-shell' }, '$ ', el('span', { class: 'cmd' }), el('span', { class: 'cursor' })),
         el('button', { class: 'btn primary needs-idle', text: 'Apply the QoL edits', disabled: !!state.running,
           onclick: runQol }))));
-  tabBody('qol', head, card, state.qolResult ? qolResult(state.qolResult) : null);
+  tabBody('qol', head, card, state.qolResult ? qolResult(state.qolResult) : null, saveCodeCard());
   qolShell();
+}
+
+const SAVE_CODE_ON = false;
+
+function saveCodeCard() {
+  if (!SAVE_CODE_ON) return null;
+  const d = state.saveCode;
+  const nameField = el('input', { class: 'field', type: 'text', value: state.saveCodeName, style: 'width:220px',
+    placeholder: 'Player name', 'aria-label': 'Player name',
+    oninput: e => { state.saveCodeName = e.target.value; } });
+  const head = [el('h2', { text: 'Save code' }),
+    el('p', { class: 'lead', text: 'Reads a save code and makes one, with the map\'s own save and load. Only what ' +
+      'the map\'s own system saves and accepts can be picked.' }),
+    el('div', { class: 'row' }, el('label', { text: 'Player name' }), nameField,
+      el('button', { class: 'btn needs-idle', text: d ? 'Read the save system again' : 'Read the save system',
+        disabled: !!state.running, onclick: runSaveCode })),
+    el('p', { class: 'faint', text: 'Some maps make the code for one player name: it loads only for that name.' })];
+  if (!d) return el('div', { class: 'card', id: 'savecode' }, head);
+  const parts = head.concat([linesView(d.lines || [])]);
+  if (d.limit || !d.fields || !Object.keys(d.fields).length) return el('div', { class: 'card', id: 'savecode' }, parts);
+  parts.push(saveCodeReader(d), saveCodeBuilder(d));
+  return el('div', { class: 'card', id: 'savecode' }, parts);
+}
+
+async function runSaveCode() {
+  if (state.running) return;
+  try {
+    const r = await run('savecode', { name: state.saveCodeName || null }, { label: 'Reading the save system...' });
+    state.saveCode = r;
+    state.saveCodeRead = null;
+    state.saveCodeMade = null;
+    state.saveCodeState = saveCodeStart(r);
+    renderQol();
+  } catch (e) {
+    failed(e, 'Reading the save system');
+    if (e && e.cancelled) return;
+    state.saveCode = { lines: [['bad', 'The save system could not be read: ' + ((e && e.message) || String(e))]],
+      limit: 'failed' };
+    renderQol();
+  }
+}
+
+function saveCodeStart(d) {
+  const s = (d.sample || {}).state || {};
+  const u = (s.units || [])[0] || {};
+  return { gold: s.gold || 0, lumber: s.lumber || 0, values: {},
+    unit: { slot: u.slot || null, type: u.type || ((d.heroes || [])[0] || {}).id || '', level: u.level || 1,
+      xp: u.xp || 0, str: u.str || 0, agi: u.agi || 0, int: u.int || 0,
+      items: [0, 1, 2, 3, 4, 5].map(k => ((u.items || []).find(x => x.slot === k) || {}).type || '') } };
+}
+
+function saveCodeReader(d) {
+  const file = d.kind === 'file';
+  const box = el('textarea', { class: 'field mono', rows: '3', spellcheck: 'false',
+    placeholder: file ? 'Paste the save file\'s text' : 'Paste a code',
+    oninput: e => { state.saveCodeText = e.target.value; } }, state.saveCodeText);
+  const r = state.saveCodeRead;
+  return el('div', { class: 'sub', id: 'savecode-read' },
+    el('h3', { text: 'Read a code' }), box,
+    el('div', { class: 'row' }, el('button', { class: 'btn needs-idle', text: 'Read the code',
+      disabled: !!state.running, onclick: runSaveCodeRead }),
+      r && r.took ? el('button', { class: 'btn ghost', text: 'Build from this code',
+        onclick: () => { state.saveCodeState = saveCodeFromRead(r, d); renderQol(); } }) : null),
+    r ? linesView(r.lines || []) : null,
+    r && r.state && Object.keys(r.state.values || {}).length ? el('div', { class: 'faint mono', translate: 'no',
+      text: Object.keys(r.state.values).sort().map(k => k + ' = ' + r.state.values[k]).join('  ') }) : null);
+}
+
+async function runSaveCodeRead() {
+  if (state.running) return;
+  const text = (state.saveCodeText || '').trim();
+  if (!text) { toast('Paste a code first.'); return; }
+  const file = (state.saveCode || {}).kind === 'file' && text.indexOf('Preload') >= 0;
+  try {
+    const r = await run('savecode_read', Object.assign({ name: state.saveCodeName || null },
+      file ? { file_text: text } : { code: text }), { label: 'Reading the code...' });
+    state.saveCodeRead = r;
+    renderQol();
+  } catch (e) {
+    failed(e, 'Reading the code');
+  }
+}
+
+function saveCodeFromRead(r, d) {
+  const s = saveCodeStart(d);
+  const u = (r.units || [])[0];
+  s.gold = r.state.gold; s.lumber = r.state.lumber;
+  s.values = Object.assign({}, r.state.values || {});
+  if (u) {
+    s.unit = { slot: u.slot || s.unit.slot, type: u.type, level: u.level, xp: u.xp, str: u.str, agi: u.agi, int: u.int,
+      items: [0, 1, 2, 3, 4, 5].map(k => ((u.items || []).find(x => x.slot === k) || {}).type || '') };
+  }
+  return s;
+}
+
+function saveCodeBuilder(d) {
+  const s = state.saveCodeState || (state.saveCodeState = saveCodeStart(d));
+  const f = d.fields || {};
+  const label = x => x.id + (x.name ? ' - ' + x.name : '');
+  const pick = (list, value, onchange, empty) => {
+    const sel = el('select', { class: 'field', style: 'width:auto', onchange });
+    if (empty) sel.appendChild(el('option', { value: '', text: '(empty)' }));
+    for (const x of list) sel.appendChild(el('option', { value: x.id, text: label(x), selected: x.id === value }));
+    return sel;
+  };
+  const num = (key, title, obj) => el('div', {}, el('label', { text: title }),
+    el('input', { class: 'field', type: 'number', min: '0', step: '1', value: String(obj[key] || 0),
+      style: 'width:120px', 'aria-label': title, oninput: e => { obj[key] = parseInt(e.target.value, 10) || 0; } }));
+  const rows = [el('div', {}, el('label', { text: 'Hero' }),
+    pick(d.heroes || [], s.unit.type, e => { s.unit.type = e.target.value; }))];
+  if (f.level) rows.push(num('level', 'Level', s.unit));
+  if (f.xp) rows.push(num('xp', 'Experience', s.unit));
+  if (f.str) rows.push(num('str', 'Strength', s.unit));
+  if (f.agi) rows.push(num('agi', 'Agility', s.unit));
+  if (f.int) rows.push(num('int', 'Intelligence', s.unit));
+  if (f.gold) rows.push(num('gold', 'Gold', s));
+  if (f.lumber) rows.push(num('lumber', 'Lumber', s));
+  const items = f.items ? el('div', {}, el('label', { text: 'Items' }), el('div', { class: 'row', style: 'flex-wrap:wrap' },
+    s.unit.items.map((v, k) => pick(d.items || [], v, e => { s.unit.items[k] = e.target.value; }, true)))) : null;
+  const values = (d.values || []).length ? el('div', {}, el('label', { text: 'The map\'s own values' }),
+    el('div', { class: 'row' }, d.values.map(k => el('span', {}, el('span', { class: 'mono', translate: 'no', text: k + ' ' }),
+      el('input', { class: 'field', type: 'number', step: '1', style: 'width:90px', value: String(s.values[k] || 0),
+        oninput: e => { s.values[k] = Number(e.target.value) || 0; } }))))) : null;
+  const m = state.saveCodeMade;
+  return el('div', { class: 'sub', id: 'savecode-make' },
+    el('h3', { text: 'Make a code' }),
+    el('div', { class: 'row', style: 'flex-wrap:wrap' }, rows), items, values,
+    el('div', { class: 'row' }, el('button', { class: 'btn primary needs-idle', text: 'Make the code',
+      disabled: !!state.running, onclick: runSaveCodeMake })),
+    m ? saveCodeMadeView(m) : null);
+}
+
+function saveCodeStateOut() {
+  const s = state.saveCodeState;
+  const f = (state.saveCode || {}).fields || {};
+  const u = { slot: s.unit.slot, type: s.unit.type,
+    items: s.unit.items.map((t, k) => t ? { slot: k, type: t, charges: 0 } : null).filter(x => x) };
+  for (const k of ['level', 'xp', 'str', 'agi', 'int']) if (f[k]) u[k] = s.unit[k];
+  const out = { units: [u], values: Object.assign({}, s.values) };
+  if (f.gold) out.gold = s.gold;
+  if (f.lumber) out.lumber = s.lumber;
+  return out;
+}
+
+async function runSaveCodeMake() {
+  if (state.running) return;
+  try {
+    const r = await run('savecode_make', { state: saveCodeStateOut(), name: state.saveCodeName || null },
+      { label: 'Making the code...' });
+    state.saveCodeMade = r;
+    renderQol();
+  } catch (e) {
+    failed(e, 'Making the code');
+  }
+}
+
+function saveCodeMadeView(m) {
+  const file = m.files && Object.keys(m.files).length ? Object.keys(m.files)[0] : null;
+  const text = m.code || (file ? m.files[file] : '');
+  return el('div', { class: 'card' + (m.took ? '' : ' bad'), id: 'savecode-result' },
+    linesView(m.lines || []),
+    text ? el('pre', { class: 'mono', translate: 'no', text }) : null,
+    file ? el('p', { class: 'faint', text: 'The save file goes in Documents\\Warcraft III\\CustomMapData\\' + file }) :
+      null,
+    text ? el('button', { class: 'btn', text: 'Copy', onclick: async () => {
+      await copyText(text); toast('The code is in the clipboard.'); } }) : null);
 }
 
 async function runQol() {
