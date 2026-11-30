@@ -319,6 +319,9 @@ MAP_ONLY = (
     'cheatpack_inject',
     'qol',
     'qol_apply',
+    'savecode',
+    'savecode_read',
+    'savecode_make',
     'translation_export',
     'translation_groups',
     'translation_check',
@@ -1193,6 +1196,47 @@ def _qol(job, progress):
     return qol.scan(job['map'])
 
 
+SAVECODE_ON = False
+
+
+def _save_code():
+    import importlib
+    return importlib.import_module('save_code')
+
+
+def _savecode(job, progress):
+    save_code = _save_code()
+    r = save_code.describe(job['map'], job.get('name') or save_code.DEFAULT_NAME, progress)
+    r['lines'] = page_lines(r.get('lines') or [])
+    return r
+
+
+def _savecode_read(job, progress):
+    save_code = _save_code()
+    r = save_code.read_map_code(job['map'], job.get('code') or None, job.get('file_text') or None,
+                                job.get('name') or save_code.DEFAULT_NAME, progress)
+    r['lines'] = page_lines(r.get('lines') or [])
+    return r
+
+
+def _savecode_make(job, progress):
+    save_code = _save_code()
+    r = save_code.make_map_code(job['map'], job.get('state') or {}, job.get('name') or save_code.DEFAULT_NAME,
+                                progress)
+    lines = list(r.get('lines') or [])
+    if r.get('took') and job.get('to'):
+        text = r.get('code') or next(iter((r.get('files') or {}).values()), None)
+        if text:
+            to = os.path.abspath(job['to'])
+            with open(to, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
+                f.write(text)
+            r['written'] = to
+            lines.append(('good', 'Saved as: %s' % to))
+    r['lines'] = page_lines(lines)
+    r['outcome'] = 'ok' if r.get('took') else 'failed'
+    return r
+
+
 def _qol_apply(job, progress, emit=lambda event: None):
     from doctor.fix import qol
     from doctor.fix import unprotect as D
@@ -1494,6 +1538,9 @@ TOOLS = {
     'desync_compare': _desync_compare,
     'port_targets': _port_targets,
 }
+
+if SAVECODE_ON:
+    TOOLS.update({'savecode': _savecode, 'savecode_read': _savecode_read, 'savecode_make': _savecode_make})
 
 
 def _warm_up():
