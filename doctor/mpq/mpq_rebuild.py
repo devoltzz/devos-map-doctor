@@ -166,7 +166,13 @@ def rebuild(
         raise RebuildError('fator_hash must be a power of 2: %r' % (k,))
     needs_work = len(new_ones) + (1 if listfile and '(listfile)' not in keep.values() else 0)
     if hn * k - k * len(keep) < needs_work:
-        while hn * k - k * len(keep) - needs_work < hn * k // 4:
+        free_slots = sum(
+            1 for s in range(hn) if s < hn_read and ht[s][3] == FREE and s not in dropped and s not in keep
+        )
+        reaches = (hn - len(keep)) * 4 > hn
+        if not reaches and not free_slots:
+            raise RebuildError('hash table: no free entry in the original for the %d new files' % needs_work)
+        while ((hn * k - k * len(keep) - needs_work < hn * k // 4) if reaches else (k * free_slots < 2 * needs_work)):
             k *= 2
         log('hash table: factor %d -> %d (%d new files, %d kept, %d entries in the original)'
             % (hash_factor, k, needs_work, len(keep), hn))
