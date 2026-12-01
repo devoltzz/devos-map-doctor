@@ -3,6 +3,25 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.5 (2026-12-01)
+
+### New
+
+- **Fix map on a StarWE/MemHack model pack (`.mix`):** the packs these maps ask you to put in the Warcraft III folder keep their models in the platform's encrypted format (`MHEC`), which only the platform plugin reads. Open the pack in the Doctor and click "Fix map": it saves `<pack>_fixed.mix` with every model as a normal MDX. Put that copy in place of the original pack (same file name). The key comes from the map that uses the pack: when you have opened that map in the Doctor once, the key is remembered on your computer and the pack can be fixed. On the command line: `fix <pack> --plugin=<map>`. On the reported 折光 packs: 671 of 671 and 1,300 of 1,300 models converted.
+- **Port to Reforged 3.0 with `--package=`:** the MHEC models of the packs are now read as normal models and imported into the ported map, and the report counts them.
+
+### Fixed
+
+- **Port to Reforged 3.0, a map whose file table is almost full that receives many new files:** the step "Assembling the ported map" never finished (one CPU core at 100% and the memory growing for hours). The table now grows only as much as the new files need. On 折光 with both of its packs (11,185 files added) the port finishes in about 37 minutes.
+- **Port to Reforged 3.0, a map with files wrapped by the KK resource protection (JRP1):** the port stopped with "could not be removed: None". It now stops with the real reason: the content is in envelopes whose key comes from the platform session, not from the map (issue 132).
+- **The text about the JRP1 limit:** it now says that the envelopes hold the art (models and textures) and that the Lua game of those maps is in a separate encrypted block (`EHTA`).
+
+### Known limits
+
+- 折光 ported with all the art of its two packs is about 1,271 MiB, more than the 512 MiB Warcraft III opens.
+- A map whose files are wrapped by JRP1 still cannot be opened by Fix map or Port: ask the author for a copy without the platform protection.
+- Nothing in this release was tested in the game, and I did not run the tests or the battery for it.
+
 ## 3.0.4 (2026-11-30)
 
 ### Fixed
@@ -14,7 +33,7 @@ What each version of Devo's Map Doctor brought, the newest first. The downloads 
 
 ### Known limits
 
-- **A map whose files are wrapped by the KK platform's resource protection (JRP1):** each file (models, textures and the Lua modules of a YDWE-Lua game) is in its own AES-256-GCM envelope, and the master key comes from the platform session: it is not in the map, so neither "Fix map" nor Port can open the content. A game that runs inside those files stays unreadable, and the report now says exactly that instead of "the Lua modules are not in the archive" (issues 126 and 128). Ask the author for a copy without the platform protection.
+- **A map whose files are wrapped by the KK platform's resource protection (JRP1):** each file (models and textures) is in its own AES-256-GCM envelope, and the master key comes from the platform session: it is not in the map, so neither "Fix map" nor Port can open them. The map Lua game is not readable either: it sits in a separate encrypted container of its Lua engine (the EHTA block), whose key is also not in the map. The report now names both instead of "the Lua modules are not in the archive" (issues 126 and 128). Ask the author for a copy without the platform protection.
 - A StarWE/MemHack map already fixed by 3.0.1 to 3.0.3 (plugin off, models still encoded) is not recognized again: run Fix map on the original map.
 - The decoded models turn off the platform layer of those maps (its video, screen effects and saved player data), as in 3.0.1.
 - Nothing in this release was tested in the game, and I did not run the tests or the battery for it.
