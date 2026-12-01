@@ -1039,6 +1039,17 @@ function editorVersionRow() {
 
 function renderAction(action) {
   const a = ACTIONS[action];
+  const pk = state.open.summary.package_info || {};
+  if (state.open.summary.package && action === 'fix' && pk.mhec) {
+    return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
+      el('h2', { text: a.title })),
+      el('p', { class: 'lead', text: 'This package has models in the StarWE/MemHack platform format (MHEC), which only ' +
+        'the platform plugin reads. Fix map saves a copy of the package with them as normal models.' }),
+      pk.mhec_key ? null : el('p', { class: 'muted', text: 'The key is in the plugin of the map that uses this ' +
+        'package: open that map in the Doctor once, then open this package again.' }),
+      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: a.title,
+        disabled: !pk.mhec_key || !!state.running, 'data-off': !pk.mhec_key, onclick: () => runAction(action) })));
+  }
   if (state.open.summary.package) {
     return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
       el('h2', { text: a.title })), el('p', { class: 'muted', text: 'Nothing to do: this is an art package, not a map.' }),
