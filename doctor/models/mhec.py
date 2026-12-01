@@ -1,10 +1,13 @@
 # The MHEC models of the StarWE/MemHack platform (AES-256-CTR + zstd sections, the key wrapped in RSA-2048 with the private key taken from the plugin the map ships) back to plain MDX.
 import base64
 import hashlib
+import os
 import re
 import struct
+import sys
 
 from doctor.mpq import mpqread
+from doctor.mpq import mpqreplace
 
 
 MAGIC = b'MHEC'
@@ -325,6 +328,89 @@ def plugin_key(dll):
     return _CACHE[sha]
 
 
+def keys_folder():
+    x = os.environ.get('MHEC_KEYS')
+    if x:
+        return x
+    if sys.platform.startswith('linux'):
+        base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+    else:
+        base = os.environ.get('APPDATA') or os.path.expanduser('~')
+    return os.path.join(base, 'DevosMapDoctor', 'model_keys')
+
+
+def store_key(hash_key):
+    if not hash_key or not hash_key.get('sha256'):
+        return None
+    import json
+    folder = keys_folder()
+    tgt = os.path.join(folder, hash_key['sha256'][:32] + '.json')
+    if os.path.isfile(tgt):
+        return tgt
+    try:
+        os.makedirs(folder, exist_ok=True)
+        tmp = tgt + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(dict((k, '%x' % hash_key[k]) for k in ('n', 'd', 'p', 'q') if hash_key.get(k)), f)
+        os.replace(tmp, tgt)
+    except OSError:
+        return None
+    return tgt
+
+
+def stored_keys():
+    import json
+    out = []
+    folder = keys_folder()
+    try:
+        name_list = sorted(os.listdir(folder))
+    except OSError:
+        return out
+    for fname in name_list:
+        if not fname.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(folder, fname), encoding='utf-8') as f:
+                x = json.load(f)
+            k = dict((c, int(x[c], 16)) for c in ('n', 'd', 'p', 'q') if x.get(c))
+            k['bits'] = k['n'].bit_length()
+            k['sha256'] = hashlib.sha256(k['n'].to_bytes((k['n'].bit_length() + 7) // 8, 'big')).hexdigest()
+            out.append(k)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def opens(d, hash_key):
+    try:
+        h = header_text(d)
+        if h['bbox'] is None or not any(c for _t, c, _o, _n in h['sections']):
+            return True
+        if hash_key is None:
+            return False
+        symmetric_key(h['bbox'], hash_key)
+        return True
+    except MhecError:
+        return False
+
+
+def key_for(block_list, key_candidates):
+    sample_size = next((d for _bi, d in block_list if not opens(d, None)), None)
+    if sample_size is None:
+        return next(iter(key_candidates), None)
+    return next((k for k in key_candidates if k and opens(sample_size, k)), None)
+
+
+def key_of_map(file_path):
+    with open(file_path, 'rb') as f:
+        header = f.read(2)
+    if header == b'MZ' and file_path.lower().endswith('.dll'):
+        return plugin_key(open(file_path, 'rb').read())
+    from doctor.fix import platform_seal
+    p = platform_seal.find_plugin(mpqread.Archive(file_path))
+    return plugin_key(p['dll']) if p else None
+
+
 def mhec_blocks(a):
     out = []
     for bi, (_off, _cs, fs, fl) in enumerate(a.blocks):
@@ -351,4 +437,24 @@ def decode_mhec_blocks(a, hash_key, log=_nothing):
         replacements.append((bi, m, a.unnamed_key(bi) if fl & mpqread.FLAG_ENCRYPT else None))
     log('MHEC: %d decoded, %d failed' % (len(replacements), len(failures)))
     return replacements, failures
+
+
+def decode_archive(entry, output, hash_key, log=_nothing):
+    if os.path.abspath(output) == os.path.abspath(entry):
+        raise MhecError('the output is the input itself')
+    a = mpqread.Archive(entry)
+    replacements, failures = decode_mhec_blocks(a, hash_key, log)
+    del a
+    if not replacements:
+        raise MhecError('no MHEC model decoded (%d failures)' % len(failures))
+    done = mpqreplace.swap_many(entry, replacements, output)
+    bad_ones = [f['bi'] for f in done if not f['ok']]
+    if bad_ones:
+        raise MhecError('the blocks %s did not read back' % bad_ones[:10])
+    h = hashlib.sha256()
+    with open(output, 'rb') as f:
+        for block_entry in iter(lambda: f.read(1 << 20), b''):
+            h.update(block_entry)
+    return {'total': len(replacements) + len(failures), 'decoded_count': len(replacements), 'failures': failures,
+            'bytes_before': os.path.getsize(entry), 'bytes_after': os.path.getsize(output), 'sha256': h.hexdigest()}
 
