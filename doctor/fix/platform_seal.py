@@ -12,6 +12,7 @@ FILES = ('StarLua.lua', 'StarScreenFX.lua', 'Luamain.lua', 'ScreenFXNative.dll',
 NGIS_BYTES = 260
 PROLOGUES = (0x53, 0x55, 0x56, 0x57, 0x8b)
 RET = 0xC3
+REMEMBER_KEY = True
 
 
 def _nothing(*_a, **_k):
@@ -131,6 +132,11 @@ def detect_ntfs(a):
         return None
     file_set = [fname for fname in FILES if a.find(fname)]
     plugin = find_plugin(a)
+    if plugin and plugin.get('dll') and REMEMBER_KEY:
+        try:
+            mhec.store_key(mhec.plugin_key(plugin['dll']))
+        except Exception:
+            pass
     if not plugin or plugin.get('export_byte') == RET:
         return None
     info = {'seal': n, 'sha256': hashlib.sha256(tail).hexdigest(), 'file_set': file_set}
