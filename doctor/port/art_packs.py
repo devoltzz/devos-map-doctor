@@ -175,6 +175,57 @@ def open_packs(paths, log=print):
     return out
 
 
+class Mhec:
+    def __init__(self, map_path):
+        self.map_path = map_path
+        self.hash_key = None
+        self.key_searched = False
+        self.decoded_count = 0
+        self.failures = []
+
+    def _find_key(self, d):
+        from doctor.models import mhec
+        self.key_searched = True
+        key_candidates = []
+        try:
+            k = mhec.key_of_map(self.map_path)
+        except BaseException as e:
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            k = None
+        if k is not None:
+            mhec.store_key(k)
+            key_candidates.append(k)
+        key_candidates += mhec.stored_keys()
+        self.hash_key = mhec.key_for([(0, d)], key_candidates)
+
+    def read_data(self, p, d):
+        from doctor.models import mhec
+        if not d or not mhec.is_mhec(d):
+            return d
+        if not self.key_searched:
+            self._find_key(d)
+        try:
+            m = mhec.decode_mhec(d, self.hash_key)
+        except mhec.MhecError as e:
+            self.failures.append((p, str(e)))
+            return d
+        self.decoded_count += 1
+        return m
+
+
+class WithMhec:
+    def __init__(self, art_pack, mhec_reader):
+        self.art_pack = art_pack
+        self.mhec = mhec_reader
+
+    def find(self, p):
+        return self.art_pack.find(p)
+
+    def read(self, p):
+        return self.mhec.read_data(p, self.art_pack.read(p))
+
+
 def converte(d, new_value):
     import io
     import shutil
@@ -295,7 +346,8 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
               map_data=None):
     import shutil
     a = mpqread.Archive(map_path)
-    art_pack = open_packs(packages, log)
+    mh = Mhec(map_path)
+    art_pack = [(n, x if isinstance(x, Folder) else WithMhec(x, mh)) for n, x in open_packs(packages, log)]
     if casc is None:
         try:
             from doctor.data import casc_wc3
@@ -420,6 +472,14 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
         import_sha.setdefault(sha, p)
         details['manifest'].append((p, source, cpath, len(d), '; '.join(sorted(ped.get(p, set())))[:200], sha, equal))
     details['by_pack'] = dict(details['by_pack'])
+    details['mhec'] = {'decoded_count': mh.decoded_count, 'failures': len(mh.failures)}
+    if mh.failures:
+        details['warnings'].insert(
+            0,
+            '%d model(s) of the packages are in the StarWE/MemHack format (MHEC) and could not be '
+            'decoded (%s): no key opens them (the map that uses these packages has the plugin with '
+            'the key)' % (len(mh.failures), mh.failures[0][1][:80]),
+        )
     details['missing_items'] = sorted(set(details['missing_items']), key=str.lower)
     log(
         'art from packages: %d file(s) imported (%.1f MB; %s); %d left out of the map as loose files (%.1f MB); %d asked'
@@ -436,6 +496,8 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
             details['identical']['game'],
         )
     )
+    if mh.decoded_count:
+        log('art from packages: %d StarWE/MemHack model(s) (MHEC) decoded to MDX' % mh.decoded_count)
     return details
 
 
