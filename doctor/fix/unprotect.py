@@ -601,7 +601,58 @@ def _diagnose_package(r, file_path, format, p):
                     'file_set': lf.get('total') or 0, 'named': len(lf.get('files') or []),
                     'unnamed': len(lf.get('unnamed') or []), 'models': types.get('model', 0),
                     'images': types.get('image', 0), 'sounds': types.get('sound', 0), 'err': lf.get('error')}
+    p('models')
+    n, hash_key = package_mhec(file_path)
+    if n:
+        r['is_pack'].update(mhec=n, mhec_has_key=hash_key, models=max(r['is_pack']['models'], n))
     return r
+
+
+def package_mhec(file_path):
+    try:
+        from doctor.models import mhec
+        block_list = mhec.mhec_blocks(mpqread.Archive(file_path))
+        if not block_list:
+            return 0, False
+        return len(block_list), mhec.key_for(block_list, mhec.stored_keys()) is not None
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        return 0, False
+
+
+def _unprotect_mhec_package(file_path, output, p, res, options):
+    from doctor.models import mhec
+    key_candidates = []
+    plugin = (options or {}).get('plugin')
+    if plugin:
+        k = mhec.key_of_map(plugin)
+        if k is None:
+            res['status'], res['err'] = 'failed', 'the file given for the key has no MemHack plugin: %s' % plugin
+            return res
+        mhec.store_key(k)
+        key_candidates.append(k)
+    key_candidates += mhec.stored_keys()
+    p('models')
+    block_list = mhec.mhec_blocks(mpqread.Archive(file_path))
+    hash_key = mhec.key_for(block_list, key_candidates)
+    if hash_key is None:
+        res['status'], res['missing_key'] = 'failed', True
+        res['err'] = 'no key for these models'
+        return res
+    part = _part(output)
+    try:
+        r = mhec.decode_archive(file_path, part, hash_key)
+        os.replace(part, output)
+    except Exception as e:
+        _remove_quietly(part)
+        res['status'], res['err'] = 'failed', str(e)
+        return res
+    res['steps']['mhec'] = dict((k, v) for k, v in r.items() if k != 'failures')
+    res['steps']['mhec']['failures'] = len(r['failures'])
+    res['status'] = 'partial' if r['failures'] else 'done'
+    res['output'] = output
+    return res
 
 
 THIRD_PARTY_SEALS = ((b'Map deprotected by WC3MapRepacker', 'WC3MapRepacker'),)
@@ -1522,6 +1573,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         r = _rewrite_lua(file_path, output, res)
         if r is not None:
             return r
+    if diag['fixable'] == 'is_pack' and (diag.get('is_pack') or {}).get('mhec'):
+        return _unprotect_mhec_package(file_path, output, p, res, options)
     if diag['fixable'] != 'yes':
         res['status'] = {'nothing': 'nothing_to_do'}.get(diag['fixable'], diag['fixable'])
         return res
@@ -2125,7 +2178,7 @@ def _prepare_campaign_for_editor(file_path, output, p, diag, res, safe_units, un
 def free_output(file_path, suffix, ext=None):
     base, ext0 = os.path.splitext(file_path)
     if ext is None:
-        ext = ext0 if ext0.lower() in ('.w3x', '.w3m', '.w3n') else '.w3x'
+        ext = ext0 if ext0.lower() in ('.w3x', '.w3m', '.w3n') + PACKAGE_EXTENSIONS else '.w3x'
     cand = base + suffix + ext
     k = 2
     while True:
