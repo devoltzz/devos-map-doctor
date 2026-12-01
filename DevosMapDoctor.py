@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.4'
+VERSION = '3.0.5'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -34,6 +34,7 @@ STAGES = {
     'counts': 'Checking the editor counters...',
     'name_list': 'Recovering file names...',
     'sector_bytes': 'Rewriting the archive with 4 KB sectors...',
+    'models': 'Reading the platform models (MHEC)...',
     'sprotect': 'Undoing the SProtect scrambling...',
     'repair': 'Fixing the MPQ header...',
     'listing': 'Writing a real file list...',
@@ -248,7 +249,7 @@ def describe(p):
                 % (pluralize(p.get('record_count', 0), 'file', 'files'), mb(p.get('bytes', 0))))
     if c == 'jrp1':
         return (
-            'Files of the map wrapped by the resource protection of the platform (JRP1): %s, AES-256-GCM with a key that comes from the platform session and is not in the map. The game reads them only through the platform client: Fix map and Port cannot open them, so a game that runs inside them (Lua modules) stays unreadable. Ask the author for a copy without the platform protection.'
+            'Files of the map wrapped by the resource protection of the platform (JRP1): %s (models and textures), AES-256-GCM with a key that comes from the platform session and is not in the map. The game reads them only through the platform client: Fix map and Port cannot open them. The map Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in the map. Ask the author for a copy without the platform protection.'
             % pluralize(p.get('file_set', 0), 'file', 'files')
         )
     if c == 'kk_virtual_mpq':
@@ -357,7 +358,27 @@ def package_text(d):
     if pk.get('err'):
         out.append(('warning', 'The file list could not be read: %s.' % pk['err']))
     out.append(('', ''))
+    if pk.get('mhec'):
+        out += package_mhec_text(pk)
+        return out
     out.append(('ok', 'It is not a map: open the Files tab to see and extract its files.'))
+    return out
+
+
+MHEC_NO_KEY = ('The key is in the MemHack plugin of the map that uses this package: open that map in the Doctor '
+               'once (its diagnosis is enough), then click "Fix map" on this package again. On the command line: '
+               'fix <package> --plugin=<map>.')
+
+
+def package_mhec_text(pk):
+    out = [('warning', '%s in the StarWE/MemHack platform format (MHEC): only the platform plugin reads them, so '
+                       'without it (after "Fix map" turned it off, or in Reforged) they do not load.'
+            % pluralize(pk['mhec'], 'model', 'models'))]
+    if pk.get('mhec_has_key'):
+        out.append(('ok', 'Can be fixed: click "Fix map". It saves a copy of the package with every model as a normal '
+                          'MDX; put that copy in place of the original in the Warcraft III folder.'))
+    else:
+        out.append(('info', 'Fix map converts them with the key of the map that uses this package. ' + MHEC_NO_KEY))
     return out
 
 
@@ -682,6 +703,9 @@ def _common_failures(r, verb):
                 ('info', 'Get a complete copy.')]
     if e == 'unreadable':
         return [('invalid', "This map cannot be %s: %s" % (verb, editor_reason('unreadable')))]
+    if e == 'failed' and r.get('missing_key'):
+        return [('invalid', 'The models of this package could not be converted: no key for them yet.'),
+                ('info', 'No file was written.'), ('info', MHEC_NO_KEY)]
     if e == 'is_pack':
         return [('invalid', "This file cannot be %s: it is an art package, not a map." % verb),
                 ('info', 'No file was written.'),
@@ -711,6 +735,23 @@ def unprotection_text(r):
         return out + [('ok', 'No protection found: nothing to remove. No file was written.')]
     if r['status'] == 'nothing_selected':
         return out + [('ok', 'All steps turned off: nothing to do. No file was written.')]
+    if r['steps'].get('mhec'):
+        m = r['steps']['mhec']
+        out.append(('ok', 'Models converted.' if r['status'] == 'done' else 'Models converted, with leftovers.'))
+        out.append(('file_path', 'Saved as: %s' % r['output']))
+        out.append(('', ''))
+        out.append(('info', '  - %s of %s in the platform format (MHEC) converted to normal MDX.'
+                    % (num(m['decoded_count']), pluralize(m['total'], 'model', 'models'))))
+        if m.get('failures'):
+            out.append(
+                (
+                    'warning',
+                    '  - %s could not be converted and stay MHEC.' % pluralize(m['failures'], 'model', 'models'),
+                )
+            )
+        out.append(('info', '  - Put this copy in place of the original package (same file name) in the Warcraft III '
+                            'folder, so a map fixed by "Fix map" shows its models.'))
+        return out
     data_only = [k for k in r['steps'] if k != 'data_bytes'] == []
     if data_only:
         out.append(('ok', 'Fixed for Reforged 3.0.' if r['status'] == 'done' else
