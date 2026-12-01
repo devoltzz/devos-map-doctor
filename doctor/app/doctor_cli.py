@@ -13,7 +13,9 @@ usage: doctor <command> <map> [options]
 a .w3mod): a package is read as data, never run; diag, files and extract work on it.
 
   diag <map>                      what protects the map and what the World Editor needs (a package: what it carries)
-  fix <map> [steps] [extras]      Fix map: saves <map>_fixed.w3x
+  fix <map> [steps] [extras]      Fix map: saves <map>_fixed.w3x; on an art package with MHEC models (StarWE/MemHack)
+                                  it saves <package>_fixed.mix with them as normal MDX; --plugin=<map>: the map
+                                  whose MemHack plugin has their key (by default the key of a map the Doctor read)
   editor <map> [steps] [extras] [--editor-version=<v>]
                                   Open in World Editor: saves <map>_editor.w3x; --editor-version: the World
                                   Editor to open it in, reforged (the default), 1.24 to 1.29 (keeps the map's
@@ -693,6 +695,10 @@ def build_job(command, pos, opts, run):
             extras = dict(default_extras(pos[1], opts, run), **extras)
         job = {'task': command, 'map': pos[1], 'options': pick_steps(opened['steps'], command, opts),
                'extras': extras}
+        if command == 'fix' and isinstance(opts.get('plugin'), str):
+            if not os.path.isfile(opts['plugin']):
+                raise UsageError('--plugin: no such file: %s' % opts['plugin'])
+            job['options'] = dict(job['options'] or {}, plugin=os.path.abspath(opts['plugin']))
         if version:
             job['editor_version'] = version
         return command, job
@@ -1023,6 +1029,7 @@ def _fix_options():
     o['translation'] = _value('a translation file of the map')
     o.update(_flags('translation-keep'))
     o['lobby-image'] = _value('a picture')
+    o['plugin'] = _value('an art package with MHEC models: the map (or MemHackLoader.dll) whose plugin has their key')
     return o
 
 
