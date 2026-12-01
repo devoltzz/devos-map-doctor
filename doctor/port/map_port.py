@@ -79,6 +79,7 @@ def unprotected_result(map_path, root, log):
         - set(unprotect.DATA_ONLY)
         - set(getattr(unprotect, 'LUA_ROUTE_ONLY', ()))
     )
+    mpq -= set(getattr(unprotect, 'LIMIT_ONLY', ()))
     if not mpq - set(HARMLESS_PROTECTIONS):
         return map_path
     output = os.path.join(root, 'unprotected.w3x')
@@ -141,8 +142,9 @@ def lua_route(a, raw_data, body_text, scripts_dir, log):
             jrp = None
         if jrp:
             msg = ('the map\'s files are wrapped by the platform\'s resource protection (JRP1): %d files, '
-                   'AES-256-GCM with a key that comes from the platform session and is not in the map. The Lua modules '
-                   'are inside them, so the port cannot read the game; ask the author for a copy without the platform '
+                   'AES-256-GCM with a key that comes from the platform session and is not in the map. The map\'s Lua '
+                   'game is not readable either (it sits in a separate encrypted container of its Lua engine, the '
+                   'EHTA block), and neither key is in the map; ask the author for a copy without the platform '
                    'protection' % jrp['file_set'])
         if finding['all_lua']:
             raise Aborts(msg)
@@ -1508,6 +1510,10 @@ def report_text(details):
               'packages)' % (ar['imported'], ar['bytes'] / 1e6, ', '.join('%s: %d' % kv for kv in
                                                                            sorted(ar['by_pack'].items())) or '-',
                               ar['missing_items'])]
+        mh = ar.get('mhec') or {}
+        if mh.get('decoded_count'):
+            L.append('- %d of them were StarWE/MemHack platform models (MHEC), decoded to MDX with the key '
+                     'of the map plugin' % mh['decoded_count'])
         ig = ar.get('identical') or {}
         if any(ig.values()):
             L.append(
@@ -2083,6 +2089,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     'local_vars': arte['local_vars'],
                     'local_bytes': arte['local_bytes'],
                     'identical': arte.get('identical') or {},
+                    'mhec': arte.get('mhec') or {},
                     'manifest': manifest,
                 }
                 WARNINGS.extend(arte['warnings'][:20])
