@@ -112,6 +112,9 @@ def _cached(path):
 def cached_diagnosis(D, path, progress):
     d = _cached(path)
     if d is not None:
+        pk = d.get('is_pack') or {}
+        if pk.get('mhec') and not pk.get('mhec_has_key'):
+            pk['mhec_has_key'] = D.package_mhec(path)[1]
         return d
     d = D.diagnose(path, progress)
     p = _cache_file(path)
@@ -300,7 +303,8 @@ def page_package(pk):
         return None
     return {'format': pk.get('format'), 'extension': pk.get('extension'), 'files': pk.get('file_set') or 0,
             'named': pk.get('named') or 0, 'models': pk.get('models') or 0, 'images': pk.get('images') or 0,
-            'sounds': pk.get('sounds') or 0}
+            'sounds': pk.get('sounds') or 0,
+            'mhec': pk.get('mhec') or 0, 'mhec_key': bool(pk.get('mhec_has_key'))}
 
 
 PACKAGE_ONLY = ('This is an art package, not a map: only its files can be seen and extracted (the Files tab, '
