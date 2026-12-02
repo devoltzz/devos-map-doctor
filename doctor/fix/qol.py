@@ -10,7 +10,8 @@ PREFIX = 'QoL'
 MARK = PREFIX + '_Init'
 DEFAULTS = {'xp': 1.0, 'gold': 1.0, 'lumber': 1.0, 'respawn': 1.0, 'creep': 1.0, 'drop': 1.0, 'craft': 1.0,
             'noshake': False, 'noshake_default': False,
-            'reveal': False, 'vip': False}
+            'reveal': False, 'vip': False,
+            'qwer': False}
 LIMITS = {
     'xp': (0.0, 100.0),
     'gold': (0.0, 100.0),
@@ -2264,6 +2265,14 @@ def fix(path_in, path_out, options=None, progress=None):
         if isinstance(e, KeyboardInterrupt):
             raise
         return stop('failed', 'The map cannot be read (%s).' % unprotect._error(e))
+    if o == dict(DEFAULTS, qwer=True):
+        return _qwer_only(path_in, path_out, _a, rep, p)
+    qwer_files, qwer_info = [], None
+    if o['qwer']:
+        try:
+            qwer_files, qwer_info = _qwer(_a, p)
+        except Exception as e:
+            return stop('refused', 'The hero keys cannot be changed (%s).' % unprotect._error(e))
     lua = sc['language'] == 'lua' and sc['bytes'] is not None
     if not lua and (sc['language'] != 'jass' or sc['compiled'] or sc['bytes'] is None):
         return stop('refused', 'This version edits JASS and Lua scripts (the map script is %s).'
@@ -2291,7 +2300,7 @@ def fix(path_in, path_out, options=None, progress=None):
         rep['pjass'] = map_rewrite.gate(sc['bytes'], new_bytes)
         if rep['pjass']['state'] == 'failed':
             return stop('refused', 'pjass does not accept the edited script (%s).' % rep['pjass'].get('new'))
-    files = [(sc['file'], new_bytes)] + [(c, new_bytes) for c in sc['copies']]
+    files = [(sc['file'], new_bytes)] + [(c, new_bytes) for c in sc['copies']] + qwer_files
     if o['respawn'] != 1:
         misc, rep['altar'] = altar_misc(unprotect._read(_a, MISC_FILE), o['respawn'])
         files.append((MISC_FILE, misc))
@@ -2302,6 +2311,40 @@ def fix(path_in, path_out, options=None, progress=None):
     rep.update(state='done', file=path_out, same_files=w['same_files'], script=sc['file'],
                header_fixed=bool(w.get('header_fixed')))
     rep['lines'] = report(o, done, rep, text)
+    if qwer_info is not None:
+        from doctor.fix import qwer_keys
+        rep['qwer'] = qwer_info
+        rep['lines'][-1:-1] = qwer_keys.key_lines(qwer_info, written=bool(qwer_files))
+    return rep
+
+
+def _qwer(a, p):
+    from doctor.fix import qwer_keys
+    return qwer_keys.keys_for(lambda n: unprotect._read(a, n), p)
+
+
+def _qwer_only(path_in, path_out, a, rep, p):
+    from doctor.fix import map_rewrite
+    from doctor.fix import qwer_keys
+    try:
+        files, info = _qwer(a, p)
+    except Exception as e:
+        rep.update(state='refused', lines=[('warn', 'The hero keys cannot be changed (%s).' % unprotect._error(e))])
+        return rep
+    rep['qwer'] = info
+    if not files:
+        rep.update(state='nothing_to_do', lines=qwer_keys.key_lines(info, written=False))
+        return rep
+    try:
+        w = map_rewrite.write(path_in, path_out, files, p)
+    except Exception as e:
+        rep.update(state='failed', lines=[('bad', 'The map could not be written (%s).' % unprotect._error(e))])
+        return rep
+    rep.update(state='done', file=path_out, same_files=w['same_files'], header_fixed=bool(w.get('header_fixed')))
+    rep['lines'] = ([('title', 'QoL edits written'),
+                     ('good', 'The hero keys went into the map\'s object data; every other file is the same (%d).'
+                      % w['same_files'])] + qwer_keys.key_lines(info, written=True) +
+                    [('warn', 'Test the map in game before sharing it.')])
     return rep
 
 
