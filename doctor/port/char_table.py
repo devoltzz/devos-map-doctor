@@ -4,7 +4,7 @@ import re
 
 
 RX_STR = re.compile(r'//[^\n]*|"((?:[^"\\]|\\.)*)"', re.S)
-DEFAULT_GENERATOR = 'common/kk/tabela_chars.py'
+DEFAULT_GENERATOR = 'char_table.py'
 
 
 def caracteres(texts):
