@@ -3837,5 +3837,14 @@
  "{0} (the raw vJass blocks blank on both sides, the same text)": "{0} (บล็อก vJass ดิบว่างทั้งสองฝั่ง ข้อความเดียวกัน)",
  "{0} Lua modules are encrypted (TTP2): they were decrypted with the key of the map's own loader to export their texts; a translated copy encrypts them again.": "โมดูล Lua {0} รายการถูกเข้ารหัส (TTP2): ถอดรหัสด้วยคีย์ของตัวโหลดของแมพเองเพื่อส่งออกข้อความ สำเนาที่แปลแล้วจะเข้ารหัสอีกครั้ง",
  "{0} of the texts are the game's own: they took Blizzard's official English.": "ข้อความ {0} รายการเป็นของเกมเอง: ใช้ภาษาอังกฤษทางการของ Blizzard",
- "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "{0} รายการถูกเข้ารหัส (TTP2) และถอดรหัสด้วยคีย์ของตัวโหลดของแมพเองเพื่ออ่าน"
+ "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "{0} รายการถูกเข้ารหัส (TTP2) และถอดรหัสด้วยคีย์ของตัวโหลดของแมพเองเพื่ออ่าน",
+ "Decode the art of the platform plugin": "ถอดรหัสงานศิลป์ของปลั๊กอินแพลตฟอร์ม",
+ "Decoding the models and textures of the platform plugin...": "กำลังถอดรหัสโมเดลและเท็กซ์เจอร์ของปลั๊กอินแพลตฟอร์ม...",
+ "Not needed: no art encrypted for the platform plugin.": "ไม่จำเป็น: ไม่มีงานศิลป์ที่เข้ารหัสไว้สำหรับปลั๊กอินแพลตฟอร์ม",
+ "The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names the models use.": "โมเดลและเท็กซ์เจอร์ที่เข้ารหัสด้วย XOR 16 ไบต์ซึ่งมีแต่ปลั๊กอินที่อ่านได้ และชื่อเท็กซ์เจอร์ที่โมเดลใช้",
+ "Decoded {0} and {1} from the 16-byte XOR of the platform plugin; the models now find {2} by the name they use (MH...).": "ถอดรหัส {0} และ {1} จาก XOR 16 ไบต์ของปลั๊กอินแพลตฟอร์มแล้ว ตอนนี้โมเดลพบ {2} ตามชื่อที่ใช้ (MH...)",
+ "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} และ {1} ของแมพถูกเข้ารหัส (XOR 16 ไบต์) สำหรับปลั๊กอินแพลตฟอร์ม: มีแต่ปลั๊กอินที่อ่านได้ ดังนั้นถ้าไม่มีปลั๊กอิน (ใน Reforged หรือหลังจาก \"ซ่อมแมพ\" ปิดปลั๊กอินแล้ว) จะโหลดไม่ได้ \"ซ่อมแมพ\" จะถอดรหัสให้",
+ "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "ฟังก์ชัน japi {0} รายการของแมพเรียกใช้ DLL เอนจินของ YDWE ซึ่ง Reforged ไม่โหลด และเลเยอร์พอร์ตไม่มีเนื้อหาให้: ฟังก์ชันเหล่านั้นตอบ 0 ({1})",
+ "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "โมเดล {0} รายการและเท็กซ์เจอร์ {1} รายการของแมพถูกเข้ารหัส (XOR 16 ไบต์) สำหรับปลั๊กอินแพลตฟอร์ม ซึ่ง Reforged ไม่โหลด: ใน Reforged จะไม่แสดง ซ่อมแมพจะถอดรหัสให้ และพอร์ตทำเองอัตโนมัติ",
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "โมเดล {0} รายการหาที่ในดัชนีไฟล์ไม่พบ จึงเหลือเพียงชื่อของปลั๊กอิน: โมเดลจะแสดงโดยไม่มีสิ่งเหล่านั้น"
 }
