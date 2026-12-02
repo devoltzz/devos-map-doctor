@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 from collections import Counter, OrderedDict
 
 
@@ -110,6 +111,10 @@ def literal_multilinha(tr_dir=None):
     return bool(config(tr_dir).get('literal_multilinha'))
 
 
+def fields_outside(tr_dir=None):
+    return set(c.encode('latin-1') for c in config(tr_dir).get('fields_outside', ()))
+
+
 def objects_out(tr_dir=None):
     return set(config(tr_dir).get('objects_out', ()))
 
@@ -199,6 +204,59 @@ def extract_txt_text(details, body_text, entries, stats, unknown, tem_text=None,
             )
         )
         stats[details] += 1
+
+
+class ModsV3(list):
+    item_sets = None
+
+
+def parse_objbin(data, has_levels):
+    ver = struct.unpack_from('<I', data, 0)[0]
+    p = 4
+    tables = []
+    for t in range(2):
+        cnt = struct.unpack_from('<I', data, p)[0]
+        p += 4
+        objs = []
+        for i in range(cnt):
+            old, new = data[p:p + 4], data[p + 4:p + 8]
+            p += 8
+            if ver >= 3:
+                mods = ModsV3()
+                mods.item_sets = []
+                nsets = struct.unpack_from('<I', data, p)[0]
+                p += 4
+            else:
+                mods = []
+                nsets = 1
+            for _cset in range(nsets):
+                if ver >= 3:
+                    flag, nm = struct.unpack_from('<II', data, p)
+                    p += 8
+                    mods.item_sets.append((flag, nm))
+                else:
+                    nm = struct.unpack_from('<I', data, p)[0]
+                    p += 4
+                for k in range(nm):
+                    mid, vt = data[p:p + 4], struct.unpack_from('<I', data, p + 4)[0]
+                    p += 8
+                    lvl = dptr = None
+                    if has_levels:
+                        lvl, dptr = struct.unpack_from('<II', data, p)
+                        p += 8
+                    if vt == 3:
+                        e = data.index(b'\0', p)
+                        val = data[p:e]
+                        p = e + 1
+                    else:
+                        val = data[p:p + 4]
+                        p += 4
+                    endid = data[p:p + 4]
+                    p += 4
+                    mods.append([mid, vt, lvl, dptr, val, endid])
+            objs.append((old, new, mods))
+        tables.append(objs)
+    return ver, tables
 
 
 def misc_parts(body_text):
@@ -328,4 +386,4 @@ def extract_script_text(src, entries, stats, protected=(), tem_text=None, multil
     stats['war3map.j (literais unicos)'] = len(seen)
     stats['war3map.j (comandos)'] = sum(1 for e in seen.values() if e['kind'] == 'command')
     if protected:
-        stats['war3map.j (so\' em funcao protegida: dado)'] = sum(1 for e in seen.values() if e.get('datum'))
+        stats['war3map.j (only in a protected function: data)'] = sum(1 for e in seen.values() if e.get('datum'))
