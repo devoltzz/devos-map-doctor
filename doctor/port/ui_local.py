@@ -9,6 +9,7 @@ REGISTROS = {
     'DzTriggerRegisterMouseWheelEventByCode': (1, 2),
     'DzTriggerRegisterKeyEventByCode': (3, 4),
 }
+KEY_NAMES = ('local_vars', 'functions', 'synchronous_ones', 'quadro', 'boot_info')
 PREFIX = 'KK_loc_'
 DEFAULT_MARK = '// [KK framework] step 3n: the body only on the machine of whoever acted (the event runs on all)'
 RX_CALL = re.compile(r'\b(%s)\s*\(' % '|'.join(REGISTROS))
