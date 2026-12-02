@@ -967,14 +967,17 @@ def loader_modules(a, text):
     try:
         from doctor.port import ydwe_modules
         with unprotect.quiet():
-            col = ydwe_modules.collect(a, entries)
+            col = ydwe_modules.collect(a, entries, None, True)
     except Exception as e:
         return {}, {}, ['The script loads Lua modules (exec-lua: %s) that could not be read (%s: %s).'
                         % (', '.join(entries), type(e).__name__, e)]
     modules = dict((n, (m['forma'], m['data_bytes'])) for n, m in col['lua_modules'].items())
-    return modules, dict(col.get('file_set') or {}), [
-        'The script loads its game in Lua (exec-lua: %s): %d Lua modules were read too (the calls with fixed '
-        'arguments; what a module computes at run time is not seen).' % (', '.join(entries), len(modules))]
+    notes = ['The script loads its game in Lua (exec-lua: %s): %d Lua modules were read too (the calls with fixed '
+             'arguments; what a module computes at run time is not seen).' % (', '.join(entries), len(modules))]
+    if col.get('ttp2'):
+        notes.append('%d of them are encrypted (TTP2) and were decrypted with the key of the map\'s own loader to '
+                     'read them.' % len(col['ttp2']))
+    return modules, dict(col.get('file_set') or {}), notes
 
 
 def script(path, max_bytes=SCRIPT_MAX):
