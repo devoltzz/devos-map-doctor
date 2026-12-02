@@ -894,10 +894,14 @@ globais_jass = globals
 
 local function slk_view(raw)
   local cache = {}
+
+
   local recmt = { __index = function(t, k)
     local rec = rawget(t, "__rec")
-    if type(k) == "string" then return rec[slower(k)] end
-    return rec[k]
+    local v
+    if type(k) == "string" then v = rec[slower(k)] else v = rec[k] end
+    if v == "-" then return "0" end
+    return v
   end, __pairs = function(t) return next, rawget(t, "__rec"), nil end }
   local function reg(sid)
     local c = cache[sid]
