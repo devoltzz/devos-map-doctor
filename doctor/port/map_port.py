@@ -84,7 +84,7 @@ def unprotected_result(map_path, root, log):
         return map_path
     output = os.path.join(root, 'unprotected.w3x')
     options = dict((x['hash_key'], False) for x in unprotect.steps(d) if x['action_code'] == 'fix' and
-                   x['hash_key'].startswith('dados:'))
+                   x['hash_key'].startswith('data:'))
     if not mpq - set(HARMLESS_PROTECTIONS) - set(HEADER_ONLY_PROTECTIONS):
         options = dict((x['hash_key'], x['hash_key'] == 'mpq') for x in unprotect.steps(d) if x['action_code'] == 'fix')
     r, _s = _muted(unprotect.unprotect, map_path, output, p, diag=d, options=options)
@@ -530,7 +530,7 @@ def diagnostico(body_text, extract):
     ref_common = new.natives_of(open(os.path.join(ref, 'common.j'), encoding='utf-8', errors='replace').read())
     ai_ref = new.natives_of(open(os.path.join(ref, 'common.ai'), encoding='utf-8', errors='replace').read())
     map_own = new.natives_of(body_text)
-    plataforma = sorted(n for n in map_own if n not in ref_common and n not in ai_ref)
+    platform = sorted(n for n in map_own if n not in ref_common and n not in ai_ref)
     layer = new.layer_functions()
     jn_funcs = set(new.RX_FUNCTION.findall(open(os.path.join(HERE, 'compat', 'kk_jn.j'), encoding='utf-8').read()))
     units = os.path.join(extract, 'Units')
@@ -545,9 +545,9 @@ def diagnostico(body_text, extract):
         fields_list += sorted('%s.%s' % (tab, c) for c in cs if '%s.%s' % (tab, c) not in fields_list)
     return {
         'engine_outside': sorted(n for n in map_own if n in ai_ref and n not in ref_common),
-        'plataforma': plataforma,
-        'implemented_count': [n for n in plataforma if n in layer],
-        'jn': sorted(n for n in plataforma if n in jn_funcs),
+        'platform': platform,
+        'implemented_count': [n for n in platform if n in layer],
+        'jn': sorted(n for n in platform if n in jn_funcs),
         'slk': slk,
         'fields': fields_list + [c for c in new.LAYER_FIELDS if c.lower() not in set(x.lower() for x in fields_list)],
         'exec_sites': sum(sitios.values()),
@@ -861,29 +861,16 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
     extract = os.path.join(root, 'port', 'extract')
     out = os.path.join(root, 'port', 'out', 'kk')
     data_bytes = os.path.join(out, 'data_bytes')
-    r = Recipe(
-        ROOT=root,
-        CRU=raw_data,
-        EXTRACT=extract,
-        COMPAT=os.path.join(root, 'port', 'kk', 'compat'),
-        OUT=out,
-        DATA=data_bytes,
-        TABLE_SOURCE=data_bytes if diag['slk'] else extract,
-        DESYNC_EXT=extract,
-        TR_DIR=os.path.join(root, 'port', 'tools', 'tr'),
-        GENERATOR='porta.py (%s)' % heading,
-        NO_DOT=no_dot_name_list,
-        LEVEL_FIELDS=diag['fields'],
-        PARTS=new.layer_parts(bool(diag['jn']), blz, bool(diag.get('ujapi'))),
-        EXPECTED=dict(new.EMPTY_EXPECTED),
-        UI_FIXED=True,
-        UI_TOLERANT=True,
-        CLASS1_TOLERANT=True,
-        SAVE_WIRING=not diag['jn'],
-        MAIN_LOCALS=True,
-        LAYER_GLOBALS_ON_TOP=blz,
-        SLK_BY_NAME='EXExecuteScript' in diag['plataforma'] and 'EXExecuteScript' not in diag['implemented_count'],
-    )
+    r = Recipe(ROOT=root, CRU=raw_data, EXTRACT=extract, COMPAT=os.path.join(root, 'port', 'kk', 'compat'), OUT=out,
+               DATA=data_bytes, TABLE_SOURCE=data_bytes if diag['slk'] else extract, DESYNC_EXT=extract,
+               TR_DIR=os.path.join(root, 'port', 'tools', 'tr'), GENERATOR='porta.py (%s)' % heading,
+               NO_DOT=no_dot_name_list, LEVEL_FIELDS=diag['fields'],
+               PARTS=new.layer_parts(bool(diag['jn']), blz, bool(diag.get('ujapi'))),
+               EXPECTED=dict(new.EMPTY_EXPECTED),
+               UI_FIXED=True, UI_TOLERANT=True, CLASS1_TOLERANT=True, SAVE_WIRING=not diag['jn'],
+               MAIN_LOCALS=True,
+               LAYER_GLOBALS_ON_TOP=blz,
+               SLK_BY_NAME='EXExecuteScript' in diag['platform'] and 'EXExecuteScript' not in diag['implemented_count'])
     if os.path.normcase(raw_data) != os.path.normcase(os.path.join(extract, 'war3map.j')):
         r.NATIVES_SOURCE = raw_data
     if diag['slk']:
@@ -1476,7 +1463,7 @@ def interface_font(r, extract, source, log):
 
 def report_text(details):
     L = ['Port to Reforged 3.0 - report', '=' * 30, '',
-         'Map: %s' % details['map_path'], 'Result: %s' % details['resultado'], '']
+         'Map: %s' % details['map_path'], 'Result: %s' % details['result'], '']
     if details.get('output'):
         L.append('Ported map: %s (%.1f MiB)' % (details['output'], details.get('bytes', 0) / 1048576.0))
     if details.get('err'):
@@ -1491,10 +1478,10 @@ def report_text(details):
                                   'mapped to Reforged' % (d['ujapi']['version_num'], d['ujapi']['natives'],
                                                           d['ujapi']['w3p_constants'], len(d['ujapi']['types']))
                                   if d.get('ujapi') else
-                                  'KK (DzAPI/japi)' if d['plataforma'] else 'none'),
+                                  'KK (DzAPI/japi)' if d['platform'] else 'none'),
               '- object data: %s' % ('SLK tables' if d['slk'] else 'w3u/w3t/w3a over the game data'),
               '- platform natives declared: %d; implemented by the port layer: %d'
-              % (len(d['plataforma']), len(d['implemented_count'])),
+              % (len(d['platform']), len(d['implemented_count'])),
               '- EXExecuteScript sites: %d' % d['exec_sites']]
         fp = details.get('made_for')
         if fp and fp.get('label'):
@@ -1867,7 +1854,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
     stats = stats or os.path.splitext(output)[0] + '.report.txt'
     heading = heading or stable_title(os.path.splitext(os.path.basename(map_path))[0])
     del WARNINGS[:]
-    details = {'map_path': map_path, 'resultado': 'stopped', 'work': work, 'warnings': []}
+    details = {'map_path': map_path, 'result': 'stopped', 'work': work, 'warnings': []}
     root = os.path.abspath(work)
     extract = os.path.join(root, 'port', 'extract')
     compat = os.path.join(root, 'port', 'kk', 'compat')
@@ -1952,7 +1939,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if mh_warning:
             WARNINGS.append(mh_warning)
         log('3. diagnosis: %d platform natives (%d with a body in the layer), %s, %s data'
-            % (len(diag['plataforma']), len(diag['implemented_count']), 'M16/JN' if diag['jn'] else
+            % (len(diag['platform']), len(diag['implemented_count']), 'M16/JN' if diag['jn'] else
                'UjAPI' if diag.get('ujapi') else 'KK',
                'SLK' if diag['slk'] else 'w3u'))
         job_progress.topo('layer', 'Writing the map\'s part of the port layer')
@@ -2230,7 +2217,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         job_progress.topo('checks', 'Checking the ported map')
         port_checks(original, output, details)
         details.update(output=output, bytes=sz, slack=slack, file_set=entrou,
-                       resultado='ported' if slack >= 0 else 'ported, but above the 512 MiB the game opens')
+                       result='ported' if slack >= 0 else 'ported, but above the 512 MiB the game opens')
     except Aborts as e:
         details['err'] = str(e)
     except Exception as e:
@@ -2249,5 +2236,5 @@ def _closes(details, stats, log):
             f.write(report_text(details))
     except (OSError, UnicodeError) as e:
         details['report_error'] = str(e)
-    log('%s%s' % (details['resultado'], (': ' + details['err']) if details.get('err') else ''))
+    log('%s%s' % (details['result'], (': ' + details['err']) if details.get('err') else ''))
     return details
