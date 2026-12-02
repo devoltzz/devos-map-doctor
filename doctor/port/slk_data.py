@@ -267,7 +267,7 @@ def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=
 def report_data(info):
     if info.get('translation'):
         print('translation of the TXTs (port/tools/tr): %s' % {k: v for k, v in info['translation'].items()})
-    print('data (port/out/kk/dados): %d SLK normalized (%d fake B records removed); models -> %s; Chaos: %d '
+    print('data: %d SLK normalized (%d fake B records removed); models -> %s; Chaos: %d '
           'targets (%d rows in AbilityData.slk, %d sections in campaignabilitystrings.txt) -> port/kk/compat/'
           'kk_morph_chaos.j' % (info['slk'], info['fake_b'], info['models'], info['chaos'], info['chaos_lines'],
                                 info['chaos_sections']))
@@ -287,6 +287,6 @@ def report_data(info):
               % (info['empty_art'], info['empty_art_by']))
     if info.get('level_cap'):
         t = info['level_cap']
-        print('   MaxUnitLevel %d -> %d (war3mapMisc.txt in port/out/kk/dados; %d type(s) above: %s)'
+        print('   MaxUnitLevel %d -> %d (war3mapMisc.txt in the data folder; %d type(s) above: %s)'
               % (t['before'], t['larger'], len(t['units']), ', '.join(t['units'][:8])))
 
