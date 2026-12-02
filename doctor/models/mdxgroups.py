@@ -147,7 +147,7 @@ def fix_matrix_groups(data, limit=LIMIT, so_dedup=False):
     gsets = mn.split_geosets(chunks[geos_i][1])
     info['before'] = [struct.unpack_from('<I', g, mn.geoset_parts(g)[0][b'MTGC'][0] + 4)[0] for g in gsets]
     if max(info['before'], default=0) <= limit:
-        info['action_code'] = 'nada a fazer'
+        info['action_code'] = 'nothing to do'
         return data, info
     info['so_dedup'] = so_dedup
     info['above_the_limit'] = []
