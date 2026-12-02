@@ -869,10 +869,10 @@ function DB_foto_confere takes string antes returns string
         set a=DB_ate(antes, ";", pa)
         set b=DB_ate(agora, ";", pb)
         if a==null and b==null then
-            return "tamanho diferente"
+            return "different size"
         endif
         if a!=b then
-            return "campo"+I2S(campo)+" ["+DB_corta(a)+"] -> ["+DB_corta(b)+"]"
+            return "field"+I2S(campo)+" ["+DB_corta(a)+"] -> ["+DB_corta(b)+"]"
         endif
         set pa=DB_pos(antes, ";", pa)
         set pb=DB_pos(agora, ";", pb)
@@ -883,7 +883,7 @@ function DB_foto_confere takes string antes returns string
         set pb=pb+1
         set campo=campo+1
     endloop
-    return "mudou"
+    return "changed"
 endfunction
 
 function DB_ate takes string s,string sep,integer de returns string
@@ -900,7 +900,7 @@ endfunction
 
 function DB_corta takes string s returns string
     if s==null then
-        return "(vazio)"
+        return "(empty)"
     endif
     if StringLength(s)>40 then
         return SubString(s, 0, 40)+"..."
@@ -973,7 +973,7 @@ function DB_save2_abre takes string blob,string pasta returns string
     local string cab
     local string claro
     local string calc
-    set DB_s2_motivo="formato"
+    set DB_s2_motivo="format"
     set DB_s2_n_lida=-1
     set DB_s2_gen_lida=-1
     if blob==null then
@@ -1020,13 +1020,13 @@ function DB_save2_abre takes string blob,string pasta returns string
     set h2=DB_j_b
     set claro=DB_decifra(t, DB_k1, DB_k2, iv, h1, h2)
     if claro==null then
-        set DB_s2_motivo="assinatura"
+        set DB_s2_motivo="signature"
         set DB_s2_n_lida=-1
         return null
     endif
     set calc=DB_hex32(DB_j_a)+DB_hex32(DB_j_b)
     if calc!=sig then
-        set DB_s2_motivo="assinatura"
+        set DB_s2_motivo="signature"
         set DB_s2_n_lida=-1
         return null
     endif
