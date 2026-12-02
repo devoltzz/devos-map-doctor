@@ -9,7 +9,7 @@ from doctor.script import ydwe_aes
 ENGINE_TEMPLATES = ('?.lua', '?\\init.lua', 'scripts\\?.lua', 'scripts\\?\\init.lua', 'script\\?.lua',
                     'script\\?\\init.lua', 'w3x2lni\\plugin\\import\\scripts\\?.lua')
 RX_TEXT = re.compile(rb'^(?:\xef\xbb\xbf)?\s*(?:--|local\s|require\s*[\(\'"]|function\s|return\s|if\s|for\s|'
-                     rb'[A-Za-z_\x80-\xff][\w.\x80-\xff]*\s*[=(:\[])')
+                     rb'[A-Za-z_\x80-\xff][\w.\x80-\xff]*\s*[=(:\[\'"{])')
 RX_NAME_TOKEN = re.compile(r'^[^\s\\/:*?"<>|\x00-\x1f]{1,80}$')
 DATA_EXTS = ('.ini', '.txt', '.json', '.lni', '.xml', '.slk', '.cfg', '.csv', '.lua', '.dat')
 RX_CITED_FILE = re.compile(r'[\\/][^\\/]*\.[A-Za-z]\w{1,11}$')
