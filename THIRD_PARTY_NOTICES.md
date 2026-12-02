@@ -297,6 +297,13 @@ Python. Copyright (c) 2006 Vexorian. This software is provided 'as-is', without 
 origin of the software must not be misrepresented; altered versions must be plainly marked as such (this is one: a
 rewrite in Python); this notice may not be removed or altered from any source distribution.
 
+## Python packages inside the program
+
+The Windows and Linux programs carry, unchanged, CPython (PSF License), numpy (BSD-3-Clause), Pillow (MIT-CMU),
+pywebview (BSD-3-Clause), zopfli (Apache License 2.0), pycryptodome (BSD-2-Clause and public domain; it opens the AES
+containers of the platform maps) and the PyInstaller bootloader (GPL 2.0 with the PyInstaller exception, which allows
+it in programs under any license). Their license texts are published with each project.
+
 ## The site
 
 The site (`web/build_site.py`) ships, unchanged, Pyodide (https://github.com/pyodide/pyodide, MPL-2.0) with its CPython
