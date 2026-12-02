@@ -100,7 +100,7 @@ def compiles(paths, pjass=None, tmp=None):
         if m and int(m.group(1)) > 0:
             error_list.append(
                 '%s error(s) IGNORED by the pragma //# +nosemanticerror: the game does not know the pragma and refuses'
-                'the script (step 0d, common/kk/typecast.py, rewrites the functions)' % m.group(1)
+                'the script (step 0d, typecast.py, rewrites the functions)' % m.group(1)
             )
     res = {'rc': r.returncode, 'line_list': line_list, 'error_list': error_list, 'warnings': warnings, 'others': others,
            'total': max(totals) if totals else None}
