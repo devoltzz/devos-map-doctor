@@ -135,7 +135,7 @@ def traduz(r, body_text, raw_data):
         after_diag = collections.Counter(RX_STRINGHASH.findall(to_utf8(new)))
         outside = sorted(k for k in (before - after_diag) if k not in all_entries)
         if outside:
-            aborts('3h (translation)', ['%d StringHash argument(s) changed outside texto_en_todas.json: %s'
+            aborts('3h (translation)', ['%d StringHash argument(s) changed outside text_en_all.json: %s'
                                         % (len(outside), ', '.join(outside[:8]))])
     untouchable = os.path.join(tr_dir, 'intocaveis.json')
     if os.path.isfile(untouchable):
@@ -205,19 +205,14 @@ def spreadsheets(r, t, raw_data):
     for c in paths:
         file_ = os.path.join(r.EXTRACT, *c.replace('/', '\\').split('\\'))
         if not os.path.isfile(file_):
-            aborts(
-                '2b (spreadsheets)',
-                [
-                    '%s is not in the extraction (%s): `common/scripts/mpqextract.py <map> %s "%s"`'
-                    % (c, file_, r.EXTRACT, c)
-                ],
-            )
+            aborts('2b (spreadsheets)', ['%s is not in the extraction (%s): `mpqextract.py <map> %s "%s"`'
+                                         % (c, file_, r.EXTRACT, c)])
         read_back.append((c, xlsx_table.read_xlsx(open(file_, 'rb').read())))
     all_entries = all_texts(r)
     alias_names = tab_aliases(r, [a for _c, sheet_tabs in read_back for a in sheet_tabs], all_entries)
     body_text, info = xlsx_table.build_part(
         read_back,
-        generator=getattr(r, 'GENERATOR', 'common/kk/cadeia.py'),
+        generator=getattr(r, 'GENERATOR', 'chain.py'),
         translation=spreadsheet_translation(r),
         script=to_utf8(raw_data),
         all_entries=all_entries,
@@ -226,7 +221,7 @@ def spreadsheets(r, t, raw_data):
     )
     open(os.path.join(r.OUT, 'xlsx_tabela.j'), 'wb').write(body_text.encode('utf-8'))
     print(
-        '2b: %d spreadsheet(s), %d cell(s) in %d load function(s); %d translated, %d by texto_en_todas; '
+        '2b: %d spreadsheet(s), %d cell(s) in %d load function(s); %d translated, %d by text_en_all; '
         '%d tab(s) with the translated name accepted -> out/xlsx_tabela.j'
         % (
             len(read_back),
@@ -242,7 +237,7 @@ def spreadsheets(r, t, raw_data):
 
 def all_texts(r):
     tr_dir = getattr(r, 'TR_DIR', None)
-    p = os.path.join(tr_dir, 'texto_en_todas.json') if tr_dir else None
+    p = os.path.join(tr_dir, 'text_en_all.json') if tr_dir else None
     if not getattr(r, 'TR_EXTRAS', False) or not p or not os.path.isfile(p):
         return {}
     return {k: v for k, v in json.load(open(p, encoding='utf-8')).items() if not k.startswith('_') and v and v != k}
@@ -571,7 +566,7 @@ def assemble(r, argv=None):
         verify('8b (local code)', exp_len['local'], medida)
         medidas['local'] = medida
     elif found_t:
-        print('WARNING 8b: a thread in local code (it desyncs; `common/kk/thread_local.py`): %s'
+        print('WARNING 8b: a thread in local code (it desyncs; `thread_local.py`): %s'
               % '; '.join('%s (%s)' % (a[0], ', '.join(a[1])) for a in found_t[:6]))
     bj_local(t, exp_len, branches, roots_t, elseif_t)
 
