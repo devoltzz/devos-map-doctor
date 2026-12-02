@@ -123,7 +123,7 @@ def fixable(txt):
     old_ones = [txt.count(v) for v, _ in LIGACOES]
     added = [txt.count(n) for _, n in LIGACOES]
     if not any(old_ones) and all(c == 1 for c in added):
-        return txt, 'ja no disco'
+        return txt, 'already on disk'
     n = 0
     for old, new in LIGACOES:
         c = txt.count(old)
@@ -154,8 +154,8 @@ def build_jass(layer, variante):
     if not re.search(r'(?m)^function\s+ACs_cb_reservado\s+takes', func):
         reserved = 'function ACs_cb_reservado takes nothing returns nothing\nendfunction\n'
     if injeta_ac_boot is None:
-        raise SystemExit('a prova de despacho do framework `ac` precisa do `port/tools/injeta_ac_boot.py` do projeto '
-                         '(o Dream KK); projeto: %s' % PROJ)
+        raise SystemExit('the dispatch proof of the `ac` framework needs `port/tools/injeta_ac_boot.py` in the project '
+                         '%s' % PROJ)
     step_on = getattr(injeta_ac_boot, 'LIGA_YDHT', '')
     driver = (reserved +
               'function PRB_boot takes nothing returns nothing\n'
@@ -185,7 +185,7 @@ INSTRUMENT = r'''
 __prb = { prof = 0, prof_max = 0, recursoes = 0, cadeia = nil, erros = {}, nerros = 0,
           conta = {}, fora = {}, fora_modo = __PRB_FORA }
 local P = __prb
--- 1) arrays JASS com o teto do motor: todo acesso passa pelo proxy (tabela vazia + deposito)
+
 local LIM = 32768
 local function marca(nome, k, rw)
   local e = P.fora[nome]
@@ -194,9 +194,9 @@ local function marca(nome, k, rw)
   if k > e.maior then e.maior = k end
 end
 function __prb_arr(nome, tipo)
-  -- [28/09/2026, o dragonball] o padrao do tipo por `if`: o `(tipo == "b" and false) or nil` do Lua da' nil (o `and`
-  -- com `false` cai no `or`), e o array booleano nao atribuido devolvia nil. No motor ele vale false: o
-  -- `if ( bIsData[index] == false )` do mapa (a carga do save JN) dava falso no simulador e a carga nao rodava.
+
+
+
   local padrao = nil
   if tipo == "i" then padrao = 0 elseif tipo == "r" then padrao = 0.0 elseif tipo == "b" then padrao = false end
   local dep = {}
@@ -218,7 +218,7 @@ function __prb_arr(nome, tipo)
       dep[k] = v
     end })
 end
--- 2) erros do motor simulado
+
 local logerr = __logerr
 function __logerr(msg, fn)
   P.nerros = P.nerros + 1
@@ -234,10 +234,10 @@ end
 
 INSTRUMENT_POS = r'''
 local P = __prb
--- 3) nome de cada funcao global (para a cadeia da recursao)
+
 local nome_de = {}
 for k, v in pairs(_G) do if type(v) == "function" then nome_de[v] = k end end
--- 4) contadores nos corpos
+
 for _, n in ipairs(__PRB_CORPOS) do
   local f = rawget(_G, n)
   if type(f) == "function" then
@@ -247,7 +247,7 @@ for _, n in ipairs(__PRB_CORPOS) do
     nome_de[g] = n
   end
 end
--- 5) o aninhamento de TriggerEvaluate
+
 local te = TriggerEvaluate
 local function id_do_trigger(t)
   local cbt = rawget(_G, "AC_cbt")
@@ -297,22 +297,22 @@ local function mix(a, b, c)
   return a, b, c
 end
 local DESLOC = { 0, 8, 16, 24, 0, 8, 16, 24, 8, 16, 24 }
--- O StringHash do REFORGED, pelo MODELO HIBRIDO (26/09/2026; `common/scripts/sstrhash.py`,
--- `stringhash_hibrido_bytes`, a mesma decodificacao): o lookup2 sobre a sequencia em que o byte ASCII entra
--- como esta' (1 byte; a-z -> A-Z e / -> \ como no 1.28) e o caractere nao-ASCII como a unidade UTF-16LE. Cabe
--- em todo ponto medido em jogo: "掉落总数" = -1970465554 (22/09/2026, o rt_natives.lua da 1.0L) e os nomes
--- `u<hash>`/`chr_<hash>` dos saves gravados em jogo pelos ports da M16 -- "JN_DATA_1" = 1234034213 (DLR), "1"
--- = 1132341824 (Heaven), "test" = -310027398 (Innocent), "devoltz#11953" = 461077761 (a pasta da conta nos
--- tres). Texto so' ASCII da' o 1.28; texto sem ASCII, o UTF-16. As duas medidas com minuscula mostram a dobra
--- de caixa do 1.28. NAO medido: o texto MISTO (ASCII + nao-ASCII) e o `/`.
--- Historia: a R49 tinha posto o 1.28 aqui; o 1.o teste da R1 (22/09/2026) trocou pelo UTF-16 do texto
--- INTEIRO (a constante que o compilador chines pre-calcula para chave CJK nao bate com a nativa: a tabela de
--- drop saia vazia no jogo e cheia na sonda). Esse modelo errava o texto com ASCII; fica para comparar as provas
--- (`__SH_MODELO = "utf16"`, `KK_SH_MODELO=utf16`), e `"bloco"` e' o outro modelo que cabe nas medidas (o texto
--- INTEIRO em UTF-16 quando tem um caractere nao-ASCII; so' difere no texto misto). Byte UTF-8 invalido vira
--- U+FFFD (o hash do byte solto nao-ASCII nao e' confiavel). `__SH_DOBRA = false` (`KK_SH_DOBRA=0`) desliga a
--- dobra de caixa: so' para comparar, a medida a desmente.
--- a sequencia de bytes que o lookup2 le, pelo modelo (`__SH_MODELO`: "hibrido", "utf16" ou "bloco")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 local function __sh_seq(s)
   local modelo = __SH_MODELO or "hibrido"
   local dobra = __SH_DOBRA ~= false
@@ -347,8 +347,8 @@ local function __sh_seq(s)
         end
       end
       if cp == nil then cp = 0xFFFD len = 1 end
-      -- a dobra na UNIDADE: so' nos modelos que levam o ASCII como unidade UTF-16 (o de 22/09/2026 dobrava todo
-      -- codigo); no hibrido o ASCII ja' foi dobrado no byte e o nao-ASCII nao dobra
+
+
       if dobra and not ascii_byte then
         if cp >= 0x61 and cp <= 0x7A then cp = cp - 0x20 elseif cp == 0x2F then cp = 0x5C end
       end
@@ -397,33 +397,33 @@ function StringHash(s)
   __sh_memo_n = __sh_memo_n + 1
   return c
 end
--- [KK 1.0 R1] as nativas de bit do Reforged (`common.j` 3.0: BlzBitOr/And/Xor), que o `DB_SH` usa: o
--- `gen_stubs` as deixava devolvendo 0 e o hash saia 0 para todo texto.
+
+
 local function __s32(v) v = v & 0xFFFFFFFF if v >= 0x80000000 then return v - 0x100000000 end return v end
 function BlzBitOr(a, b) return __s32((a or 0) | (b or 0)) end
 function BlzBitAnd(a, b) return __s32((a or 0) & (b or 0)) end
 function BlzBitXor(a, b) return __s32((a or 0) ~ (b or 0)) end
 function UnitId2String(i) return nil end
 function UnitId(s) return 0 end
--- `IsUnitOwnedByPlayer` so' existia no `VIPSKIN_PRELUDE` (cenario da rota Lua): aqui caia no stub que
--- devolve false, e a escolha de heroi na taverna (`Trig_ChooseHero`, cru 37731) nunca passava.
+
+
 function IsUnitOwnedByPlayer(u, p) return u ~= nil and p ~= nil and u.owner == p end
--- `GroupEnumUnitsInRangeOfLoc` era VAZIA no `mock_test.py`: a skill que escolhe o alvo "unidades num
--- raio do ponto" (o YDWE gera isso) nao achava ninguem na sonda, e o dano saia 0 so' aqui.
+
+
 function GroupEnumUnitsInRangeOfLoc(g, l, r, f)
   if l == nil then return end
   return GroupEnumUnitsInRange(g, l.x or 0.0, l.y or 0.0, r, f)
 end
--- tambem stubs (0.0/false) no `mock_test.py`: o efeito preso numa unidade le a posicao por aqui
+
 function GetWidgetX(w) return w and w.x or 0.0 end
 function GetWidgetY(w) return w and w.y or 0.0 end
 function IsUnitInRange(u, o, d)
   if u == nil or o == nil then return false end
   return ((u.x or 0) - (o.x or 0)) ^ 2 + ((u.y or 0) - (o.y or 0)) ^ 2 <= d * d
 end
--- R49: `GetUnitState` do `mock_test.py` devolvia a MANA MAXIMA para todo estado que nao fosse
--- vida/mana -- inclusive os `ConvertUnitState(0x12/0x15/0x20...)` do japi. O motor devolve 0: o
--- dano de skill escalado por "ataque" saia, na sonda, escalado pela mana maxima.
+
+
+
 local __gus_mock = GetUnitState
 function GetUnitState(u, s)
   if s == UNIT_STATE_LIFE or s == UNIT_STATE_MAX_LIFE or s == UNIT_STATE_MANA or s == UNIT_STATE_MAX_MANA then
@@ -431,8 +431,8 @@ function GetUnitState(u, s)
   end
   return 0.0
 end
--- R49: arma pela ficha do objeto (unitweapons.slk: dmgplus1, dice1, sides1). Eram stubs que
--- devolviam 0 -- a `part_14_states.j` le o ataque por elas.
+
+
 local function __slk_num(u, campo, padrao)
   local sid = string.pack(">I4", (u.typeid or 0) & 0xFFFFFFFF)
   local rec = __slk_raw and __slk_raw.unit and __slk_raw.unit[sid]
@@ -458,29 +458,29 @@ function BlzGetUnitDiceSides(u, w)
   return u.sides
 end
 function BlzSetUnitDiceSides(u, v, w) if u then u.sides = math.floor(v) end end
--- o alcance como o jassdoc descreve: o getter devolve 0; o setter no indice 1 SOMA ao alcance
+
 function BlzGetUnitWeaponRealField(u, f, i) return 0.0 end
 function BlzSetUnitWeaponRealField(u, f, i, v)
   if u == nil then return false end
   if i == 1 then u.range_add = (u.range_add or 0.0) + v return true end
   return false
 end
--- [KK 1.0 F1] o time dos slots NEUTROS (12..15) como o motor devolve: 0. Medido em jogo pelo port Lua
--- (log `DEATH ... owner=12 team=0`), e o motor ignora `SetPlayerTeam` nesses slots. O `mock_test.py`
--- cria os jogadores 10..15 com time 1, que e' o efeito do gancho `fix_neutral_teams` da rota Lua
--- (rt_natives.lua) -- e a rota JASS NAO tem esse gancho. Com o 1 o simulador escondia o bug de XP: o
--- gatilho de morte do mapa exige `GetPlayerTeam(dono) != 0` e, no jogo, recusava toda morte de monstro.
+
+
+
+
+
 local __gpt_mock = GetPlayerTeam
 function GetPlayerTeam(p)
   if p ~= nil and p.id ~= nil and p.id >= 12 then return 0 end
   return __gpt_mock(p)
 end
--- [28/09/2026, o dragonball] o LIMITE do `BlzSendSyncData` do motor: o dado acima de 255 bytes chega CORTADO (jassdoc:
--- prefixo e dado "Limited to something like 255 bytes"; `common/docs/reforged-limits.md`). O `mock_test.py` entregava o
--- texto inteiro e so' contava o erro: a carga do save do dragonball (o `DATA1_<n>` em Base64, 304 bytes num personagem
--- leve, pelo `DzSyncData`) passava aqui e falhava no jogo -- o "Recent Load" abria (o dado chegou com mais de 5
--- caracteres), a carga leu lixo e o heroi nao nasceu. O pacote sai com os primeiros 255 bytes, e o erro continua contado.
--- (Recusar o pacote inteiro tambem quebraria, de outro jeito: sem o dialogo; o sintoma do jogo e' o do corte.)
+
+
+
+
+
+
 local __envia_sync_mock = BlzSendSyncData
 function BlzSendSyncData(prefix, data)
   data = data or ""
@@ -490,11 +490,11 @@ function BlzSendSyncData(prefix, data)
   end
   return __envia_sync_mock(prefix, data)
 end
--- [28/09/2026, o dragonball] `UnitDropItemSlot` MOVE o item para a casa `slot` (0..5) do inventario da propria unidade
--- (jassdoc: "Moves an item inside unit's inventory to specified slot. If this slot contains an item, their positions are
--- swapped"; true mesmo se ja' esta' la'; false com unidade/item invalido, item fora do inventario ou casa invalida). O
--- `mock_test.py` TIRAVA o item do inventario: a carga do dragonball (`UnitAddItemByIdSwapped` + `UnitDropItemSlotBJ` em
--- cada casa do bau, das bolsas e do livro de skills) esvaziava os conteineres so' no simulador.
+
+
+
+
+
 function UnitDropItemSlot(u, it, slot)
   if u == nil or it == nil or u.inv == nil or it.dono ~= u or it.typeid == 0 then return false end
   local tam = UnitInventorySize(u)
@@ -542,7 +542,7 @@ def load_engine(L, common_src, blizz_src, outside):
                and (g.__SH_DOBRA or t.upper() == t)]
     wrong = [(t, e, sh(t)) for t, e in vectors if sh(t) != e]
     if wrong:
-        raise SystemExit('StringHash do motor simulado NAO bate com o motor: %r' % wrong)
+        raise SystemExit('the StringHash of the simulated engine does NOT match the engine: %r' % wrong)
     tr = jass2lua.Transpiler(common_src, '', '', overrides={})
     tr.load_reference(common_src)
     pc = jass2lua.Parser(jass2lua.lex(common_src)).parse()
@@ -610,7 +610,7 @@ def run_action(variante, args, common_src, blizz_src, layer):
         avanca(seconds, step_size)
         P = g.__prb
         return {
-            'variante': variante, 'info': info, 'avisos_transpilador': len(res['warnings']),
+            'variante': variante, 'info': info, 'transpiler_warnings': len(res['warnings']),
             'q40': g.PRB_q40, 'q40_n': g.PRB_q40_n, 'q70': g.PRB_q70, 'q70_n': g.PRB_q70_n,
             'nloop': g.PRB_nloop, 'qloop1': g.PRB_qloop1, 'qloop_ult': g.PRB_qloop_ult,
             'quadro': g.AC_tmr_quadro, 'seconds': seconds, 'nerros': P.nerros,
@@ -640,7 +640,7 @@ def run_action(variante, args, common_src, blizz_src, layer):
     error_list = [P.error_list[i] for i in range(1, len(P.error_list) + 1)]
     quadro = g.AC_tmr_quadro
     return {
-        'variante': variante, 'info': info, 'avisos_transpilador': len(res['warnings']),
+        'variante': variante, 'info': info, 'transpiler_warnings': len(res['warnings']),
         'marks': marks, 'nerros': P.nerros, 'error_list': error_list, 'prof_max': P.prof_max,
         'recursoes': P.recursoes, 'chain': P.chain, 'pluralize': pluralize, 'outside': outside,
         'quadro': quadro, 'seconds': args['seconds'], 'dt': time.time() - t0,
@@ -657,7 +657,7 @@ def report_data(r):
     print('=' * 100)
     print('VARIANTE %-10s  (%s)  transpilador: %d avisos  -- %.1fs'
           % (r['variante'], ', '.join('%s=%s' % kv for kv in sorted(r['info'].items())),
-             r['avisos_transpilador'], r['dt']))
+             r['transpiler_warnings'], r['dt']))
     last_pos = [txt(m) for m in r['marks'] if txt(m).startswith('BOOT ')]
     print('  marcas de boot: %d  (ultima do AC_boot: %s)'
           % (len(last_pos), ([m for m in last_pos if m.startswith('BOOT b')] or ['-'])[-1]))
