@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.5'
+VERSION = '3.0.6'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -259,7 +259,7 @@ def describe(p):
         return ('Compiled script (KKWE): the real script is kkmap.jc (%s) as bytecode.' % mb(p.get('byte_size', 0)))
     if c == 'script_j2b':
         return ('Compiled script (j2b): the real script is war3map.bin (%s) as bytecode.' % mb(p.get('byte_size', 0)))
-    if c == 'selo_plataforma':
+    if c == 'platform_signature':
         plugin = p.get('plugin') or {}
         return ('Platform integrity check (StarWE/MemHack): %s after the archive end (not a Blizzard signature) and '
                 'the MemHackLoader.dll plugin (%s) that reads it and closes the game when the map was changed. '
@@ -360,6 +360,14 @@ def package_text(d):
     out.append(('', ''))
     if pk.get('mhec'):
         out += package_mhec_text(pk)
+        return out
+    if pk.get('xor_mdx') or pk.get('xor_blp'):
+        out.append(('warning', '%s and %s are encrypted (a 16-byte XOR): only the platform plugin reads them, so '
+                               'without it (in Reforged, or in a ported map) they do not load.'
+                    % (pluralize(pk.get('xor_mdx') or 0, 'model', 'models'), pluralize(pk.get('xor_blp') or 0, 'image',
+                                                                                'images'))))
+        out.append(('ok', 'Can be fixed: click "Fix map". It saves a copy of the package with them decoded; the Port '
+                          'reads them by itself (--package=).'))
         return out
     out.append(('ok', 'It is not a map: open the Files tab to see and extract its files.'))
     return out
@@ -644,7 +652,7 @@ def _fixes_done(details, steps, before):
         else:
             extra = ', %s still unnamed (not in the new map)' % num(cv['unnamed']) if cv.get('unnamed') else ''
         out.append('Decrypted the CAME container (KK platform): %s written%s.'
-                   % (pluralize(cv.get('arquivos_no_mapa') or 0, 'file', 'files'), extra))
+                   % (pluralize(cv.get('files_in_map') or 0, 'file', 'files'), extra))
     if steps.get('japiw'):
         out.append('Moved the JAPIW appendix (KK platform) into the map: %s.'
                    % pluralize(steps['japiw'].get('file_set') or 0, 'file', 'files'))
@@ -752,6 +760,20 @@ def unprotection_text(r):
         out.append(('info', '  - Put this copy in place of the original package (same file name) in the Warcraft III '
                             'folder, so a map fixed by "Fix map" shows its models.'))
         return out
+    if r['steps'].get('xor'):
+        m = r['steps']['xor']
+        out.append(('ok', 'Models and images decoded.'))
+        out.append(('file_path', 'Saved as: %s' % r['output']))
+        out.append(('', ''))
+        out.append(
+            (
+                'info',
+                '  - %s and %s decoded from the 16-byte XOR.'
+                % (pluralize(m.get('mdx') or 0, 'model', 'models'), pluralize(m.get('blp') or 0, 'image', 'images')),
+            )
+        )
+        out.append(('info', '  - The files only the plugin draws (glTF, WEBP, PNG with a header) stay as they are.'))
+        return out
     data_only = [k for k in r['steps'] if k != 'data_bytes'] == []
     if data_only:
         out.append(('ok', 'Fixed for Reforged 3.0.' if r['status'] == 'done' else
@@ -764,7 +786,7 @@ def unprotection_text(r):
     if not data_only:
         for line in _fixes_done(r['steps'].get('repair') or {}, r['steps'], d):
             out.append(('info', '  - ' + line))
-    if r['steps'].get('plataforma'):
+    if r['steps'].get('platform'):
         out.append(('info', '  - Turned off the platform plugin (MemHackLoader.dll, main_init -> ret): its map '
                             'verification and the popup that closes the game cannot run.'))
     for line in data_done(r['steps']):
@@ -813,7 +835,7 @@ def port_text(r):
         if ln.startswith('- '):
             out.append(('warning' if 'FAIL' in ln else 'info', '  ' + ln))
         elif ln.startswith(('Result:', 'Ported map:')):
-            out.append(('ok' if r.get('resultado', '').startswith('ported') else 'invalid', ln))
+            out.append(('ok' if r.get('result', '').startswith('ported') else 'invalid', ln))
         elif ln.startswith('The port stopped'):
             out.append(('invalid', ln))
         elif ln.startswith('A stub compiles'):
