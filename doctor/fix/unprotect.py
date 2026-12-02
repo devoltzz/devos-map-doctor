@@ -44,6 +44,7 @@ EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables',
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
 LUA_ROUTE_ONLY = ('ydwe_qimp',)
 LIMIT_ONLY = ('jrp1',)
+ONLY_ART = ('xor_art',)
 EDITOR_SCRIPTS = ('jass', 'lua', 'kkwe', 'j2b')
 TEXTS_NOT_BACK = ('the texts the platform DLL fills in at startup did not come back into the script, so the '
                   'triggers show the table reads instead')
@@ -76,6 +77,7 @@ def steps(diag):
         - set(LUA_ROUTE_ONLY)
         - set(LIMIT_ONLY)
         - set(['platform_signature'])
+        - set(ONLY_ART)
     )
     ids = next((x for x in diag.get('protections') or [] if x['code'] == 'scrambled_ids'), None)
     ed = (diag.get('editor') or {}).get('status')
@@ -87,6 +89,8 @@ def steps(diag):
 
     place('fix', 'mpq', mpq, reason=None if mpq else 'no_protection')
     place('fix', 'platform', platform, reason=None if platform else 'without_seal')
+    xa = 'xor_art' in code_part
+    place('fix', 'xor_art', xa, reason=None if xa else 'no_xor')
     place(
         'fix', 'fake_list', mpq and 'fake_files' in code_part, reason=None if 'fake_files' in code_part else 'no_fakes'
     )
@@ -299,7 +303,9 @@ def apply_extras(entry, output, extras, progress=None):
 def left_out_on_purpose(codes, options):
     out = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if not step_on(options, 'data:' + x))
     if not step_on(options, 'mpq'):
-        out |= set(codes) - set(BUTTON3_ONLY) - set(DATA_ONLY)
+        out |= set(codes) - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(ONLY_ART)
+    if not step_on(options, 'xor_art'):
+        out |= set(codes) & set(ONLY_ART)
     if not step_on(options, 'ids'):
         out.add('scrambled_ids')
     if not step_on(options, 'fake_list'):
@@ -988,6 +994,13 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         seal = None
     if seal:
         prot('platform_signature', **seal)
+    try:
+        from doctor.models import xor_package
+        xa = xor_package.probe_scan(a)
+        if xa:
+            prot('xor_art', mdx=xa['mdx'], blp=xa['blp'])
+    except Exception:
+        pass
     r['lua_engine'] = _lua_engine(a, r)
     if r.get('lua_engine'):
         try:
@@ -1632,21 +1645,28 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
+    do_xor = bool(codes & set(ONLY_ART)) and step_on(options, 'xor_art')
     if (
-        not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY) - set(['platform_signature'])
+        not codes
+        - set(BUTTON3_ONLY)
+        - set(LUA_ROUTE_ONLY)
+        - set(LIMIT_ONLY)
+        - set(['platform_signature'])
+        - set(ONLY_ART)
         and not make_platform
+        and not do_xor
     ):
         res['status'] = 'nothing_to_do'
         return res
     if 'unreadable_tables' in codes:
         return _unprotect_by_carving(file_path, output, p, diag, res)
     remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY)
-                      - set(['platform_signature'])) \
+                      - set(['platform_signature']) - set(ONLY_ART)) \
         and step_on(options, 'mpq')
     data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'data:' + x)]
     prot_ids = next((x for x in diag['protections'] if x['code'] == 'scrambled_ids'), None)
     do_ids = bool(prot_ids and prot_ids.get('fixable')) and step_on(options, 'ids')
-    if not (remove_mpq or data_only or do_ids or make_platform):
+    if not (remove_mpq or data_only or do_ids or make_platform or do_xor):
         res['status'] = 'nothing_selected'
         return res
     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_')
@@ -1744,6 +1764,20 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             if res['steps']['data_bytes']['modified']:
                 modified += res['steps']['data_bytes']['modified']
                 src = t
+        if do_xor:
+            from doctor.models import xor_package
+            p('xor')
+            t = os.path.join(tmp, '5_xor.w3x')
+            rx = xor_package.decode_archive(src, t, log=_nothing, swap_names=True)
+            replaced = set(rx['block_list'])
+            a = _open(src)
+            for n in list(listfile_names(a)) + list(name_list):
+                achou = a.find(n)
+                if achou and achou[1] in replaced:
+                    modified.append(n)
+            del a
+            res['steps']['xor_art'] = dict((k, v) for k, v in rx.items() if k not in ('sha256', 'block_list'))
+            src = t
         p('save')
         part = _part(output)
         res['output'] = part
