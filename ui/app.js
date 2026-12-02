@@ -150,7 +150,7 @@ function mapState() {
     newNames: null,
     gameCheck: null,
     extras: { card: null, translation: null, models: null, modelNames: null, singlePlayer: null, portraits: null,
-      dataPointers: null, kkTextures: null, disabledIcons: null, consoleSides: null, uabi: null, preload: null, attributes: null, gameOverrides: null, graphicsModes: null, requirements: null, modelPaths: null, fdf: null, slkObjects: null, lobbyImage: null, avisoIa: null },
+      dataPointers: null, kkTextures: null, disabledIcons: null, consoleSides: null, uabi: null, preload: null, attributes: null, gameOverrides: null, graphicsModes: null, requirements: null, modelPaths: null, fdf: null, slkObjects: null, lobbyImage: null, commentBlocks: null },
     trGroups: null, trSkip: new Set(), trReview: null, trOverride: null,
     cheatpacks: null, cheatPack: { id: null, options: {}, result: null },
     qol: null, qolOpt: {}, qolResult: null,
@@ -811,7 +811,7 @@ async function checkReforgedQuietly(gen) {
     if (r.fdf && r.fdf.fixable) { state.extras.fdf = r.fdf; renderActions(); }
     if (r.slk_objects && r.slk_objects.fixable) { state.extras.slkObjects = r.slk_objects; renderActions(); }
     if (r.lobby_image && r.lobby_image.ready) { state.extras.lobbyImage = r.lobby_image; renderActions(); }
-    if (r.aviso_ia && r.aviso_ia.fixable) { state.extras.avisoIa = r.aviso_ia; renderActions(); }
+    if (r.comment_blocks && r.comment_blocks.fixable) { state.extras.commentBlocks = r.comment_blocks; renderActions(); }
   } catch (e) {
     if (gen !== state.gen) return;
     const badge = $('#reforgedBadge');
@@ -830,7 +830,7 @@ const ACTIONS = {
 const EXTRA_STEPS = {
   fix: ['attributes', 'gameOverrides', 'graphicsModes', 'models', 'modelNames', 'portraits', 'dataPointers', 'kkTextures',
     'disabledIcons', 'consoleSides', 'uabi', 'preload', 'singlePlayer', 'card', 'translation', 'requirements', 'modelPaths', 'fdf', 'nullHandles',
-    'minify', 'stripIndent', 'avisoIa', 'shrinkModels', 'shrinkModelsLossy', 'shrink', 'shrinkLossy', 'slkObjects',
+    'minify', 'stripIndent', 'commentBlocks', 'shrinkModels', 'shrinkModelsLossy', 'shrink', 'shrinkLossy', 'slkObjects',
     'lobbyImage'],
   editor: ['singlePlayer', 'card', 'translation', 'stripIndent'],
 };
@@ -949,8 +949,8 @@ function extraSteps(action) {
     if (k === 'minify' && jass) out.push({ key: 'x:minify', label: 'Minify script',
       detail: 'Shrinks war3map.j: no comments, short names, dead functions and globals removed, constants written in ' +
         'place (pjass checks the result). Readable names are lost.', on: false, applies: true, group: 'extra' });
-    if (k === 'avisoIa' && x.avisoIa) out.push({ key: 'x:avisoIa', label: 'Remove the recognized comment blocks',
-      detail: x.avisoIa.files + ' script ' + (x.avisoIa.files === 1 ? 'file carries' : 'files carry') +
+    if (k === 'commentBlocks' && x.commentBlocks) out.push({ key: 'x:commentBlocks', label: 'Remove the recognized comment blocks',
+      detail: x.commentBlocks.files + ' script ' + (x.commentBlocks.files === 1 ? 'file carries' : 'files carry') +
         ' a comment block the tool recognizes. Only those comment lines go; the rest of each file stays byte for byte.',
       on: true, applies: true, group: 'extra' });
     if (k === 'shrinkModels') out.push({ key: 'x:shrinkModels', label: 'Shrink models (lossless)',
@@ -994,7 +994,7 @@ const FLAGS = { mpq: 'unprotect', falsos: 'fake-files', fake_list: 'fake-files',
   'x:uabi': 'uabi', 'x:preload': 'preload', 'x:singlePlayer': 'single-player', 'x:card': 'card',
   'x:translation': 'translation', 'x:stripIndent': 'strip-indent', 'x:shrink': 'shrink',
   'x:shrinkLossy': 'shrink-lossy', 'x:attributes': 'fix-attributes', 'x:gameOverrides': 'remove-game-files', 'x:gameOverridesIdentical': 'remove-game-copies',
-  'x:graphicsModes': 'fix-graphics-modes', 'x:requirements': 'fix-requirements', 'x:modelPaths': 'fix-model-paths', 'x:fdf': 'fix-fdf', 'x:nullHandles': 'null-handles', 'x:minify': 'minify', 'x:avisoIa': 'strip-comment-blocks',
+  'x:graphicsModes': 'fix-graphics-modes', 'x:requirements': 'fix-requirements', 'x:modelPaths': 'fix-model-paths', 'x:fdf': 'fix-fdf', 'x:nullHandles': 'null-handles', 'x:minify': 'minify', 'x:commentBlocks': 'strip-comment-blocks',
   'x:slkObjects': 'slk-objects', 'x:lobbyImage': 'lobby-image', 'x:shrinkModels': 'shrink-models',
   'x:shrinkModelsLossy': 'shrink-models-lossy', 'x:portraitStamp': 'portraits=stamp',
   'x:portraitUpgrade': 'portraits=upgrade' };
@@ -1006,11 +1006,13 @@ function shellLine(action) {
   for (const box of $$('input[data-key]', card)) {
     if (!box.checked) continue;
     const k = box.dataset.key;
-    let f = /^(dados|data):/.test(k) ? 'data' : FLAGS[k] || k.replace(/^x:/, '').replace(/[:_]/g, '-');
+    let f = /^data:/.test(k) ? 'data' : FLAGS[k] || k.replace(/^x:/, '').replace(/[:_]/g, '-');
     if (k === 'x:translation' && state.extras.translation) f += '="' + base(state.extras.translation.file) + '"';
     if (!flags.includes(f)) flags.push(f);
     if (k === 'x:translation' && state.extras.translation && state.extras.translation.keep &&
         state.extras.translation.check.keepable) flags.push('translation-keep');
+    if (k === 'x:translation' && state.extras.translation && state.extras.translation.layers)
+      flags.push('translation-layers');
   }
   const name = state.open ? state.open.name : base(state.map);
   if (action === 'editor' && state.editorVersion !== 'reforged') flags.push(['editor-version', state.editorVersion].join('='));
@@ -1049,6 +1051,14 @@ function renderAction(action) {
         'package: open that map in the Doctor once, then open this package again.' }),
       el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: a.title,
         disabled: !pk.mhec_key || !!state.running, 'data-off': !pk.mhec_key, onclick: () => runAction(action) })));
+  }
+  if (state.open.summary.package && action === 'fix' && pk.xor) {
+    return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
+      el('h2', { text: a.title })),
+      el('p', { class: 'lead', text: 'This package has models and textures encrypted for the platform plugin. Fix map ' +
+        'saves a copy of the package with them decoded.' }),
+      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: a.title,
+        disabled: !!state.running, onclick: () => runAction(action) })));
   }
   if (state.open.summary.package) {
     return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
@@ -1211,7 +1221,7 @@ async function runAction(action) {
   if (extras.fdf) params.extras.fdf = true;
   if (extras.nullHandles) params.extras.null_handles = true;
   if (extras.minify) params.extras.minify = true;
-  if (extras.avisoIa) params.extras.aviso_ia = true;
+  if (extras.commentBlocks) params.extras.comment_blocks = true;
   if (extras.slkObjects) params.extras.slk_objects = true;
   if (extras.shrinkModels || extras.shrinkModelsLossy) params.extras.shrink_models = { lossy: !!extras.shrinkModelsLossy };
   if (extras.portraits && extras.portraitUpgrade) params.extras.portraits = 'upgrade';
@@ -1226,6 +1236,7 @@ async function runAction(action) {
   if (extras.translation && state.extras.translation) {
     params.extras.translation = state.extras.translation.file;
     if (state.extras.translation.keep && state.extras.translation.check.keepable) params.extras.translation_keep = true;
+    if (state.extras.translation.layers) params.extras.translation_layers = true;
   }
   if (extras.stripIndent) params.extras.strip_indent = true;
   if (extras.shrink || extras.shrinkLossy) {
@@ -2135,6 +2146,7 @@ async function loadScript(gen) {
       } }) : null),
       s.note ? el('p', { class: 'lead', text: s.note }) : null,
       s.language === 'jass' && s.text ? scriptChecksCard() : null,
+      s.language === 'jass' && s.text ? scriptLuaCard() : null,
       s.text ? el('pre', { class: 'code', text: shown }) :
         s.error ? el('div', { class: 'report' }, el('div', { class: 'l bad', text: s.error })) :
           el('p', { class: 'muted', text: 'No readable script.' })));
@@ -2170,6 +2182,30 @@ function scriptChecksCard() {
   } });
   return el('div', { class: 'card', style: 'margin:10px 0' }, el('div', { class: 'row' },
     el('h3', { class: 'grow', text: 'Script checks' }), btn), box);
+}
+
+function scriptLuaCard() {
+  const box = el('div', {},
+    el('p', { class: 'muted', text: 'Saves a copy of the map with the script in Lua, for the game 1.31 or later. ' +
+      'The same code, but some cases only the game decides: they are listed after the conversion. Test the map in ' +
+      'game before sharing it.' }));
+  const btn = el('button', { class: 'btn needs-idle', text: 'Convert the script to Lua', disabled: !!state.running,
+    onclick: async () => {
+      if (state.running) return;
+      try {
+        const r = await run('script_lua', {}, { label: 'Converting the script to Lua...' });
+        const cases = r.game_cases || [];
+        box.replaceChildren(linesView(r.lines || []),
+          cases.length ? el('div', { style: 'margin-top:8px' },
+            el('p', { class: 'lead', text: 'What only the game decides' }),
+            el('ul', {}, ...cases.map(c => el('li', { class: c.count ? '' : 'faint',
+              text: (c.count ? c.count + ' x ' : 'none: ') + c.text })))) : null,
+          r.file ? el('div', { class: 'foot row', style: 'margin-top:10px' },
+            el('span', { class: 'faint mono grow', text: r.file }), folderButton(r.file)) : null);
+      } catch (e) { failed(e, 'Converting the script to Lua'); }
+    } });
+  return el('div', { class: 'card', style: 'margin:10px 0' }, el('div', { class: 'row' },
+    el('h3', { class: 'grow', text: 'Convert the script to Lua' }), btn), box);
 }
 
 async function loadCheatpacks(gen) {
@@ -2317,7 +2353,7 @@ const QOL_NUMBERS = [
 ];
 const QOL_FLAGS = { xp: 'xp', gold: 'gold', lumber: 'lumber', drop: 'drop', craft: 'craft', respawn: 'respawn',
   creep: 'creep',
-  noshake: 'noshake', noshake_default: 'noshake-off', reveal: 'reveal', vip: 'vip' };
+  noshake: 'noshake', noshake_default: 'noshake-off', reveal: 'reveal', vip: 'vip', qwer: 'qwer' };
 
 async function loadQol(gen) {
   try {
@@ -2417,6 +2453,9 @@ function renderQol() {
         tick('reveal', 'Reveal the whole map', 'The map starts revealed and stays so.', f.fog_calls),
         tick('vip', 'VIP for everyone', 'Every check of a player name against the map\'s list answers as for a ' +
           'listed name. The same checks may guard the author\'s own commands, which open up too.', f.vip_checks),
+        tick('qwer', 'Hero keys Q W E R', 'The four hero abilities of the bottom row on Q W E R, and the tooltips ' +
+          'show the new key. Other buttons of a hero already on those keys are listed, not moved. Test the map in ' +
+          'game.'),
         stripIndentItem()),
       names ? el('div', { class: 'faint', style: 'grid-column:1 / -1' }, el('span', { text: 'Names found:' }), ' ',
         el('span', { class: 'mono', translate: 'no', text: f.vip_names.join(', ') })) : null,
@@ -2715,12 +2754,14 @@ function translationGroupsBox() {
   if (g.state === 'failed') return el('div', { class: 'report' }, el('div', { class: 'l bad', text: g.error }));
   const note = g.script_note ? el('div', { class: 'report', style: 'margin:4px 0 8px' },
     el('div', { class: 'l warn', text: g.script_note })) : null;
-  if (!(g.groups || []).length) return el('div', {}, note,
+  const info = (g.script_info || []).length ? el('div', { class: 'report', style: 'margin:4px 0 8px' },
+    g.script_info.map(t => el('div', { class: 'l info', text: t }))) : null;
+  if (!(g.groups || []).length) return el('div', {}, note, info,
     el('p', { class: 'muted', text: 'The map has no text to export.' }));
   const all = g.groups.every(x => !state.trSkip.has(x.key));
   const set = on => { state.trSkip = on ? new Set() : new Set(g.groups.map(x => x.key)); renderTranslation(); };
   const total = g.groups.filter(x => !state.trSkip.has(x.key)).reduce((n, x) => n + x.count, 0);
-  return el('div', {}, note,
+  return el('div', {}, note, info,
     el('div', { class: 'row', style: 'margin:4px 0 6px' }, el('h3', { class: 'grow', style: 'margin:0',
       text: 'What to export' }), el('span', { class: 'faint', text: total + ' texts' }),
     el('button', { class: 'btn small ghost', text: all ? 'None' : 'All', onclick: () => set(!all) })),
@@ -2770,6 +2811,11 @@ function renderTranslation() {
       el('div', {}, el('div', { text: 'Keep the texts left out only by their wording (' + tr.check.keepable + ')' }),
         el('div', { class: 'faint', text: 'Numbers that changed, a text much longer than the original, or Chinese, ' +
           'Japanese or Korean left in it: they go in as written. The other texts left out would break the map.' }))) : null,
+    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin-top:10px;cursor:pointer' },
+      el('input', { type: 'checkbox', checked: !!tr.layers, onchange: e => { tr.layers = e.target.checked; renderActions(); } }),
+      el('div', {}, el('div', { text: 'Keep the original language too (one map, the game picks by its language)' }),
+        el('div', { class: 'faint', text: 'The translation becomes the default text, and players whose game is in ' +
+          'the map\'s own language still see the original. Not tested in the game yet.' }))),
     tr.check.images && !web() ? el('button', { class: 'btn needs-idle', style: 'margin-top:10px',
       text: 'Review the images (' + tr.check.images + ')...', disabled: !!state.running, onclick: () => loadReview() }) :
       null,
@@ -2964,6 +3010,7 @@ async function machineTranslate(model) {
     model.installed = true;
     state.extras.translation = { file: p, check: r.check };
     renderTranslation(); renderActions();
+    if (r.official) toast(r.official + " of the texts are the game's own: they took Blizzard's official English.");
     toast('Translated ' + (r.translated || 0) + ' of ' + (r.entries || 0) + ' texts into English. Tick "Apply the ' +
       'translation" in Fix or Editor to write them into a copy of the map.',
       { actions: [[showLabel('Show'), () => showFile(p)]] });
@@ -3710,6 +3757,7 @@ function diagCrashResult(r) {
     ['Interface frames with names that are too long', Object.entries(lg.frames_long || {}).map(([k, v]) =>
       v[0] + ':' + v[1] + '  ' + k)],
     ['The modules on the stack', ((r.crash || {}).exception || {}).modules || []],
+    ['The stack frames (address in Warcraft III.exe, function, class)', (r.frames || {}).frames || []],
     ['Files at the game\'s own paths', (r.overrides || {}).sample || []]]);
 }
 
