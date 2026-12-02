@@ -635,7 +635,7 @@ def to_map(file_path, output, name_list=(), index=True, progress=None, all_items
         r.update(
             {
                 'output': os.path.abspath(output),
-                'arquivos_no_mapa': len(item_entries),
+                'files_in_map': len(item_entries),
                 'all_items': all_items,
                 'error_list': error_list,
             }
