@@ -1152,6 +1152,13 @@ def check(path, progress=None, diag=None, version=None):
             if x['code'] == 'unreadable_tables' and unprotect.is_carvable(diag):
                 text, fix = text + ' The files are in the archive: the Doctor rebuilds it.', 'doctor'
             items.append(_item(code, sev, text, fix))
+    for x in prot:
+        if x['code'] == 'xor_art':
+            items.append(_item('xor_encrypted_art', 'blocker',
+                               '%d models and %d textures of the map are encrypted (a 16-byte XOR) for the platform '
+                               'plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes '
+                               'them, and Port does it by itself.' % (x.get('mdx') or 0, x.get('blp') or 0), 'doctor',
+                               models=x.get('mdx') or 0, textures=x.get('blp') or 0))
     protections = [c for c in PROTECTIONS if c in codes]
     if protections:
         items.append(_item('protected_archive', 'info', 'The archive is protected against editing tools. The game '
