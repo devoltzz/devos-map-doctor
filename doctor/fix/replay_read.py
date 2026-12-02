@@ -703,6 +703,9 @@ def _findings(r):
                           'quitting a lost game looks the same: this is a suspicion, not a finding.' % (
                               len(ev), (ev[-1]['t'] - ev[0]['t']) / 1000.0, _clock(t),
                               ', '.join(e['name'] for e in ev[:6]))))
+    if bs:
+        f.append(('muted', 'If it was a desync: the "Runs on Reforged?" check of the map lists the script lines that '
+                           'change the game for one player only (a GetLocalPlayer branch), the usual cause.'))
     if r['leaves'] and not bs:
         e = r['leaves'][-1]
         f.append(('muted', '%d leave(s); the last: %s at %s (%s, %s).' % (len(r['leaves']), e['name'], _clock(e['t']),
