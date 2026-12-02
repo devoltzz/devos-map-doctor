@@ -237,7 +237,60 @@ def _text_strings(d):
     return [_unescape_2(m.group(2)) for m in re.finditer(rb'(["\'])((?:(?!\1)[^\\\r\n]|\\.){1,120})\1', d)]
 
 
-def collect(a, hash_entries=(), log=None):
+RX_KEY_HEX = re.compile(rb'''['"][0-9a-f]{64}['"]''')
+
+
+def open_ttp2(block_list, log=None):
+    log = log or (lambda s: None)
+    stubs = [
+        bi for bi, (f, d) in sorted(block_list.items()) if f == 'body_text' and d.startswith(b'return require("__p_')
+    ]
+    if not stubs:
+        return {}
+    try:
+        from doctor.script import ttp2
+    except Exception:
+        return {}
+    loader_blocks = [
+        bi
+        for bi, (f, d) in sorted(block_list.items())
+        if f == 'body_text' and b'crypto.open(' in d and b'TPS1' in d and ttp2.RX_KEY.search(_decode_name(d))
+    ]
+    keys = [
+        bi for bi, (f, d) in sorted(block_list.items()) if f == 'body_text' and len(d) < 1024 and RX_KEY_HEX.search(d)
+    ]
+    stub_texts = dict((bi, _decode_name(block_list[bi][1])) for bi in stubs)
+    for lb in loader_blocks:
+        lt = _decode_name(block_list[lb][1])
+        key_mod = ttp2.RX_KEY.search(lt).group(1)
+        for kb in keys:
+            if kb == lb:
+                continue
+            name_list = set(s.loader for s in (ttp2.stub_of(t) for t in stub_texts.values()) if s)
+            for fname in sorted(name_list):
+                texts = dict(('%d.lua' % bi, t) for bi, t in stub_texts.items())
+                texts[fname + '.lua'] = lt
+                texts[key_mod + '.lua'] = _decode_name(block_list[kb][1])
+                try:
+                    pr = ttp2.Protection(None, texts=texts)
+                    listing = pr.stubs()
+                    if not listing:
+                        continue
+                    pr.opens(listing[0][1])
+                except Exception:
+                    continue
+                out = {}
+                for details, s in listing:
+                    try:
+                        out[int(details[:-4])] = (pr.opens(s), pr, s)
+                    except ttp2.TTP2Error as e:
+                        log('   TTP2 block %s: %s' % (details[:-4], e))
+                log('   TTP2: %d Lua modules decrypted (loader block %d, key block %d)' % (len(out), lb, kb))
+                return out
+    return {}
+
+
+def collect(a, hash_entries=(), log=None, ttp2=False):
     from doctor.mpq import mpqnames
     log = log or (lambda s: None)
     block_list = {}
@@ -264,6 +317,9 @@ def collect(a, hash_entries=(), log=None):
         forma = _classify(d) if d else 'body_text'
         if forma in ('bytecode', 'body_text'):
             block_list[bi] = (forma, d)
+    opened_ttp2 = open_ttp2(block_list, log) if ttp2 else {}
+    for bi, (d, _pr, _s) in opened_ttp2.items():
+        block_list[bi] = (_classify(d) if d else 'body_text') or 'body_text', d
     name_list = {}
     origin = {}
     cited = set(hash_entries)
@@ -402,7 +458,7 @@ def collect(a, hash_entries=(), log=None):
         )
     )
     return {'lua_modules': lua_modules, 'unnamed': unnamed, 'dll': dll, 'templates': templates, 'file_set': file_set,
-            'encrypted_count': len(unclosed)}
+            'encrypted_count': len(unclosed), 'ttp2': dict((bi, (pr, s)) for bi, (_d, pr, s) in opened_ttp2.items())}
 
 
 RX_JASS_LITERAL = re.compile(r'"((?:[^"\\\r\n]|\\.){1,260})"')
