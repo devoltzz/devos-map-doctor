@@ -22,14 +22,17 @@ _NUM = r'(-?\s*(?:\d+(?:\.\d*)?|\.\d+))'
 _CALL = r'(?<![\w.:])'
 RX_FUNC = re.compile(r'^\s*(?:local\s+)?function\s+([\w.:]+)')
 RX_TRIG = re.compile(r'^(?:Trig_(\w+?)_?(?:Actions|Conditions|Func\d+\w*)|InitTrig_(\w+))$')
-RX_QUEST_BJ = re.compile(r'\bCreateQuestBJ\(\s*([\w.]+)\s*,\s*' + _STR + r'\s*,\s*' + _STR)
+_ARG = r'("(?:\\.|[^"\\])*"|[A-Za-z_]\w*)'
+RX_QUEST_BJ = re.compile(r'\bCreateQuestBJ\(\s*([\w.]+)\s*,\s*' + _ARG + r'\s*,\s*' + _ARG)
 RX_QUEST_NEW = re.compile(r'(?:set\s+|local\s+(?:quest\s+)?)?([\w.\[\]]+)\s*=\s*CreateQuest\(\s*\)')
 RX_QUEST_LAST = re.compile(r'(?:set\s+|local\s+(?:quest\s+)?)?([\w.\[\]]+)\s*=\s*GetLastCreatedQuestBJ\(\s*\)')
-RX_QUEST_SET = re.compile(r'\bQuestSet(Title|Description)\(\s*([\w.\[\]]+)\s*,\s*' + _STR)
+RX_QUEST_SET = re.compile(r'\bQuestSet(Title|Description)\(\s*([\w.\[\]]+)\s*,\s*' + _ARG)
 RX_QUEST_REQ = re.compile(r'\bQuestSetRequired\(\s*([\w.\[\]]+)\s*,\s*(true|false)')
-RX_QITEM_BJ = re.compile(r'\bCreateQuestItemBJ\(\s*([\w.\[\]]+(?:\(\s*\))?)\s*,\s*' + _STR)
+RX_QITEM_BJ = re.compile(r'\bCreateQuestItemBJ\(\s*([\w.\[\]]+(?:\(\s*\))?)\s*,\s*' + _ARG)
 RX_QITEM_NEW = re.compile(r'(?:set\s+|local\s+(?:questitem\s+)?)?([\w.\[\]]+)\s*=\s*QuestCreateItem\(\s*([\w.\[\]]+)')
-RX_QITEM_SET = re.compile(r'\bQuestItemSetDescription\(\s*([\w.\[\]]+)\s*,\s*' + _STR)
+RX_QITEM_SET = re.compile(r'\bQuestItemSetDescription\(\s*([\w.\[\]]+)\s*,\s*' + _ARG)
+RX_STR_SET = re.compile(r'^(?:set\s+|local\s+string\s+)(\w+)\s*=\s*(.+)$')
+RX_STR_PART = re.compile(r'\s*(?:"((?:\\.|[^"\\])*)"|(\w+))\s*(?:\+|$)')
 CREATE_ARGS = {'CreateUnit': (0, 1, 2, 3, None), 'BlzCreateUnitWithSkin': (0, 1, 2, 3, None),
                'CreateUnitAtLoc': (0, 1, None, None, 2), 'CreateUnitAtLocSaveLast': (0, 1, None, None, 2),
                'CreateNUnitsAtLoc': (2, 1, None, None, 3)}
@@ -80,6 +83,27 @@ RX_YD_SAVE = re.compile(r'\bSaveUnitHandle\(\s*([^,()]+?)\s*,\s*(.+?)\s*,\s*([^,
 RX_COPY = re.compile(r'^set\s+([\w.\[\]]+)\s*=\s*(\w+)\s*$')
 RX_LAST_UNIT = re.compile(r'^set\s+([\w.\[\]]+)\s*=\s*(?:GetLastCreatedUnit\(\s*\)|bj_lastCreatedUnit)\s*$')
 RX_GG_TRG = re.compile(r'gg_trg_(\w+)$')
+RX_ASSIGN = re.compile(r'^(?:set\s+)?([A-Za-z_]\w*)\s*(?:\[\s*([^\[\]=]+?)\s*\])?\s*=(?!=)\s*(.+?)\s*;?$')
+RX_REF = re.compile(r'^([A-Za-z_]\w*)(?:\[(.+)\])?$')
+RX_PERIODIC = re.compile(r'\bTriggerRegisterTimerEvent(?:Periodic\(\s*([\w.\[\]]+)\s*,\s*' + _NUM + r'\s*\)|\(\s*'
+                         r'([\w.\[\]]+)\s*,\s*' + _NUM + r'\s*,\s*true\s*\))')
+RX_TIMER_START = re.compile(r'\bTimerStart\(\s*[^,]+,\s*' + _NUM + r'\s*,\s*true\s*,\s*function\s+(\w+)\s*\)')
+RX_QITEM_LAST = re.compile(r'(?:set\s+)?([\w.\[\]]+)\s*=\s*GetLastCreatedQuestItemBJ\(\s*\)')
+RX_QUEST_STATE = re.compile(r'\bQuest(Item)?Set(Completed|Failed|Discovered)(?:BJ)?\(\s*([\w.\[\]]+)\s*,\s*true\b')
+RX_TYPE_CMP = re.compile(r'GetUnitTypeId\(\s*(.+?)\s*\)\s*==\s*(\'[^\']{4}\'|FourCC\(\s*["\'][^"\']{4}["\']\s*\)|'
+                         r'\$[0-9A-Fa-f]+|\d+)')
+RX_ADD_ABILITY = re.compile(_CALL + r'(UnitAddAbilityBJ|UnitAddAbility|UnitRemoveAbilityBJ|UnitRemoveAbility)\s*\(')
+RX_IF = re.compile(r'^(else)?if\b(.*)\bthen$')
+RX_ENUM_TYPE = re.compile(
+    r'\bForGroup(?:BJ)?\(\s*(?:GetUnitsOfTypeIdAll|GetUnitsOfPlayerAndTypeId\([^,()]+(?:\([^()]*\))?)'
+    r'\s*,?\s*\(?\s*(\'[^\']{4}\'|FourCC\(\s*["\'][^"\']{4}["\']\s*\)|\d+)\s*\)\s*,\s*function\s+'
+    r'(\w+)\s*\)'
+)
+RX_GG_UNIT = re.compile(r'gg_unit_(.{4})_\d+$')
+TRICK_ABILITIES = frozenset(('Amrf', 'Arav'))
+QUEST_STATES = {'discovered_by': 'Discovered', 'objective_by': 'An objective completed', 'completed_by': 'Completed',
+                'failed_by': 'Failed'}
+SPAWN_HOW_MOST = 6
 PLACING = re.compile(r'^(?:CreateUnitsForPlayer(\d+)|CreateBuildingsForPlayer(\d+)|CreateNeutral(Passive|Hostile)\w*|'
                      r'CreatePlayerUnits|CreatePlayerBuildings|CreateNeutralUnits|CreateUnits)$')
 EDITOR_UNIT_LOCALS = frozenset(('integer unitID', 'real life'))
@@ -136,8 +160,11 @@ class Text(object):
         return ''
 
     def __call__(self, s):
-        s = re.sub(r'TRIGSTR_(\d+)', self._get, s or '')
-        s = s.replace('\\"', '"').replace('\\\\', '\\').replace('|n', '\n').replace('|N', '\n')
+        s = re.sub(r'\\(.)', lambda m: {'n': '\n', 'r': '', 't': ' '}.get(m.group(1), m.group(1)), s or '')
+        s = re.sub(r'TRIGSTR_(\d+)', self._get, s)
+        s = s.replace('|n', '\n').replace('|N', '\n')
+        if re.search('[\udc80-\udcff]', s):
+            s = s.encode('utf-8', 'surrogateescape').decode('utf-8', 'replace').replace('�', '')
         return RX_COLOR.sub('', s).strip()
 
 
@@ -356,7 +383,7 @@ def scan(text, clean, base=None, units=None, known=None):
     units = units or {}
     out = {k: [] for k in ('quests', 'placed_units', 'placed_items', 'drops', 'given', 'stock', 'created_units',
                            'scripted_units', 'contacts', 'regions', 'watched', 'commands', 'compared', 'dialogs',
-                           'difficulty', 'unit_stock')}
+                           'difficulty', 'unit_stock', 'spawned', 'hero_abilities')}
     out['camera'] = None
     if base is None:
         base = 12 if (re.search(r'Player\(\s*1[2-5]\s*\)', text) and not
@@ -368,6 +395,31 @@ def scan(text, clean, base=None, units=None, known=None):
     dialogs = {}
     gvars = {}
     flocal, fnames, players, last_rec = {}, set(), {}, None
+    assign = {}
+    gplayers = {}
+    periodic = {}
+    qglobal, qiglobal, qstate, last_qi = {}, {}, [], None
+    cmps, stack, removed, enum_type, last_code = {}, [], set(), {}, None
+    jass_like = 'endfunction' in text
+    svals = {}
+
+    def sv(arg):
+        if arg is None:
+            return None
+        if arg[:1] == '"':
+            return arg[1:-1]
+        return svals.get(arg)
+
+    def title_id(q, raw):
+        if q is not None and not q['title']:
+            mm = re.search(r'TRIGSTR_\d+', raw or '')
+            if mm:
+                q['title_id'] = mm.group(0)
+
+    def keep_q(name, q, table, glob):
+        table[name] = q
+        if name not in fnames:
+            glob[name] = q
 
     def quest(title='', description='', kind='', line=0):
         q = {'title': title, 'description': description, 'kind': kind, 'objectives': [], 'line': line,
@@ -391,6 +443,7 @@ def scan(text, clean, base=None, units=None, known=None):
         if m:
             fn = m.group(1)
             qvar, qitems, last_unit = {}, {}, None
+            stack, last_code, svals = [], None, {}
             flocal, fnames, players, last_rec = {}, set(), {}, None
             drop_named = bool(RX_DROP_FN.match(fn))
             drop_cur = [] if drop_named else None
@@ -411,35 +464,64 @@ def scan(text, clean, base=None, units=None, known=None):
             m = RX_PLAYER_VAR.match(t)
             if m:
                 players[m.group(1)] = re.sub(r'\s+', '', m.group(2))
+                if m.group(1) not in fnames and t.startswith('set '):
+                    gplayers.setdefault(m.group(1), set()).add(players[m.group(1)])
+        if '=' in t and not t.startswith(('local ', 'return', 'if', 'elseif', 'call ')):
+            m = RX_ASSIGN.match(re.sub(r'\s*//.*$', '', t) if '"' not in t else t)
+            if m and m.group(1) not in fnames and m.group(1) != 'set':
+                v = re.sub(r'\s+', '', m.group(3))
+                if re.match(r'[A-Za-z_]\w*$', v) or _code(v, known):
+                    assign.setdefault(m.group(1), []).append(
+                        (re.sub(r'\s+', '', m.group(2)) if m.group(2) is not None else None, v))
+        if '=' in t and t.startswith(('set ', 'local string ')):
+            m = RX_STR_SET.match(t)
+            if m and ('"' in m.group(2) or m.group(1) in svals):
+                svals[m.group(1)] = _concat(m.group(2), m.group(1), svals)
         if 'Quest' in t:
             m = RX_QUEST_BJ.search(t)
             if m:
-                last_q = quest(clean(m.group(2)), clean(m.group(3)), QUEST_KINDS.get(m.group(1), ''), n)
+                a, b = sv(m.group(2)), sv(m.group(3))
+                last_q = quest(clean(a or ''), clean(b or ''), QUEST_KINDS.get(m.group(1), ''), n)
+                title_id(last_q, a)
             m = RX_QUEST_NEW.search(t)
             if m:
-                last_q = qvar[m.group(1)] = quest(line=n)
+                last_q = quest(line=n)
+                keep_q(m.group(1), last_q, qvar, qglobal)
             m = RX_QUEST_LAST.search(t)
             if m and last_q is not None:
-                qvar[m.group(1)] = last_q
+                keep_q(m.group(1), last_q, qvar, qglobal)
             m = RX_QUEST_SET.search(t)
-            if m and m.group(2) in qvar:
-                qvar[m.group(2)]['title' if m.group(1) == 'Title' else 'description'] = clean(m.group(3))
+            q = m and (qvar.get(m.group(2)) or qglobal.get(m.group(2)))
+            if q and sv(m.group(3)) is not None:
+                q['title' if m.group(1) == 'Title' else 'description'] = clean(sv(m.group(3)))
+                if m.group(1) == 'Title':
+                    title_id(q, sv(m.group(3)))
             m = RX_QUEST_REQ.search(t)
-            if m and m.group(1) in qvar:
-                qvar[m.group(1)]['kind'] = 'Required' if m.group(2) == 'true' else 'Optional'
+            q = m and (qvar.get(m.group(1)) or qglobal.get(m.group(1)))
+            if q:
+                q['kind'] = 'Required' if m.group(2) == 'true' else 'Optional'
             m = RX_QITEM_BJ.search(t)
             if m:
                 q = qvar.get(m.group(1), last_q if 'GetLastCreatedQuestBJ' in m.group(1) or m.group(1) not in qvar
                              else None)
                 if q is None:
-                    q = last_q or quest('', '', '', n)
-                q['objectives'].append(clean(m.group(2)))
+                    q = qglobal.get(m.group(1)) or last_q or quest('', '', '', n)
+                if sv(m.group(2)) is not None:
+                    q['objectives'].append(clean(sv(m.group(2))))
+                last_qi = q
+            m = RX_QITEM_LAST.search(t)
+            if m and last_qi is not None:
+                keep_q(m.group(1), last_qi, qitems, qiglobal)
             m = RX_QITEM_NEW.search(t)
             if m:
-                qitems[m.group(1)] = qvar.get(m.group(2)) or last_q
+                last_qi = qvar.get(m.group(2)) or qglobal.get(m.group(2)) or last_q
+                keep_q(m.group(1), last_qi, qitems, qiglobal)
             m = RX_QITEM_SET.search(t)
-            if m and qitems.get(m.group(1)) is not None:
-                qitems[m.group(1)]['objectives'].append(clean(m.group(2)))
+            if m and qitems.get(m.group(1)) is not None and sv(m.group(2)) is not None:
+                qitems[m.group(1)]['objectives'].append(clean(sv(m.group(2))))
+            for m in RX_QUEST_STATE.finditer(t):
+                item, var = bool(m.group(1)), re.sub(r'\s+', '', m.group(3))
+                qstate.append((item, var, m.group(2), _trigger(fn), (qitems if item else qvar).get(var)))
         if drop_cur is None and ('RandomDistAddItem' in t or 'RandomDistReset' in t) and fn:
             drop_cur = []
             drop_tables[fn] = [drop_cur]
@@ -464,15 +546,21 @@ def scan(text, clean, base=None, units=None, known=None):
                 pi, ii, xi, yi, li = CREATE_ARGS[name]
                 target = RX_TARGET.search(t[:start])
                 rec = last_rec = None
-                code = (
-                    _code(args[ii], known)
-                    if len(args) > max(i for i in (pi, ii, xi, yi, li) if i is not None)
-                    else None
-                )
+                enough = len(args) > max(i for i in (pi, ii, xi, yi, li) if i is not None)
+                code = _code(args[ii], known) if enough else None
+                if enough and not placing:
+                    many = _int(args[0]) if name == 'CreateNUnitsAtLoc' else 1
+                    expr = re.sub(r'\s+', '', args[ii])
+                    if code or (RX_REF.match(expr) and RX_REF.match(expr).group(1) not in fnames):
+                        out['spawned'].append({'id': code, 'expr': None if code else expr, 'count': many,
+                                               'owner': _owner(args[pi], players, base),
+                                               'owner_arg': re.sub(r'\s+', '', args[pi]), 'trigger': _trigger(fn),
+                                               'line': n})
                 if not code:
                     if target:
                         bind(target.group(1), None)
                     continue
+                last_code = code
                 point, at = _place(args[xi] if xi is not None else None, args[yi] if yi is not None else None,
                                    args[li] if li is not None else None)
                 if placing and point is not None and name in ('CreateUnit', 'BlzCreateUnitWithSkin'):
@@ -529,9 +617,11 @@ def scan(text, clean, base=None, units=None, known=None):
                 if len(args) <= max(ui, ci):
                     continue
                 code = _code(args[ci], known)
-                if code:
+                expr = re.sub(r'\s+', '', args[ci])
+                if code or RX_REF.match(expr):
                     unit = re.sub(r'\s+', '', args[ui])
-                    out['unit_stock'].append({'id': code, 'trigger': _trigger(fn), 'line': n, 'unit': unit,
+                    out['unit_stock'].append({'id': code, 'expr': None if code else expr, 'trigger': _trigger(fn),
+                                              'line': n, 'unit': unit, 'fn': fn,
                                               'record': flocal.get(unit) or gvars.get(unit)})
         if 'Item' in t:
             if fn in ITEM_PLACING or EDITOR_ITEM_LOCALS <= fnames:
@@ -543,12 +633,19 @@ def scan(text, clean, base=None, units=None, known=None):
             else:
                 for name, args, _s in _calls(RX_ITEM_CALL, t):
                     code = next((c for c in (_code(x, known) for x in args[:2]) if c), None)
-                    if not code:
+                    expr = None
+                    if not code and name in STOCK_CALLS:
+                        ci = 1 if name == 'AddItemToStock' else 0
+                        expr = re.sub(r'\s+', '', args[ci]) if len(args) > ci else ''
+                        if not RX_REF.match(expr):
+                            expr = None
+                    if not code and not expr:
                         continue
                     if name in STOCK_CALLS:
                         ui = 0 if name == 'AddItemToStock' else 1 if name == 'AddItemToStockBJ' else None
                         unit = re.sub(r'\s+', '', args[ui]) if ui is not None and len(args) > ui else None
-                        out['stock'].append({'id': code, 'trigger': _trigger(fn), 'line': n, 'unit': unit,
+                        out['stock'].append({'id': code, 'expr': expr, 'trigger': _trigger(fn), 'line': n,
+                                             'unit': unit, 'fn': fn,
                                              'record': flocal.get(unit) or gvars.get(unit) if unit else None})
                     elif not placing:
                         out['given'].append({'id': code, 'trigger': _trigger(fn), 'line': n})
@@ -591,6 +688,75 @@ def scan(text, clean, base=None, units=None, known=None):
                     d = dialogs[key] = {'title': '', 'buttons': [], 'trigger': _trigger(fn), 'line': n}
                     out['dialogs'].append(d)
                 d['buttons'].append(label)
+        if 'TimerEvent' in t or 'TimerStart' in t:
+            m = RX_PERIODIC.search(t)
+            if m:
+                periodic[_trigger_of(m.group(1) or m.group(3), fn)] = _float(m.group(2) or m.group(4))
+            m = RX_TIMER_START.search(t)
+            if m:
+                periodic.setdefault(_trigger(m.group(2)), _float(m.group(1)))
+        if 'ForGroup' in t and 'TypeId' in t:
+            m = RX_ENUM_TYPE.search(t)
+            if m and _code(m.group(1), known):
+                enum_type.setdefault(m.group(2), set()).add(_code(m.group(1), known))
+        if 'GetUnitTypeId' in t:
+            for m in RX_TYPE_CMP.finditer(t):
+                c = _code(m.group(2), known)
+                if c and _is_hero(c, units):
+                    cmps.setdefault(fn, []).append((re.sub(r'\s+', '', m.group(1)), c))
+        if jass_like:
+            if t == 'endif':
+                if stack:
+                    stack.pop()
+            elif t == 'else':
+                if stack:
+                    stack[-1] = None
+            else:
+                m = RX_IF.match(t)
+                if m:
+                    frame = [(re.sub(r'\s+', '', x.group(1)), _code(x.group(2), known))
+                             for x in RX_TYPE_CMP.finditer(m.group(2))]
+                    for f in re.findall(r'(\w+)\(\s*\)', m.group(2)):
+                        frame += cmps.get(f, [])
+                    frame = [(e, c) for e, c in frame if c and _is_hero(c, units)] or None
+                    if m.group(1):
+                        if stack:
+                            stack[-1] = frame
+                    else:
+                        stack.append(frame)
+        if 'Ability' in t:
+            for name, args, _s in _calls(RX_ADD_ABILITY, t):
+                if len(args) < 2:
+                    continue
+                ui, ai = (1, 0) if name.endswith('BJ') else (0, 1)
+                ability, unit = _code(args[ai], known), re.sub(r'\s+', '', args[ui])
+                if not ability:
+                    continue
+                if 'Remove' in name:
+                    removed.add((fn, ability))
+                    continue
+                hero, rec = None, flocal.get(unit) or gvars.get(unit)
+                if rec is not None:
+                    hero = rec['id']
+                elif RX_GG_UNIT.match(unit):
+                    hero = RX_GG_UNIT.match(unit).group(1)
+                elif unit in ('GetLastCreatedUnit()', 'bj_lastCreatedUnit'):
+                    hero = last_code
+                else:
+                    frames = list(reversed(stack))
+                    mt = RX_TRIG.match(fn or '')
+                    if mt and mt.group(1):
+                        frames += [cmps.get('Trig_%s_Conditions' % mt.group(1)),
+                                   cmps.get('Trig_%sConditions' % mt.group(1))]
+                    for frame in frames:
+                        types = set(c for e, c in frame or () if e == unit)
+                        if types:
+                            hero = types.pop() if len(types) == 1 else None
+                            break
+                if hero and _is_hero(hero, units) and ability not in SYSTEM_ABILITIES and \
+                        ability not in TRICK_ABILITIES:
+                    out['hero_abilities'].append({'hero': hero, 'ability': ability, 'trigger': _trigger(fn),
+                                                  'line': n, 'fn': fn})
         if 'GetGameDifficulty' in t:
             out['difficulty'].append({'trigger': _trigger(fn), 'line': n, 'code': t[:200]})
         if out['camera'] is None and 'SetCameraBounds' in t:
@@ -603,9 +769,118 @@ def scan(text, clean, base=None, units=None, known=None):
     for c in out['contacts'] + out['stock'] + out['unit_stock']:
         if c.get('unit') and c.get('record') is None:
             c['record'] = gvars.get(c['unit'])
+    _resolve(out, assign, gvars, gplayers, periodic, enum_type, base, known)
+    for item, var, kind, trig, q in qstate:
+        q = q or (qiglobal if item else qglobal).get(var)
+        if q is not None:
+            k = 'objective_by' if item else kind.lower() + '_by'
+            if trig and trig not in q.setdefault(k, []):
+                q[k].append(trig)
+    out['hero_abilities'] = [h for h in out['hero_abilities'] if (h['fn'], h['ability']) not in removed]
     out['drop_tables'] = len(drop_tables)
     out['base'] = base
     return out
+
+
+def _concat(expr, name, svals):
+    out, p = [], 0
+    while p < len(expr):
+        m = RX_STR_PART.match(expr, p)
+        if not m or m.end() == p:
+            return None
+        p = m.end()
+        if m.group(1) is not None:
+            out.append(m.group(1))
+        elif m.group(2) == name and svals.get(name) is not None and not out:
+            out.append(svals[name])
+        else:
+            return None
+    return ''.join(out)
+
+
+def _entries(assign, expr):
+    m = RX_REF.match(expr or '')
+    if not m or m.group(1) not in assign:
+        return [], False
+    name, idx = m.group(1), m.group(2)
+    rows = assign[name]
+    if idx is None:
+        got = [(name, v) for i, v in rows if i is None]
+    else:
+        k = _int(idx)
+        got = [('%s[%s]' % (name, i), v) for i, v in rows if i is not None and (k is None or _int(i) == k)]
+        if k is None:
+            return got, len(set(v for _l, v in got)) == 1
+    return got, len(set(v for _l, v in got)) == 1
+
+
+def _resolve(out, assign, gvars, gplayers, periodic, enum_type, base, known):
+    def ids(expr):
+        got, one = _entries(assign, expr)
+        seen, rows = set(), []
+        for label, v in got:
+            c = _code(v, known)
+            if c and c not in seen:
+                seen.add(c)
+                rows.append((label, c))
+        return rows, one
+
+    def units(expr):
+        got, one = _entries(assign, expr)
+        m = RX_REF.match(expr or '')
+        rows = []
+        for label, v in got:
+            rec = gvars.get(v) or gvars.get(label) or (v if v.startswith('gg_unit_') else None)
+            if rec is not None and not any(r is rec for r in rows):
+                rows.append(rec)
+        if m and m.group(2) is not None and _int(m.group(2)) is None:
+            for k, rec in gvars.items():
+                if rec is not None and k.startswith(m.group(1) + '[') and not any(r is rec for r in rows):
+                    rows.append(rec)
+        return rows
+    trig_units = {}
+    for c in out['contacts']:
+        trig_units.setdefault(c['trigger'], {})[c['unit']] = c.get('record') or c['unit']
+    for key in ('stock', 'unit_stock'):
+        rows = []
+        for r in out[key]:
+            u = r.get('unit')
+            if r.get('record') is None and u:
+                if u == 'GetEnumUnit()' and len(enum_type.get(r.get('fn'), ())) == 1:
+                    r['shop_type'] = next(iter(enum_type[r['fn']]))
+                elif u in ('GetSellingUnit()', 'GetTriggerUnit()') and len(trig_units.get(r['trigger'], ())) == 1:
+                    one = next(iter(trig_units[r['trigger']].values()))
+                    if isinstance(one, dict):
+                        r['record'] = one
+                    else:
+                        r['unit'] = one
+                elif RX_REF.match(u):
+                    cands = units(u)
+                    if len(cands) == 1 and isinstance(cands[0], dict):
+                        r['record'] = cands[0]
+                    elif cands:
+                        r['records'], r['via'] = cands, RX_REF.match(u).group(1)
+            if r['id'] is None:
+                got, one = ids(r.get('expr'))
+                for label, c in got:
+                    rows.append(dict(r, id=c, via_item=None if one else RX_REF.match(r['expr']).group(1)))
+            else:
+                rows.append(r)
+        out[key] = rows
+    spawned = []
+    for r in out['spawned']:
+        if not r['owner'] and len(gplayers.get(r['owner_arg'], ())) == 1:
+            r['owner'] = _owner(next(iter(gplayers[r['owner_arg']])), {}, base)
+        if not r['owner']:
+            continue
+        r['every'] = periodic.get(r['trigger'])
+        if r['id']:
+            spawned.append(r)
+            continue
+        got, one = ids(r['expr'])
+        for label, c in got:
+            spawned.append(dict(r, id=c, table=None if one else label))
+    out['spawned'] = spawned
 
 
 LUA_NATIVES = frozenset(list(CREATE_ARGS) + list(REGISTER_ARGS) + list(STOCK_CALLS) + [
@@ -1012,6 +1287,17 @@ def _gather(s, read, units, names, base, warnings):
     for r in s['stock'] + s.get('unit_stock', []):
         if r.get('record') is None and r.get('unit') in by_var:
             r['record'] = by_var[r['unit']]
+        if r.get('records'):
+            recs = []
+            for x in r['records']:
+                x = by_var.get(x) if isinstance(x, str) else x
+                if x is not None and not any(y is x for y in recs):
+                    recs.append(x)
+            r['records'] = recs
+            if len(recs) == 1:
+                r['record'] = recs.pop()
+        if r.get('shop_type'):
+            r['records'] = [u for u in s['placed_units'] if u['id'] == r['shop_type'] and u.get('point')]
     seen = set()
     for u in s['scripted_units']:
         if u['point'] is None and u.get('at') in rects:
@@ -1143,7 +1429,8 @@ def build(path, sections=SECTIONS, progress=None, game=True):
         _gather(s, read, units, names, s['base'], out['warnings'])
         out['strings_missing'] = len(clean.missing)
         if 'quests' in sections:
-            out['quests'] = [q for q in s['quests'] if q['title'] or q['description'] or q['objectives']]
+            out['quests'] = [q for q in s['quests'] if q['title'] or q['description'] or q['objectives'] or
+                             q.get('title_id') or any(q.get(k) for k in QUEST_STATES)]
         if 'items' in sections:
             p('Looking for the recipes')
             try:
@@ -1317,6 +1604,24 @@ def _monsters(out, s, units, names):
                     m['drops'].append(x)
         if not u.get('contacts'):
             members.append(u)
+    for r in s.get('spawned') or []:
+        ident = r['id']
+        if r['owner'] not in hostile or _is_shop(units, ident) or (ident not in units and ident not in names) or \
+                'Aloc' in _ids(tips.row(ident).get('abillist')):
+            continue
+        m = by.setdefault(ident, {'id': ident, 'name': _name(names, ident), 'count': 0, 'drops': [],
+                                  'level': tips.number(ident, 'level'), 'hp': tips.number(ident, 'hp'),
+                                  'owners': []})
+        if r['owner'] not in m['owners']:
+            m['owners'].append(r['owner'])
+        how = r['trigger'] or 'a trigger'
+        extra = [x for x in ('%d at a time' % r['count'] if r.get('count') and r['count'] > 1 else '',
+                             'every %g s' % r['every'] if r.get('every') else '',
+                             'as %s' % r['table'] if r.get('table') else '') if x]
+        how += ' (%s)' % ', '.join(extra) if extra else ''
+        sp = m.setdefault('spawned', [])
+        if how not in sp:
+            sp.append(how)
     out['monsters'] = sorted(by.values(), key=lambda m: (m['level'] is None, m['level'] or 0, m['name'].lower()))
     parent = list(range(len(members)))
 
@@ -1405,26 +1710,37 @@ def _items(out, s, units, names):
             shops[u['id']]['count'] += 1
     for key, rows in (('items', s['stock']), ('units', s.get('unit_stock') or [])):
         for r in rows:
-            u = r.get('record')
-            if u is None or not u.get('point'):
-                continue
-            shop = shops.setdefault(u['id'], {'id': u['id'], 'items': [], 'count': 0})
-            if not any(x is u for x in shop.setdefault('_seen', [])):
-                shop['_seen'].append(u)
-            if r['id'] not in shop.setdefault(key, []):
-                shop[key].append(r['id'])
-                shop.setdefault('by_trigger', []).append(r['id'])
+            recs = [x for x in ([r['record']] if r.get('record') is not None else r.get('records') or [])
+                    if x.get('point')]
+            kinds = set(x['id'] for x in recs)
+            for u in recs:
+                shop = shops.setdefault(u['id'], {'id': u['id'], 'items': [], 'count': 0})
+                if not any(x is u for x in shop.setdefault('_seen', [])):
+                    shop['_seen'].append(u)
+                if r['id'] not in shop.setdefault(key, []):
+                    shop[key].append(r['id'])
+                    shop.setdefault('by_trigger', []).append(r['id'])
+                note = []
+                if r.get('via_item'):
+                    note.append('an entry of %s' % r['via_item'])
+                if len(kinds) > 1 and r.get('via'):
+                    note.append('to one of the shops of %s' % r['via'])
+                notes = shop.setdefault('notes', {})
+                if not note:
+                    notes[r['id']] = ''
+                elif r['id'] not in notes:
+                    notes[r['id']] = ', '.join(note)
     for shop in shops.values():
         shop['count'] = max(shop['count'], len(shop.pop('_seen', ())))
         for ident in shop['items']:
             add(ident, 'Sold by %s' % _name(names, shop['id']))
     by = {}
     for r in s['stock']:
-        if r.get('record') is not None and r['record'].get('point'):
+        if any(x.get('point') for x in ([r['record']] if r.get('record') is not None else r.get('records') or [])):
             continue
-        by.setdefault(r['id'], []).append(r)
-    for ident, rows in by.items():
-        add(ident, 'Added to a shop by ' + _places(rows))
+        by.setdefault((r['id'], r.get('via_item')), []).append(r)
+    for (ident, table), rows in by.items():
+        add(ident, 'Added to a shop by ' + _places(rows) + (' (an entry of %s)' % table if table else ''))
     by = {}
     for r in s['given']:
         by.setdefault(r['id'], []).append(r)
@@ -1463,6 +1779,11 @@ def _heroes(out, s, units, names):
         add(ident, 'Created by ' + (_places(rows) or 'the script'))
     rows = []
     tips = out.get('tips') or Tips({}, {})
+    given = {}
+    for r in s.get('hero_abilities') or []:
+        g = given.setdefault(r['hero'], {})
+        if r['trigger'] not in g.setdefault(r['ability'], []):
+            g[r['ability']].append(r['trigger'])
     for ident, how in src.items():
         row = units.get(ident) or {}
         abilities = _ids(row.get('heroabillist'))
@@ -1472,10 +1793,14 @@ def _heroes(out, s, units, names):
                          if (tips.row(x).get('base') or x) not in SYSTEM_ABILITIES and x not in SYSTEM_ABILITIES]
         if ident not in units and ident not in names:
             continue
+        extra = [(x, t) for x, t in (given.get(ident) or {}).items() if x not in abilities and
+                 (tips.row(x).get('base') or x) not in SYSTEM_ABILITIES]
         rows.append({'id': ident, 'name': _name(names, ident), 'sources': how, 'learns': learns,
-                     'abilities': [_name(names, x) for x in abilities], 'stats': tips.stats(ident),
-                     'what': tips.what(ident), 'skills': [{'id': x, 'name': _name(names, x), 'what': tips.skill(x)}
-                                                          for x in abilities]})
+                     'abilities': [_name(names, x) for x in abilities] + [_name(names, x) for x, _t in extra],
+                     'stats': tips.stats(ident), 'what': tips.what(ident),
+                     'skills': [{'id': x, 'name': _name(names, x), 'what': tips.skill(x)} for x in abilities] +
+                               [{'id': x, 'name': _name(names, x), 'what': tips.skill(x), 'given': _places(
+                                   [{'trigger': y} for y in t])} for x, t in extra]})
     out['heroes'] = sorted(rows, key=lambda r: r['name'].lower())
 
 
@@ -1606,9 +1931,11 @@ def render(d):
     secs = set(d.get('sections') or SECTIONS)
     body = _about_section(d.get('about') or {})
     if 'quests' in secs:
-        body += _table('Quests', ['Quest', 'Kind', 'Description', 'Objectives'],
-                       [(q['title'] or '(no title)', q['kind'], q['description'],
-                         '\n'.join('- ' + o for o in q['objectives'])) for q in d['quests']])
+        body += _table('Quests', ['Quest', 'Kind', 'Description', 'Objectives', 'Triggers'],
+                       [(q['title'] or ('(its text is not in the map: %s)' % q['title_id'] if q.get('title_id')
+                                        else '(no title)'), q['kind'], q['description'],
+                         '\n'.join('- ' + (o or '(no text)') for o in q['objectives']), _quest_triggers(q))
+                        for q in d['quests']])
     if 'items' in secs:
         body += _table('Recipes', ['Result', 'Ingredients', 'Also needs', 'Where'],
                        [(' + '.join(_amount(i) + _label(i) for i in r['results']),
@@ -1618,17 +1945,18 @@ def render(d):
         body += _table('Shops', ['Shop', 'On the map', 'Sells'],
                        [(s['name'], s['count'], '\n'.join(
                            _name(d.get('names') or {}, x) + (' - %s' % cost[x] if cost.get(x) else '') +
-                           (' (added by a trigger)' if x in (s.get('by_trigger') or ()) else '') for x in s['items'])
-                         + ''.join('\n%s (a unit)%s' % (_name(d.get('names') or {}, x), ' (added by a trigger)'
-                                                         if x in (s.get('by_trigger') or ()) else '')
+                           _by_trigger(s, x) for x in s['items'])
+                         + ''.join('\n%s (a unit)%s' % (_name(d.get('names') or {}, x), _by_trigger(s, x))
                                    for x in s.get('units') or []))
                         for s in d['shops']])
         body += _table('Items', ['Item', 'What it does', 'Cost', 'From'],
                        [(i['name'], _what(i), i.get('cost') or '', '\n'.join(i['sources'])) for i in d['items']])
-        body += _table('Monsters on the map', ['Monster', 'Level', 'Hit points', 'How many', 'Drops'],
+        body += _table('Monsters on the map', ['Monster', 'Level', 'Hit points', 'How many', 'Drops',
+                                               'Created by a trigger'],
                        [(m['name'], m['level'] if m['level'] is not None else '', m['hp'] if m['hp'] is not None
-                         else '', m['count'], ', '.join(m['drops'])) for m in d.get('monsters') or []],
-                       'No hostile unit is placed on the map.')
+                         else '', m['count'] or '', ', '.join(m['drops']), _spawned(m))
+                        for m in d.get('monsters') or []],
+                       'No hostile unit is placed on the map or created by a trigger.')
     if 'heroes' in secs:
         body += _table('Heroes', ['Hero', 'Where', 'Base stats', 'Abilities'],
                        [(h['name'] + ('\n' + h['what'] if h.get('what') else ''), '\n'.join(h['sources']),
@@ -1662,6 +1990,27 @@ def render(d):
     return re.sub(r'@@(TITLE|ATLAS|BODY|PINS)@@', lambda m: fill[m.group(1)], PAGE)
 
 
+def _quest_triggers(q):
+    out = ['%s by %s' % (label, _places([{'trigger': t} for t in q[k]])) for k, label in QUEST_STATES.items()
+           if q.get(k)]
+    if q.get('trigger') and not q.get('description') and not out:
+        out.insert(0, 'Created by %s' % q['trigger'])
+    return '\n'.join(out)
+
+
+def _spawned(m):
+    sp = m.get('spawned') or []
+    more = len(sp) - SPAWN_HOW_MOST
+    return '\n'.join(sp[:SPAWN_HOW_MOST]) + ('\n(and %d more)' % more if more > 0 else '')
+
+
+def _by_trigger(shop, ident):
+    if ident not in (shop.get('by_trigger') or ()):
+        return ''
+    note = (shop.get('notes') or {}).get(ident)
+    return ' (added by a trigger%s)' % (', ' + note if note else '')
+
+
 ABOUT = (('author', 'Author'), ('players_recommended', 'Players'), ('description', 'Description'),
          ('loading_title', 'Loading screen'), ('loading_subtitle', ''), ('loading_text', ''))
 
@@ -1675,10 +2024,18 @@ def _about_section(about):
 
 
 def _skills(h):
-    out = '\n\n'.join(k['name'] + (': ' + k['what'] if k.get('what') else '') for k in h.get('skills') or [])
+    skills = h.get('skills') or []
+    own = [k for k in skills if not k.get('given')]
+    given = [k for k in skills if k.get('given')]
+    out = '\n\n'.join(k['name'] + (': ' + k['what'] if k.get('what') else '') for k in own)
     if not out:
-        return ', '.join(h.get('abilities') or []) or 'none listed'
-    return out if h.get('learns', True) else 'Has (not learned):\n' + out
+        out = ', '.join((h.get('abilities') or [])[:len(h.get('abilities') or []) - len(given)])
+    elif not h.get('learns', True):
+        out = 'Has (not learned):\n' + out
+    if given:
+        out += ('\n\n' if out else '') + 'Given by a trigger:\n' + '\n\n'.join(
+            '%s (%s)%s' % (k['name'], k['given'], ': ' + k['what'] if k.get('what') else '') for k in given)
+    return out or 'none listed'
 
 
 def _what(it):
@@ -1735,11 +2092,13 @@ def review(d):
         mute = sorted({_shown(i['id']) for i in d.get('items') or [] if not i.get('what')})
         out.insert(-1, '- Items without a tooltip in the map or the game: ' + (', '.join(mute[:40]) or 'none') +
                    (' ...' if len(mute) > 40 else ''))
-        out.insert(-1, '- Monsters are the hostile units the editor placed; the waves a trigger spawns are not '
-                       'listed. A camp is the placed hostile units within %d of each other.' % CAMP_RANGE)
+        out.insert(-1, '- Monsters are the hostile units the editor placed and the ones a trigger creates for a '
+                       'hostile player with a type the script writes (a type it computes is not seen; a table entry '
+                       'is every entry written to the table). A camp is the placed hostile units within %d of each '
+                       'other.' % CAMP_RANGE)
     if d.get('strings_missing'):
         out.insert(-1, '- %d texts of the script name a string the war3map.wts of the map does not have: they are '
-                       'left out (a quest with no other text is not listed).' % d['strings_missing'])
+                       'left out (a quest with no other text shows the TRIGSTR_ of its title).' % d['strings_missing'])
     tips = d.get('tips')
     if tips is not None and tips.missing:
         left = sorted(set(tips.missing))
