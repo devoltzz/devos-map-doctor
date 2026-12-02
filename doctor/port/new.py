@@ -138,7 +138,7 @@ def smartcast_enabled(body_text):
 JN_PARAMETERS = {
     '_sync_note': (
         'KK_SYNC_FATIA: DzSyncData above 200 bytes goes in pieces and the receiver reassembles before firing '
-        'the map triggers (common/kk/compat/part_natives.j, SYNC section): the engine cuts BlzSendSyncData '
+        'the map triggers (part_natives.j, SYNC section): the engine cuts BlzSendSyncData '
         'in ~255 bytes, and the M16 platform delivered the whole text.'
     ),
     'KK_SYNC_FATIA': 'true',
