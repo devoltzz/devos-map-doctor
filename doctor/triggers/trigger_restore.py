@@ -115,7 +115,7 @@ RX_VJASS_ABRE = re.compile(r'^[ \t]*(?:private[ \t]+|public[ \t]+)?(scope|librar
 RX_VJASS_FECHA = re.compile(r'^[ \t]*end(scope|library|struct|module|interface)\b')
 
 
-def mascara_vjass(text):
+def mascara_vjass(text, faixas=None):
     out = list(text)
     n = len(text)
     blocos = 0
@@ -159,6 +159,8 @@ def mascara_vjass(text):
                 for x in range(ini, k + 1):
                     linhas[x] = ''.join(' ' if ch != '\r' else ch for ch in linhas[x])
                 blocos += 1
+                if faixas is not None:
+                    faixas.append((ini, k))
     return '\n'.join(linhas), blocos
 
 
@@ -175,10 +177,11 @@ class _Source(object):
             self._lua()
         else:
             self.vjass = 0
+            self.vjass_blocks = []
             try:
                 self.tree = jass_ast.parse(text)
             except jass_ast.JassSyntaxError:
-                mascarado, self.vjass = mascara_vjass(text)
+                mascarado, self.vjass = mascara_vjass(text, self.vjass_blocks)
                 if not self.vjass and mascarado == text:
                     raise
                 self.tree = jass_ast.parse(mascarado)
@@ -198,10 +201,15 @@ class _Source(object):
     def _jass(self):
         tree, text, starts = self.tree, self.text, self.starts
         comment_lines = sorted(c.line for c in tree.comments)
+        block_ends = sorted(b + 1 for _a, b in self.vjass_blocks)
         prev_end = 0
         for item in tree.items:
             t = type(item)
             last = item.end_line if t in (jass_ast.Function, jass_ast.Globals) else item.line
+            if block_ends:
+                k = bisect.bisect_left(block_ends, item.line)
+                if k:
+                    prev_end = max(prev_end, block_ends[k - 1])
             i = bisect.bisect_right(comment_lines, prev_end)
             lead_line = comment_lines[i] if i < len(comment_lines) and comment_lines[i] < item.line else item.line
             if t is jass_ast.Function and not item.is_native:
@@ -2342,9 +2350,19 @@ def _pjass_errors(result):
 
 
 def _pjass_proof(expected, original, ref_dir=None, raw_vjass=0):
+    note = ''
     if raw_vjass:
-        return True, ('skipped: the script has %d raw vJass block(s) (scope/library), which neither pjass nor the game '
-                      'compiles without JassHelper' % raw_vjass)
+        from doctor.triggers import jass_locals
+        masked_o, opaque_o = jass_locals.masked_text(original)
+        if opaque_o is None:
+            return True, ('skipped: the script has %d raw vJass block(s) (scope/library), which neither pjass nor the '
+                          'game compiles without JassHelper' % raw_vjass)
+        masked_e, opaque_e = jass_locals.masked_text(expected)
+        if opaque_e is None or opaque_e.text != opaque_o.text:
+            return False, 'the %d raw vJass block(s) of the original are not the same text in the expected script' % (
+                raw_vjass)
+        expected, original = masked_e, masked_o
+        note = ' (the %d raw vJass block(s) blank on both sides, the same text)' % raw_vjass
     try:
         from doctor.script import pjass
     except ImportError as e:
@@ -2379,7 +2397,19 @@ def _pjass_proof(expected, original, ref_dir=None, raw_vjass=0):
                                                              out['original']['rc'], sum(o.values()))
     if new:
         detail += '; new: %s' % ' | '.join(list(new)[:3])
-    return ok, detail
+    return ok, detail + note
+
+
+def _rewrite_proof(new, text, ref_dir=None):
+    from doctor.triggers import jass_locals
+    masked, opaque = jass_locals.masked_text(text)
+    if opaque is None:
+        return _pjass_proof(new, text, ref_dir)
+    masked_new, opaque_new = jass_locals.masked_text(new)
+    if opaque_new is None or opaque_new.text != opaque.text:
+        return False, 'the rewrite changed the raw vJass blocks'
+    ok, detail = _pjass_proof(masked_new, masked, ref_dir)
+    return ok, '%s (the raw vJass blocks blank on both sides, the same text)' % detail
 
 
 def _lua_compiles(code, what):
@@ -2718,7 +2748,7 @@ def _execute_triggers(res, text, skip, ref_dir):
     new, moved = jass_locals.execute_triggers(text, skip)
     if not moved:
         return text
-    ok, detail = _pjass_proof(new, text, ref_dir)
+    ok, detail = _rewrite_proof(new, text, ref_dir)
     if not ok:
         res.report['execute_triggers'] = {'refused': detail[:300]}
         return text
@@ -2747,7 +2777,7 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
         text = _execute_triggers(res, text, skip, ref_dir)
     bj, count = jass_locals.bj_calls(text, set(td.actions), skip, changed, set(td.calls))
     if count:
-        ok, detail = _pjass_proof(bj, text, ref_dir)
+        ok, detail = _rewrite_proof(bj, text, ref_dir)
         if ok:
             res.report['bj_calls'] = count
             res.report['bj_functions'] = sorted(changed)
@@ -2765,7 +2795,7 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
     new, rep = jass_locals.globalize(text, types, skip)
     if new == text:
         return _null_values(res, text, td, ref_dir, skip)
-    ok, detail = _pjass_proof(new, text, ref_dir)
+    ok, detail = _rewrite_proof(new, text, ref_dir)
     if not ok:
         res.report['locals_as_globals'] = {'refused': detail[:300]}
         return _null_values(res, text, td, ref_dir, skip)
@@ -2811,7 +2841,7 @@ def _null_values(res, text, td, ref_dir, skip=()):
     new, names = jass_locals.null_values(text, null_types(td), skip, changed)
     if not names:
         return text
-    ok, detail = _pjass_proof(new, text, ref_dir)
+    ok, detail = _rewrite_proof(new, text, ref_dir)
     if not ok:
         res.report['null_values'] = {'refused': detail[:300]}
         return text
@@ -2911,6 +2941,7 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
     TARGET.update(ref_dir=ref_dir, editor=editor, jasshelper=jasshelper, sound_labels=sound_labels)
     try:
         text = _normalize(script_text)
+        gui_render.FOURCC_REDEFINED[0] = lang == LUA and gui_render.RX_LUA_FOURCC_DEFINED.search(text) is not None
         res.report['multiline_literals'] = _multiline_literals(
             bytes(script_text).decode('utf-8', 'surrogateescape') if isinstance(script_text, (bytes, bytearray))
             else script_text, text, lang)
@@ -2926,7 +2957,7 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
             if editor is None and jasshelper:
                 new, unshadowed = jasshelper_unshadow(text)
                 if unshadowed:
-                    ok, detail = _pjass_proof(new, text, ref_dir)
+                    ok, detail = _rewrite_proof(new, text, ref_dir)
                     if ok:
                         text = new
                         res.report['unshadowed'] = len(unshadowed)
@@ -2946,6 +2977,7 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
         return res
     finally:
         TARGET.update(ref_dir=None, editor=None, jasshelper=True, sound_labels=None)
+        gui_render.FOURCC_REDEFINED[0] = False
 
 
 def outcome(res):
