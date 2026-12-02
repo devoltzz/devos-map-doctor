@@ -160,6 +160,11 @@ STEP_TEXT = {
         'Turn off the platform integrity check',
         'The StarWE/MemHack plugin (MemHackLoader.dll) that verifies the map and closes the game.',
     ),
+    'xor_art': (
+        'Decode the art of the platform plugin',
+        'The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names '
+        'the models use.',
+    ),
     'fake_list': ('Remove the fake files', 'Junk the protector added.'),
     'listing': ('Write a real file list', 'A (listfile) with every real name.'),
     'ids': ('Restore the object ids', 'The ids scrambled in the map data.'),
@@ -210,6 +215,7 @@ REASON_TEXT = {
     'editor_is_ready': 'Not needed: the map already opens.',
     'no_protection': 'Not needed: no MPQ protection.',
     'without_seal': 'Not needed: no platform signature after the archive.',
+    'no_xor': 'Not needed: no art encrypted for the platform plugin.',
     'no_fakes': 'Not needed: no fake files.',
     'no_ids': 'Not needed: no scrambled ids.',
     'not_compiled': 'Not needed: the script is not compiled.',
