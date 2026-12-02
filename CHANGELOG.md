@@ -3,6 +3,37 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.6 (2026-12-02)
+
+### New
+
+- **"Runs on Reforged?" points at the likely cause of a desync:** a new item lists the script lines (JASS and Lua) that change the game inside a branch that runs for one player only (`GetLocalPlayer`), the usual cause of a multiplayer desync. It is a heuristic and only informs. The replay reader now points to it when a replay looks like a desync.
+- **The crash reader reads the stack:** when the installed game is the same build as the one that crashed, the report of a `Crash.txt` now lists each stack frame with its function and, for C++ virtual methods, its class. Otherwise it says why it cannot (another build, no game found).
+- **Translation:**
+  - The Lua modules encrypted with TTP2 (the `maps_dz_rpg` family) are decrypted with the key of the map's own loader, so their texts can be exported and translated; a translated copy encrypts them again.
+  - The text a GRT protector split into letters is joined back into whole texts for the export.
+  - The standard Warcraft text of maps made with a Chinese client gets Blizzard's official English directly, instead of a machine translation.
+  - New option, off by default: "Keep the original language too". The translation becomes the default text, and players whose game is in the map's own language still see the original (one map, the game picks). Not tested in the game yet.
+- **QoL, new option off by default: "Hero keys Q W E R":** the four hero abilities of the bottom row on Q W E R, and the tooltips show the new key. Test the map in the game.
+- **Script, new action: "Convert the script to Lua":** saves a copy of a JASS map with the same script in Lua, for the game 1.31 or later, and lists the cases only the game decides. Test the map in the game before sharing it.
+- **Art packages (`.asi`) with models and textures under a 16-byte XOR** (万华镜): the diagnosis counts them, and "Fix map" on the package saves `<package>_fixed.asi` with them decoded. Port to Reforged with `--package=` reads them by itself.
+- **Player guide:** units a trigger creates for an enemy are listed as monsters (waves), shop stock added through a variable or a table is listed, abilities a trigger gives to a hero are listed, and quests without text are kept with their objectives and the triggers that change them.
+- **GUI triggers:** on Lua maps the rawcode in a number parameter (`FourCC("h000")`) is now a GUI value; maps whose script still holds raw vJASS (libraries, scopes, structs never compiled) now get the same trigger rewrites outside those blocks.
+
+### Fixed
+
+- **Open in World Editor for the classic game (`--editor-version=1.27`) on a KK/j2b compiled map:** the platform plugin's functions (`EXSetEffectSize`, `EXExecuteScript`, short names like `Bq0`...) were written as `native`, so the platform's 1.27 game showed an error window for each one. They stay functions now. On 羁绊1: 88 natives became the 61 the platform really has (issue 133).
+- **Open in World Editor on a map with SLK object tables (英灵传说):** a new unit or item was written as a copy of the game object it looked most like, and that object's settings the map does not set came back. Hero cards got "Requires: Keep" and could not be bought, and a shop sold the Goblin Merchant's items. Those settings are now written empty, as the map has them (issue 133).
+- **The simulated start of a Lua-route port:** an error in the simulated `main` was saved under one name and read under another, so it was never shown.
+- **The GUI restoration of a raw vJASS map:** a vJASS block placed just before a trigger function could leave the header together with that function.
+- **Public texts:** engine messages, report keys and option codes that were still in Portuguese are English now (option codes are `data:...`; the old `dados:...` is still accepted), and the model checker's rule ids in `MANIFEST.json` are English.
+
+### Known limits
+
+- Nothing in this release was tested in the game. The new options that change a map (keep the original language, hero keys, convert to Lua) are off until you turn them on.
+- A map whose files are wrapped by the KK resource protection (JRP1) still cannot be opened.
+- The art of the 万华镜 plugin's own renderer (glTF, WEBP, PNG with a header) cannot be used by Warcraft III.
+
 ## 3.0.5 (2026-12-01)
 
 ### New
