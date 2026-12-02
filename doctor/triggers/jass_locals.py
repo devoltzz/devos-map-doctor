@@ -33,6 +33,73 @@ QUIET = ('CHAT', 'TIMER', 'PERIODIC', 'KEY', 'DIALOG', 'LEAVE_GAME', 'PLAYER_LEA
          'VICTORY', 'DEFEAT', 'TIME_OF_DAY', 'UPGRADE', 'RESEARCH', 'TRAIN', 'CONSTRUCT', 'SUMMON', 'SELL',
          'ENTERREGION', 'LEAVEREGION', 'ENTERRECT', 'LEAVERECT', 'ENTER_REGION', 'LEAVE_REGION')
 WAIT = 'a wait'
+RX_VJASS_OPENER = re.compile(r'^[ \t]*(?:private[ \t]+|public[ \t]+)?(?:scope|library|library_once|struct|module|'
+                             r'interface)\b', re.M)
+RX_HOOK = re.compile(r'^[ \t]*hook[ \t]+(\w+)', re.M)
+RX_WORD = re.compile(r'\b[A-Za-z_]\w*\b')
+RX_BLOCK_FUNCTION = re.compile(r'^[ \t]*(?:(?:private|public|static|stub|constant)[ \t]+)*(?:function|method)[ \t]+'
+                               r'(\w+)[ \t]+takes\b', re.M)
+_GAME_NAMES = set()
+
+
+def game_names():
+    if not _GAME_NAMES:
+        ref = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ref', '3.0')
+        for name in ('common.j', 'blizzard.j', 'common.ai'):
+            path = os.path.join(ref, name)
+            if os.path.isfile(path):
+                with open(path, encoding='latin-1') as f:
+                    _GAME_NAMES.update(re.findall(r'^\s*(?:constant\s+)?(?:native|function)\s+(\w+)', f.read(), re.M))
+    return _GAME_NAMES
+
+
+class _Opaque(object):
+    def __init__(self, text, blocks):
+        all_lines = text.split('\n')
+        self.lines = frozenset(k for a, b in blocks for k in range(a, b + 1))
+        code = '\n'.join(all_lines[k] for k in sorted(self.lines))
+        self.text = code
+        self.names = frozenset(RX_WORD.findall(code))
+        self.hooked = frozenset(RX_HOOK.findall(code))
+        self.known = game_names()
+        self.defined = frozenset(RX_BLOCK_FUNCTION.findall(code))
+
+    def runs(self, name):
+        return name in self.names and name not in self.defined
+
+    def foreign(self, name, fs):
+        return name in self.hooked or (name not in fs and name not in self.known)
+
+
+def masked_text(text):
+    if not RX_VJASS_OPENER.search(text):
+        return text, None
+    try:
+        jass_ast.parse(text)
+        return text, None
+    except jass_ast.JassSyntaxError:
+        pass
+    from doctor.triggers import trigger_restore
+    blocks = []
+    masked, n = trigger_restore.mascara_vjass(text, blocks)
+    if not n:
+        return text, None
+    return masked, _Opaque(text, blocks)
+
+
+def tolerant(text):
+    try:
+        return jass_ast.parse(text), text, None
+    except jass_ast.JassSyntaxError:
+        masked, opaque = masked_text(text)
+        if opaque is None:
+            raise
+        return jass_ast.parse(masked), masked, opaque
+
+
+def _first_endglobals(text, masked=None):
+    lines = (masked if masked is not None else text).split('\n')
+    return next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None)
 
 
 def firing(event):
@@ -83,7 +150,7 @@ def _stored(tree):
     return stored, holds
 
 
-def _targets(c, fs, stored, holds):
+def _targets(c, fs, stored, holds, opaque=None):
     out, unknown = set(), False
     if c.name in fs:
         out.add(c.name)
@@ -95,7 +162,9 @@ def _targets(c, fs, stored, holds):
             unknown = True
     elif c.name in RUNNERS:
         base = a.base if type(a) is jass_ast.Index else a
-        if type(base) is jass_ast.Name and (base.name in stored or base.name in holds):
+        if type(base) is jass_ast.Name and (base.name in stored or base.name in holds) and not (
+                opaque is not None and (opaque.runs(base.name) or
+                                        any(opaque.runs(t) for t in holds.get(base.name, ())))):
             out |= stored.get(base.name, set())
             for t in holds.get(base.name, ()):
                 out |= stored[t]
@@ -104,10 +173,14 @@ def _targets(c, fs, stored, holds):
     for x in c.args:
         if type(x) is jass_ast.FuncRef and x.name in fs:
             out.add(x.name)
+        elif type(x) is jass_ast.FuncRef and opaque is not None:
+            unknown = True
+    if opaque is not None and opaque.foreign(c.name, fs):
+        unknown = True
     return out, unknown
 
 
-def graph(tree):
+def graph(tree, opaque=None):
     fs = dict((f.name, f) for f in tree.functions)
     stored, holds = _stored(tree)
     edges = collections.defaultdict(set)
@@ -116,9 +189,11 @@ def graph(tree):
         for n in jass_ast.walk(f):
             if type(n) is jass_ast.FuncRef and n.name in fs:
                 edges[f.name].add(n.name)
+            elif type(n) is jass_ast.FuncRef and opaque is not None:
+                unresolved.add(f.name)
             if type(n) is not jass_ast.Call:
                 continue
-            tg, unknown = _targets(n, fs, stored, holds)
+            tg, unknown = _targets(n, fs, stored, holds, opaque)
             edges[f.name] |= tg
             if unknown:
                 unresolved.add(f.name)
@@ -307,23 +382,35 @@ def _globals_of(entry, local):
 
 
 def plan(text, types=None, skip=()):
-    tree = jass_ast.parse(text)
+    tree, _masked, opaque = tolerant(text)
     fs = dict((f.name, f) for f in tree.functions)
     globals_ = set(g.name for g in tree.globals)
     idents = set(n[len('InitTrig_'):] for n in fs if n.startswith('InitTrig_'))
     stored, holds = _stored(tree)
-    edges, unresolved = graph(tree)
+    edges, unresolved = graph(tree, opaque)
     fires, unres = _closure_facts(fs, edges, unresolved)
     rev = collections.defaultdict(set)
     for x, ys in edges.items():
         for y in ys:
             rev[y].add(x)
-    direct_waits = set(n for n, f in fs.items() if any(c.name in WAITS for c in _calls(f)))
+    direct_waits = set(n for n, f in fs.items() if any(c.name in WAITS or opaque is not None and
+                                                        opaque.foreign(c.name, fs) for c in _calls(f)))
     can_wait = direct_waits | _reverse_reach(rev, direct_waits)
     owner = dict((n, _trigger_of(n, idents)) for n in fs)
     order = dict((i, k) for k, i in enumerate(sorted(idents)))
     out, rep = {}, collections.Counter()
     taken = set(globals_)
+    entries = set()
+    if opaque is not None:
+        taken |= opaque.names
+        entries = set(n for n in fs if opaque.runs(n))
+        for v in opaque.names:
+            if not opaque.runs(v):
+                continue
+            entries |= stored.get(v, set())
+            for t in holds.get(v, ()):
+                entries |= stored.get(t, set())
+        entries = entries | _reverse_reach(edges, entries)
     lines_of = text.split('\n')
     cache = {}
 
@@ -347,6 +434,9 @@ def plan(text, types=None, skip=()):
             continue
         if f.params:
             rep['kept: a function with parameters'] += len(f.locals)
+            continue
+        if name in entries:
+            rep['kept: run by the raw vJass blocks'] += len(f.locals)
             continue
         back = _reverse_reach(rev, {name}) | {name}
         fire, issue, unknown = set(), False, False
@@ -372,9 +462,10 @@ def plan(text, types=None, skip=()):
         for k, (s, loops) in enumerate(seq):
             for nd in _own(s):
                 for c in _calls(nd):
-                    tg, unk = _targets(c, fs, stored, holds)
+                    tg, unk = _targets(c, fs, stored, holds, opaque)
                     why = None
-                    if c.name in WAITS or (c.name in can_wait and c.name not in RUNNERS):
+                    if c.name in WAITS or (c.name in can_wait and c.name not in RUNNERS) or (
+                            opaque is not None and opaque.foreign(c.name, fs)):
                         why = WAIT
                     elif hits((c.name,)) or any(hits(fires.get(t, ())) for t in tg):
                         why = 'a call that fires its own event'
@@ -464,7 +555,7 @@ def globalize(text, types=None, skip=()):
         return text, dict((k, v) for k, v in rep.items() if k != 'stack')
     rep = collections.Counter(rep)
     stack = rep.pop('stack', None)
-    tree = jass_ast.parse(text)
+    tree, masked, _opaque = tolerant(text)
     spans = dict((f.name, (f.line, f.end_line)) for f in tree.functions)
     lines = text.split('\n')
     decls = []
@@ -494,7 +585,10 @@ def globalize(text, types=None, skip=()):
         decls += ['    integer array %s' % stack[0], '    integer %s = 0' % stack[1]]
     if not decls:
         return text, dict(rep)
-    eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None)
+    eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None) if masked is text else \
+        _first_endglobals(text, masked)
+    if masked is not text and eg is not None and any(spans[n][0] - 1 <= eg for n in moved):
+        return text, {'error': 'a trigger function above the globals block'}
     if eg is None:
         return text, {'error': 'no globals block'}
     lines[eg:eg] = decls
@@ -624,11 +718,13 @@ def execute_triggers(text, skip=()):
     if 'ExecuteFunc' not in text:
         return text, {}
     try:
-        tree = jass_ast.parse(text)
+        tree, masked, opaque = tolerant(text)
     except Exception:
         return text, {}
     fs = dict((f.name, f) for f in tree.functions)
     if ICT_NAME not in fs:
+        return text, {}
+    if opaque is not None and re.search(r'\bExecuteFunc\s*\(\s*(?!"\w+"\s*\))', opaque.text):
         return text, {}
     sites = collections.defaultdict(list)
     for f in tree.functions:
@@ -639,8 +735,8 @@ def execute_triggers(text, skip=()):
             if type(a) is not jass_ast.Literal or a.kind != 'string':
                 return text, {}
             sites[a.text[1:-1]].append(f.name)
-    edges, _unresolved = graph(tree)
-    globals_ = set(g.name for g in tree.globals)
+    edges, unresolved = graph(tree, opaque)
+    globals_ = set(g.name for g in tree.globals) | (opaque.names if opaque is not None else set())
     code = _code_of(text)
     strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
     out = {}
@@ -665,6 +761,8 @@ def execute_triggers(text, skip=()):
                     stack.append(y)
         if any(c.name == 'GetTriggeringTrigger' for n in reach if n in fs for c in _calls(fs[n])):
             continue
+        if opaque is not None and reach & unresolved:
+            continue
         out[name] = ident
     if not out:
         return text, {}
@@ -680,12 +778,14 @@ def execute_triggers(text, skip=()):
                           '    set gg_trg_%s = CreateTrigger(  )' % ident,
                           '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
                           'endfunction']
-    ict = next(f for f in jass_ast.parse('\n'.join(lines)).functions if f.name == ICT_NAME)
+    ict = next(f for f in (jass_ast.parse('\n'.join(lines)) if opaque is None else tolerant('\n'.join(lines))[0]
+                           ).functions if f.name == ICT_NAME)
     lines[ict.end_line - 1:ict.end_line - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
     new = '\n'.join(lines)
     new = RX_EXECUTE_FUNC.sub(lambda m: 'TriggerExecute( gg_trg_%s )' % out[m.group(1)] if m.group(1) in out
                               else m.group(0), new)
-    eg = next((k for k, x in enumerate(new.split('\n')) if re.match(r'^\s*endglobals\b', x)), None)
+    eg = next((k for k, x in enumerate(new.split('\n')) if re.match(r'^\s*endglobals\b', x)), None) \
+        if opaque is None else _first_endglobals(new, masked_text(new)[0])
     if eg is None:
         return text, {}
     lines = new.split('\n')
@@ -846,9 +946,13 @@ def bj_call(line, actions=None):
 
 def bj_calls(text, actions=None, skip=(), changed=None, calls=None):
     lines = text.split('\n')
+    _masked, opaque = masked_text(text)
     out = []
     n, inside, fname = 0, False, None
-    for line in lines:
+    for k, line in enumerate(lines):
+        if opaque is not None and k in opaque.lines:
+            out.append(line)
+            continue
         m = re.match(r'^\s*function\s+(\w+)', line)
         if m:
             fname = m.group(1)
@@ -904,8 +1008,12 @@ def null_values(text, null_types, skip=(), changed=None, globals_=None, names=No
     names = dict(names or {})
     taken = None
     lines = text.split('\n')
+    masked, opaque = masked_text(text)
+    plain = None if opaque is None else masked.split('\n')
     n, inside, fname = 0, False, None
     for k, line in enumerate(lines):
+        if opaque is not None and k in opaque.lines:
+            continue
         m = re.match(r'^\s*function\s+(\w+)', line)
         if m:
             fname = m.group(1)
@@ -958,7 +1066,8 @@ def null_values(text, null_types, skip=(), changed=None, globals_=None, names=No
     if not n:
         return text, {}
     if not given:
-        eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None)
+        eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None) if plain is None else \
+            _first_endglobals(text, masked)
         if eg is None:
             return text, {}
         lines[eg:eg] = ['    %s %s' % (t, g) for t, g in sorted(names.items())]
