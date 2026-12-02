@@ -3838,5 +3838,14 @@
  "{0} (the raw vJass blocks blank on both sides, the same text)": "{0} (원본 vJass 블록: 양쪽 모두 비어 있고 텍스트가 같음)",
  "{0} Lua modules are encrypted (TTP2): they were decrypted with the key of the map's own loader to export their texts; a translated copy encrypts them again.": "Lua 모듈 {0}개가 암호화되어 있습니다 (TTP2): 텍스트를 내보내기 위해 맵 자체 로더의 키로 복호화했습니다. 번역 사본은 다시 암호화합니다.",
  "{0} of the texts are the game's own: they took Blizzard's official English.": "텍스트 {0}개는 게임 자체의 것입니다: Blizzard의 공식 영어를 사용했습니다.",
- "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "그중 {0}개는 암호화되어 있고(TTP2), 읽기 위해 맵 자체 로더의 키로 복호화했습니다."
+ "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "그중 {0}개는 암호화되어 있고(TTP2), 읽기 위해 맵 자체 로더의 키로 복호화했습니다.",
+ "Decode the art of the platform plugin": "플랫폼 플러그인의 아트 디코딩",
+ "Decoding the models and textures of the platform plugin...": "플랫폼 플러그인의 모델과 텍스처를 디코딩하는 중...",
+ "Not needed: no art encrypted for the platform plugin.": "필요 없음: 플랫폼 플러그인용으로 암호화된 아트가 없습니다.",
+ "The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names the models use.": "플러그인만 읽을 수 있는 16바이트 XOR로 암호화된 모델과 텍스처, 그리고 모델이 사용하는 텍스처 이름.",
+ "Decoded {0} and {1} from the 16-byte XOR of the platform plugin; the models now find {2} by the name they use (MH...).": "플랫폼 플러그인의 16바이트 XOR에서 {0}개와 {1}개를 디코딩했습니다. 이제 모델이 사용하는 이름(MH...)으로 {2}을(를) 찾습니다.",
+ "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "맵의 {0}개와 {1}개가 플랫폼 플러그인용으로 암호화되어 있습니다 (16바이트 XOR). 플러그인만 읽을 수 있으므로, 플러그인 없이는 (Reforged에서, 또는 \"맵 수정\"이 플러그인을 끈 뒤에는) 불러오지 못합니다. \"맵 수정\"이 이를 디코딩합니다.",
+ "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "맵의 japi 함수 {0}개가 Reforged가 불러오지 않는 YDWE 엔진 DLL을 호출하며, 포팅 레이어에는 이에 대한 본문이 없습니다. 이 함수들은 0을 반환합니다 ({1})",
+ "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "맵의 모델 {0}개와 텍스처 {1}개가 Reforged가 불러오지 않는 플랫폼 플러그인용으로 암호화되어 있습니다 (16바이트 XOR). Reforged에서는 표시되지 않습니다. 맵 수정이 이를 디코딩하며, 포팅은 자동으로 처리합니다.",
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "모델 {0}개가 파일 인덱스에 들어갈 공간을 찾지 못해 플러그인의 이름만 유지합니다. 모델이 이것들 없이 표시됩니다."
 }
