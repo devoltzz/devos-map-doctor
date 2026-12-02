@@ -253,6 +253,8 @@ class MapText(object):
         self.longest_object_text = 0
         self.flow = None
         self.script_note = None
+        self.script_info = []
+        self.ttp2 = {}
 
     def add(self, **kw):
         self.entries.append(kw)
@@ -616,6 +618,41 @@ def script_language(a, read):
     return 'jass', name, j
 
 
+RX_GRT_VECTOR = re.compile(rb'"\+\w+\[[^\]\r\n]{1,80}\]\+"')
+
+
+def _grt_fold(mt, b):
+    if b'LoadStr' not in b and not RX_GRT_VECTOR.search(b):
+        return b
+    try:
+        from doctor.translation import grt_text
+        new, info = grt_text.dobra(_decode(b))
+    except Exception:
+        return b
+    vectors = sum(u for _n, u in (info.get('vectors') or {}).values())
+    if not info['folded'] and not vectors:
+        return b
+    mt.script_info.append('The script text was split into letters by a protector (GRT): %d pieces were put back '
+                          'and %d literals joined to export it; a translated copy carries the joined script.'
+                          % (info['folded'] + vectors, info['joined']))
+    return _encode(new)
+
+
+def _ttp2_found(mt, col, names, plain):
+    opened = (col or {}).get('ttp2') or {}
+    if not opened:
+        return
+    found = col['lua_modules']
+    for name in names:
+        bi = found[name].get('block_entry')
+        if bi in opened:
+            plain[name] = found[name]['data_bytes']
+            mt.ttp2[name] = opened[bi]
+    if mt.ttp2:
+        mt.script_info.append('%d Lua modules are encrypted (TTP2): they were decrypted with the key of the map\'s own '
+                              'loader to export their texts; a translated copy encrypts them again.' % len(mt.ttp2))
+
+
 def _collect_script(mt, a, read):
     mt.script, name, b = script_language(a, read)
     if mt.script != 'jass':
@@ -625,6 +662,7 @@ def _collect_script(mt, a, read):
             mt.script_note = SCRIPT_NOTE_LUA_ROUTE
         return None, []
     mt.script_file = name
+    b = _grt_fold(mt, b)
     mt.files[name] = b
     full, _seps, layer, lines, src = script_view(_decode(b))
     if any(layer):
@@ -691,7 +729,7 @@ def _collect_script(mt, a, read):
 
 
 def _lua_sources(mt, a, read):
-    out, context = [], []
+    out, context, plain = [], [], {}
     if mt.script == 'lua':
         b = read('war3map.lua')
         names = ['war3map.lua'] if b is not None else []
@@ -701,15 +739,17 @@ def _lua_sources(mt, a, read):
             return out, context
         from doctor.port import ydwe_modules
         try:
-            found = ydwe_modules.collect(a)['lua_modules']
+            col = ydwe_modules.collect(a, (), None, True)
+            found = col['lua_modules']
         except Exception:
-            found = {}
+            col, found = {}, {}
         names = sorted(n for n, m in found.items() if m.get('forma') == 'body_text' and n.lower() != 'war3map.lua')
         mt.lua_segments = set(p for n in found for p in re.split(r'[\\/]', re.sub(r'(?i)\.lua$', '', n)) if p)
+        _ttp2_found(mt, col, names, plain)
     else:
         return out, context
     for name in names:
-        b = read(name)
+        b = plain[name] if name in plain else read(name)
         if b is None or b.startswith(b'\x1bLua'):
             continue
         text = _decode(b)
@@ -1009,7 +1049,7 @@ def groups(path, progress=None):
         rep.update(state='failed', error='cannot read the map (%s)' % _error(e))
         return rep
     rep.update(groups=_groups_of(mt.entries), entries=len(mt.entries),
-               state='done' if mt.entries else 'no_text', script_note=mt.script_note)
+               state='done' if mt.entries else 'no_text', script_note=mt.script_note, script_info=mt.script_info)
     try:
         from doctor.translation import machine_translate
         rep['machine'] = machine_translate.info(machine_translate.detect_language(e['text'] for e in mt.entries))
@@ -1073,7 +1113,7 @@ def export(path, out_file, progress=None, only=None, images=False):
     if images:
         n, _lang, err = add_images(mt, path, p)
         rep['images'] = {'entries': n, 'error': err}
-    rep.update(map_name=mt.map_name, script=mt.script, script_note=mt.script_note,
+    rep.update(map_name=mt.map_name, script=mt.script, script_note=mt.script_note, script_info=mt.script_info,
                skipped=dict(sorted(mt.skipped.items())),
                entries=len(mt.entries), linked=sum(1 for e in mt.entries if e.get('_group')),
                by_source=dict(collections.Counter(e['source'] for e in mt.entries)))
@@ -1442,6 +1482,9 @@ def _build(mt, wanted, linked):
                 lines[e['_where']] = '%s=%s' % (e['_key'], _written(e, tr))
             new = _encode(''.join(lines) if misto else join_lines(lines, seps))
         if new != orig:
+            if name in mt.ttp2:
+                pr, stub = mt.ttp2[name]
+                new = pr.on_close(stub, new).encode('utf-8')
             out[name] = new
     if images:
         from doctor.translation import image_translate
@@ -1489,13 +1532,18 @@ def _script_counts(text, watch):
                                                                                   protected=()))
 
 
-def _readback(a, mt, wanted, linked, script):
+def _readback(a, mt, wanted, linked, script, reader=None):
     missing = []
     cache, parsed = {}, {}
 
     def data(name):
         if name not in cache:
-            cache[name] = _read(a, name)
+            cache[name] = reader(name) if reader else _read(a, name)
+            if name in mt.ttp2 and cache[name] is not None:
+                from doctor.script import ttp2
+                pr = mt.ttp2[name][0]
+                stub = ttp2.stub_of(_decode(cache[name]))
+                cache[name] = pr.opens(stub) if stub else b''
         return cache[name]
 
     def view(e):
@@ -1767,7 +1815,41 @@ def _remove(path):
         pass
 
 
-def import_(path_in, translation_file, path_out, progress=None, keep=False):
+def _original(mt, name):
+    return mt.files[name] if name in mt.files and not getattr(mt, 'ttp2', {}).get(name) else _read(mt.archive, name)
+
+
+def _layers(mt, wanted, linked, changed, layers):
+    from doctor.translation import translation_layers
+    from doctor.data import map_formats
+    if isinstance(layers, str) and layers != 'auto':
+        if layers not in map_formats.LOCALES:
+            raise ValueError('the game has no %r language (%s)' % (layers, ' '.join(map_formats.LOCALES)))
+        locales = [layers]
+    else:
+        locales = translation_layers.locale_of([e['text'] for e, _t in wanted])
+        if not locales:
+            raise ValueError('the original language cannot be told from its letters: name it (%s)'
+                             % ' '.join(map_formats.LOCALES))
+    kept = set(tr for e, tr in wanted if e.get('_group')) | set(linked.values())
+    kept_files = _build(mt, [(e, tr) for e, tr in wanted if e.get('_group') and e['source'] in ('profile', 'fdf')],
+                        {})[0]
+    files, info = translation_layers.build(lambda n: _original(mt, n), changed, mt.script_file, locales, kept,
+                                           kept_files)
+    added = [n for n in files if n not in changed]
+    listfile = _read(mt.archive, '(listfile)')
+    if added and listfile is not None:
+        known = set(x.strip().lower() for x in _decode(listfile).splitlines())
+        more = [n for n in added if n.lower() not in known]
+        if more:
+            nl = '\r\n' if b'\r\n' in listfile else '\n'
+            files['(listfile)'] = listfile + (b'' if listfile.endswith((b'\n', b'\r')) or not listfile else
+                                              nl.encode()) + nl.join(more).encode('utf-8') + nl.encode()
+    info['added'] = sorted(added)
+    return files, info, kept_files
+
+
+def import_(path_in, translation_file, path_out, progress=None, keep=False, layers=None):
     p = progress or _nothing
     rep = {'state': None, 'error': None, 'output': None, 'applied': 0, 'applied_by_source': {}, 'empty': 0,
            'rejected': [], 'unknown': [], 'rejected_by_reason': {}, 'files_changed': [], 'script_copies': 0,
@@ -1808,6 +1890,14 @@ def import_(path_in, translation_file, path_out, progress=None, keep=False):
     if not changed:
         rep['state'] = 'nothing_to_apply'
         return rep
+    single = None
+    if layers:
+        p('language layers')
+        try:
+            single, (changed, rep['layers'], kept_files) = changed, _layers(mt, wanted, linked, changed, layers)
+        except Exception as e:
+            rep.update(state='failed', error='cannot keep the original language (%s)' % _error(e))
+            return rep
     p('writing')
     part = unprotect._part(path_out)
     error = None
@@ -1826,7 +1916,16 @@ def import_(path_in, translation_file, path_out, progress=None, keep=False):
         with unprotect.quiet():
             same = unprotect.check_content(path_in, part, exclude=list(changed))
             blocks_same, blocks_differ = _other_blocks(path_in, b, changed)
-        missing = _readback(b, mt, wanted, linked, script)
+        if single is None:
+            missing = _readback(b, mt, wanted, linked, script)
+        else:
+            missing = _readback(b, mt, wanted, linked, script, lambda n: single[n] if n in single else _read(b, n))
+            from doctor.translation import translation_layers
+            problems, rep['layers']['verified'] = translation_layers.verify(
+                lambda n: _read(b, n), single, lambda n: _original(mt, n), mt.script_file, rep['layers']['locales'],
+                kept_files)
+            if problems:
+                raise RuntimeError('the language layers do not read back: %s' % problems[0])
         del b
         rep['verified'] = {
             'identical': same['identical'],
@@ -1851,6 +1950,13 @@ def import_(path_in, translation_file, path_out, progress=None, keep=False):
         return rep
     rep.update(state='done', output=path_out, applied=len(wanted), files_changed=sorted(changed),
                applied_by_source=dict(collections.Counter(e['source'] for e, _t in wanted)))
+    if single is not None:
+        v = rep['layers'].get('verified') or {}
+        n = max(1, len(rep['layers']['locales']))
+        rep['lines'] = ['The translation is the default text; the map\'s own text stays for a game in %s (%d texts; '
+                        '%d stay translated in every language, like the ones the script compares). Not tested in the '
+                        'game.' % (' and '.join(rep['layers']['locales']), v.get('original', 0) // n,
+                                   v.get('kept', 0) // n)]
     return rep
 
 
