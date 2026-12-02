@@ -3,6 +3,20 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.7 (2026-12-02)
+
+### New
+
+- **Maps whose art is encrypted for the platform plugin (万华镜 and the same family):** these maps keep their own models and textures under a 16-byte XOR that only the platform plugin reads, so in Reforged, or after "Fix map" turned the plugin off, they do not load. The diagnosis now counts them ("Runs on Reforged?" says so), "Fix map" decodes them in the fixed copy, and Port to Reforged decodes them by itself. On 万华镜 v0.188: 1,471 models and 3,441 textures decoded.
+- **The texture names of those models:** the models name their textures like `MH-1060390113.blp`, but the plugin stores each texture under another name (a hash of `IMG-1060390113`). "Fix map" and Port now give each texture the name its models use, so the models show their textures without the plugin. This also applies to the `.asi` art packs: "Fix map" on a pack adds the names, and Port with `--package=` finds them (on `A_WanHuaJing_mod_0.2.asi`: 260 of 260 textures).
+- **Port to Reforged, maps of the YDWE Lua engine that call its DLL through `japi` wrappers in the script:** the port now gives those wrappers a body in the layer where one exists, and says which ones answer 0.
+
+### Known limits
+
+- 万华镜 v0.188 ported with all its art is about 785 MiB, more than the 512 MiB Warcraft III opens.
+- A map fixed this way is meant to be played without the plugin: the plugin's own texture names are replaced by the ones the models use.
+- Nothing in this release was tested in the game.
+
 ## 3.0.6 (2026-12-02)
 
 ### New
