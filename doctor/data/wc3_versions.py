@@ -207,7 +207,7 @@ def ensure(progress=None):
         baixado = os.path.normcase(os.path.abspath(d)) == os.path.normcase(os.path.abspath(user_data_dir()))
         if not (baixado and _pack_velho(d)):
             return True
-    if 'failed' in _DOWNLOAD or os.environ.get('WC3_VERSOES_DADOS'):
+    if 'failed' in _DOWNLOAD or env_data():
         return False
     if 'done' in _DOWNLOAD:
         return True
@@ -220,8 +220,12 @@ def ensure(progress=None):
         return False
 
 
+def env_data():
+    return os.environ.get('WC3_VERSIONS_DATA') or os.environ.get('WC3_VERSOES_DADOS') or ''
+
+
 def data_dir():
-    env = os.environ.get('WC3_VERSOES_DADOS')
+    env = env_data()
     if env:
         return env
     if 'dir' in _DATA:
