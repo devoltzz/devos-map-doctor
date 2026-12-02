@@ -182,6 +182,8 @@ class Mhec:
         self.key_searched = False
         self.decoded_count = 0
         self.failures = []
+        self.xor = 0
+        self.xor_keys = None
 
     def _find_key(self, d):
         from doctor.models import mhec
@@ -201,7 +203,15 @@ class Mhec:
 
     def read_data(self, p, d):
         from doctor.models import mhec
-        if not d or not mhec.is_mhec(d):
+        if d and not mhec.is_mhec(d):
+            from doctor.models import xor_package
+            if self.xor_keys is None:
+                self.xor_keys = list(xor_package.KEY_NAMES)
+            m, k = xor_package.read_data(d, self.xor_keys)
+            if k is not None:
+                self.xor += 1
+            return m
+        if not d:
             return d
         if not self.key_searched:
             self._find_key(d)
@@ -473,6 +483,7 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
         details['manifest'].append((p, source, cpath, len(d), '; '.join(sorted(ped.get(p, set())))[:200], sha, equal))
     details['by_pack'] = dict(details['by_pack'])
     details['mhec'] = {'decoded_count': mh.decoded_count, 'failures': len(mh.failures)}
+    details['xor'] = mh.xor
     if mh.failures:
         details['warnings'].insert(
             0,
@@ -498,6 +509,8 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
     )
     if mh.decoded_count:
         log('art from packages: %d StarWE/MemHack model(s) (MHEC) decoded to MDX' % mh.decoded_count)
+    if mh.xor:
+        log('art from packages: %d model(s) and image(s) encrypted with a 16-byte XOR decoded' % mh.xor)
     return details
 
 
