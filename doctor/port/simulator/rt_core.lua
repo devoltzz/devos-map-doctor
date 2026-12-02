@@ -94,7 +94,7 @@ function __dflush(forcar)
     PreloadGenClear()
     PreloadGenStart()
     for i = 1, #dhead do Preload(dhead[i]) end
-    if dcortou then Preload("        ... (trecho do meio descartado)") end
+    if dcortou then Preload("        ... (middle part dropped)") end
     for i = 1, #dtail do Preload(dtail[i]) end
     local pid = 0
     local p = GetLocalPlayer and GetLocalPlayer()
@@ -173,7 +173,7 @@ function __erro_detector(msg, fn)
     err_distintas = err_distintas + 1
     err_vistas[chave] = 1
     local nome = err_funcao(fn)
-    pcall(__dlog, "ERRO-LUA " .. (nome and ("em " .. nome .. ": ") or "") .. tostring(msg))
+    pcall(__dlog, "ERRO-LUA " .. (nome and ("in " .. nome .. ": ") or "") .. tostring(msg))
   else
     visto = visto + 1
     err_vistas[chave] = visto
@@ -803,7 +803,7 @@ function EXExecuteScript(s)
   local key = s:sub(1, 60)
   if not exs_seen[key] then
     exs_seen[key] = true
-    __logerr("exs nao suportado: " .. key)
+    __logerr("exs not supported: " .. key)
   end
   __exs_erros = (__exs_erros or 0) + 1
   return ""
@@ -819,7 +819,7 @@ __exs_erros = __exs_erros or 0
 __luachunk_fn = __luachunk_fn or {}
 function __luachunk(n)
   local f = __luachunk_fn[n]
-  if f == nil then __logerr("luachunk " .. n .. " ausente") return end
+  if f == nil then __logerr("luachunk " .. n .. " missing") return end
   local ok, e = xpcall(f, errh)
   if not ok then
     p9_lua_error = tostring(e)
@@ -905,7 +905,7 @@ do
     local f = env[name]
     if type(f) ~= "function" then
       f = rawget(G, name)
-      if type(f) ~= "function" then __logerr("ExecuteFunc: funcao ausente " .. tostring(name)) return end
+      if type(f) ~= "function" then __logerr("ExecuteFunc: missing function " .. tostring(name)) return end
     end
     __exec_target = __wrap(f)
     if native_exec then
