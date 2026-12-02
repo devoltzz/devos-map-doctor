@@ -3837,5 +3837,14 @@
  "{0} (the raw vJass blocks blank on both sides, the same text)": "{0}（原始 vJass 區塊兩側皆為空白，文字相同）",
  "{0} Lua modules are encrypted (TTP2): they were decrypted with the key of the map's own loader to export their texts; a translated copy encrypts them again.": "{0} 個 Lua 模組已加密（TTP2）：匯出文字時使用地圖自身載入器的金鑰解密；翻譯後的副本會再次加密。",
  "{0} of the texts are the game's own: they took Blizzard's official English.": "{0} 段文字是遊戲本身的：已採用 Blizzard 的官方英文。",
- "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "其中 {0} 個已加密（TTP2），並以地圖自身載入器的金鑰解密後讀取。"
+ "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "其中 {0} 個已加密（TTP2），並以地圖自身載入器的金鑰解密後讀取。",
+ "Decode the art of the platform plugin": "解碼平台外掛的美術資源",
+ "Decoding the models and textures of the platform plugin...": "正在解碼平台外掛的模型與貼圖...",
+ "Not needed: no art encrypted for the platform plugin.": "不需要：沒有為平台外掛加密的美術資源。",
+ "The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names the models use.": "以 16 位元組 XOR 加密、只有外掛能讀取的模型與貼圖，以及模型所使用的貼圖名稱。",
+ "Decoded {0} and {1} from the 16-byte XOR of the platform plugin; the models now find {2} by the name they use (MH...).": "已從平台外掛的 16 位元組 XOR 解碼 {0} 與 {1}；模型現在可依其使用的名稱（MH...）找到 {2}。",
+ "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "地圖的 {0} 與 {1} 已為平台外掛加密（16 位元組 XOR）：只有外掛能讀取，因此沒有外掛時（在 Reforged 中，或「修復地圖」關閉外掛後）它們無法載入。「修復地圖」會將其解碼。",
+ "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "地圖中有 {0} 個 japi 函式呼叫 YDWE 引擎 DLL，而 Reforged 不會載入該 DLL，移植層也沒有對應的實作：它們會回傳 0（{1}）",
+ "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "地圖的 {0} 個模型與 {1} 張貼圖已為平台外掛加密（16 位元組 XOR），而 Reforged 不會載入該外掛：在 Reforged 中它們不會顯示。修復地圖會將其解碼，移植也會自動處理。",
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} 個模型在檔案索引中找不到空間，只保留外掛使用的名稱：這些模型會在沒有它們的情況下顯示。"
 }
