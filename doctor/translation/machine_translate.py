@@ -11,6 +11,7 @@ import unicodedata
 import zipfile
 
 from doctor.translation import machine_translate_terms as terms
+from doctor.translation import official_text
 from doctor.translation import translation_io
 
 
@@ -862,11 +863,23 @@ def translate_entries(entries, lang, engine, progress=None, language=''):
     return result, {'pieces': n_inputs, 'seconds': round(time.time() - t0, 1), 'rejected': dict(rejected)}
 
 
+def official_entries(entries, language=''):
+    out = official_text.match(entries)
+    by_id = dict((e['id'], e) for e in entries if e['id'] in out)
+    for i in list(out):
+        t = translation_io.fit_object_text(by_id[i], out[i])
+        if t is None or translation_io.check_entry(by_id[i], t, language):
+            del out[i]
+        else:
+            out[i] = t
+    return out
+
+
 def translate_map(path, out_file, progress=None, only=None, quality='best', lang=None, threads=0, images=False,
                   keep=None):
     p = progress or _nothing
     rep = {'state': None, 'error': None, 'file': None, 'entries': 0, 'language': '', 'model': None, 'translated': 0,
-           'left': 0, 'rejected': {}, 'pieces': 0, 'seconds': 0, 'images': None, 'kept': 0}
+           'left': 0, 'rejected': {}, 'pieces': 0, 'seconds': 0, 'images': None, 'kept': 0, 'official': 0}
     if translation_io.output_is_input(path, out_file):
         rep.update(state='failed', error=translation_io.SAME_FILE)
         return rep
@@ -923,8 +936,12 @@ def translate_map(path, out_file, progress=None, only=None, quality='best', lang
             if e['id'] not in kept and e['text'] in by_text:
                 kept[e['id']] = by_text[e['text']]
         rep['kept'] = len(kept)
-    result, info = translate_entries([e for e in mt.entries if e['id'] not in kept], lang, engine, p)
+    official = official_entries([e for e in mt.entries if e['id'] not in kept], lang) if lang == 'zh' else {}
+    rep['official'] = len(official)
+    result, info = translate_entries([e for e in mt.entries if e['id'] not in kept and e['id'] not in official],
+                                     lang, engine, p)
     rep.update(info)
+    result.update(official)
     result.update(kept)
     order = {'w3i': 0, 'wts': 1, 'object': 2, 'profile': 3, 'fdf': 4, 'script': 5, 'lua': 6, 'image': 7}
     entries = []
