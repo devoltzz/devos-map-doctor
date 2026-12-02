@@ -59,19 +59,23 @@ def _nothing(*_a, **_k):
 
 
 def step_on(options, hash_key):
-    return options is None or options.get(hash_key, True) is not False
+    if options is None:
+        return True
+    if hash_key.startswith('data:') and options.get('dados:' + hash_key[5:], True) is False:
+        return False
+    return options.get(hash_key, True) is not False
 
 
 def steps(diag):
     code_part = set(x['code'] for x in diag.get('protections') or [])
-    plataforma = 'selo_plataforma' in code_part
+    platform = 'platform_signature' in code_part
     mpq = (
         code_part
         - set(BUTTON3_ONLY)
         - set(DATA_ONLY)
         - set(LUA_ROUTE_ONLY)
         - set(LIMIT_ONLY)
-        - set(['selo_plataforma'])
+        - set(['platform_signature'])
     )
     ids = next((x for x in diag.get('protections') or [] if x['code'] == 'scrambled_ids'), None)
     ed = (diag.get('editor') or {}).get('status')
@@ -82,7 +86,7 @@ def steps(diag):
                     'reason': reason if (locked or not applies) else None, 'default_on': bool(default_on and applies)})
 
     place('fix', 'mpq', mpq, reason=None if mpq else 'no_protection')
-    place('fix', 'plataforma', plataforma, reason=None if plataforma else 'without_seal')
+    place('fix', 'platform', platform, reason=None if platform else 'without_seal')
     place(
         'fix', 'fake_list', mpq and 'fake_files' in code_part, reason=None if 'fake_files' in code_part else 'no_fakes'
     )
@@ -98,7 +102,7 @@ def steps(diag):
     place('fix', 'ids', ids and ids.get('fixable'), reason=None if ids else 'no_ids')
     for problem in slk_patch.PROBLEMS:
         present = SLK_CODE[problem] in code_part
-        place('fix', 'dados:' + problem, present, reason=None if present else 'tables_ok')
+        place('fix', 'data:' + problem, present, reason=None if present else 'tables_ok')
     needs_work = ed == 'needs_work' or bool(code_part & set(DATA_ONLY))
     blocks_editor = code_part & set(EDITOR_BLOCKERS)
     place(
@@ -127,7 +131,7 @@ def steps(diag):
     place('editor', 'duplicate_textures', identical, reason=None if identical else 'no_identical', default_on=False)
     for problem in slk_patch.PROBLEMS:
         present = SLK_CODE[problem] in code_part
-        place('editor', 'dados:' + problem, present and needs_work, reason=None if present else 'tables_ok')
+        place('editor', 'data:' + problem, present and needs_work, reason=None if present else 'tables_ok')
     return out
 
 
@@ -154,7 +158,7 @@ EXTRAS = (
     'null_handles',
     'minify',
     'strip_indent',
-    'aviso_ia',
+    'comment_blocks',
     'shrink_models',
     'shrink',
     'lobby_image',
@@ -252,9 +256,14 @@ def apply_extras(entry, output, extras, progress=None):
                         from doctor.translation import translation_io
 
                         details = translation_io.import_(
-                            src, param, t, None, bool((extras or {}).get('translation_keep'))
+                            src,
+                            param,
+                            t,
+                            None,
+                            bool((extras or {}).get('translation_keep')),
+                            (extras or {}).get('translation_layers') or None,
                         )
-                    elif extra == 'aviso_ia':
+                    elif extra == 'comment_blocks':
                         from doctor.fix import ai_notice
                         details = ai_notice.fix(src, t, p)
                     elif extra == 'strip_indent':
@@ -288,7 +297,7 @@ def apply_extras(entry, output, extras, progress=None):
 
 
 def left_out_on_purpose(codes, options):
-    out = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if not step_on(options, 'dados:' + x))
+    out = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if not step_on(options, 'data:' + x))
     if not step_on(options, 'mpq'):
         out |= set(codes) - set(BUTTON3_ONLY) - set(DATA_ONLY)
     if not step_on(options, 'ids'):
@@ -605,6 +614,12 @@ def _diagnose_package(r, file_path, format, p):
     n, hash_key = package_mhec(file_path)
     if n:
         r['is_pack'].update(mhec=n, mhec_has_key=hash_key, models=max(r['is_pack']['models'], n))
+    if not n:
+        from doctor.models import xor_package
+        x = xor_package.pluralize(file_path)
+        if x:
+            r['is_pack'].update(xor_mdx=x['mdx'], xor_blp=x['blp'], models=max(r['is_pack']['models'], x['mdx']),
+                                images=max(r['is_pack']['images'], x['blp']))
     return r
 
 
@@ -651,6 +666,23 @@ def _unprotect_mhec_package(file_path, output, p, res, options):
     res['steps']['mhec'] = dict((k, v) for k, v in r.items() if k != 'failures')
     res['steps']['mhec']['failures'] = len(r['failures'])
     res['status'] = 'partial' if r['failures'] else 'done'
+    res['output'] = output
+    return res
+
+
+def _fix_xor_package(file_path, output, p, res):
+    from doctor.models import xor_package
+    p('models')
+    part = _part(output)
+    try:
+        r = xor_package.decode_archive(file_path, part, log=lambda *_a: None)
+        os.replace(part, output)
+    except Exception as e:
+        _remove_quietly(part)
+        res['status'], res['err'] = 'failed', str(e)
+        return res
+    res['steps']['xor'] = dict(r)
+    res['status'] = 'done'
     res['output'] = output
     return res
 
@@ -955,7 +987,7 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     except Exception:
         seal = None
     if seal:
-        prot('selo_plataforma', **seal)
+        prot('platform_signature', **seal)
     r['lua_engine'] = _lua_engine(a, r)
     if r.get('lua_engine'):
         try:
@@ -1425,7 +1457,7 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True):
             'named': r['named'],
             'unnamed': r['unnamed'],
             'hash_key': r['hash_key'],
-            'arquivos_no_mapa': r['arquivos_no_mapa'],
+            'files_in_map': r['files_in_map'],
             'all_items': r['all_items'],
         }
         if r['error_list']:
@@ -1434,12 +1466,12 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True):
         p('verify')
         res['output'] = part
         res['after_diag'] = diagnose(part)
-        res['content'] = {'identical': r['arquivos_no_mapa'], 'different': [], 'missing_items': [], 'empty_files': [],
+        res['content'] = {'identical': r['files_in_map'], 'different': [], 'missing_items': [], 'empty_files': [],
                           'unnamed': r['unnamed']}
         os.replace(part, output)
         res['output'] = res['after_diag']['file_name'] = os.path.abspath(output)
         res['status'] = 'done' if (r['all_items'] or not r['unnamed']) else 'partial'
-        res['left_out'] = [] if r['all_items'] else (['came_sem_nome'] if r['unnamed'] else [])
+        res['left_out'] = [] if r['all_items'] else (['came_unnamed'] if r['unnamed'] else [])
     except (Exception, SystemExit) as e:
         res['status'] = 'failed'
         res['err'] = _error(e)
@@ -1499,11 +1531,11 @@ def _rewrite_lua(file_path, output, res):
         if r.get('no_lua'):
             _remove_quietly(stats)
             return None
-        if r.get('err') or not str(r.get('resultado')).startswith('ported'):
-            raise RuntimeError(r.get('err') or r.get('resultado'))
+        if r.get('err') or not str(r.get('result')).startswith('ported'):
+            raise RuntimeError(r.get('err') or r.get('result'))
         os.replace(part, output)
         res.update(status='done', output=os.path.abspath(output), after_diag=diagnose(output))
-        res['steps']['lua_reforged'] = {'stats': stats, 'resultado': r['resultado'], 'warnings': r.get('warnings')}
+        res['steps']['lua_reforged'] = {'stats': stats, 'result': r['result'], 'warnings': r.get('warnings')}
     except (Exception, SystemExit) as e:
         res['status'] = 'failed'
         res['err'] = _error(e)
@@ -1575,12 +1607,15 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             return r
     if diag['fixable'] == 'is_pack' and (diag.get('is_pack') or {}).get('mhec'):
         return _unprotect_mhec_package(file_path, output, p, res, options)
+    if diag['fixable'] == 'is_pack' and ((diag.get('is_pack') or {}).get('xor_mdx') or
+                                         (diag.get('is_pack') or {}).get('xor_blp')):
+        return _fix_xor_package(file_path, output, p, res)
     if diag['fixable'] != 'yes':
         res['status'] = {'nothing': 'nothing_to_do'}.get(diag['fixable'], diag['fixable'])
         return res
     codes = set(x['code'] for x in diag['protections'])
-    seal = next((x for x in diag['protections'] if x['code'] == 'selo_plataforma'), None)
-    make_platform = bool(seal and seal.get('plugin')) and step_on(options, 'plataforma')
+    seal = next((x for x in diag['protections'] if x['code'] == 'platform_signature'), None)
+    make_platform = bool(seal and seal.get('plugin')) and step_on(options, 'platform')
     res['for_button3'] = sorted(codes & set(BUTTON3_ONLY))
     if 'xm_package' in codes and step_on(options, 'xm_unpack'):
         return _unpack_xm_package(file_path, output, p, res, options)
@@ -1598,7 +1633,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
     if (
-        not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY) - set(['selo_plataforma'])
+        not codes - set(BUTTON3_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY) - set(['platform_signature'])
         and not make_platform
     ):
         res['status'] = 'nothing_to_do'
@@ -1606,9 +1641,9 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     if 'unreadable_tables' in codes:
         return _unprotect_by_carving(file_path, output, p, diag, res)
     remove_mpq = bool(codes - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(LUA_ROUTE_ONLY) - set(LIMIT_ONLY)
-                      - set(['selo_plataforma'])) \
+                      - set(['platform_signature'])) \
         and step_on(options, 'mpq')
-    data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'dados:' + x)]
+    data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'data:' + x)]
     prot_ids = next((x for x in diag['protections'] if x['code'] == 'scrambled_ids'), None)
     do_ids = bool(prot_ids and prot_ids.get('fixable')) and step_on(options, 'ids')
     if not (remove_mpq or data_only or do_ids or make_platform):
@@ -1618,9 +1653,9 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     try:
         src = file_path
         if make_platform:
-            p('plataforma')
+            p('platform')
             t = os.path.join(tmp, '0_plataforma.w3x')
-            res['steps']['plataforma'] = platform_seal.unbind(src, t, seal)
+            res['steps']['platform'] = platform_seal.unbind(src, t, seal)
             src = t
         if 'sector512' in codes and remove_mpq:
             p('sector_bytes')
@@ -1700,7 +1735,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             modified = list(OBJECT_IDS_FILES)
             src = t
         if remove_mpq:
-            data_only = [x for x in slk_patch.PROBLEMS if step_on(options, 'dados:' + x)]
+            data_only = [x for x in slk_patch.PROBLEMS if step_on(options, 'data:' + x)]
         if data_only:
             p('data_bytes')
             t = os.path.join(tmp, '4_data.w3x')
@@ -1932,17 +1967,15 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
                               % (wc3_versions.DATA_ZIP['size'] >> 20,
                                  (', and the download failed: %s' % reason) if reason else ''))
             else:
-                res['err'] = (
-                    'the data pack of that version is not here (WC3_VERSOES_DADOS, or common/cache/wc3_versoes '
-                    'built by wc3_versoes.py); choose the Reforged World Editor'
-                )
+                res['err'] = ('the data pack of that version is not here (WC3_VERSIONS_DATA, or the Doctor data folder '
+                              'built by wc3_versoes.py); choose the Reforged World Editor')
             if version_num == editor_version.JN and not editor_version.jn_trigger_data_bytes():
                 res['err'] = (
                     'the TriggerData of the JassNative Editor is missing or changed (ref/jn/TriggerData.txt); '
                     'choose another World Editor'
                 )
             return res
-        options = dict(options or {}, **dict(('dados:' + x, False) for x in slk_patch.PROBLEMS))
+        options = dict(options or {}, **dict(('data:' + x, False) for x in slk_patch.PROBLEMS))
         if unprotection is not None and ((unprotection.get('steps') or {}).get('data_bytes') or {}).get('modified'):
             unprotection = None
     status = diag['editor'].get('status')
@@ -1951,7 +1984,7 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
             res['status'], res['err'] = 'wrong_editor_version', 'a campaign: only the Reforged route opens it'
             return res
         return _prepare_campaign_for_editor(file_path, output, p, diag, res, safe_units, unprotection, options)
-    data_bytes = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if step_on(options, 'dados:' + x)) & \
+    data_bytes = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if step_on(options, 'data:' + x)) & \
         set(x['code'] for x in diag['protections'])
     if version_num is not None and opens_in_editor(diag, version_num, open_archive):
         status = 'ready'
