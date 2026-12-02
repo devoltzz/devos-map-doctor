@@ -5,6 +5,11 @@
 053_skin2_Fjd_2.mdx
 096-skin6_a.blp
 096-skin6_b.blp
+104_4.blp
+104_5.blp
+104_7.blp
+104_8.blp
+104_9.blp
 1147x.mdx
 12shengxiao\A (1).blp
 12shengxiao\A (10).blp
@@ -75,6 +80,10 @@
 68hutx.blp
 68huW.blp
 6e845af7ee273bc0.mdx
+6_10.blp
+6_11.blp
+6_7.blp
+6_9.blp
 7bc654fc615cc1f1bb5bc58d8241312c2.mdx
 7e450567d5b3cee89723c734c11889d0_PORTRAIT.mdx
 7fx_alphamask_glow_red512.blp
@@ -395,6 +404,9 @@
 @12-B-2.blp
 @12-B-3.blp
 @12-B-4.blp
+@narudo_rasengan-01_0.blp
+@narudo_rasengan-01_1.blp
+@narudo_rasengan-01_2.blp
 A (12)_PORTRAIT.mdx
 A (155)2.mdx
 A (170)2.mdx
@@ -409,6 +421,8 @@ A (440)2.mdx
 A (440)3.mdx
 A (448)_PORTRAIT.mdx
 A (484)_PORTRAIT.mdx
+a (6)_0.blp
+a (6)_1.blp
 A (691).mdx
 A (693).mdx
 A (693)2.mdx
@@ -426,6 +440,7 @@ A (92)_PORTRAIT.mdx
 A (935).mdx
 A (99)_PORTRAIT.mdx
 A Bao A Qu.mdx
+a-yx69_0.blp
 Abilities\Spells\Human\DevotionAura\AuraRuneArrow3.blp
 aerTX.blp
 aggro.blp
@@ -436,6 +451,7 @@ AirStrikeRWW4.mdx
 akiha claw_red.mdx
 AlisaEcho_Portrait.blp
 als-tx7.mdx
+AN3.blp
 Android19.mdx
 Android19_01_Body_MASK.BLP
 Android19_Face_MASK.BLP
@@ -474,10 +490,15 @@ Arisu_Portrait.blp
 Arisu_Skin_Portrait.blp
 Arrowlightning.mdx
 ASCJ.blp
+ASR1.blp
+ASSR1.blp
+ASSR2.blp
+AUR1.blp
 AutumnGlow_RED.blp
 AutumnStar_RED.blp
 AWZBS.MDX
 az-zidanyellow1.mdx
+az-zidan_6.blp
 azusa_Mizugi_PORTRAIT.mdx
 AZ_airfloww2.mdx
 AZ_Blue_Hit2.mdx
@@ -492,6 +513,14 @@ AZ_Lina_G2_2_jnt.mdx
 AZ_Sil_C1 (Orange).mdx
 az_tormentedsoul_t1red2a.mdx
 az_tormentedsoul_t1red2a_skin.mdx
+a[tx]t_stormboltmissile1.mdx
+a[tx]t_stormboltmissile1_0.blp
+a[tx]t_stormboltmissile1_1.blp
+a[tx]t_stormboltmissile1_2.blp
+a[tx]t_stormboltmissile1_3.blp
+a[tx]t_stormboltmissile1_4.blp
+a[tx]t_stormboltmissile1_5.blp
+a[tx]t_stormboltmissile1_6.blp
 b5c2d995f5c6723e514562c2e564c2e8_0.blp
 b5c2d995f5c6723e514562c2e564c2e8_1.blp
 b5c2d995f5c6723e514562c2e564c2e8_2.blp
@@ -517,6 +546,16 @@ baoxiang\zap2_w.blp
 BaoZhaZC.blp
 baozha_yellow.mdx
 barrel1.blp
+bb-11_0.blp
+bb-11_1.blp
+bb-11_2.blp
+bb-11_3.blp
+bb-11_4.blp
+bb-11_5.blp
+bb-11_6.blp
+bb-11_7.blp
+bb-11_8.blp
+bb-11_9.blp
 Bbaonu.blp
 BBFFR.mdx
 BBtu\10geanniu (1).blp
@@ -1274,7 +1313,13 @@ CDs\CD (5).BLP
 CDs\CD (50).BLP
 CDs\CD (51).BLP
 CDs\CD (52).BLP
+cdzb_0.blp
 CFW.mdx
+chain grenade blue_0.blp
+chain grenade blue_3.blp
+chain grenade blue_5.blp
+chain grenade blue_6.blp
+chain grenade blue_7.blp
 chaoshikonghuiye1.mdx
 chaoshikonghuiye1_PORTRAIT.mdx
 chaoshikonghuiye2.mdx
@@ -1344,6 +1389,12 @@ ch\JD-jingdian-boss_2471_2_11.mdx
 ch\jd-jingdian_tianshen_021_111.mdx
 ch\JD-LZSi_01_D 1.mdx
 ch\JD-qiongmei_skin4 1.mdx
+ch\kj.mdx
+ch\kj.tga
+ch\sd.blp
+ch\sd.mdx
+ch\tz.mdx
+ch\tz.tga
 ch_001_003.blp
 ch_001_005_weapon.blp
 ch_bug.mdx
@@ -1355,6 +1406,7 @@ ch_tank_16_01_table.blp
 ch_zgts.mdx
 ciyuanzhan.blp
 cjb_yue.mdx
+cjcf.blp
 CJtu1\A (1).blp
 CJtu1\A (10).blp
 CJtu1\A (100).blp
@@ -1630,11 +1682,20 @@ cq15-zhenhong_1.blp
 cq15-zhenhong_2.blp
 cq15-zhenhong_3.blp
 Cross Crash.mdx
+cs-05_0.blp
+cs-05_1.blp
+cs-05_2.blp
+cs-05_3.blp
+cs-05_4.blp
+cs-05_5.blp
+cs-05_6.blp
+cs-05_7.blp
 csdbird.mdx
 CTLAST.mdx
 Cutscene_Echo_R_Ve3_birth.mdx
 Cutscene_Echo_R_Ve3_death.mdx
 Cutscene_Echo_R_Ve3_stand.mdx
+cw_0.blp
 CZ1.mdx
 CZ4.mdx
 c_ClukaySSR01_slg_axe_d.blp
@@ -1831,7 +1892,54 @@ diend_PORTRAIT.mdx
 DiGuoJianShu.blp
 DiGuoRG.blp
 dingzhi_by_wood_effect_blood_biaoxue_2.mdx
+DISBTNAN1.blp
+DISBTNAN2.blp
+DISBTNAN3.blp
+DISBTNAR1.blp
+DISBTNASR1.blp
+DISBTNASSR1.blp
+DISBTNASSR2.blp
+DISBTNAUR1.blp
+DISBTNcdzb_0.blp
+DISBTNchenghao.blp
+DISBTNcjcf.blp
 DISBTNDiscordSDB.blp
+DISBTNdj_1.blp
+DISBTNdj_10.blp
+DISBTNdj_11.blp
+DISBTNdj_12.blp
+DISBTNdj_13.blp
+DISBTNdj_14.blp
+DISBTNdj_15.blp
+DISBTNdj_16.blp
+DISBTNdj_17.blp
+DISBTNdj_18.blp
+DISBTNdj_19.blp
+DISBTNdj_2.blp
+DISBTNdj_20.blp
+DISBTNdj_21.blp
+DISBTNdj_22.blp
+DISBTNdj_23.blp
+DISBTNdj_24.blp
+DISBTNdj_25.blp
+DISBTNdj_26.blp
+DISBTNdj_27.blp
+DISBTNdj_28.blp
+DISBTNdj_29.blp
+DISBTNdj_3.blp
+DISBTNdj_30.blp
+DISBTNdj_31.blp
+DISBTNdj_32.blp
+DISBTNdj_33.blp
+DISBTNdj_4.blp
+DISBTNdj_5.blp
+DISBTNdj_6.blp
+DISBTNdj_7.blp
+DISBTNdj_8.blp
+DISBTNdj_9.blp
+DISBTNdqjf.blp
+DISBTNfl_1.blp
+DISBTNfl_10.blp
 DISBTNFWD12_PlagueKing.blp
 DISBTNFWD12_PlagueLord.blp
 DISBTNFWD12_PlagueMage.blp
@@ -16211,6 +16319,16 @@ ZZQZ.blp
 [2_new_names.txt](https:\\github.com\user-attachments\files\34479840\2_new_names.txt)
 [AKE] 301.mdx
 [AKE]316.mdx
+[ake]war3ake.com - 4896224659545965698818656_0.blp
+[ake]war3ake.com - 4896224659545965698818656_1.blp
+[ake]war3ake.com - 4896224659545965698818656_2.blp
+[ake]war3ake.com - 4896224659545965698818656_3.blp
+[ake]war3ake.com - 4896224659545965698818656_4.blp
+[ake]war3ake.com - 4896224659545965698818656_5.blp
+[ake]war3ake.com - 4896224659545965698818656_6.blp
+[ake]war3ake.com - 4896224659545965698818656_7.blp
+[ake]war3ake.com - 4896224659545965698818656_8.blp
+[ake]war3ake.com - 4896224659545965698818656_9.blp
 [AKE]war3AKE_com - 4888447066767509587607100.mdx
 [BossRPG.com]t11481A.blp
 [building]7sr_boundarywall_pillar.mdx
@@ -16315,7 +16433,39 @@ ZZQZ.blp
 [rock][firestone]_wall5_90.mdx
 [special]shadowassault.mdx
 [stage08]acolyte.mdx
+[terr]sundries_ironfence_0.blp
+[terr]sundries_rundowntrees_0.blp
+[terr]sundries_stone1_0.blp
+[terr]sundries_stone1_1.blp
+[terr]textureblock_dirt1_0.blp
+[terr]textureblock_grass1_0.blp
+[terr]textureblock_grass2_0.blp
+[terr]textureblock_grassarea1_0.blp
 [tree]7sr_citytree_b01.mdx
+[unit]monster_flyingchest_0.blp
+[unit]monster_flyingchest_1.blp
+[unit]monster_flyingchest_10.blp
+[unit]monster_flyingchest_11.blp
+[unit]monster_flyingchest_12.blp
+[unit]monster_flyingchest_2.blp
+[unit]monster_flyingchest_3.blp
+[unit]monster_flyingchest_4.blp
+[unit]monster_flyingchest_5.blp
+[unit]monster_flyingchest_6.blp
+[unit]monster_flyingchest_7.blp
+[unit]monster_flyingchest_8.blp
+[unit]monster_flyingchest_9.blp
+[unit]monster_goldchest.mdx
+[unit]monster_goldchest_0.blp
+[unit]monster_goldchest_1.blp
+[unit]monster_goldchest_2.blp
+[unit]monster_jinbidijing.mdx
+[unit]monster_jinbidijing_0.blp
+[unit]monster_jinbidijing_1.blp
+[unit]monster_jinbidijing_2.blp
+[unit]monster_jinbidijing_3.blp
+[unit]monster_jinbidijing_4.blp
+[unit]monster_jinbidijing_7.blp
 [water]lostwaterfv2.mdx
 [Wind]FlowerAura1.mdx
 [XZ][0001][1].blp
