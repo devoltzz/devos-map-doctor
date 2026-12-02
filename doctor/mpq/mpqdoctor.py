@@ -387,7 +387,7 @@ def diagnose(path):
     if sp:
         print('SPROTECT: %d of %d live entries with 0x40000000 in the block index: the SProtect family. The game and'
               ' `mpqread` read it (with the WC3 index mask and flags mask); for the MPQ Editor to edit it, run'
-              ' `python common/scripts/sprotect_fix.py <map>`' % (marked, used_entries))
+              ' `python sprotect_fix.py <map>`' % (marked, used_entries))
         return hdr, issues, f
     outside, segments = outside_tables(a, len(d))
     if segments:
