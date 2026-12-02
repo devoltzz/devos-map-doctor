@@ -3838,5 +3838,14 @@
  "{0} (the raw vJass blocks blank on both sides, the same text)": "{0}(両側とも空白で同じテキストのraw vJassブロック)",
  "{0} Lua modules are encrypted (TTP2): they were decrypted with the key of the map's own loader to export their texts; a translated copy encrypts them again.": "{0}個のLuaモジュールが暗号化されています(TTP2): テキストをエクスポートするため、マップ自身のローダーのキーで復号しました。翻訳済みコピーでは再び暗号化されます。",
  "{0} of the texts are the game's own: they took Blizzard's official English.": "テキストの{0}はゲーム自身のものです: Blizzardの公式英語版を使用しました。",
- "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "そのうち{0}個は暗号化されており(TTP2)、読み取るためマップ自身のローダーのキーで復号しました。"
+ "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "そのうち{0}個は暗号化されており(TTP2)、読み取るためマップ自身のローダーのキーで復号しました。",
+ "Decode the art of the platform plugin": "プラットフォームプラグインのアートをデコード",
+ "Decoding the models and textures of the platform plugin...": "プラットフォームプラグインのモデルとテクスチャをデコード中...",
+ "Not needed: no art encrypted for the platform plugin.": "不要です: プラットフォームプラグイン用に暗号化されたアートはありません。",
+ "The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names the models use.": "プラグインだけが読める16バイトXORで暗号化されたモデルとテクスチャ、およびモデルが使うテクスチャ名。",
+ "Decoded {0} and {1} from the 16-byte XOR of the platform plugin; the models now find {2} by the name they use (MH...).": "プラットフォームプラグインの16バイトXORから{0}と{1}をデコードしました。モデルは使用する名前(MH...)で{2}を見つけられるようになります。",
+ "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "マップの{0}と{1}はプラットフォームプラグイン用に暗号化されています(16バイトXOR)。読めるのはプラグインだけなので、プラグインなし(Reforged上、または「マップを修正」でプラグインをオフにした後)では読み込まれません。「マップを修正」でデコードします。",
+ "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "マップのjapi関数{0}個がYDWEエンジンDLLを呼んでいますが、ReforgedはこのDLLを読み込まず、移植レイヤーにも本体がないため、0を返します({1})",
+ "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "マップのモデル{0}個とテクスチャ{1}個はプラットフォームプラグイン用に暗号化されており(16バイトXOR)、Reforgedはプラグインを読み込まないため、Reforgedでは表示されません。マップを修正でデコードされ、Portは自動で行います。",
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "モデル{0}個はファイルインデックスに空きがなく、プラグインの名前のままです。そのモデルは表示されません。"
 }
