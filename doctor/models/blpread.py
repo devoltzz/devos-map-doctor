@@ -140,7 +140,7 @@ def _pixel_data(path, info, mip=0):
 def _data_bytes(d, info, mip=0, path='<bytes>'):
     off, sz = info['offsets'][mip], info['sizes'][mip]
     if sz == 0:
-        raise BLPError('%s: mipmap %d vazio' % (path, mip))
+        raise BLPError('%s: mipmap %d is empty' % (path, mip))
     return d[off:off + sz]
 
 
