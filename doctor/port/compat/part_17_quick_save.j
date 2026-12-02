@@ -356,7 +356,7 @@ function DB_sv_fecha takes nothing returns nothing
     call Preload("\")\ncall BlzSetAbilityTooltip("+DB_slot_txt[0]+",\"@META "+I2S(nf)+" "+I2S(DB_sv_ped)+" "+I2S(DB_sv_chars)+"\",0)\n//")
     call PreloadGenEnd(DB_caminho_meta(""))
     if DB_sv_perdas>0 then
-        call DB_perfil_diag("SAVE "+I2S(GetPlayerId(DB_sv_dono))+" "+I2S(DB_sv_perdas)+" caractere(s) fora da tabela gravados como ?")
+        call DB_perfil_diag("SAVE "+I2S(GetPlayerId(DB_sv_dono))+" "+I2S(DB_sv_perdas)+" character(s) outside the table saved as ?")
     endif
     set DB_sv_fase=3
 endfunction
@@ -487,7 +487,7 @@ function DB_perfil_salva takes player p returns boolean
         set k=k+1
     endloop
     if meu and DB_sv_fase!=3 then
-        call DB_perfil_diag("SAVE "+I2S(GetPlayerId(p))+" nao terminou em "+I2S(DB_SV_FATIAS)+" fatias (fase "+I2S(DB_sv_fase)+")")
+        call DB_perfil_diag("SAVE "+I2S(GetPlayerId(p))+" did not finish in "+I2S(DB_SV_FATIAS)+" slices (phase "+I2S(DB_sv_fase)+")")
         set DB_sv_fase=4
     endif
     return meu and DB_sv_fase==3
@@ -820,7 +820,7 @@ function DB_sl_abre takes integer np,string pasta returns boolean
     local string nn
     local string len_s
     local integer k=1
-    set DB_s2_motivo="formato"
+    set DB_s2_motivo="format"
     set DB_s2_n_lida=-1
     set DB_s2_gen_lida=-1
     loop
@@ -922,11 +922,11 @@ function DB_sv_le takes string prefixo,string pasta returns integer
                 set DB_sl_fase=0
                 return 2
             endif
-            set DB_s2_motivo="assinatura"
+            set DB_s2_motivo="signature"
         elseif DB_sl_fase==1 then
-            set DB_s2_motivo="grande demais para "+I2S(DB_SV_FATIAS)+" fatias"
+            set DB_s2_motivo="too big for "+I2S(DB_SV_FATIAS)+" slices"
         else
-            set DB_s2_motivo="assinatura"
+            set DB_s2_motivo="signature"
         endif
         set DB_s2_n_lida=-1
         call DB_sp_zera()
