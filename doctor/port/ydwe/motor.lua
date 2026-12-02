@@ -2885,7 +2885,7 @@ do
   local f = rawget(G, "ExecuteFunc")
   rawset(G, "ExecuteFunc", function(nome, ...)
     if nome == "main" and __ydwe_main_rodou then
-      __ydwe_ausente["main de novo (ExecuteFunc)"] = (__ydwe_ausente["main de novo (ExecuteFunc)"] or 0) + 1
+      __ydwe_ausente["main again (ExecuteFunc)"] = (__ydwe_ausente["main again (ExecuteFunc)"] or 0) + 1
       return
     end
     if f then return f(nome, ...) end
