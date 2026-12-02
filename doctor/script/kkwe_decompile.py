@@ -2339,7 +2339,11 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
             'equal, %d real literals with another value%s' % (n, total, identical, len(real_blocks), where)
         )
     called, codes, texts = cited(globals_block, funcs)
-    if bc.order == kkwe.REVERSE_ORDER:
+    if KC.CLASSIC_REALS:
+        from_game0 = set(ref.natives) | set(ref.funcs)
+        hooks = [f.fname for f in funcs if is_hook(f) and f.fname in from_game0 and f.fname not in codes and
+                 f.fname not in texts]
+    elif bc.order == kkwe.REVERSE_ORDER:
         hooks = [f.fname for f in funcs if is_hook(f) and f.fname not in codes and f.fname not in texts]
     else:
         hooks = [f.fname for f in funcs if is_hook(f) and (f.ret == 3 or f.fname in ref.extra) and
