@@ -91,7 +91,7 @@ def preview_copy(data_bytes, accept_hd=False, _bench_geoa_defect=False, texture_
         raise defeito(e)
     if _i.get('mats') and not (_bench_geoa_defect or _old_copy):
         raise UIFailed(
-            'defeito: the source: geoset_indice: %d matrix id(s) (MATS) that are no node of the model' % _i['mats']
+            'defeito: the origin: geoset_index: %d matrix id(s) (MATS) that are no node of the model' % _i['mats']
         )
     try:
         if effect:
