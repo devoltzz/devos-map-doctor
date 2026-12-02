@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.6'
+VERSION = '3.0.7'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -40,6 +40,7 @@ STAGES = {
     'listing': 'Writing a real file list...',
     'ids': 'Restoring the object IDs...',
     'data_bytes': 'Fixing the data tables for Reforged 3.0...',
+    'xor': 'Decoding the models and textures of the platform plugin...',
     'script': 'Turning the script back into JASS...',
     'editor': 'Preparing the map for the World Editor...',
     'download': 'Downloading the game files of the old versions (4 MB, once)...',
@@ -265,6 +266,11 @@ def describe(p):
                 'the MemHackLoader.dll plugin (%s) that reads it and closes the game when the map was changed. '
                 '"Fix map" turns the plugin off, so the check cannot run.'
                 % (pluralize(p.get('seal', 0), 'byte', 'bytes'), mb(plugin.get('byte_size', 0))))
+    if c == 'xor_art':
+        return ('%s and %s of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads '
+                'them, so without it (in Reforged, or after "Fix map" turned the plugin off) they do not load. '
+                '"Fix map" decodes them.' % (pluralize(p.get('mdx', 0), 'model', 'models'),
+                                             pluralize(p.get('blp', 0), 'texture', 'textures')))
     if c == 'full_hash_table':
         return 'The file index is 100%% full (%s entries): the MPQ Editor cannot add files.' % num(p['hash_entries'])
     if c == 'unreadable_tables':
@@ -774,7 +780,7 @@ def unprotection_text(r):
         )
         out.append(('info', '  - The files only the plugin draws (glTF, WEBP, PNG with a header) stay as they are.'))
         return out
-    data_only = [k for k in r['steps'] if k != 'data_bytes'] == []
+    data_only = [k for k in r['steps'] if k not in ('data_bytes', 'xor_art')] == []
     if data_only:
         out.append(('ok', 'Fixed for Reforged 3.0.' if r['status'] == 'done' else
                     'Fixed for Reforged 3.0, with leftovers (see below).'))
@@ -791,6 +797,24 @@ def unprotection_text(r):
                             'verification and the popup that closes the game cannot run.'))
     for line in data_done(r['steps']):
         out.append(('info', '  - ' + line))
+    if r['steps'].get('xor_art'):
+        x = r['steps']['xor_art']
+        out.append(
+            (
+                'info',
+                '  - Decoded %s and %s from the 16-byte XOR of the platform plugin; the models now find '
+                '%s by the name they use (MH...).'
+                % (
+                    pluralize(x.get('mdx') or 0, 'model', 'models'),
+                    pluralize(x.get('blp') or 0, 'texture', 'textures'),
+                    pluralize(x.get('name_list') or 0, 'texture', 'textures'),
+                ),
+            )
+        )
+        if (x.get('requested_names') or 0) > (x.get('name_list') or 0):
+            out.append(('warning', '  - %s of the models found no room in the file index and keep only the '
+                                   "plugin's name: the models show without them."
+                        % pluralize(x['requested_names'] - x['name_list'], 'texture', 'textures')))
     c = r.get('content') or {}
     if c.get('identical'):
         on_purpose = []
