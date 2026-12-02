@@ -1016,6 +1016,12 @@ def _script_items(src, diag, progress, version=None, extra=None):
         except Exception as e:
             items.append(_item('check_failed', 'info', 'The script_locks check did not run (%s).'
                                % (str(e) or type(e).__name__), 'none', check='script_locks'))
+    try:
+        from doctor.script import local_branch_audit
+        items += local_branch_audit.reforged_items(text, lang == 'lua', _item)
+    except Exception as e:
+        items.append(_item('check_failed', 'info', 'The local_branch_audit check did not run (%s).'
+                           % (str(e) or type(e).__name__), 'none', check='local_branch_audit'))
     if lang == 'jass':
         from doctor.script import ydwe_lua
         lua = ydwe_lua.detect(text, lambda name: unprotect._read(a, name))
