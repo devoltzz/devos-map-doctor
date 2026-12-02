@@ -2,23 +2,11 @@
 import struct
 
 
-RULES = (
-    'arquivo_nao_fecha',
-    'chunk_fora_da_lista',
-    'evento_sem_kevt',
-    'osso_geoset',
-    'camada_textura',
-    'geoset_indice',
-    'no_arvore',
-    'anim_track',
-    'texture',
-    'sequencia',
-    'geometria',
-    'flag_fora_da_lista',
-)
-RULES_EFFECT = ('emissor_indice', 'emissor_numero', 'emissor_alcance',
-                'efeito_fora_da_caixa', 'efeito_vazio')
-RULES_LEFT_OUT = ('textura_fora_do_mapa',)
+RULES = ('file_not_closed', 'chunk_off_list', 'event_without_kevt', 'bone_geoset', 'layer_texture', 'geoset_index',
+         'node_tree', 'anim_track', 'texture', 'sequence', 'geometry', 'flag_off_list')
+RULES_EFFECT = ('emitter_index', 'emitter_number', 'emitter_reach',
+                'effect_off_box', 'effect_empty')
+RULES_LEFT_OUT = ('texture_off_map',)
 RULE_TEXT = dict(zip(RULES + RULES_EFFECT + RULES_LEFT_OUT, (
     'the file does not close where its sizes say',
     'a chunk outside the list a preview copy may have',
@@ -155,17 +143,17 @@ class _Reader(object):
 
     def u32(self, p, end_pos, where):
         if p + 4 > end_pos:
-            raise _Stop('arquivo_nao_fecha', '%s: 4 bytes at %d pass the end (%d)' % (where, p, end_pos))
+            raise _Stop('file_not_closed', '%s: 4 bytes at %d pass the end (%d)' % (where, p, end_pos))
         return struct.unpack_from('<I', self.d, p)[0]
 
     def i32(self, p, end_pos, where):
         if p + 4 > end_pos:
-            raise _Stop('arquivo_nao_fecha', '%s: 4 bytes at %d pass the end (%d)' % (where, p, end_pos))
+            raise _Stop('file_not_closed', '%s: 4 bytes at %d pass the end (%d)' % (where, p, end_pos))
         return struct.unpack_from('<i', self.d, p)[0]
 
     def floats(self, p, n, end_pos, where):
         if p + 4 * n > end_pos:
-            raise _Stop('arquivo_nao_fecha', '%s: %d floats at %d pass the end (%d)' % (where, n, p, end_pos))
+            raise _Stop('file_not_closed', '%s: %d floats at %d pass the end (%d)' % (where, n, p, end_pos))
         return struct.unpack_from('<%df' % n, self.d, p)
 
     def fname(self, p, n):
@@ -180,15 +168,13 @@ class _Reader(object):
             if stop_at_other_tag and d[p:p + 4].decode('latin-1') not in table:
                 return p
             if p + 16 > end_pos:
-                raise _Stop(
-                    'arquivo_nao_fecha', '%s: %d loose byte(s) where a track would start' % (owner, end_pos - p)
-                )
+                raise _Stop('file_not_closed', '%s: %d loose byte(s) where a track would start' % (owner, end_pos - p))
             tag = d[p:p + 4].decode('latin-1')
             if tag not in table:
                 if stop_at_other_tag:
                     return p
                 raise _Stop(
-                    'arquivo_nao_fecha', '%s: %r where a track of %s was due' % (owner, tag, '/'.join(sorted(table)))
+                    'file_not_closed', '%s: %r where a track of %s was due' % (owner, tag, '/'.join(sorted(table)))
                 )
             n, interp, gseq = struct.unpack_from('<IIi', d, p + 4)
             if interp > 3:
@@ -196,7 +182,7 @@ class _Reader(object):
             script_words = table[tag]
             step_size = 4 * (1 + script_words * (3 if interp > 1 else 1))
             if n > 0x1000000 or p + 16 + n * step_size > end_pos:
-                raise _Stop('arquivo_nao_fecha', '%s %s: %d keys of %d bytes pass the end' % (owner, tag, n, step_size))
+                raise _Stop('file_not_closed', '%s %s: %d keys of %d bytes pass the end' % (owner, tag, n, step_size))
             frames = [struct.unpack_from('<i', d, p + 16 + i * step_size)[0] for i in range(n)]
             value_list = real_blocks = None
             if tag in INTEGER_TRACKS:
@@ -218,7 +204,7 @@ class _Reader(object):
         sz = self.u32(p, end_pos, kind)
         if sz < 96 or p + sz > end_pos:
             raise _Stop(
-                'arquivo_nao_fecha', '%s: a node of %d bytes at %d (the chunk ends at %d)' % (kind, sz, p, end_pos)
+                'file_not_closed', '%s: a node of %d bytes at %d (the chunk ends at %d)' % (kind, sz, p, end_pos)
             )
         oid, parent, flags = struct.unpack_from('<iiI', self.d, p + 84)
         n = {'kind': kind, 'fname': self.fname(p + 4, 80), 'id': oid, 'parent': parent, 'flags': flags}
@@ -233,10 +219,10 @@ class _Reader(object):
             if tag in NODE_WITH_SIZE or tag == 'CORN':
                 total = self.u32(p, end_pos, tag)
                 if total < 100 or p + total > end_pos:
-                    raise _Stop('arquivo_nao_fecha', '%s: an entry of %d bytes at %d' % (tag, total, p))
+                    raise _Stop('file_not_closed', '%s: an entry of %d bytes at %d' % (tag, total, p))
                 sz = self.u32(p + 4, p + total, tag)
                 if sz < 96 or p + 4 + sz > p + total:
-                    raise _Stop('arquivo_nao_fecha', '%s: a node of %d bytes in an entry of %d' % (tag, sz, total))
+                    raise _Stop('file_not_closed', '%s: a node of %d bytes in an entry of %d' % (tag, sz, total))
                 if tag in EMITTER_FIXED:
                     self.emitter(tag, p + 4, p + total)
                     p += total
@@ -244,7 +230,7 @@ class _Reader(object):
                 if tag == 'LITE' and self.m['version_num'] == 1200:
                     q, n = self.no(p + 4, p + total, tag)
                     if q + LIGHT_1200 > p + total:
-                        raise _Stop('arquivo_nao_fecha', 'LITE "%s": %d byte(s) after the node, the light has %d' % (
+                        raise _Stop('file_not_closed', 'LITE "%s": %d byte(s) after the node, the light has %d' % (
                             n['fname'], p + total - q, LIGHT_1200))
                     self.tracks(q + LIGHT_1200, p + total, 'LITE "%s"' % n['fname'], 'light_1200')
                     p += total
@@ -263,15 +249,16 @@ class _Reader(object):
                 self.m['events_of'] += 1
                 if d[p:p + 4] != b'KEVT' or p + 12 > end_pos:
                     self.finds(
-                        'evento_sem_kevt', 'event object "%s" (id %d): no KEVT after the node' % (n['fname'], n['id'])
+                        'event_without_kevt',
+                        'event object "%s" (id %d): no KEVT after the node' % (n['fname'], n['id']),
                     )
                     continue
                 cnt, gseq = struct.unpack_from('<Ii', d, p + 4)
                 if p + 12 + 4 * cnt > end_pos:
-                    raise _Stop('arquivo_nao_fecha', 'EVTS "%s": %d keys pass the end' % (n['fname'], cnt))
+                    raise _Stop('file_not_closed', 'EVTS "%s": %d keys pass the end' % (n['fname'], cnt))
                 if cnt == 0:
                     self.finds(
-                        'evento_sem_kevt', 'event object "%s" (id %d): a KEVT with zero keys' % (n['fname'], n['id'])
+                        'event_without_kevt', 'event object "%s" (id %d): a KEVT with zero keys' % (n['fname'], n['id'])
                     )
                 frames = list(struct.unpack_from('<%di' % cnt, d, p + 12))
                 self.m['tracks'].append({'owner': 'EVTS "%s"' % n['fname'], 'kind': 'event', 'tag': 'KEVT', 'n': cnt,
@@ -280,7 +267,7 @@ class _Reader(object):
             elif tag == 'CLID':
                 forma = self.u32(p, end_pos, 'CLID')
                 if forma not in CLID_SIZE or p + 4 + CLID_SIZE[forma] > end_pos:
-                    raise _Stop('arquivo_nao_fecha', 'CLID "%s": a shape of type %d' % (n['fname'], forma))
+                    raise _Stop('file_not_closed', 'CLID "%s": a shape of type %d' % (n['fname'], forma))
                 p += 4 + CLID_SIZE[forma]
 
     def emitter(self, tag, p, end_pos):
@@ -289,7 +276,7 @@ class _Reader(object):
         fixed_fields = EMITTER_FIXED[tag]
         if q + fixed_fields > end_pos:
             raise _Stop(
-                'arquivo_nao_fecha',
+                'file_not_closed',
                 '%s "%s": %d byte(s) after the node, its fixed part has %d'
                 % (tag, n['fname'], end_pos - q, fixed_fields),
             )
@@ -325,11 +312,11 @@ class _Reader(object):
         while p < end_pos:
             inc = self.u32(p, end_pos, 'MTLS')
             if inc < 20 or p + inc > end_pos:
-                raise _Stop('arquivo_nao_fecha', 'MTLS: a material of %d bytes at %d' % (inc, p))
+                raise _Stop('file_not_closed', 'MTLS: a material of %d bytes at %d' % (inc, p))
             mf = p + inc
             if d[p + 12:p + 16] != b'LAYS':
                 raise _Stop(
-                    'arquivo_nao_fecha',
+                    'file_not_closed',
                     'MTLS: material %d has %r where LAYS was due' % (len(self.m['mats']), d[p + 12 : p + 16]),
                 )
             nlay = self.u32(p + 16, mf, 'LAYS')
@@ -339,8 +326,7 @@ class _Reader(object):
                 linc = self.u32(q, mf, 'layer')
                 if linc < 28 or q + linc > mf:
                     raise _Stop(
-                        'arquivo_nao_fecha',
-                        'MTLS: layer %d of material %d has %d bytes' % (k, len(self.m['mats']), linc),
+                        'file_not_closed', 'MTLS: layer %d of material %d has %d bytes' % (k, len(self.m['mats']), linc)
                     )
                 filtro, shadow, tex, txan, coord = struct.unpack_from('<IIiiI', d, q + 4)
                 alfa = struct.unpack_from('<f', d, q + 24)[0]
@@ -349,16 +335,16 @@ class _Reader(object):
                 slots = None
                 if self.m['version_num'] == 1200:
                     if linc < 60:
-                        raise _Stop('arquivo_nao_fecha', '%s: %d bytes (a 1200 layer has at least 60)' % (owner, linc))
+                        raise _Stop('file_not_closed', '%s: %d bytes (a 1200 layer has at least 60)' % (owner, linc))
                     if any(_bad(v) for v in struct.unpack_from('<6f', d, q + 28)):
-                        self.finds('geometria', '%s: an emissive or fresnel value that is not a finite number' % owner)
+                        self.finds('geometry', '%s: an emissive or fresnel value that is not a finite number' % owner)
                     nslot = struct.unpack_from('<I', d, q + 56)[0]
                     if nslot > SLOTS_1200:
-                        raise _Stop('arquivo_nao_fecha', '%s: %d texture slots (%d exist)' % (owner, nslot, SLOTS_1200))
+                        raise _Stop('file_not_closed', '%s: %d texture slots (%d exist)' % (owner, nslot, SLOTS_1200))
                     r, slots = q + 60, []
                     for j in range(nslot):
                         if r + 8 > q + linc:
-                            raise _Stop('arquivo_nao_fecha', '%s: texture slot %d passes the layer' % (owner, j))
+                            raise _Stop('file_not_closed', '%s: texture slot %d passes the layer' % (owner, j))
                         slots.append(struct.unpack_from('<iI', d, r))
                         r = self.tracks(r + 8, q + linc, '%s slot %d' % (owner, j), 'slot', stop_at_other_tag=True)
                     self.tracks(r, q + linc, owner, 'layer')
@@ -369,7 +355,7 @@ class _Reader(object):
                 q += linc
             if q != mf:
                 raise _Stop(
-                    'arquivo_nao_fecha',
+                    'file_not_closed',
                     'MTLS: material %d: %d byte(s) after its %d layer(s)' % (len(self.m['mats']), mf - q, nlay),
                 )
             self.m['mats'].append({'layers': layers, 'flags': struct.unpack_from('<I', d, p + 8)[0]})
@@ -392,63 +378,63 @@ class _Reader(object):
             gi = len(self.m['geos'])
             inc = self.u32(p, end_pos, 'GEOS')
             if inc < 12 or p + inc > end_pos:
-                raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d of %d bytes at %d' % (gi, inc, p))
+                raise _Stop('file_not_closed', 'GEOS: geoset %d of %d bytes at %d' % (gi, inc, p))
             gf = p + inc
             q = p + 4
             g = {}
             for tag, width in pieces:
                 if q + 8 > gf or d[q:q + 4] != tag.encode():
-                    raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %r where %s was due' % (gi, d[q:q + 4], tag))
+                    raise _Stop('file_not_closed', 'GEOS: geoset %d: %r where %s was due' % (gi, d[q:q + 4], tag))
                 n = struct.unpack_from('<I', d, q + 4)[0]
                 if n > 0x4000000 or q + 8 + n * width > gf:
                     raise _Stop(
-                        'arquivo_nao_fecha', 'GEOS: geoset %d: %s of %d elements passes the geoset' % (gi, tag, n)
+                        'file_not_closed', 'GEOS: geoset %d: %s of %d elements passes the geoset' % (gi, tag, n)
                     )
                 g[tag] = (n, q + 8)
                 q += 8 + n * width
             if q + 12 + 28 + 4 > gf:
-                raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d ends before its material and box' % gi)
+                raise _Stop('file_not_closed', 'GEOS: geoset %d ends before its material and box' % gi)
             g['material'], g['cluster'], g['flags'] = struct.unpack_from('<III', d, q)
             if self.m['version_num'] == 1200:
                 if q + 12 + 84 + 28 + 4 > gf:
-                    raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d ends before its level of detail and box' % gi)
+                    raise _Stop('file_not_closed', 'GEOS: geoset %d ends before its level of detail and box' % gi)
                 g['lod'] = struct.unpack_from('<I', d, q + 12)[0]
                 q += 84
             g['bbox'] = struct.unpack_from('<7f', d, q + 12)
             nex = struct.unpack_from('<I', d, q + 40)[0]
             q += 44
             if nex > 0x100000 or q + 28 * nex > gf:
-                raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %d sequence boxes pass the geoset' % (gi, nex))
+                raise _Stop('file_not_closed', 'GEOS: geoset %d: %d sequence boxes pass the geoset' % (gi, nex))
             g['seq_bboxes'] = nex
             q += 28 * nex
             g['TANG'] = g['SKIN'] = None
             while self.m['version_num'] == 1200 and d[q:q + 4] in (b'TANG', b'SKIN'):
                 tag = d[q:q + 4].decode()
                 if g[tag] is not None:
-                    raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %s twice' % (gi, tag))
+                    raise _Stop('file_not_closed', 'GEOS: geoset %d: %s twice' % (gi, tag))
                 n = struct.unpack_from('<I', d, q + 4)[0] if q + 8 <= gf else 0
                 width = 16 if tag == 'TANG' else 1
                 if q + 8 > gf or n > 0x4000000 or q + 8 + n * width > gf:
                     raise _Stop(
-                        'arquivo_nao_fecha', 'GEOS: geoset %d: %s of %d elements passes the geoset' % (gi, tag, n)
+                        'file_not_closed', 'GEOS: geoset %d: %s of %d elements passes the geoset' % (gi, tag, n)
                     )
                 g[tag] = (n, q + 8)
                 q += 8 + n * width
             if q + 8 > gf or d[q:q + 4] != b'UVAS':
-                raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %r where UVAS was due' % (gi, d[q:q + 4]))
+                raise _Stop('file_not_closed', 'GEOS: geoset %d: %r where UVAS was due' % (gi, d[q:q + 4]))
             nuv = struct.unpack_from('<I', d, q + 4)[0]
             q += 8
             g['uvs'] = []
             for _i in range(nuv):
                 if q + 8 > gf or d[q:q + 4] != b'UVBS':
-                    raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %r where UVBS was due' % (gi, d[q:q + 4]))
+                    raise _Stop('file_not_closed', 'GEOS: geoset %d: %r where UVBS was due' % (gi, d[q:q + 4]))
                 n = struct.unpack_from('<I', d, q + 4)[0]
                 if n > 0x4000000 or q + 8 + 8 * n > gf:
-                    raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: UVBS of %d passes the geoset' % (gi, n))
+                    raise _Stop('file_not_closed', 'GEOS: geoset %d: UVBS of %d passes the geoset' % (gi, n))
                 g['uvs'].append((n, q + 8))
                 q += 8 + 8 * n
             if q != gf:
-                raise _Stop('arquivo_nao_fecha', 'GEOS: geoset %d: %d byte(s) after its UV sets' % (gi, gf - q))
+                raise _Stop('file_not_closed', 'GEOS: geoset %d: %d byte(s) after its UV sets' % (gi, gf - q))
             self.m['geos'].append(g)
             p = gf
 
@@ -456,47 +442,46 @@ class _Reader(object):
         d = self.d
         m = self.m
         if d[:4] != b'MDLX':
-            raise _Stop('arquivo_nao_fecha', 'not an MDX (no MDLX)')
+            raise _Stop('file_not_closed', 'not an MDX (no MDLX)')
         p = 4
         seen_tags = {}
         while p < len(d):
             if p + 8 > len(d):
-                raise _Stop('arquivo_nao_fecha', '%d loose byte(s) at the end of the file' % (len(d) - p))
+                raise _Stop('file_not_closed', '%d loose byte(s) at the end of the file' % (len(d) - p))
             tag = d[p:p + 4].decode('latin-1')
             sz = struct.unpack_from('<I', d, p + 4)[0]
             off, end_pos = p + 8, p + 8 + sz
             if end_pos > len(d):
                 raise _Stop(
-                    'arquivo_nao_fecha',
+                    'file_not_closed',
                     'chunk %r of %d bytes at %d passes the end of the file (%d)' % (tag, sz, p, len(d)),
                 )
             m['chunks'].append(tag)
             if tag in seen_tags:
-                self.finds('chunk_fora_da_lista', 'chunk %s twice' % tag)
+                self.finds('chunk_off_list', 'chunk %s twice' % tag)
             seen_tags[tag] = True
             if self.prior and tag not in (EFFECT_COPY_CHUNKS if self.effect else PREVIEW_CHUNK_LIST):
                 self.finds(
-                    'chunk_fora_da_lista',
+                    'chunk_off_list',
                     'chunk %r is not one %s copy carries' % (tag, 'an effect' if self.effect else 'a preview'),
                 )
             if tag == 'VERS':
                 if sz != 4:
-                    raise _Stop('arquivo_nao_fecha', 'VERS of %d bytes' % sz)
+                    raise _Stop('file_not_closed', 'VERS of %d bytes' % sz)
                 m['version_num'] = struct.unpack_from('<I', d, off)[0]
                 if m['version_num'] not in VERSIONS:
                     raise _Stop(
-                        'arquivo_nao_fecha',
-                        'version %d (this reader is the version 800 and 1200 one)' % m['version_num'],
+                        'file_not_closed', 'version %d (this reader is the version 800 and 1200 one)' % m['version_num']
                     )
             elif m['version_num'] is None:
-                raise _Stop('arquivo_nao_fecha', 'chunk %r before VERS' % tag)
+                raise _Stop('file_not_closed', 'chunk %r before VERS' % tag)
             elif tag == 'MODL':
                 if sz != 372:
-                    raise _Stop('arquivo_nao_fecha', 'MODL of %d bytes (372)' % sz)
+                    raise _Stop('file_not_closed', 'MODL of %d bytes (372)' % sz)
                 m['modl'] = struct.unpack_from('<7f', d, off + 340)
             elif tag == 'SEQS':
                 if sz % 132:
-                    raise _Stop('arquivo_nao_fecha', 'SEQS of %d bytes (not a multiple of 132)' % sz)
+                    raise _Stop('file_not_closed', 'SEQS of %d bytes (not a multiple of 132)' % sz)
                 for i in range(sz // 132):
                     q = off + 132 * i
                     begin, fi = struct.unpack_from('<II', d, q + 80)
@@ -504,11 +489,11 @@ class _Reader(object):
                                       'bbox': struct.unpack_from('<7f', d, q + 104)})
             elif tag == 'GLBS':
                 if sz % 4:
-                    raise _Stop('arquivo_nao_fecha', 'GLBS of %d bytes' % sz)
+                    raise _Stop('file_not_closed', 'GLBS of %d bytes' % sz)
                 m['glbs'] = list(struct.unpack_from('<%dI' % (sz // 4), d, off))
             elif tag == 'TEXS':
                 if sz % 268:
-                    raise _Stop('arquivo_nao_fecha', 'TEXS of %d bytes (not a multiple of 268)' % sz)
+                    raise _Stop('file_not_closed', 'TEXS of %d bytes (not a multiple of 268)' % sz)
                 for i in range(sz // 268):
                     q = off + 268 * i
                     m['texs'].append((struct.unpack_from('<I', d, q)[0], self.fname(q + 4, 260)))
@@ -519,7 +504,7 @@ class _Reader(object):
                 while q < end_pos:
                     inc = self.u32(q, end_pos, 'TXAN')
                     if inc < 4 or q + inc > end_pos:
-                        raise _Stop('arquivo_nao_fecha', 'TXAN: an entry of %d bytes' % inc)
+                        raise _Stop('file_not_closed', 'TXAN: an entry of %d bytes' % inc)
                     self.tracks(q + 4, q + inc, 'TXAN %d' % m['txan'], 'txan')
                     m['txan'] += 1
                     q += inc
@@ -531,25 +516,25 @@ class _Reader(object):
                 while q < end_pos:
                     inc = self.u32(q, end_pos, 'GEOA')
                     if inc < 28 or q + inc > end_pos:
-                        raise _Stop('arquivo_nao_fecha', 'GEOA: an entry of %d bytes' % inc)
+                        raise _Stop('file_not_closed', 'GEOA: an entry of %d bytes' % inc)
                     m['geoa'].append(struct.unpack_from('<i', d, q + 24)[0])
                     q += inc
             elif tag in NODE_ONLY or tag in NODE_WITH_SIZE:
                 self.nodes(tag, off, end_pos)
             elif tag == 'PIVT':
                 if sz % 12:
-                    raise _Stop('arquivo_nao_fecha', 'PIVT of %d bytes' % sz)
+                    raise _Stop('file_not_closed', 'PIVT of %d bytes' % sz)
                 m['pivots'] = sz // 12
                 m['pivots_xyz'] = struct.unpack_from('<%df' % (sz // 4), d, off)
                 if any(_bad(v) for v in m['pivots_xyz']):
-                    self.finds('geometria', 'a pivot that is not a finite number')
+                    self.finds('geometry', 'a pivot that is not a finite number')
             elif tag == 'CAMS' and m['version_num'] == 1200:
                 q = off
                 while q < end_pos:
                     inc = self.u32(q, end_pos, 'CAMS')
                     if inc < CAMERA_1200 or q + inc > end_pos:
-                        raise _Stop('arquivo_nao_fecha', 'CAMS: a camera of %d bytes (the size of a 1200 camera has no '
-                                                         'header byte)' % inc)
+                        raise _Stop('file_not_closed', 'CAMS: a camera of %d bytes (the size of a 1200 camera has no '
+                                                       'header byte)' % inc)
                     self.tracks(q + CAMERA_1200, q + inc, 'CAMS "%s"' % self.fname(q + 4, 80), 'camera')
                     q += inc
             elif tag == 'CAMS':
@@ -557,22 +542,22 @@ class _Reader(object):
                 while q < end_pos:
                     inc = self.u32(q, end_pos, 'CAMS') & 0xFFFFFF
                     if inc < 120 or q + inc > end_pos:
-                        raise _Stop('arquivo_nao_fecha', 'CAMS: a camera of %d bytes' % inc)
+                        raise _Stop('file_not_closed', 'CAMS: a camera of %d bytes' % inc)
                     q += inc
             elif tag == 'CORN' and m['version_num'] == 1200:
                 self.nodes(tag, off, end_pos)
             elif tag == 'FAFX' and m['version_num'] == 1200:
                 if sz % FAFX_1200:
-                    raise _Stop('arquivo_nao_fecha', 'FAFX of %d bytes (not a multiple of %d)' % (sz, FAFX_1200))
+                    raise _Stop('file_not_closed', 'FAFX of %d bytes (not a multiple of %d)' % (sz, FAFX_1200))
             elif tag == 'BPOS' and m['version_num'] == 1200:
                 n = self.u32(off, end_pos, 'BPOS')
                 if 4 + BPOS_1200 * n != sz:
-                    raise _Stop('arquivo_nao_fecha', 'BPOS: %d bind poses in %d bytes' % (n, sz))
+                    raise _Stop('file_not_closed', 'BPOS: %d bind poses in %d bytes' % (n, sz))
             elif tag not in KNOWN_CHUNKS:
-                self.finds('arquivo_nao_fecha', 'chunk %r is not a version %d chunk' % (tag, m['version_num']))
+                self.finds('file_not_closed', 'chunk %r is not a version %d chunk' % (tag, m['version_num']))
             p = end_pos
         if m['version_num'] is None:
-            raise _Stop('arquivo_nao_fecha', 'no VERS chunk')
+            raise _Stop('file_not_closed', 'no VERS chunk')
         if self.prior:
             asks = PREVIEW_REQUIRED
             if self.effect:
@@ -580,7 +565,7 @@ class _Reader(object):
                     ('TEXS',) if 'PRE2' in seen_tags else ()) + (('MTLS', 'TEXS') if 'RIBB' in seen_tags else ())
             for c in asks:
                 if c not in seen_tags:
-                    self.finds('chunk_fora_da_lista', 'chunk %s is missing' % c)
+                    self.finds('chunk_off_list', 'chunk %s is missing' % c)
 
     def indices(self, texture_exists):
         d, m, prior = self.d, self.m, self.prior
@@ -590,27 +575,27 @@ class _Reader(object):
         for q in m['seqs']:
             if q['end_pos'] < q['first_pos']:
                 self.finds(
-                    'sequencia',
+                    'sequence',
                     'sequence "%s": the interval %d..%d is inverted' % (q['fname'], q['first_pos'], q['end_pos']),
                 )
             if any(invalid(v) for v in q['bbox']):
-                self.finds('geometria', 'sequence "%s": a box that is not a finite number' % q['fname'])
+                self.finds('geometry', 'sequence "%s": a box that is not a finite number' % q['fname'])
         if prior:
             if len(m['seqs']) != 1:
-                self.finds('sequencia', '%d sequences (a preview copy has exactly one)' % len(m['seqs']))
+                self.finds('sequence', '%d sequences (a preview copy has exactly one)' % len(m['seqs']))
             elif m['seqs'][0]['first_pos'] != 0 or m['seqs'][0]['end_pos'] <= 0:
-                self.finds('sequencia', 'the sequence runs %d..%d (it has to start at 0 and last)' % (
+                self.finds('sequence', 'the sequence runs %d..%d (it has to start at 0 and last)' % (
                     m['seqs'][0]['first_pos'], m['seqs'][0]['end_pos']))
             else:
                 cx = m['seqs'][0]['bbox']
                 if not any(invalid(v) for v in cx) and not (cx[4] > cx[1] and cx[5] > cx[2]):
                     self.finds(
-                        'geometria',
+                        'geometry',
                         'the box of the sequence has no width or height on the screen plane: %s..%s'
                         % (tuple(round(v, 3) for v in cx[1:4]), tuple(round(v, 3) for v in cx[4:7])),
                     )
         if m['modl'] is not None and any(invalid(v) for v in m['modl']):
-            self.finds('geometria', 'the model box is not a finite number')
+            self.finds('geometry', 'the model box is not a finite number')
         for i, (rid, cpath) in enumerate(m['texs']):
             if rid:
                 if prior:
@@ -621,62 +606,61 @@ class _Reader(object):
                 present = texture_exists(cpath)
                 if present == 'outside_map':
                     self.finds(
-                        'textura_fora_do_mapa',
+                        'texture_off_map',
                         'texture %d: %s is a path of the map and the map does not have it' % (i, cpath),
                     )
                 elif present is False:
                     self.finds('texture', 'texture %d: %s is neither in the map nor in the game' % (i, cpath))
         for i, mat in enumerate(m['mats']):
             if not mat['layers']:
-                self.finds('camada_textura', 'material %d has no layer' % i)
+                self.finds('layer_texture', 'material %d has no layer' % i)
             for k, c in enumerate(mat['layers']):
                 if c.get('slots') is not None:
                     for j, (st, sl) in enumerate(c['slots']):
                         if not 0 <= st < ntex:
-                            self.finds('camada_textura', 'material %d layer %d slot %d: textureId %d (%d textures)' % (
+                            self.finds('layer_texture', 'material %d layer %d slot %d: textureId %d (%d textures)' % (
                                 i, k, j, st, ntex))
                         if sl >= SLOTS_1200:
-                            self.finds('camada_textura', 'material %d layer %d: texture slot %d (0..%d exist)' % (
+                            self.finds('layer_texture', 'material %d layer %d: texture slot %d (0..%d exist)' % (
                                 i, k, sl, SLOTS_1200 - 1))
                     if not c['slots']:
-                        self.finds('camada_textura', 'material %d layer %d: no texture slot' % (i, k))
+                        self.finds('layer_texture', 'material %d layer %d: no texture slot' % (i, k))
                 elif not 0 <= c['texture'] < ntex:
                     self.finds(
-                        'camada_textura',
-                        'material %d layer %d: textureId %d (%d textures)' % (i, k, c['texture'], ntex),
+                        'layer_texture', 'material %d layer %d: textureId %d (%d textures)' % (i, k, c['texture'], ntex)
                     )
                 if c['txan'] != -1 and not 0 <= c['txan'] < ntxan:
                     self.finds(
-                        'camada_textura',
+                        'layer_texture',
                         'material %d layer %d: tvertexAnimId %d (%d animations)' % (i, k, c['txan'], ntxan),
                     )
                 if c['filtro'] > FILTER_MAX:
                     self.finds(
-                        'camada_textura',
+                        'layer_texture',
                         'material %d layer %d: filterMode %d (0..%d exist)' % (i, k, c['filtro'], FILTER_MAX),
                     )
                 fewer = [len(g['uvs']) for g in m['geos'] if g['material'] == i and c['coord'] >= len(g['uvs'])]
                 if fewer:
                     self.finds(
-                        'camada_textura',
+                        'layer_texture',
                         'material %d layer %d: coordId %d and a geoset that uses it has %d UV set(s)'
                         % (i, k, c['coord'], min(fewer)),
                     )
                 if prior and c['shadow'] & ~PREVIEW_LAYER_FLAGS:
                     self.finds(
-                        'flag_fora_da_lista',
+                        'flag_off_list',
                         'material %d layer %d: shading flag %#x (no interface model of the game has it)'
                         % (i, k, c['shadow'] & ~PREVIEW_LAYER_FLAGS),
                     )
             if prior and mat['flags']:
                 self.finds(
-                    'flag_fora_da_lista',
+                    'flag_off_list',
                     'material %d: flags %#x (no interface model of the game has a material flag)' % (i, mat['flags']),
                 )
                 for t in c['tracks']:
                     if t['tag'] == 'KMTF' and any(v >= ntex for v in t['value_list']):
                         self.finds(
-                            'camada_textura',
+                            'layer_texture',
                             'material %d layer %d: a KMTF key names texture %d (%d textures)'
                             % (i, k, max(t['value_list']), ntex),
                         )
@@ -702,17 +686,17 @@ class _Reader(object):
         if nodes:
             rep = sorted(i for i, lst in ids.items() if len(lst) > 1)
             if rep:
-                self.finds('no_arvore', 'object id %d on %d nodes' % (rep[0], len(ids[rep[0]])))
+                self.finds('node_tree', 'object id %d on %d nodes' % (rep[0], len(ids[rep[0]])))
             if sorted(ids) != list(range(len(ids))) or len(ids) != len(nodes):
-                self.finds('no_arvore', 'the object ids are not exactly 0..%d (%d nodes, ids %d..%d)' % (
+                self.finds('node_tree', 'the object ids are not exactly 0..%d (%d nodes, ids %d..%d)' % (
                     len(nodes) - 1, len(nodes), min(ids), max(ids)))
         if (m['pivots'] or 0) != len(nodes):
-            self.finds('no_arvore', '%d pivot(s) for %d node(s)' % (m['pivots'] or 0, len(nodes)))
+            self.finds('node_tree', '%d pivot(s) for %d node(s)' % (m['pivots'] or 0, len(nodes)))
         parent = {}
         for n in nodes:
             if n['parent'] != -1 and (n['parent'] not in ids or n['parent'] == n['id']):
                 self.finds(
-                    'no_arvore',
+                    'node_tree',
                     '%s "%s" (id %d): parent %d %s'
                     % (
                         n['kind'],
@@ -729,14 +713,14 @@ class _Reader(object):
                 seen.add(x)
                 x = parent[x]
             if x != -1 and x in seen:
-                self.finds('no_arvore', 'a cycle of parents through node %d' % i)
+                self.finds('node_tree', 'a cycle of parents through node %d' % i)
                 break
         bone_nodes = set(n['id'] for n in nodes if n['kind'] == 'BONE')
         no_flags = EFFECT_NODE_FLAGS if self.effect else PREVIEW_NODE_FLAGS
         for n in nodes:
             if prior and n['kind'] in no_flags and n['flags'] & ~no_flags[n['kind']]:
                 self.finds(
-                    'flag_fora_da_lista',
+                    'flag_off_list',
                     '%s "%s" (id %d): node flag %#x (no %s model of the game has it on a %s)'
                     % (
                         n['kind'],
@@ -751,79 +735,79 @@ class _Reader(object):
                 continue
             if n['geoset'] != -1 and not 0 <= n['geoset'] < ngeo:
                 self.finds(
-                    'osso_geoset',
+                    'bone_geoset',
                     'bone "%s" (id %d): geosetId %d (%d geosets)' % (n['fname'], n['id'], n['geoset'], ngeo),
                 )
             if n['geoset_anim'] != -1 and not 0 <= n['geoset_anim'] < ngeoa:
-                self.finds('osso_geoset', 'bone "%s" (id %d): geosetAnimId %d (%d geoset animations)' % (
+                self.finds('bone_geoset', 'bone "%s" (id %d): geosetAnimId %d (%d geoset animations)' % (
                     n['fname'], n['id'], n['geoset_anim'], ngeoa))
         for i, gid in enumerate(m['geoa'] or []):
             if not 0 <= gid < ngeo:
-                self.finds('geoset_indice', 'geoset animation %d: geosetId %d (%d geosets)' % (i, gid, ngeo))
+                self.finds('geoset_index', 'geoset animation %d: geosetId %d (%d geosets)' % (i, gid, ngeo))
         visible_count = 0
         for gi, g in enumerate(m['geos']):
             nv = g['VRTX'][0]
             vs = struct.unpack_from('<%df' % (3 * nv), d, g['VRTX'][1])
             if any(invalid(v) for v in vs):
-                self.finds('geometria', 'geoset %d: a vertex that is not a finite number' % gi)
+                self.finds('geometry', 'geoset %d: a vertex that is not a finite number' % gi)
             if any(_bad(v) for v in struct.unpack_from('<%df' % (3 * g['NRMS'][0]), d, g['NRMS'][1])):
-                self.finds('geometria', 'geoset %d: a normal that is not a finite number' % gi)
+                self.finds('geometry', 'geoset %d: a normal that is not a finite number' % gi)
             if any(invalid(v) for v in g['bbox']):
-                self.finds('geometria', 'geoset %d: a box that is not a finite number' % gi)
+                self.finds('geometry', 'geoset %d: a box that is not a finite number' % gi)
             if g['NRMS'][0] not in (0, nv):
-                self.finds('geoset_indice', 'geoset %d: %d normals for %d vertices' % (gi, g['NRMS'][0], nv))
+                self.finds('geoset_index', 'geoset %d: %d normals for %d vertices' % (gi, g['NRMS'][0], nv))
             types = struct.unpack_from('<%dI' % g['PTYP'][0], d, g['PTYP'][1])
             if any(t != 4 for t in types):
                 self.finds(
-                    'geoset_indice', 'geoset %d: a face type that is not triangles (%s)' % (gi, sorted(set(types))[:3])
+                    'geoset_index', 'geoset %d: a face type that is not triangles (%s)' % (gi, sorted(set(types))[:3])
                 )
             npv = g['PVTX'][0]
             if sum(struct.unpack_from('<%dI' % g['PCNT'][0], d, g['PCNT'][1])) != npv or g['PCNT'][0] != g['PTYP'][0]:
                 self.finds(
-                    'geoset_indice', 'geoset %d: the face counts (PCNT) do not add up to its %d indices' % (gi, npv)
+                    'geoset_index', 'geoset %d: the face counts (PCNT) do not add up to its %d indices' % (gi, npv)
                 )
             if npv % 3:
-                self.finds('geoset_indice', 'geoset %d: %d face indices (not a multiple of 3)' % (gi, npv))
+                self.finds('geoset_index', 'geoset %d: %d face indices (not a multiple of 3)' % (gi, npv))
             faces = struct.unpack_from('<%dH' % npv, d, g['PVTX'][1])
             if faces and max(faces) >= nv:
-                self.finds('geoset_indice', 'geoset %d: a face names vertex %d (%d vertices)' % (gi, max(faces), nv))
+                self.finds('geoset_index', 'geoset %d: a face names vertex %d (%d vertices)' % (gi, max(faces), nv))
             if g.get('SKIN') is not None:
                 ns, only_problems = g['SKIN']
                 if ns != 8 * nv:
-                    self.finds('geoset_indice', 'geoset %d: a SKIN of %d for %d vertices (8 each)' % (gi, ns, nv))
+                    self.finds('geoset_index', 'geoset %d: a SKIN of %d for %d vertices (8 each)' % (gi, ns, nv))
                 else:
                     skin_id = d[only_problems:only_problems + ns]
                     nmats = g['MATS'][0]
                     high = max([skin_id[i] for i in range(ns) if i % 8 < 4 and skin_id[i + 4]] or [0])
                     if high >= max(nmats, 1):
-                        self.finds('geoset_indice', 'geoset %d: a SKIN bone index %d (MATS has %d)' % (gi, high, nmats))
+                        self.finds('geoset_index', 'geoset %d: a SKIN bone index %d (MATS has %d)' % (gi, high, nmats))
             if g.get('TANG') is not None and g['TANG'][0] != nv:
-                self.finds('geoset_indice', 'geoset %d: %d tangents for %d vertices' % (gi, g['TANG'][0], nv))
+                self.finds('geoset_index', 'geoset %d: %d tangents for %d vertices' % (gi, g['TANG'][0], nv))
             if g['GNDX'][0] != nv and not (g.get('SKIN') is not None and g['GNDX'][0] == 0):
-                self.finds('geoset_indice', 'geoset %d: %d vertex groups for %d vertices' % (gi, g['GNDX'][0], nv))
+                self.finds('geoset_index', 'geoset %d: %d vertex groups for %d vertices' % (gi, g['GNDX'][0], nv))
             clusters = struct.unpack_from('<%dB' % g['GNDX'][0], d, g['GNDX'][1])
             mtgc = struct.unpack_from('<%dI' % g['MTGC'][0], d, g['MTGC'][1])
             mats = struct.unpack_from('<%dI' % g['MATS'][0], d, g['MATS'][1])
             if clusters and max(clusters) >= len(mtgc):
-                self.finds('geoset_indice', 'geoset %d: vertex group %d (%d groups)' % (gi, max(clusters), len(mtgc)))
+                self.finds('geoset_index', 'geoset %d: vertex group %d (%d groups)' % (gi, max(clusters), len(mtgc)))
             if sum(mtgc) != len(mats):
                 self.finds(
-                    'geoset_indice',
+                    'geoset_index',
                     'geoset %d: the groups (MTGC) add up to %d and MATS has %d' % (gi, sum(mtgc), len(mats)),
                 )
             if 0 in mtgc:
                 self.finds(
-                    'geoset_indice', 'geoset %d: group %d has no matrix (an MTGC entry of 0)' % (gi, mtgc.index(0))
+                    'geoset_index', 'geoset %d: group %d has no matrix (an MTGC entry of 0)' % (gi, mtgc.index(0))
                 )
             if prior and g['flags']:
                 self.finds(
-                    'flag_fora_da_lista',
+                    'flag_off_list',
                     'geoset %d: selection flags %d (no interface model of the game has one)' % (gi, g['flags']),
                 )
             outside = sorted(set(x for x in mats if x not in bone_nodes))
             if outside:
                 self.finds(
-                    'geoset_indice',
+                    'geoset_index',
                     'geoset %d: matrix id %d is %s'
                     % (
                         gi,
@@ -832,23 +816,23 @@ class _Reader(object):
                     ),
                 )
             if not 0 <= g['material'] < nmat:
-                self.finds('geoset_indice', 'geoset %d: materialId %d (%d materials)' % (gi, g['material'], nmat))
+                self.finds('geoset_index', 'geoset %d: materialId %d (%d materials)' % (gi, g['material'], nmat))
             if not g['uvs']:
-                self.finds('geoset_indice', 'geoset %d: no UV set' % gi)
+                self.finds('geoset_index', 'geoset %d: no UV set' % gi)
             for n, o in g['uvs']:
                 if n != nv:
-                    self.finds('geoset_indice', 'geoset %d: a UV set of %d for %d vertices' % (gi, n, nv))
+                    self.finds('geoset_index', 'geoset %d: a UV set of %d for %d vertices' % (gi, n, nv))
                 elif any(_bad(v) for v in struct.unpack_from('<%df' % (2 * n), d, o)):
-                    self.finds('geometria', 'geoset %d: a UV that is not a finite number' % gi)
+                    self.finds('geometry', 'geoset %d: a UV that is not a finite number' % gi)
             g['visible'] = bool(npv >= 3 and any(v != 0.0 for v in vs))
             visible_count += g['visible']
         if prior and not visible_count and not self.effect:
-            self.finds('geometria', 'no geoset with faces and vertices away from the origin (%d geoset(s))' % ngeo)
+            self.finds('geometry', 'no geoset with faces and vertices away from the origin (%d geoset(s))' % ngeo)
         if self.effect:
             self.emitters(ntex, nmat)
             if not visible_count and not self.drawables:
                 self.finds(
-                    'efeito_vazio',
+                    'effect_empty',
                     'nothing in the copy can draw: no geoset with faces and vertices away from the origin '
                     '(%d geoset(s)), no emitter or ribbon that can be seen (%d)' % (ngeo, len(m['emitters'])),
                 )
@@ -866,7 +850,7 @@ class _Reader(object):
         def outside(rot, what, field_value, cap):
             if cx_h is not None and field_value > cap * 1.001:
                 self.finds(
-                    'efeito_fora_da_caixa',
+                    'effect_off_box',
                     '%s: %s %.4g, the box of %.4g x %.4g allows %.4g' % (rot, what, field_value, cx_w, cx_h, cap),
                 )
 
@@ -875,40 +859,40 @@ class _Reader(object):
         for e in m['emitters']:
             rot = '%s "%s" (id %d)' % (e['kind'], e['no']['fname'], e['no']['id'])
             if any(_bad(v) for v in e['real_blocks']):
-                self.finds('emissor_numero', '%s: a field that is not a finite number' % rot)
+                self.finds('emitter_number', '%s: a field that is not a finite number' % rot)
                 continue
             if e['kind'] == 'PREM':
                 if not e['file_path']:
-                    self.finds('emissor_indice', '%s: an empty path' % rot)
+                    self.finds('emitter_index', '%s: an empty path' % rot)
                 continue
             if not e['line_list'] or not e['slk_columns']:
-                self.finds('emissor_indice', '%s: %d row(s) and %d column(s)' % (rot, e['line_list'], e['slk_columns']))
+                self.finds('emitter_index', '%s: %d row(s) and %d column(s)' % (rot, e['line_list'], e['slk_columns']))
             if effect:
                 for tag, t in sorted(e['tracks'].items()):
                     if tag not in EFFECT_TRACK_TAGS[e['kind'].lower()]:
-                        self.finds('emissor_numero', '%s: a %s track (no model of the game has one)' % (rot, tag))
+                        self.finds('emitter_number', '%s: a %s track (no model of the game has one)' % (rot, tag))
                     elif t['interp'] > 1:
                         self.finds(
-                            'emissor_numero',
+                            'emitter_number',
                             '%s: the %s track has tangents (interpolation %d): the copy writes them linear'
                             % (rot, tag, t['interp']),
                         )
                 if not 0 < e['life_pct'] <= EFFECT_LIFE_CAP:
                     self.finds(
-                        'emissor_numero',
+                        'emitter_number',
                         '%s: lifespan %g (above 0, at most %g)' % (rot, e['life_pct'], EFFECT_LIFE_CAP),
                     )
                     continue
             if e['kind'] == 'RIBB':
                 if not 0 <= e['material'] < nmat:
-                    self.finds('emissor_indice', '%s: materialId %d (%d materials)' % (rot, e['material'], nmat))
+                    self.finds('emitter_index', '%s: materialId %d (%d materials)' % (rot, e['material'], nmat))
                 if effect:
                     if (
                         not 0 < e['rate'] <= EFFECT_RIBBON_RATE_CAP
                         or e['rate'] * e['life_pct'] > EFFECT_RIBBON_ALIVE_CAP + 1e-3
                     ):
                         self.finds(
-                            'emissor_numero',
+                            'emitter_number',
                             '%s: emission rate %d with lifespan %g (1..%d, at most %g segments alive)'
                             % (rot, e['rate'], e['life_pct'], EFFECT_RIBBON_RATE_CAP, EFFECT_RIBBON_ALIVE_CAP),
                         )
@@ -918,7 +902,7 @@ class _Reader(object):
                     )
                     if acquire_range > EFFECT_REACH_CAP:
                         self.finds(
-                            'emissor_alcance',
+                            'emitter_reach',
                             '%s reaches %.4g screen units from its node (at most %g): the copy is not in screen units'
                             % (rot, acquire_range, EFFECT_REACH_CAP),
                         )
@@ -940,23 +924,23 @@ class _Reader(object):
                         else ''
                     )
                     if kept_why:
-                        self.finds('efeito_vazio', '%s can never be seen: %s' % (rot, kept_why))
+                        self.finds('effect_empty', '%s can never be seen: %s' % (rot, kept_why))
                     else:
                         self.drawables += 1
                 continue
             if e['replaceable_id']:
                 if effect:
                     self.finds(
-                        'emissor_indice',
+                        'emitter_index',
                         '%s: replaceable id %d left (a frame does not resolve it)' % (rot, e['replaceable_id']),
                     )
             elif not 0 <= e['texture'] < ntex:
-                self.finds('emissor_indice', '%s: textureId %d (%d textures)' % (rot, e['texture'], ntex))
+                self.finds('emitter_index', '%s: textureId %d (%d textures)' % (rot, e['texture'], ntex))
             if e['tail'] > 2:
-                self.finds('emissor_indice', '%s: head/tail mode %d (0..2 exist)' % (rot, e['tail']))
+                self.finds('emitter_index', '%s: head/tail mode %d (0..2 exist)' % (rot, e['tail']))
             if e['filtro'] not in PRE2_FILTERS:
                 self.finds(
-                    'emissor_indice',
+                    'emitter_index',
                     '%s: filter mode %d (the game\'s models have %s)' % (rot, e['filtro'], PRE2_FILTERS),
                 )
             if not effect:
@@ -968,15 +952,15 @@ class _Reader(object):
                 or max(rates) * e['life_pct'] > EFFECT_ALIVE_CAP * 1.0001
             ):
                 self.finds(
-                    'emissor_numero',
+                    'emitter_number',
                     '%s: emission rate %g..%g with lifespan %g (0..%g, at most %g particles alive)'
                     % (rot, min(rates), max(rates), e['life_pct'], EFFECT_RATE_CAP, EFFECT_ALIVE_CAP),
                 )
             live_ones += max(rates) * e['life_pct']
             if not any(e['segment_scales']):
-                self.finds('emissor_numero', '%s: every segment scaling is 0' % rot)
+                self.finds('emitter_number', '%s: every segment scaling is 0' % rot)
             if max(abs(v) for v in [e['latitude']] + keys(e, 'KP2L')) > 360.0:
-                self.finds('emissor_numero', '%s: a latitude past 360 degrees' % rot)
+                self.finds('emitter_number', '%s: a latitude past 360 degrees' % rot)
             v = max(abs(x) for x in [e['speed']] + keys(e, 'KP2S')) * (1.0 + abs(e['variation']))
             acquire_range = (
                 0.5
@@ -992,7 +976,7 @@ class _Reader(object):
             )
             if acquire_range > EFFECT_REACH_CAP:
                 self.finds(
-                    'emissor_alcance',
+                    'emitter_reach',
                     '%s reaches %.4g screen units from its node (at most %g): the copy is not in screen units'
                     % (rot, acquire_range, EFFECT_REACH_CAP),
                 )
@@ -1018,12 +1002,12 @@ class _Reader(object):
                 else ''
             )
             if kept_why:
-                self.finds('efeito_vazio', '%s can never be seen: %s' % (rot, kept_why))
+                self.finds('effect_empty', '%s can never be seen: %s' % (rot, kept_why))
             else:
                 self.drawables += 1
         if effect and live_ones > EFFECT_FILE_ALIVE_CAP:
             self.finds(
-                'emissor_numero',
+                'emitter_number',
                 'the emitters of the file keep %.0f particles alive (at most %g)' % (live_ones, EFFECT_FILE_ALIVE_CAP),
             )
         if effect and cx_h is not None and len(m['seqs']) == 1 and not any(_absurd(v) for v in m['seqs'][0]['bbox']):
@@ -1034,7 +1018,7 @@ class _Reader(object):
             farthest = max([abs(v) for v in m['pivots_xyz']] or [0.0])
             if farthest > EFFECT_REACH_CAP:
                 self.finds(
-                    'emissor_alcance',
+                    'emitter_reach',
                     'a pivot %.4g screen units from the origin (at most %g): the copy is not in screen units'
                     % (farthest, EFFECT_REACH_CAP),
                 )
@@ -1042,7 +1026,7 @@ class _Reader(object):
                 vs = struct.unpack_from('<%df' % (3 * g['VRTX'][0]), d, g['VRTX'][1])
                 if vs and max(abs(v) for v in vs) > EFFECT_REACH_CAP:
                     self.finds(
-                        'emissor_alcance',
+                        'emitter_reach',
                         'geoset %d: a vertex %.4g screen units from the origin (at most %g): the copy is not in screen units'
                         % (gi, max(abs(v) for v in vs), EFFECT_REACH_CAP),
                     )
@@ -1059,7 +1043,7 @@ def read_data(data, prior=False, texture_exists=None, kind='unit', bbox=None):
     except _Stop as e:
         r.matches.append((e.rule_id, e.body_text))
     except (struct.error, IndexError, ValueError, UnicodeError) as e:
-        r.matches.append(('arquivo_nao_fecha', '%s: %s' % (type(e).__name__, e)))
+        r.matches.append(('file_not_closed', '%s: %s' % (type(e).__name__, e)))
     r.m['matches'] = r.matches
     return r.m
 
@@ -1070,7 +1054,7 @@ def verify(data, prior=False, texture_exists=None, kind='unit', bbox=None):
 
 def signature(data):
     m = read_data(data)
-    if any(r == 'arquivo_nao_fecha' for r, _t in m['matches']):
+    if any(r == 'file_not_closed' for r, _t in m['matches']):
         raise ValueError('the strict read does not close: %s' % (m['matches'][0][1],))
     s = set('chunk:' + c for c in m['chunks'])
     s.update('no:' + n['kind'] for n in m['nodes'])
