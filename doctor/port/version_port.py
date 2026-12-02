@@ -76,7 +76,7 @@ def _ref_text(version_num):
     return folder, txt
 
 
-def plataforma(body_text, version_num):
+def platform(body_text, version_num):
     from doctor.port import new
     folder = wc3_versions.scripts_dir(version_num)
     if not folder:
@@ -153,17 +153,11 @@ def analyze(map_path):
     detail = wc3_versions.detect_parts(_read(a, ('war3map.w3i',))[1], src, lang, obj, _read(a, ('war3map.wtg',))[1],
                                        os.path.getsize(map_path))
     floor_v = floor_version(detail)
-    plat = plataforma(body_text, wc3_versions.versions()[-1]) if body_text else []
+    plat = platform(body_text, wc3_versions.versions()[-1]) if body_text else []
     sz = os.path.getsize(map_path)
     nameless = j is None and lua is None
-    return {
-        'origin': detail,
-        'floor_version': floor_v,
-        'plataforma': plat,
-        'lua': lua is not None,
-        'no_script': nameless,
-        'targets': dict((v, _reason(detail, floor_v, plat, lua is not None, sz, v, nameless)) for v in targets()),
-    }
+    return {'origin': detail, 'floor_version': floor_v, 'platform': plat, 'lua': lua is not None, 'no_script': nameless,
+            'targets': dict((v, _reason(detail, floor_v, plat, lua is not None, sz, v, nameless)) for v in targets())}
 
 
 def transform(body_text, target_v, map_version):
@@ -209,7 +203,7 @@ def map_port(map_path, tgt, output, stats=None, log=print):
         'map_path': map_path,
         'tgt': tgt,
         'output': output,
-        'resultado': None,
+        'result': None,
         'refusal': None,
         'changes': {},
         'pjass': None,
@@ -231,7 +225,7 @@ def map_port(map_path, tgt, output, stats=None, log=print):
             else _reason(
                 an['origin'],
                 an['floor_version'],
-                an['plataforma'],
+                an['platform'],
                 an['lua'],
                 os.path.getsize(map_path),
                 target_v,
@@ -264,12 +258,12 @@ def map_port(map_path, tgt, output, stats=None, log=print):
             details['changes'].update(d['changes'])
             if d['warnings']:
                 details.setdefault('warnings', []).extend(d['warnings'])
-            details['resultado'] = 'already runs' if target_v in wc3_versions.REFORGED_OLD and not d['file_set'] and \
+            details['result'] = 'already runs' if target_v in wc3_versions.REFORGED_OLD and not d['file_set'] and \
                 not d['deleted_slots'] else 'ported'
             raise _Done()
         if within_range(an['origin'], target_v):
             shutil.copyfile(map_path, part)
-            details['resultado'] = 'already runs'
+            details['result'] = 'already runs'
             details['inside'] = True
             raise _Done()
         a = _open(map_path)
@@ -303,31 +297,31 @@ def map_port(map_path, tgt, output, stats=None, log=print):
         from doctor.port import map_path as _map_mod
         if new_b == j:
             shutil.copyfile(map_path, part)
-            details['resultado'] = 'already runs'
+            details['result'] = 'already runs'
         else:
             _map_mod.attach(map_path, part, [(j_name, new_b)], log=lambda s: None)
-            details['resultado'] = 'ported'
+            details['result'] = 'ported'
     except _Done:
         pass
     except Refusal as e:
-        details['resultado'] = 'refused'
+        details['result'] = 'refused'
         details['refusal'] = str(e)
     except SystemExit as e:
-        details['resultado'] = 'failed'
+        details['result'] = 'failed'
         details['refusal'] = ('the map file could not be written (%s): unprotect it first with Fix map, then port'
                               % str(e.code)[:200])
     except Exception as e:
-        details['resultado'] = 'failed'
+        details['result'] = 'failed'
         details['refusal'] = '%s: %s' % (type(e).__name__, e)
     if part and os.path.exists(part):
-        if details['resultado'] in ('ported', 'already runs'):
+        if details['result'] in ('ported', 'already runs'):
             try:
                 os.replace(part, output)
                 details['bytes'] = os.path.getsize(output)
             except OSError as e:
-                details['resultado'] = 'failed'
+                details['result'] = 'failed'
                 details['refusal'] = 'the output could not be written (%s)' % e
-        if details['resultado'] not in ('ported', 'already runs'):
+        if details['result'] not in ('ported', 'already runs'):
             os.remove(part)
     details['seconds'] = round(time.time() - t0, 1)
     if stats:
@@ -471,7 +465,7 @@ def report_text(details):
     for r in (o.get('reasons') or [])[:6]:
         L.append('  - %s' % r)
     L.append('')
-    res = details.get('resultado')
+    res = details.get('result')
     if res == 'refused':
         L.append('NOT PORTED: %s' % details.get('refusal'))
     elif res == 'failed':
