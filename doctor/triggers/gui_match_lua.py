@@ -4,6 +4,7 @@ import copy
 import os
 import re
 
+from doctor.triggers import gui_render
 from doctor.script import lua_ast
 from doctor.triggers import wtg
 
@@ -40,6 +41,7 @@ RX_LINE_BREAK = re.compile(r'\r\n|\r|\n')
 RX_INTEGER = re.compile(r'^-?(?:\d+|0[xX][0-9A-Fa-f]+)$')
 RX_REAL = re.compile(r'^-?(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?$|^-?\d+[eE][-+]?\d+$')
 RAWCODE_VARIABLE_TYPE = 'unitcode'
+RAWCODE_AS_NUMBER = True
 RAWCODE_TYPES = frozenset(
     ('abilcode', 'unitcode', 'itemcode', 'buffcode', 'heroskillcode', 'destructablecode', 'techcode', 'doodadcode')
 )
@@ -524,6 +526,13 @@ class _Matcher(object):
         p = self.preset_param(e, t)
         if p is not None:
             return p
+        if RAWCODE_AS_NUMBER and t is not None and t not in RAWCODE_TYPES and self.k.base(t) == 'integer' and \
+                len(e.args) == 1 and gui_render.fourcc_as_number():
+            a = _bare(e.args[0])
+            if type(a) is lua_ast.Literal and a.kind == 'string' and a.text[:1] in '"\'' and '\\' not in a.text:
+                n = gui_render.fourcc_value(a.value)
+                if n is not None:
+                    return wtg.Parameter(LITERAL, str(n))
         code = _fourcc(e.args[0]) if len(e.args) == 1 else None
         if code is None or RX_INTEGER.match(code):
             return None
