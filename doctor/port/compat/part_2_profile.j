@@ -1692,7 +1692,7 @@ function DB_perfil_pasta_antiga takes nothing returns nothing
             set DB_s2_cont=DB_s2_n_lida
         endif
         set DB_s2_gen_lida=DB_C2_GEN
-        call DB_perfil_diag("PASTA_ANTIGA "+I2S(GetPlayerId(GetLocalPlayer()))+" "+alt+" n="+I2S(DB_s2_n_lida)+" (conta n="+I2S(n_atual)+")")
+        call DB_perfil_diag("PASTA_ANTIGA "+I2S(GetPlayerId(GetLocalPlayer()))+" "+alt+" n="+I2S(DB_s2_n_lida)+" (account n="+I2S(n_atual)+")")
         return
     endif
     set DB_s2_n_lida=n_atual
@@ -1722,19 +1722,19 @@ endfunction
 
 integer DB_s2_n_principal=0
 integer DB_s2_gen_principal=-1
-string DB_s2_resgate="nao tentado"
+string DB_s2_resgate="not tried"
 
 function DB_perfil_resgate takes string pasta returns nothing
     local boolean tenta=DB_resgate_tenta()
     local integer r=DB_sv_le("wipe_", pasta)
-    set DB_s2_resgate="backup nao abre"
+    set DB_s2_resgate="backup does not open"
     if not tenta or r!=2 then
         set DB_s2_n_lida=DB_s2_n_principal
         set DB_s2_gen_lida=DB_s2_gen_principal
         if not tenta then
-            set DB_s2_resgate="principal valido"
+            set DB_s2_resgate="main valid"
         else
-            set DB_s2_resgate="backup sem contador"
+            set DB_s2_resgate="backup without counter"
         endif
         return
     endif
@@ -1746,7 +1746,7 @@ endfunction
 
 function DB_resgate_tenta takes nothing returns boolean
     if DB_s2_gen_principal==DB_C2_GEN and DB_s2_n_principal>0 then
-        set DB_s2_resgate="principal valido"
+        set DB_s2_resgate="main valid"
         return false
     endif
     return true
@@ -1754,18 +1754,18 @@ endfunction
 
 function DB_resgate_aplica takes integer n_backup returns boolean
     if n_backup<=0 then
-        set DB_s2_resgate="backup sem contador"
+        set DB_s2_resgate="backup without counter"
         set DB_s2_n_lida=DB_s2_n_principal
         set DB_s2_gen_lida=DB_s2_gen_principal
         return false
     endif
     if n_backup<=DB_s2_n_principal then
-        set DB_s2_resgate="backup mais velho ("+I2S(n_backup)+" <= "+I2S(DB_s2_n_principal)+")"
+        set DB_s2_resgate="backup older ("+I2S(n_backup)+" <= "+I2S(DB_s2_n_principal)+")"
         set DB_s2_n_lida=DB_s2_n_principal
         set DB_s2_gen_lida=DB_s2_gen_principal
         return false
     endif
-    set DB_s2_resgate="wipe_ n="+I2S(n_backup)+" (principal n="+I2S(DB_s2_n_principal)+        " gen="+I2S(DB_s2_gen_principal)+")"
+    set DB_s2_resgate="wipe_ n="+I2S(n_backup)+" (main n="+I2S(DB_s2_n_principal)+        " gen="+I2S(DB_s2_gen_principal)+")"
     set DB_s2_cont=n_backup
     set DB_s2_gen_lida=DB_C2_GEN
     return true
