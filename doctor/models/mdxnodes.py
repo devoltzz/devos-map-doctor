@@ -106,7 +106,7 @@ def reduce_nodes(data, target=250):
     total = len(nodes)
     info['nodes_before'] = total
     if total <= target:
-        info['action_code'] = 'nada a fazer'
+        info['action_code'] = 'nothing to do'
         return data, info
     if max(nodes) != total - 1:
         info['warning'] = 'objectIds not contiguous (max %d, total %d)' % (max(nodes), total)
