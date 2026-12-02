@@ -156,7 +156,7 @@ SCRIPT_LABEL = {'jass': 'JASS', 'lua': 'Lua', 'kkwe': 'KK compiled (KKWE)', 'j2b
                 'kk_encrypted': 'KK encrypted outside the map', 'none': 'none'}
 STEP_TEXT = {
     'mpq': ('Remove the MPQ protection', 'Header, file tables and the read-only tricks.'),
-    'plataforma': (
+    'platform': (
         'Turn off the platform integrity check',
         'The StarWE/MemHack plugin (MemHackLoader.dll) that verifies the map and closes the game.',
     ),
@@ -177,13 +177,13 @@ STEP_TEXT = {
         'Make the Lua run on Reforged',
         'Replaces the DLL Reforged cannot load, as Port does. The script becomes Lua. Takes minutes.',
     ),
-    'dados:file_column': ('Move the unit and item models to the skin files', 'Crashes 3.0 on the first unit.'),
-    'dados:levels': ('Add ability levels 5 and 6', 'Copies of level 4.'),
-    'dados:buttonpos': ('Complete half-written button positions', 'Like Buttonpos=,2.'),
-    'dados:fdf_comment': ('Remove the stray */ in frame files', '3.0 closes on the loading screen.'),
-    'dados:id_lists': ('Remove the |n from ability lists', '3.0 reads a nonexistent ability.'),
-    'dados:quoted_numbers': ('Turn numbers stored as text back into numbers', 'Not a crash, cleaned up as well.'),
-    'dados:graphics_lock': (
+    'data:file_column': ('Move the unit and item models to the skin files', 'Crashes 3.0 on the first unit.'),
+    'data:levels': ('Add ability levels 5 and 6', 'Copies of level 4.'),
+    'data:buttonpos': ('Complete half-written button positions', 'Like Buttonpos=,2.'),
+    'data:fdf_comment': ('Remove the stray */ in frame files', '3.0 closes on the loading screen.'),
+    'data:id_lists': ('Remove the |n from ability lists', '3.0 reads a nonexistent ability.'),
+    'data:quoted_numbers': ('Turn numbers stored as text back into numbers', 'Not a crash, cleaned up as well.'),
+    'data:graphics_lock': (
         'Let every graphics mode into the lobby',
         'The map info refuses Classic or Reforged players.',
     ),
@@ -238,7 +238,7 @@ def page_steps(D, d):
                 'locked': x['locked'],
                 'applies': x['applies'],
                 'why': why,
-                'group': 'data' if x['hash_key'].startswith('dados:') else 'main',
+                'group': 'data' if x['hash_key'].startswith('data:') else 'main',
             }
         )
     return out
@@ -304,7 +304,8 @@ def page_package(pk):
     return {'format': pk.get('format'), 'extension': pk.get('extension'), 'files': pk.get('file_set') or 0,
             'named': pk.get('named') or 0, 'models': pk.get('models') or 0, 'images': pk.get('images') or 0,
             'sounds': pk.get('sounds') or 0,
-            'mhec': pk.get('mhec') or 0, 'mhec_key': bool(pk.get('mhec_has_key'))}
+            'mhec': pk.get('mhec') or 0, 'mhec_key': bool(pk.get('mhec_has_key')),
+            'xor': (pk.get('xor_mdx') or 0) + (pk.get('xor_blp') or 0)}
 
 
 PACKAGE_ONLY = ('This is an art package, not a map: only its files can be seen and extracted (the Files tab, '
@@ -318,6 +319,7 @@ MAP_ONLY = (
     'script',
     'script_checks',
     'script_export',
+    'script_lua',
     'triggers',
     'cheatpacks',
     'cheatpack_inject',
@@ -438,7 +440,7 @@ EXTRA_DONE = {
     'shrink_models': 'Made the models smaller.',
     'lobby_image': 'Put your own picture in the lobby.',
     'minify': 'Minified the script.',
-    'aviso_ia': 'Removed the comment blocks the tool recognizes from the scripts.',
+    'comment_blocks': 'Removed the comment blocks the tool recognizes from the scripts.',
 }
 EXTRA_NAME = {
     'models': 'the model fixes',
@@ -466,9 +468,9 @@ EXTRA_NAME = {
     'slk_objects': 'the editor object files',
     'lobby_image': 'the lobby image',
     'shrink_models': 'the model shrink',
-    'aviso_ia': 'the comment blocks',
+    'comment_blocks': 'the comment blocks',
 }
-BEFORE_EDITOR = ('models', 'single_player', 'card', 'translation', 'translation_keep')
+BEFORE_EDITOR = ('models', 'single_player', 'card', 'translation', 'translation_keep', 'translation_layers')
 
 
 NOTHING_DONE = ('nothing_to_do', 'nothing_to_apply')
@@ -595,7 +597,7 @@ def run_action(D, G, job, path, task, progress, emit):
                     unprotect = options
                     try:
                         if D.target_version(path, version) is not None:
-                            unprotect = dict(options or {}, **dict(('dados:' + k, False) for k in D.slk_patch.PROBLEMS))
+                            unprotect = dict(options or {}, **dict(('data:' + k, False) for k in D.slk_patch.PROBLEMS))
                     except ValueError:
                         pass
                     r1 = D.unprotect(path, os.path.join(tmp, 'unprotected.w3x'), progress, diag=d, options=unprotect)
@@ -691,7 +693,7 @@ def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, 
                     pass
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    ported = r.get('resultado', '').startswith('ported')
+    ported = r.get('result', '').startswith('ported')
     if b0_lines and source != path:
         r['map_path'] = path
         try:
@@ -734,7 +736,7 @@ def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, 
                      'removed': (r.get('dead_type') or {}).get('types') or [], 'form': r.get('forma'),
                      'jn': bool((r.get('diagnostico') or {}).get('jn')),
                      'implemented': len((r.get('diagnostico') or {}).get('implemented_count') or []),
-                     'declared': len((r.get('diagnostico') or {}).get('plataforma') or []),
+                     'declared': len((r.get('diagnostico') or {}).get('platform') or []),
                      'size': r.get('bytes'), 'seconds': r.get('seconds')}}
 
 
@@ -846,7 +848,7 @@ def run_port_version(D, G, path, to, progress, emit):
     report = os.path.splitext(out)[0] + '.report.txt'
     job_progress.topo('port', 'Porting the map to %s' % version)
     r = version_port.map_port(path, version, out, report, log=lambda s: None)
-    ok = r.get('resultado') in ('ported', 'already runs')
+    ok = r.get('result') in ('ported', 'already runs')
     lines = []
     for i, text in enumerate(version_port.report_text(r).split('\n')):
         if not text.strip() or set(text.strip()) == {'='}:
@@ -856,7 +858,7 @@ def run_port_version(D, G, path, to, progress, emit):
         lines.append((style, text))
     return {'lines': page_lines(lines), 'file': out if ok else None, 'report': report,
             'outcome': 'ok' if ok else 'failed',
-            'port': {'target': version, 'result': r.get('resultado'), 'refusal': r.get('refusal'),
+            'port': {'target': version, 'result': r.get('result'), 'refusal': r.get('refusal'),
                      'warnings': r.get('warnings') or [], 'size': r.get('bytes'), 'seconds': r.get('seconds')}}
 
 
@@ -965,6 +967,8 @@ def _run_job(job, emit, G, D, task, path, progress):
         return _cheatpack_inject(job, progress, emit)
     if task == 'qol_apply':
         return _qol_apply(job, progress, emit)
+    if task == 'script_lua':
+        return _script_lua(job, progress, emit)
     if task == 'diag_make':
         return _diag_make(job, progress, emit, G)
     if task == 'models_export':
@@ -1081,12 +1085,12 @@ def _reforged(job, progress):
             r['lobby_image'] = {'ready': lobby_image.scan(job['map']).get('state') == 'ready'}
         except Exception:
             pass
-    r['aviso_ia'] = {'fixable': 0, 'files': 0}
+    r['comment_blocks'] = {'fixable': 0, 'files': 0}
     if writable:
         try:
             from doctor.fix import ai_notice
             found = ai_notice.detect(job['map'])
-            r['aviso_ia'] = {'fixable': found['total'], 'files': len(found['files'])}
+            r['comment_blocks'] = {'fixable': found['total'], 'files': len(found['files'])}
         except Exception:
             pass
     r['preload'] = {'units': 0, 'abilities': 0}
@@ -1253,6 +1257,18 @@ def _qol_apply(job, progress, emit=lambda event: None):
     return {'lines': page_lines(r.get('lines') or []), 'file': r.get('file') if done else None,
             'outcome': 'ok' if done else ('nothing' if r.get('state') == 'nothing_to_do' else 'failed'),
             'state': r.get('state'), 'options': r.get('options')}
+
+
+def _script_lua(job, progress, emit=lambda event: None):
+    from doctor.script import jass_to_lua
+    from doctor.fix import unprotect as D
+    out = D.free_output(job['map'], '_lua')
+    emit({'type': 'output', 'path': out})
+    r = jass_to_lua.to_lua_map(job['map'], out, progress)
+    done = r.get('state') == 'done'
+    return {'lines': page_lines(r.get('lines') or []), 'file': r.get('file') if done else None,
+            'outcome': 'ok' if done else 'failed' if r.get('state') == 'failed' else 'nothing',
+            'state': r.get('state'), 'game_cases': [{'text': t, 'count': n} for t, n in r.get('game_cases') or []]}
 
 
 def _translation_export(job, progress):
@@ -1512,6 +1528,7 @@ TOOLS = {
     'script': _script,
     'script_checks': _script_checks,
     'script_export': _script_export,
+    'script_lua': _script_lua,
     'triggers': _triggers,
     'cheatpacks': _cheatpacks,
     'cheatpack_inject': _cheatpack_inject,
