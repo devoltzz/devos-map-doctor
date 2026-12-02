@@ -15,7 +15,7 @@ RX_FUNCTION = re.compile(r'(?m)^function\s+\w+\s+takes\b')
 RX_FUNCTION_NAME = re.compile(r'^[ \t]*function\s+(\w+)\s+takes\b')
 RX_MAIN = re.compile(r'(?m)^function main takes nothing returns nothing[ \t]*\r?$')
 RX_LOCAL_LINE = re.compile(r'\n[ \t]*local\b[^\n]*')
-DEFAULT_MARK = '// [framework KK] passo 3q (common/kk/desync.py): the static terrain height'
+DEFAULT_MARK = '// [framework KK] passo 3q (desync.py): the static terrain height'
 DEFAULT_MAIN_CALL = ('call KK_zt_carrega() // [framework KK] step 3q: the static terrain height (KK_z), before '
                      'of any effect')
 BLOCK = 2500
