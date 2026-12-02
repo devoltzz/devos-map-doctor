@@ -379,6 +379,10 @@ def convert(read, names, species, base, w3i=None, progress=None, complete=False,
             if complete and species == 'ability':
                 row = dict(dict((c, '') for c in sorted(base_cru.get(parent) or {}) if RX_EFFECT_KEY.match(c)),
                            **row)
+            elif complete:
+                pc = base_cru.get(parent) or {}
+                row = dict(dict((c, '') for c in sorted(pc) if _norm(ob._unquoted(pc[c])) != '' and cols.resolve(c)),
+                           **row)
             mods = _mods_of(species, cols, meta, row, cru.get(rid), base_tab[parent], base_cru.get(parent), rep,
                             parent)
             objs.append((1, parent, rid, mods))
