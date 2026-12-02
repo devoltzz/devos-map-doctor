@@ -156,8 +156,8 @@ def _notes(details):
             out.append('%d local names stay as __L0..__L%d: WC3Fuscator does not keep the original names, so they '
                        'cannot come back.' % (details['renamed_locals'], details['renamed_locals'] - 1))
     else:
-        out = ['The Lua script was wrapped in loader layers of the WC3Fuscator kind (additive cipher, the one '
-               'DevoProtect uses): layers peeled: %d.' % n,
+        out = ['The Lua script was wrapped in loader layers of the WC3Fuscator kind (additive cipher): layers '
+               'peeled: %d.' % n,
                'The code inside is still minified, with renamed names and encrypted strings.']
     if details['error']:
         out.append('Stopped: %s.' % details['error'])
