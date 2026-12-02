@@ -150,12 +150,172 @@ def pluralize(file_path):
         return {}
 
 
-def decode_archive(entry, output, log=print):
+def _start_ok(m, f, fs):
+    if f == 'blp':
+        if len(m) < 28 or m[:4] not in (b'BLP1', b'BLP2'):
+            return False
+        if m[:4] == b'BLP2':
+            return True
+        comp, _alpha, w, h = struct.unpack_from('<IIII', m, 4)
+        return comp in (0, 1) and 0 < w <= 8192 and 0 < h <= 8192
+    if m[:4] != b'MDLX':
+        return False
+    p, n, seen = 4, len(m), 0
+    while p + 8 <= n:
+        tag = m[p:p + 4]
+        if not all(65 <= c <= 90 or 48 <= c <= 57 for c in tag):
+            return False
+        p += 8 + struct.unpack_from('<I', m, p + 4)[0]
+        seen += 1
+    if fs <= n:
+        return p == fs
+    return True if seen >= 3 else None
+
+
+def probe_scan(a, sample_size=400):
+    from doctor.mpq import mpqnames
+    keys = list(KEY_NAMES)
+    n = {'mdx': 0, 'blp': 0}
+    for i, bi in enumerate(sorted(a.pointed_blocks())):
+        if sample_size is not None and i >= sample_size and not (n['mdx'] or n['blp']):
+            break
+        fs = a.blocks[bi][2]
+        if fs < 32:
+            continue
+        d = mpqnames.read_unnamed(a, bi, whole=False)
+        if not d or len(d) < 32 or d[:4] in CLEAR_MAGICS:
+            continue
+        achou, doubtful = None, False
+        for k in keys:
+            header = bytes(x ^ y for x, y in zip(d[:4], k))
+            f = 'mdx' if header == b'MDLX' else 'blp' if header in (b'BLP1', b'BLP2') else None
+            ok = _start_ok(decrypt(d, k), f, fs) if f else False
+            doubtful |= ok is None
+            if ok:
+                achou = f
+                break
+        if achou is None:
+            for v in MDX_VERSIONS:
+                k = bytes(x ^ y for x, y in zip(d[:16], b'MDLXVERS' + struct.pack('<II', 4, v)))
+                ok = _start_ok(decrypt(d, k), 'mdx', fs)
+                doubtful |= ok is not False
+                if ok:
+                    break
+        if achou is None and doubtful:
+            m, k = read_data(mpqnames.read_unnamed(a, bi) or b'', keys)
+            achou = format(m) if k is not None else None
+        if achou:
+            n[achou] += 1
+    return n if n['mdx'] or n['blp'] else None
+
+
+def name_in_package(fname):
+    b = fname if isinstance(fname, (bytes, bytearray)) else str(fname).encode('utf-8', 'surrogateescape')
+    if b[:2] != b'MH' or len(b) <= 6:
+        return None
+    h = 0
+    for c in b'IMG' + bytes(b[2:len(b) - 4]):
+        h = (h * 31 + c) & 0xFFFFFFFF
+    return str(h - (1 << 32) if h & 0x80000000 else h)
+
+
+def mh_names(mdx):
+    out = []
+    p, n = 4, len(mdx)
+    while p + 8 <= n:
+        tag = mdx[p:p + 4]
+        sz = struct.unpack_from('<I', mdx, p + 4)[0]
+        if tag == b'TEXS':
+            q = p + 8
+            while q + 268 <= p + 8 + sz:
+                nm = mdx[q + 4:q + 264].split(b'\0')[0].decode('latin-1')
+                if name_in_package(nm) is not None and nm not in out:
+                    out.append(nm)
+                q += 268
+        p += 8 + sz
+    return out
+
+
+def mh_aliases(a, bl):
+    out, seen = [], set()
+    for _bi, m, f, _ck in bl:
+        if f != 'mdx':
+            continue
+        for nm in mh_names(m):
+            if nm.upper() in seen:
+                continue
+            seen.add(nm.upper())
+            if a.find(nm) is not None:
+                continue
+            achou = a.find(name_in_package(nm))
+            if achou is not None:
+                out.append((nm, achou[1]))
+    return out
+
+
+def _slot(ht, n, fname, bi):
+    M = mpqread.M
+    begin, h1, h2 = M.hashstr(fname, 0) % n, M.hashstr(fname, 1), M.hashstr(fname, 2)
+    for k in range(n):
+        s = (begin + k) % n
+        if ht[4 * s + 3] == 0xFFFFFFFF:
+            return None
+        if ht[4 * s] == h1 and ht[4 * s + 1] == h2 and ht[4 * s + 3] == bi:
+            return s
+    return None
+
+
+def write_aliases(file_path, pairs, log=print, swap=False):
+    if not pairs:
+        return 0
+    a = mpqread.Archive(file_path)
+    h = a.h
+    n = a.hash_n
+    if a.w3xe is not None or a.hash_n_read != n or n == 0 or (n & (n - 1)):
+        log('MH names: the hash table of this archive is not a plain one; the names were not added')
+        return 0
+    pos = (getattr(h, 'offset', 0) + h.hash_pos) & 0xFFFFFFFF
+    ht = list(a.ht)
+    del a
+    M = mpqread.M
+    done = 0
+    deleted = []
+    for fname, bi in pairs:
+        if swap:
+            old = _slot(ht, n, name_in_package(fname), bi)
+            if old is not None:
+                ht[4 * old:4 * old + 4] = [0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE]
+                deleted.append(old)
+        begin = M.hashstr(fname, 0) % n
+        for k in range(n):
+            s = (begin + k) % n
+            if ht[4 * s + 3] in (0xFFFFFFFF, 0xFFFFFFFE):
+                ht[4 * s:4 * s + 4] = [M.hashstr(fname, 1), M.hashstr(fname, 2), 0, bi]
+                done += 1
+                break
+        else:
+            log('MH names: the hash table is full; %s left out' % fname)
+    changed = bool(deleted)
+    while changed:
+        changed = False
+        for s in sorted(set(deleted), reverse=True):
+            if ht[4 * s + 3] == 0xFFFFFFFE and ht[4 * ((s + 1) % n) + 3] == 0xFFFFFFFF:
+                ht[4 * s:4 * s + 4] = [0xFFFFFFFF] * 4
+                changed = True
+    with open(file_path, 'r+b') as f:
+        f.seek(pos)
+        f.write(M.encrypt(ht, M.HASH_TABLE_KEY))
+    mpqread.clear_cache()
+    return done
+
+
+def decode_archive(entry, output, log=print, swap_names=False):
     from doctor.mpq import mpqreplace
     if os.path.abspath(output) == os.path.abspath(entry):
         raise XorError('the output is the input itself')
     a = mpqread.Archive(entry)
     bl = xor_blocks(a)
+    pairs = mh_aliases(a, bl)
     del a
     if not bl:
         raise XorError('no block with this XOR')
@@ -163,11 +323,23 @@ def decode_archive(entry, output, log=print):
     bad_ones = [f['bi'] for f in done if not f['ok']]
     if bad_ones:
         raise XorError('the blocks %s did not read back' % bad_ones[:10])
+    name_list = write_aliases(output, pairs, log=log, swap=swap_names)
     h = hashlib.sha256()
     with open(output, 'rb') as f:
         for x in iter(lambda: f.read(1 << 20), b''):
             h.update(x)
-    r = {'mdx': sum(1 for x in bl if x[2] == 'mdx'), 'blp': sum(1 for x in bl if x[2] == 'blp'),
+    r = {'mdx': sum(1 for x in bl if x[2] == 'mdx'), 'blp': sum(1 for x in bl if x[2] == 'blp'), 'name_list': name_list,
+         'requested_names': len(pairs), 'block_list': [x[0] for x in bl],
          'bytes_before': os.path.getsize(entry), 'bytes_after': os.path.getsize(output), 'sha256': h.hexdigest()}
-    log('XOR: %d models and %d images decoded' % (r['mdx'], r['blp']))
+    log('XOR: %d models and %d images decoded; %d texture names of the models added' % (r['mdx'], r['blp'], name_list))
     return r
+
+
+def prepare_map_copy(map_path, work, log=print):
+    if not probe_scan(mpqread.Archive(map_path)):
+        return None, None
+    base = os.path.join(work, 'xor_base.w3x')
+    r = decode_archive(map_path, base, log=lambda *_a: None, swap_names=True)
+    log('0. the map art under the 16-byte XOR of the platform plugin decoded: %d models, %d textures, %d texture '
+        'names of the models' % (r['mdx'], r['blp'], r['name_list']))
+    return base, r
