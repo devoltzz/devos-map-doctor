@@ -229,11 +229,20 @@ class WithMhec:
         self.art_pack = art_pack
         self.mhec = mhec_reader
 
+    def _name(self, p):
+        if self.art_pack.find(p) is None:
+            from doctor.models import xor_package
+            other = xor_package.name_in_package(os.path.basename(p.replace('/', B)))
+            if other is not None and self.art_pack.find(other) is not None:
+                return other
+        return p
+
     def find(self, p):
-        return self.art_pack.find(p)
+        return self.art_pack.find(self._name(p))
 
     def read(self, p):
-        return self.mhec.read_data(p, self.art_pack.read(p))
+        q = self._name(p)
+        return self.mhec.read_data(q, self.art_pack.read(q))
 
 
 def converte(d, new_value):
