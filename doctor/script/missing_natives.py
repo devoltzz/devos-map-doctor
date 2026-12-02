@@ -8,7 +8,7 @@ FAMILIES = [
     ('DzAPI_Map / platform store (not portable: a stub)', r'^DzAPI_Map_\w+$'),
     ('DzAPI frames/UI (Dz*)', r'^Dz[A-Z]\w*$'),
     ('JAPI/M16 (EX*)', r'^EX[A-Z]\w*$'),
-    ('JN (plataforma JN)', r'^JN[A-Z]\w*$'),
+    ('JN (JN platform)', r'^JN[A-Z]\w*$'),
     ('YDWE/JAPI RequestExtra*Data', r'^RequestExtra\w+Data$'),
     ('YDWE (framework chines)', r'^(?:YD|yd)\w*$'),
     ('BzAPI (framework chines Bz)', r'^Bz[A-Z]\w*$'),
