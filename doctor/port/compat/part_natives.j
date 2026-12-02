@@ -4840,7 +4840,7 @@ function DzUnitFindAbility takes unit whichUnit,integer abilcode returns ability
     return a
 endfunction
 
-// @bug) nao acumula.
+// @bug) does not accumulate.
 function DzAbilitySetEnable takes ability whichAbility,boolean enable,boolean hideUI returns nothing
     local unit u
     local integer id
