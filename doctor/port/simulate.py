@@ -132,22 +132,25 @@ local fh = assert(io.open(__SIM_MAPA, "rb"))
 local texto = fh:read("a")
 fh:close()
 local f, e = load(texto, "=war3map.lua", "t")
-if not f then __SAIDA:write("\\n@@erro\\tcompile: " .. linha(e)) return end
+if not f then __SAIDA:write("\\n@@error\\tcompile: " .. linha(e)) return end
 local ok, e2 = xpcall(f, debug.traceback)
-if not ok then __SAIDA:write("\\n@@erro\\t" .. linha(e2)) return end
+if not ok then __SAIDA:write("\\n@@error\\t" .. linha(e2)) return end
 '''
+ERROR_MARKERS = {'@@error': 'err', '@@error_config': 'config_error', '@@error_main': 'main_error',
+                 '@@error_time': 'time_error'}
+STAGE_ERRORS = {'config': 'config_error', 'main': 'main_error'}
 
 END32_AFTER = b'''
 for _, etapa in ipairs({ "config", "main" }) do
   local g = rawget(_G, etapa)
-  if type(g) ~= "function" then __SAIDA:write("\\n@@erro_" .. etapa .. "\\tno " .. etapa)
+  if type(g) ~= "function" then __SAIDA:write("\\n@@error_" .. etapa .. "\\tno " .. etapa)
   else
     local ok, e = xpcall(g, debug.traceback)
-    if not ok then __SAIDA:write("\\n@@erro_" .. etapa .. "\\t" .. linha(e)) end
+    if not ok then __SAIDA:write("\\n@@error_" .. etapa .. "\\t" .. linha(e)) end
   end
 end
 local ok, e = xpcall(__mock_advance, debug.traceback, __SIM_SEGUNDOS, 0.05)
-if not ok then __SAIDA:write("\\n@@erro_tempo\\t" .. linha(e)) end
+if not ok then __SAIDA:write("\\n@@error_time\\t" .. linha(e)) end
 for _, k in ipairs(__sim_ordem) do __SAIDA:write("\\n@@err\\t" .. __sim_erros[k] .. "\\t" .. linha(k) .. "\\t" .. linha(__sim_texto[k])) end
 for _, v in pairs(__ydwe_execs or {}) do __SAIDA:write("\\n@@exec\\t" .. linha(v)) end
 for _, v in pairs(__ydwe_carregados or {}) do __SAIDA:write("\\n@@carregado\\t" .. linha(v)) end
@@ -198,15 +201,15 @@ def _run32(lua, file_path, seconds, log, details):
     if r.returncode:
         details['err'] = 'lua32 exit %d: %s' % (r.returncode, r.stderr.decode('utf-8', 'replace')[-1500:])
     details.update(
-        execs=[], carregados=[], missing_ones=[], missing_items={}, error_list=[], erros_texto=[], console=[]
+        execs=[], carregados=[], missing_ones=[], missing_items={}, error_list=[], text_errors=[], console=[]
     )
     for line in output:
         p = line.rstrip('\r').split('\t')
-        if p[0] in ('@@erro', '@@erro_config', '@@erro_main', '@@erro_tempo'):
-            details[p[0][2:]] = p[1] if len(p) > 1 else ''
+        if p[0] in ERROR_MARKERS:
+            details[ERROR_MARKERS[p[0]]] = p[1] if len(p) > 1 else ''
         elif p[0] == '@@err' and len(p) >= 4:
             details['error_list'].append((p[2], int(p[1])))
-            details['erros_texto'].append(p[3])
+            details['text_errors'].append(p[3])
         elif p[0] == '@@exec':
             details['execs'].append(p[1])
         elif p[0] == '@@carregado':
@@ -279,7 +282,7 @@ local function como_thread(f)
   return function(...)
     local co = cria(f)
     em_thread[co] = true
-    -- o vigia (o teto de instrucoes, o de memoria) e' por thread: a corrotina herda o de quem a cria
+
     local h, m, c = debug.gethook()
     if h then debug.sethook(co, h, m, c) end
     segue(co, retoma(co, ...))
@@ -294,7 +297,7 @@ end
 ''')
     lua.execute(b'''
 local function estoura() error("watchdog: callback above " .. (__SIM_TETO or 2000000000) .. " instructions", 0) end
--- o teto de memoria (`--teto-mem=MB`): conferido a cada milhao de instrucoes, com onde o codigo estava
+
 local n_mem = 0
 local function memoria()
   n_mem = n_mem + 1
@@ -368,8 +371,8 @@ end
 local function __sim_nulo(nome, hs, padrao)
   local f = rawget(_G, nome)
   if type(f) ~= "function" then return end
-  -- e o handle de OUTRO tipo (o item passado como unidade): o jogo confere o tipo e devolve o vazio; o mock indexava o
-  -- campo que nao existe
+
+
   rawset(_G, nome, function(...)
     local ok, r = pcall(f, ...)
     if ok then return r end
@@ -408,7 +411,7 @@ local function __sim_tipo(nome, pos)
       local ok = false
       if type(v) == "table" then
         local k = v.__kind
-        if k == "frame" then k = "framehandle" end       -- o unico nome do motor simulado que nao e' o do common.j
+        if k == "frame" then k = "framehandle" end
         while k ~= nil do
           if k == t then ok = true break end
           k = __sim_pais[k]
@@ -444,7 +447,7 @@ end
     if pre:
         e = load_data(open(pre, 'rb').read())
         if e:
-            details['erro_pre'] = str(e)
+            details['pre_error'] = str(e)
     run_action = lua.eval(
         'function(nome) local f = rawget(_G, nome) if type(f) ~= "function" then return "no " .. nome end '
         'local ok, e = xpcall(f, debug.traceback) if not ok then return tostring(e) end return nil end'
@@ -452,13 +455,13 @@ end
     for stage in ('config', 'main'):
         e = run_action(stage)
         if e:
-            details['erro_' + stage] = str(e)[:3000]
+            details[STAGE_ERRORS[stage]] = str(e)[:3000]
             log('%s: ERROR %s' % (stage, str(e)[:600]))
     avanca = lua.eval('function(s) local ok, e = xpcall(__mock_advance, debug.traceback, s, 0.05) '
                       'if not ok then return tostring(e) end return nil end')
     e = avanca(float(seconds))
     if e:
-        details['erro_tempo'] = str(e)[:3000]
+        details['time_error'] = str(e)[:3000]
     if eval_code:
         f = lua.eval(
             'function(s) local f, e = load(s, "=eval", "t") if not f then return "compile: " .. tostring(e) end '
@@ -491,7 +494,7 @@ end
     )
     order = list(g.__sim_ordem.values())
     details['error_list'] = [(k, g.__sim_erros[k]) for k in order]
-    details['erros_texto'] = [g.__sim_texto[k] for k in order]
+    details['text_errors'] = [g.__sim_texto[k] for k in order]
     return details
 
 
