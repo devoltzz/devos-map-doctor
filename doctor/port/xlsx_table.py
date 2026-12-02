@@ -251,7 +251,7 @@ def policy(body_text, sheet_tabs, unlocked=None):
 
 def build_part(
     spreadsheets,
-    generator='common/kk/xlsx_tabela.py',
+    generator='xlsx_table.py',
     translation=None,
     script=None,
     all_entries=None,
