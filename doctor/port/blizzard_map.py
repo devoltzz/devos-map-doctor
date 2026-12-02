@@ -281,7 +281,7 @@ def extract_parts(map_bj, script, vanilla=None, ref=None):
     line_list = [
         '// ==============================================================================================',
         '// the OWN Scripts\\Blizzard.j of the map: whatever it has beyond that of the game and war3map.j reaches',
-        '// (common/kk/blizzard_mapa.py: %d of %d functions and %d of %d variables extra; Reforged does not honor the'
+        '// (blizzard_map.py: %d of %d functions and %d of %d variables extra; Reforged does not honor the'
         % (len(info['reached_functions']), len(extra_f), len(info['reached_variables']), len(extra_v)),
         '// blizzard.j of the map). Generated: do not edit by hand.',
         '// ==============================================================================================',
