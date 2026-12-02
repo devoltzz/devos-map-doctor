@@ -2,7 +2,9 @@
 import re
 
 
-RX_EXEC = re.compile(r'\b(?:AbilityId|Cheat)\s*+\(\s*+"exec-lua:\s*+(?:\\"|\')?([^"\'\\\s]+)(?:\\"|\')?\s*+"\s*+\)')
+RX_EXEC = re.compile(
+    r'\b(?:AbilityId|Cheat)\s*+\(\s*+"exec-lua:\s*+(?:\\"|\')?((?:[^"\'\\\s]|\\\\)++)(?:\\"|\')?\s*+"\s*+\)'
+)
 RX_LOADER = re.compile(r'StartCampaignAI\s*\([^\n]*"callback"\s*\)')
 RX_TRIGGER = re.compile(r'\b(?:CreateTrigger|TimerStart)\s*\(')
 _RX_STRING_OR_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*+"|//[^\r\n]*')
@@ -28,7 +30,7 @@ def _module(name, read):
 
 def detect(script, read=None):
     script = sem_comentarios(script)
-    entries = list(dict.fromkeys(RX_EXEC.findall(script)))
+    entries = list(dict.fromkeys(e.replace('\\\\', '\\') for e in RX_EXEC.findall(script)))
     if not entries:
         return None
     triggers = len(RX_TRIGGER.findall(script))
