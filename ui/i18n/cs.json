@@ -3838,5 +3838,14 @@
  "{0} (the raw vJass blocks blank on both sides, the same text)": "nezpracované bloky vJass ({0}) originálu nejsou v očekávaném skriptu stejný text",
  "{0} Lua modules are encrypted (TTP2): they were decrypted with the key of the map's own loader to export their texts; a translated copy encrypts them again.": "Moduly Lua ({0}) jsou zašifrované (TTP2): pro export jejich textů byly dešifrovány klíčem z vlastního loaderu mapy; přeložená kopie je zašifruje znovu.",
  "{0} of the texts are the game's own: they took Blizzard's official English.": "{0} textů je přímo z hry: převzaly oficiální angličtinu od Blizzardu.",
- "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "{0} z nich je zašifrováno (TTP2) a bylo dešifrováno klíčem z vlastního loaderu mapy, aby šly přečíst."
+ "{0} of them are encrypted (TTP2) and were decrypted with the key of the map's own loader to read them.": "{0} z nich je zašifrováno (TTP2) a bylo dešifrováno klíčem z vlastního loaderu mapy, aby šly přečíst.",
+ "Decode the art of the platform plugin": "Dekódovat grafiku pluginu platformy",
+ "Decoding the models and textures of the platform plugin...": "Dekóduji modely a textury pluginu platformy...",
+ "Not needed: no art encrypted for the platform plugin.": "Není potřeba: žádná grafika není šifrovaná pro plugin platformy.",
+ "The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names the models use.": "Modely a textury šifrované 16bajtovým XOR, které čte jen plugin, a názvy textur, které modely používají.",
+ "Decoded {0} and {1} from the 16-byte XOR of the platform plugin; the models now find {2} by the name they use (MH...).": "Dekódováno {0} a {1} z 16bajtového XOR pluginu platformy; modely nyní najdou {2} podle názvu, který používají (MH...).",
+ "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} a {1} mapy jsou šifrované (16bajtovým XOR) pro plugin platformy: čte je jen plugin, takže bez něj (v Reforged nebo poté, co ho \"Opravit mapu\" vypnula) se nenačtou. \"Opravit mapu\" je dekóduje.",
+ "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "Funkce japi mapy ({0}) volají DLL enginu YDWE, který Reforged nenačítá, a vrstva portu pro ně nemá tělo: vracejí 0 ({1})",
+ "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "Modely ({0}) a textury ({1}) mapy jsou šifrované (16bajtovým XOR) pro plugin platformy, který Reforged nenačítá: v Reforged se nezobrazí. Opravit mapu je dekóduje a Port to udělá sám.",
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "Modely ({0}) nenašly místo v indexu souborů a ponechávají jen název pluginu: modely se zobrazí bez nich."
 }
