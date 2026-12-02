@@ -16,6 +16,8 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
   fix <map> [steps] [extras]      Fix map: saves <map>_fixed.w3x; on an art package with MHEC models (StarWE/MemHack)
                                   it saves <package>_fixed.mix with them as normal MDX; --plugin=<map>: the map
                                   whose MemHack plugin has their key (by default the key of a map the Doctor read)
+                                  ; with models and images under a 16-byte XOR (a .asi) it saves
+                                  <package>_fixed.asi with them decoded
   editor <map> [steps] [extras] [--editor-version=<v>]
                                   Open in World Editor: saves <map>_editor.w3x; --editor-version: the World
                                   Editor to open it in, reforged (the default), 1.24 to 1.29 (keeps the map's
@@ -48,7 +50,8 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   same job: saves <map>_reforged_editor.w3x too (the one to open in the World
                                   Editor; the ported map is the one to play)
   check <map> [--game=<version>]  Runs on Reforged? (what crashes or misses on 3.0, and the threads of a JASS script's
-                                  start that do more work than the game lets one thread do); --game=1.27 (or
+                                  start that do more work than the game lets one thread do, the script lines that
+                                  change the game for one player only); --game=1.27 (or
                                   --version=1.27) checks an older game instead: 1.24a to 1.28.5 and 1.29.2
   cheatpacks <map>                the cheat packs the map takes, with their options
   cheat <map> --pack=<id> [--set <key>=<value> ...] [--strip-indent] [--durable]
@@ -56,9 +59,10 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   the map's triggers, so the pack can survive a save in the World Editor
   qol <map>                       what the map has for each quality of life edit
   qol <map> [--xp=<x>] [--gold=<x>] [--lumber=<x>] [--drop=<x>] [--craft=<x>] [--respawn=<x>] [--creep=<x>]
-            [--noshake] [--noshake-off] [--reveal] [--vip] [--strip-indent]
+            [--noshake] [--noshake-off] [--reveal] [--vip] [--qwer] [--strip-indent]
                                   the quality of life edits (multipliers; --respawn=0.5 halves the hero revive
-                                  time, --creep=0.5 the monster respawn time): saves <map>_qol.w3x
+                                  time, --creep=0.5 the monster respawn time; --qwer: the heroes' abilities on
+                                  Q W E R, in the object data): saves <map>_qol.w3x
   translation groups <map>        the files the texts come from
   translation export <map> <file.json|file.html> [--only=<group>,...] [--images]
   translation check <map> <file>  checks a translated file against the map (apply it: fix --translation=<file>)
@@ -81,6 +85,8 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   every model with the textures and emitter models it needs, at the paths the
                                   models cite (a viewer opens them); what only the game has is listed
   script <map> [--to=<file>]      the map script (printed, or saved)
+  script <map> --lua              the JASS script converted to Lua: saves <map>_lua.w3x (the game 1.31 or later);
+                                  lists what only the game decides: test the map in game
   rawcodes <map>                  the object ids with their names
   recipes <map> [--out=<file>] [--all]
                                   the item recipes the script makes (result = ingredients, with ids and names);
@@ -118,6 +124,7 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   checked by its own load; --to writes it (the save file of a file system)
   crash [<folder|Crash.txt|War3Log.txt>] [--map=<map>]
                                   reads the game's crash report or log (none given: lists the crash reports);
+                                  the stack frames (function, class) when the installed game is the same build;
                                   --map: counts that map's files at the game's own paths
 
 Steps of fix / editor (none given: the defaults the window ticks for this map; --no-<step> drops one):
@@ -129,6 +136,10 @@ Extras of fix / editor (fix turns on by itself the ones the window ticks when it
   off unless given):
   --models --model-names --portraits --data-pointers --kk-textures --green-icons --console-sides --uabi --preload
   --single-player --shrink --shrink-lossy --translation=<file> --translation-keep --strip-indent
+  --translation-layers[=<locale>]
+                           with --translation: one map for two languages, the translation as the default text and
+                           the map's own text kept for a game in its language (koKR, zhCN, ruRU...; alone: told from
+                           the texts). Not tested in the game
   --fix-attributes --remove-game-files --remove-game-copies --fix-requirements --fix-model-paths --fix-fdf
   --null-handles --minify --strip-comment-blocks
   --slk-objects --fix-graphics-modes
@@ -187,7 +198,7 @@ EXTRA_FLAGS = {
     'slk-objects': 'slk_objects',
     'fix-graphics-modes': 'graphics_modes',
     'fix-model-paths': 'model_paths',
-    'strip-comment-blocks': 'aviso_ia',
+    'strip-comment-blocks': 'comment_blocks',
 }
 EDITOR_EXTRAS = ('single-player', 'translation', 'strip-indent')
 OUTCOME_CODE = {'ok': 0, 'nothing': 0, 'partial': 3, 'failed': 1}
@@ -242,7 +253,7 @@ def parse(argv):
 
 
 def step_flag(key):
-    if key.startswith(('dados:', 'data:')):
+    if key.startswith(('data:', 'dados:')):
         return 'data'
     if key in ('duplicate_textures', 'duplicate_textures'):
         return 'identical-textures'
@@ -277,7 +288,7 @@ DEFAULT_EXTRAS = (
     ('fix-requirements', 'requirements', 'requirements'),
     ('fix-model-paths', 'model_paths', 'model_paths'),
     ('fix-fdf', 'fdf', 'fdf'),
-    ('strip-comment-blocks', 'aviso_ia', 'aviso_ia'),
+    ('strip-comment-blocks', 'comment_blocks', 'comment_blocks'),
 )
 
 
@@ -308,6 +319,14 @@ def pick_extras(action, opts):
         extras['translation'] = os.path.abspath(opts['translation'])
         if opts.get('translation-keep') is True:
             extras['translation_keep'] = True
+        if opts.get('translation-layers') is True or isinstance(opts.get('translation-layers'), str):
+            if (
+                opts['translation-layers'] is not True
+                and opts['translation-layers'] not in TRANSLATION_LAYERS['values']
+            ):
+                raise UsageError('--translation-layers takes a game language: %s' %
+                                 ' '.join(TRANSLATION_LAYERS['values']))
+            extras['translation_layers'] = opts['translation-layers']
     if isinstance(opts.get('portraits'), str) and action == 'fix':
         if opts['portraits'] not in ('stamp', 'upgrade'):
             raise UsageError('--portraits takes stamp or upgrade (or nothing)')
@@ -441,7 +460,7 @@ def show(command, r):
         if r.get('log'):
             print('The game\'s log: %s' % r['log'])
         return
-    if command in ('diag', 'fix', 'editor', 'port', 'cheat', 'qol apply', 'diagnose', 'export models'):
+    if command in ('diag', 'fix', 'editor', 'port', 'cheat', 'qol apply', 'diagnose', 'export models', 'script lua'):
         print_lines(r.get('lines'))
         if command in ('fix', 'editor'):
             print_changes(r.get('changes'))
@@ -509,6 +528,8 @@ def show(command, r):
             print('%-24s %5d  %s' % (g.get('key'), g.get('count') or 0, g.get('label')))
         if r.get('script_note'):
             print(r['script_note'])
+        for line in r.get('script_info') or []:
+            print(line)
         return
     if command == 'translation export':
         if r.get('error'):
@@ -517,6 +538,8 @@ def show(command, r):
             print('Exported %d texts to %s' % (r.get('entries') or 0, r.get('file')))
         if r.get('script_note'):
             print(r['script_note'])
+        for line in r.get('script_info') or []:
+            print(line)
         return
     if command == 'translation machine':
         if r.get('error'):
@@ -527,6 +550,9 @@ def show(command, r):
             r.get('file')))
         if r.get('kept'):
             print('  %d of them kept from the file given with --keep' % r['kept'])
+        if r.get('official'):
+            print("  %d of them are the game's own texts: Blizzard's official English, not machine translated"
+                  % r['official'])
         for why, n in sorted((r.get('rejected') or {}).items()):
             print('  %d left in the original: %s' % (n, why))
         im = r.get('images') or {}
@@ -756,7 +782,7 @@ def build_job(command, pos, opts, run):
                 except (TypeError, ValueError):
                     raise UsageError('--%s takes a number, not %r' % (k, opts[k]))
         for flag, key in (('noshake', 'noshake'), ('noshake-off', 'noshake_default'), ('reveal', 'reveal'),
-                          ('vip', 'vip')):
+                          ('vip', 'vip'), ('qwer', 'qwer')):
             if opts.get(flag) is True:
                 options[key] = True
         if not options:
@@ -818,6 +844,8 @@ def build_job(command, pos, opts, run):
         return 'extract', {'task': 'extract', 'map': pos[1], 'names': pos[2:], 'folder': folder}
     if command == 'script':
         need(pos, 2, '<map>')
+        if opts.get('lua') is True:
+            return 'script lua', {'task': 'script_lua', 'map': pos[1]}
         return 'script', {'task': 'script', 'map': pos[1]}
     if command == 'rawcodes':
         need(pos, 2, '<map>')
@@ -1021,6 +1049,10 @@ def _value(about, values=None):
     return v
 
 
+TRANSLATION_LAYERS = {'kind': 'flag-or-value', 'values': ['deDE', 'enUS', 'esES', 'esMX', 'frFR', 'itIT', 'jaJP',
+                                                          'koKR', 'plPL', 'ptBR', 'ruRU', 'thTH', 'zhCN', 'zhTW']}
+
+
 def _fix_options():
     o = _steps()
     o.update(_flags(*EXTRA_FLAGS))
@@ -1028,6 +1060,7 @@ def _fix_options():
     o['portraits'] = {'kind': 'flag-or-value', 'values': ['stamp', 'upgrade']}
     o['translation'] = _value('a translation file of the map')
     o.update(_flags('translation-keep'))
+    o['translation-layers'] = TRANSLATION_LAYERS
     o['lobby-image'] = _value('a picture')
     o['plugin'] = _value('an art package with MHEC models: the map (or MemHackLoader.dll) whose plugin has their key')
     return o
@@ -1038,6 +1071,7 @@ def _editor_options():
     o.update(_flags(*[f for f in EDITOR_EXTRAS if f in EXTRA_FLAGS]))
     o['translation'] = _value('a translation file of the map')
     o.update(_flags('translation-keep'))
+    o['translation-layers'] = TRANSLATION_LAYERS
     o['editor-version'] = _value('the World Editor to open the map in',
                                  ['reforged', 'auto', 'jn', '1.24', '1.25', '1.26', '1.27', '1.28', '1.29'])
     return o
@@ -1070,7 +1104,7 @@ CONTRACT = (
       'found': 'object?'}),
     ('qol apply', 'qol <map> --xp=<x> ... (any edit given)',
      dict(dict((k, _value('a multiplier')) for k in ('xp', 'gold', 'lumber', 'drop', 'craft', 'respawn', 'creep')),
-          **_flags('noshake', 'noshake-off', 'reveal', 'vip', 'strip-indent')),
+          **_flags('noshake', 'noshake-off', 'reveal', 'vip', 'qwer', 'strip-indent')),
      dict(_WRITES, state='string|null')),
     ('translation groups', 'translation groups <map>', {},
      {'groups': 'array', 'entries': 'integer', 'error': 'string|null'}),
@@ -1098,6 +1132,7 @@ CONTRACT = (
       'error': 'string|null'}),
     ('script', 'script <map> [--to=<file>]', {'to': _value('a file')},
      {'language': 'string', 'text': 'string', 'size': 'integer', 'error': 'string|null'}),
+    ('script lua', 'script <map> --lua', _flags('lua'), dict(_WRITES, state='string|null', game_cases='array')),
     ('rawcodes', 'rawcodes <map>', {}, {'total': 'integer', 'text': 'string', 'error': 'string|null'}),
     ('recipes', 'recipes <map> [--out=<file>] [--all]', dict(_flags('all'), out=_value('a .txt, .json or .csv file')),
      {'recipes': 'array', 'text': 'string', 'csv': 'string', 'json': 'string', 'error': 'string|null'}),
