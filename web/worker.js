@@ -36,7 +36,7 @@ async function boot() {
     py.runPython(`import os; os.environ['WC3_GAME'] = os.environ['WC3_JOGO'] = '${GAME}'`);
   }
   if (await unpack('data/wc3_versions.zip', VERSIONS, false)) {
-    py.runPython(`import os; os.environ['WC3_VERSOES_DADOS'] = '${VERSIONS}'`);
+    py.runPython(`import os; os.environ['WC3_VERSIONS_DATA'] = '${VERSIONS}'`);
   }
   const pj = await fetch('pjass.wasm');
   if (pj.ok) {
