@@ -383,7 +383,7 @@ def game_overrides(map_path, limit=30):
 
 def read(path, map_path=None):
     out = {'path': path, 'crash': None, 'log': None, 'desync': None, 'replay': None, 'overrides': None,
-           'findings': [], 'error': None}
+           'frames': None, 'findings': [], 'error': None}
     crash_txt = log_txt = desync_txt = replay = None
     folder = None
     if os.path.isdir(path):
@@ -420,7 +420,10 @@ def read(path, map_path=None):
         replay = os.path.join(folder, 'TempReplay.w3g')
     try:
         if crash_txt and os.path.isfile(crash_txt):
-            out['crash'] = parse_crash(_read_text(crash_txt))
+            crash_text = _read_text(crash_txt)
+            out['crash'] = parse_crash(crash_text)
+            if not out['crash'].get('classic'):
+                out['frames'] = stack_frames(crash_text)
         if log_txt and os.path.isfile(log_txt):
             out['log'] = parse_log(_read_text(log_txt))
         if desync_txt and os.path.isfile(desync_txt):
@@ -458,6 +461,26 @@ def read(path, map_path=None):
         out['overrides_failed'] = out['overrides'] is None
     out['findings'] = _findings(out)
     return out
+
+
+def stack_frames(crash_text, exe=None):
+    try:
+        from doctor.fix import crash_stack
+        return crash_stack.resolve(crash_text, exe)
+    except Exception as e:
+        return {'ok': False, 'code': 'failed', 'why': '%s: %s' % (type(e).__name__, str(e)[:120]), 'exe': exe,
+                'frames': []}
+
+
+FRAME_WHY = {
+    'other_build': 'The stack frames are not resolved: the installed game is another build than the one that crashed '
+                   '(an address only means something in the same build).',
+    'no_exe': 'The stack frames are not resolved: the game\'s Warcraft III.exe was not found on this PC.',
+    'unreadable': 'The stack frames are not resolved: the installed Warcraft III.exe could not be read.',
+    'failed': 'The stack frames are not resolved: the stack reader failed.',
+    'no_module': 'The stack frames are not resolved: the report lists no address inside Warcraft III.exe.',
+    'no_address': 'The stack frames are not resolved: the report lists no address inside Warcraft III.exe.',
+}
 
 
 def _mmss(ms):
@@ -563,6 +586,13 @@ def _findings(r):
             )
         else:
             f.append(('muted', 'The modules on the stack: %s.' % ', '.join(ex.get('modules') or [])))
+        fr = r.get('frames')
+        if fr and fr.get('ok'):
+            f.append(('muted', 'The stack, read against the installed game of the same build: %d frame(s) with the '
+                               'function of each and its class when the code is a C++ virtual method (the list "The '
+                               'stack frames").' % len(fr['frames'])))
+        elif fr and FRAME_WHY.get(fr.get('code')):
+            f.append(('muted', FRAME_WHY[fr['code']]))
         mem = c.get('memory') or {}
         if mem.get('Committed', 0) > 12000:
             f.append(('warn', 'The game had %d MB committed: the map may run out of memory.' % mem['Committed']))
@@ -616,6 +646,10 @@ def text(r):
     if lg.get('frames_long'):
         out.append('Frames with names that are too long (file:line name):')
         out += ['  %s:%d %s' % (v[0], v[1], k) for k, v in list(lg['frames_long'].items())[:30]]
+    fr = r.get('frames') or {}
+    if fr.get('frames'):
+        out.append('The stack frames (address in Warcraft III.exe, function, class):')
+        out += ['  ' + s for s in fr['frames']]
     ov = r.get('overrides') or {}
     if ov.get('sample'):
         out.append('Files at the game\'s own paths (a sample):')
