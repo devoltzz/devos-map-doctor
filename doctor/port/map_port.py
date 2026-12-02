@@ -201,6 +201,25 @@ def ujapi_route(extract, raw_data, body_text, scripts_dir, log):
     return info, new_raw, new_text
 
 
+def wenhao_route(raw_data, body_text, scripts_dir, log):
+    from doctor.port import wenhao_japi
+    new_text, info = wenhao_japi.prepare(body_text)
+    if not info:
+        return None, raw_data, body_text
+    new_raw = os.path.join(scripts_dir, 'war3map.j')
+    _writes(new_raw, new_text.encode('latin-1'))
+    log('2e. the japi of the YDWE engine DLL through wrappers in the script (hashtable %s): %d wrapper(s) given to the '
+        'layer, %d kept (no layer body with that signature); %d damage-event call(s) and %d function-address call(s) '
+        'of the AI natives rewritten' % (info['hashtable'], len(info['natives']), len(info['kept']),
+                                         info['gold'] + info['teleport'], info['sethero']))
+    if info['kept']:
+        WARNINGS.append(
+            '%d japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the '
+            'port layer has no body for them: they answer 0 (%s)' % (len(info['kept']), ', '.join(info['kept'][:8]))
+        )
+    return info, new_raw, new_text
+
+
 def route_text_table(original, extract, raw_data, body_text, scripts_dir, log):
     from doctor.port import text_table
     try:
@@ -245,7 +264,7 @@ def build_lua_route(r, lua, original, extract, log, details):
     final = open(os.path.join(r.OUT, 'war3map.j'), 'rb').read().decode('utf-8', 'surrogateescape')
     slk_lua = ''
     try:
-        _mode_of, u, ab, it = slk_tables.build_auto_tables(extract)
+        _mode_of, u, ab, it = slk_tables.build_auto_tables(extract, units_w3u=extract)
         file_path = os.path.join(r.OUT, 'slk_data.lua')
         _muted(slk_tables.write_lua, file_path, u, ab, it)
         slk_lua = open(file_path, 'rb').read().decode('utf-8', 'surrogateescape')
@@ -1882,6 +1901,11 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     '%d masked model(s)/texture(s) (the Qimp trailer of the map\'s Lua engine) could not be '
                     'restored: in Reforged they do not load' % _missing4
                 )
+        from doctor.models import xor_package
+        _px, _rx = xor_package.prepare_map_copy(original, root, log)
+        if _px:
+            original = _px
+            details['xor_art'] = dict((k, v) for k, v in _rx.items() if k != 'sha256')
         job_progress.topo('protection', 'Removing the map protection')
         from doctor.mpq import mpqdoctor
         sp, _m, _u = mpqdoctor.is_sprotect(mpqread.Archive(original))
@@ -1915,6 +1939,9 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             details['no_lua'] = True
             raise Aborts('this map does not run Lua through the YDWE engine')
         uj, raw_data, body_text = ujapi_route(extract, raw_data, body_text, os.path.join(root, 'scripts'), log)
+        wh, raw_data, body_text = wenhao_route(raw_data, body_text, os.path.join(root, 'scripts'), log)
+        if wh:
+            details['wenhao'] = {k: wh[k] for k in ('hashtable', 'natives', 'kept')}
         ht, raw_data, body_text = route_text_table(
             original, extract, raw_data, body_text, os.path.join(root, 'scripts'), log
         )
