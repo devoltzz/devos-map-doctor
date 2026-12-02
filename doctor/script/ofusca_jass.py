@@ -341,9 +341,9 @@ def main():
     body_text = raw_bytes.decode('utf-8', 'surrogateescape')
     jpeg_seed = int(arg('jpeg_seed', '0') or 0) or int(hashlib.sha256(raw_bytes).hexdigest()[:12], 16)
     rng = random.Random(jpeg_seed)
-    do_names = not flag('sem-nomes')
-    do_strings = not flag('sem-strings')
-    do_ids = not flag('sem-ids')
+    do_names = not flag('no-names')
+    do_strings = not flag('no-strings')
+    do_ids = not flag('no-ids')
     block_entry = int(arg('block_entry', '4000'))
     piece_rx = WORD_PIECE if arg('piece_list', 'character') == 'word' else PIECE
     keep_names = set(x for x in (arg('keep_names', '') or '').split(',') if x)
