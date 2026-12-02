@@ -4,6 +4,7 @@ import json
 import functools
 import os
 import re
+import struct
 from collections import Counter
 
 
@@ -445,22 +446,22 @@ class ScriptFlow(object):
                 acquire_range[a] = seen
             return b in acquire_range[a]
 
-        tables = {}
+        table_map = {}
 
         def the_constant(no):
             if no is None or no[0] not in ('v', 'line') or no in impure:
                 return None
             vs = set(value_list.get(no, ()))
             if no[0] == 'v' and len(no) == 3 and no[2] == '*':
-                if not tables:
+                if not table_map:
                     for x in impure:
                         if x[0] == 'v' and len(x) == 3:
-                            tables[x[1]] = None
+                            table_map[x[1]] = None
                     for x, v in value_list.items():
-                        if x[0] == 'v' and len(x) == 3 and tables.get(x[1], set()) is not None:
-                            tables.setdefault(x[1], set()).update(v)
-                    tables[None] = None
-                return tables.get(no[1]) or None
+                        if x[0] == 'v' and len(x) == 3 and table_map.get(x[1], set()) is not None:
+                            table_map.setdefault(x[1], set()).update(v)
+                    table_map[None] = None
+                return table_map.get(no[1]) or None
             if no[0] == 'v' and len(no) == 3:
                 if no[2] == '*w':
                     return None
@@ -627,10 +628,10 @@ class ScriptFlow(object):
         if what is EVERYTHING:
             where[no] = EVERYTHING
             return True
-        new = (before or frozenset()) | frozenset(what)
-        if new == before:
+        new_value = (before or frozenset()) | frozenset(what)
+        if new_value == before:
             return False
-        where[no] = new
+        where[no] = new_value
         return True
 
     def _node(self, fname, fn, index_=None, write_site=False):
@@ -773,7 +774,7 @@ def load_extras():
 
 
 def load_all():
-    p = os.path.join(TR, 'texto_en_todas.json')
+    p = os.path.join(TR, 'text_en_all.json')
     if not os.path.exists(p):
         return {}
     d = json.load(open(p, encoding='utf-8'))
@@ -832,6 +833,54 @@ def apply_txt(root, entries, tr, stats):
         os.makedirs(os.path.dirname(out), exist_ok=True)
         open(out, 'wb').write(sep.join(lines).encode('utf-8', 'surrogateescape'))
         stats[details] = n
+
+
+def apply_objbin(root, entries, tr, stats):
+    for fn, has_levels in (('war3map.w3a', True), ('war3map.w3t', False), ('war3map.w3u', False),
+                           ('war3map.w3d', True), ('war3map.w3q', True), ('war3map.w3b', False),
+                           ('war3map.w3h', False)):
+        p = os.path.join(root, fn)
+        if not os.path.exists(p):
+            continue
+        data = open(p, 'rb').read()
+        ver, tables = tx.parse_objbin(data, has_levels)
+        n = 0
+        for e in entries:
+            if e['src'] == fn and e['id'] in tr:
+                _, ti, oi, mi = e['id'].split(':')[1:]
+                mod = tables[int(ti)][int(oi)][2][int(mi)]
+                mod[4] = tr[e['id']].replace('"', "'").encode('utf-8')
+                n += 1
+        out = bytearray(struct.pack('<I', ver))
+        for objs in tables:
+            out += struct.pack('<I', len(objs))
+            for old, new, mods in objs:
+                cj = getattr(mods, 'item_sets', None) if ver >= 3 else None
+                if cj is not None:
+                    out += old + new + struct.pack('<I', len(cj))
+                    first_pos = {}
+                    k = 0
+                    for flag, nm in cj:
+                        first_pos.setdefault(k, []).append(struct.pack('<II', flag, nm))
+                        k += nm
+                else:
+                    out += old + new + struct.pack('<I', len(mods))
+                    first_pos = None
+                for i_mod, (mid, vt, lvl, dptr, val, endid) in enumerate(mods):
+                    if first_pos and i_mod in first_pos:
+                        out += b''.join(first_pos.pop(i_mod))
+                    out += mid + struct.pack('<I', vt)
+                    if has_levels:
+                        out += struct.pack('<II', lvl, dptr)
+                    out += (bytes(val) + b'\0') if vt == 3 else bytes(val)
+                    out += endid
+                if first_pos:
+                    for header in first_pos.values():
+                        out += b''.join(header)
+        open(os.path.join(BUILD, fn), 'wb').write(bytes(out))
+        v2, t2 = tx.parse_objbin(bytes(out), has_levels)
+        assert v2 == ver and len(t2[0]) == len(tables[0]) and len(t2[1]) == len(tables[1])
+        stats[fn] = n
 
 
 def apply_misc(root, entries, tr, stats):
