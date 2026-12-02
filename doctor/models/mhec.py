@@ -65,10 +65,10 @@ def is_mhec(d):
 def header_text(d):
     d = bytes(d)
     if not is_mhec(d):
-        raise MhecError('nao e\' MHEC')
+        raise MhecError('not MHEC')
     version_num = struct.unpack_from('<I', d, 4)[0]
     if version_num != VERSION:
-        raise MhecError('versao MHEC %d (so\' a %d e\' conhecida)' % (version_num, VERSION))
+        raise MhecError('MHEC version %d (only %d is known)' % (version_num, VERSION))
     bits = int.from_bytes(d[8:24], 'little')
     order = [(bits >> (5 + 5 * i)) & 31 for i in range(bits & 31)]
     bitmask = struct.unpack_from('<I', d, 24)[0]
@@ -77,7 +77,7 @@ def header_text(d):
     if bitmask:
         bbox = d[p:p + KEY_BOX]
         if len(bbox) != KEY_BOX:
-            raise MhecError('o bloco RSA esta\' truncado')
+            raise MhecError('the RSA block is truncated')
         p += KEY_BOX
     sections = []
     for t in order:
@@ -99,7 +99,7 @@ def symmetric_key(bbox, hash_key):
     n = hash_key['n']
     c = int.from_bytes(bbox, 'big')
     if c >= n:
-        raise MhecError('o bloco RSA nao e\' desta chave')
+        raise MhecError('the RSA block is not of this key')
     p, q = hash_key.get('p'), hash_key.get('q')
     if p and q:
         m1 = pow(c, hash_key['d'] % (p - 1), p)
