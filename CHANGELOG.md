@@ -3,6 +3,29 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.10 (2026-12-03)
+
+### New
+
+- **Faster map opening.** The quick tabs (Script, Cheat pack, QoL) now unlock first instead of waiting for the file list, the file names are worked out once per map instead of several times at once, and the results of each tab are kept for the map, so opening the same map again is almost instant. In my tests the Cheat pack tab unlocked in 17 to 38 seconds instead of 77 to 188, and a map opened again was ready in 16 to 44 seconds instead of 107 to 258. The "Runs on Reforged?" check is much faster on maps with many constants (46 s to 0.3 s on one map), and the game's own models are measured once instead of on every map.
+- **A better time estimate on the progress bar.** The bar now knows how long each stage of a job usually takes (measured on real jobs), shows "about N min left" from the first run of a job, corrects itself from how fast the job is going, and no longer jumps backwards. The long stages of Open in World Editor and Fix map now report their own progress.
+- **Open in World Editor, readable names (new option).** When a protector renamed everything to names like `OoOo00oo`, the copy gets names by role and type instead: triggers by their event (`Trig_UnitDeath_3`), variables by type (`unit_12`), functions by role. The original names cannot come back, but the script becomes readable. Normal maps are not touched (issue #133).
+- **Script text split into single bytes** (a table indexed by `StringHash` sums, as in 武林浩劫) is joined back into whole sentences in Open in World Editor and in translation (issue #133).
+- **The website opens maps up to 1 GB.** The page now reads the map from your file in pieces instead of copying it whole into memory, and the saved maps come out the same way. After opening a map it shows how much memory the big jobs will need, and before a job that may not fit it asks first ("Run anyway", or download the program) instead of refusing (issue #142).
+
+### Fixed
+
+- **Port with art packages:** file names the script builds (`"path" + I2S(n) + ".blp"`) and unit portraits are now brought from the packages; before, some UI animation textures were left out without a warning. The report also lists what of the packages was left out and why (issues #124, #133).
+- **KK maps:** 39 more KK platform natives are declared, and three more platform server calls answer as if the server were there (the account id, the unit level, equipped server archive items). The report now says which natives come from the KK platform and which come from the japi/YDWE plugins (like `EXSetAbilityString`) instead of calling all of them KK (issues #133, #141).
+- **Translation:** Chinese numbers written in words (一万, 十万, 百分之二十) become digits before translating, and very short texts are read in the map's own text encoding instead of a guess.
+- **Masked art files** (the `Qimp` scheme): the names of most files that came back without a name are now recovered from the files themselves.
+- **The shared file-name list** (`names.npz`) was cleaned: install folders, links, placeholders and other entries that are not map files were taken out. A name that any real map uses stays.
+
+### Known limits
+
+- The time estimate is still rough at the start of a long Open in World Editor (the number of triggers decides it and is only known half way).
+- Nothing in this release was tested in the game.
+
 ## 3.0.9 (2026-12-03)
 
 ### Changed
