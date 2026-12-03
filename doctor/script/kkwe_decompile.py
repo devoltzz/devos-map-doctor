@@ -52,6 +52,8 @@ class Reference(object):
         self.extra_text = {}
         self.extra_types = collections.OrderedDict()
         self.bytecode_type_list = []
+        self.inferred = {}
+        self.not_inferred = {}
         for body_text, own in ((map_own, True), (extra_natives, False)):
             for ln in body_text.splitlines():
                 s = ln.strip()
@@ -104,6 +106,11 @@ class Reference(object):
             return self.extra[fname]
         if fname in self.natives:
             return self.natives[fname]
+        if fname in self.inferred:
+            return self.inferred[fname]
+        if fname in self.not_inferred:
+            raise DecompileError('the signature of the native %s is not known (it is not in kk_natives.j)' % fname +
+                                 '; the bytecode does not show it either: ' + self.not_inferred[fname])
         raise DecompileError('the signature of the native %s is not known (it is not in kk_natives.j)' % fname)
 
     def from_game(self, fname):
@@ -152,6 +159,283 @@ class Reference(object):
         if self.sub(b, a):
             return b
         return None
+
+
+INFERRED_NOTE = '// inferred from the bytecode (this native is not in kk_natives.j)'
+CODE_TYPE = {3: 'code', 4: 'integer', 5: 'real', 6: 'string', 7: 'handle', 8: 'boolean'}
+
+
+class _CallTokens(object):
+    def __init__(self, bc, call_statements=()):
+        after_diag = set(call_statements)
+        free = max([bc.arg[k] for k in range(bc.n) if bc.op[k] in (LABEL, JUMP, JIT, JIF)] or [0]) + 1
+        op, b0, b1, b2, arg = bytearray(), bytearray(), bytearray(), bytearray(), array.array('i')
+        for k in range(bc.n):
+            o, x0, x1, x2 = bc.op[k], bc.b0[k], bc.b1[k], bc.b2[k]
+            if o == 36:
+                o = 32
+            elif o == CALLN or o == CALLJ:
+                o, x0, x1, x2 = 36, 0, 0, 0
+            op.append(o)
+            b0.append(x0)
+            b1.append(x1)
+            b2.append(x2)
+            arg.append(bc.arg[k])
+            if k in after_diag:
+                op.append(LABEL)
+                b0.append(0)
+                b1.append(0)
+                b2.append(0)
+                arg.append(free)
+        self.op, self.b0, self.b1, self.b2 = bytes(op), bytes(b0), bytes(b1), bytes(b2)
+        self.arg, self.n, self.fname, self.name_list = arg, len(op), bc.fname, bc.name_list
+
+
+_R0 = {LIT: (0, 0, 0, 1), MOVRR: (0, 1, 0, 1), MOVRV: (0, 0, 0, 1), MOVRCODE: (0, 0, 0, 1), MOVRA: (0, 1, 0, 1),
+       MOVVR: (0, 0, 1, 0), MOVAR: (0, 1, 1, 0), PUSH: (0, 0, 1, 0), POP: (0, 0, 0, 1), I2R: (0, 0, 1, 1),
+       NEG: (0, 0, 1, 1), NOT: (0, 0, 1, 1)}
+for _o in range(24, 37):
+    _R0[_o] = (1, 1, 0, 1)
+
+
+def result_is_dead(bc, k, pos_label, limit=4096):
+    the_whole, seen_pos, steps, unsure = [k + 1], set(), 0, False
+    while the_whole:
+        j = the_whole.pop()
+        while True:
+            if j in seen_pos:
+                break
+            seen_pos.add(j)
+            steps += 1
+            if steps > limit or j >= bc.n:
+                return None
+            o = bc.op[j]
+            if o in (CALLN, CALLJ, ENDFUNCTION, FUNCTION, RET):
+                break
+            if o == I2R and stray_i2r(bc, j):
+                j += 1
+                continue
+            if o in _R0:
+                r0, r1, r2, w2 = _R0[o]
+                if (r0 and bc.b0[j] == 0) or (r1 and bc.b1[j] == 0) or (r2 and bc.b2[j] == 0):
+                    return False
+                if w2 and bc.b2[j] == 0:
+                    break
+                j += 1
+            elif o in (LABEL, POPN, LOCAL):
+                j += 1
+            elif o == JUMP or o == JIT or o == JIF:
+                if o != JUMP and bc.b2[j] == 0:
+                    return False
+                p = pos_label.get(bc.arg[j])
+                if p is None:
+                    unsure = True
+                    break
+                if o == JUMP:
+                    j = p
+                else:
+                    the_whole.append(p)
+                    j += 1
+            else:
+                unsure = True
+                break
+    return None if unsure else True
+
+
+def infer_natives(bc, ref):
+    op, arg = bc.op, bc.arg
+    tokens = collections.OrderedDict()
+    for k in range(bc.n):
+        o = op[k]
+        if o == CALLN or o == CALLJ:
+            t = arg[k] & 0xFFFFFFFF
+            if t not in tokens:
+                tokens[t] = (bc.fname(arg[k]), o, k)
+    unknown = [t for t, (n, o, _k) in tokens.items() if o == CALLN and n not in ref.extra and n not in ref.natives and
+               n not in ref.inferred]
+    if not unknown:
+        return []
+    try:
+        return _infer_natives(bc, ref, tokens, unknown)
+    except (IndexError, KeyError, ValueError, TypeError) as e:
+        for t in unknown:
+            ref.not_inferred.setdefault(tokens[t][0], 'the inference stopped (%s)' % type(e).__name__)
+        return []
+
+
+def _infer_natives(bc, ref, tokens, unknown):
+    from doctor.script import j2b_calls as JC
+    op, b2, arg = bc.op, bc.b2, bc.arg
+    in_code = {}
+    k = 0
+    while k < bc.n:
+        if op[k] == FUNCTION:
+            ps = []
+            j = k + 1
+            while j < bc.n and op[j] == FUNCARG:
+                ps.append(b2[j])
+                j += 1
+            in_code[bc.fname(arg[k])] = (ps, b2[k])
+            k = j
+        else:
+            k += 1
+    call_arity, ret_code, param_codes = {}, {}, {}
+    for t, (n, o, k) in tokens.items():
+        if t in unknown:
+            continue
+        if o == CALLJ and n in in_code:
+            ps, rc = in_code[n]
+        elif o == CALLJ and n in ref.funcs:
+            ps, rc = [JC.code_of(x) for x, _p in ref.funcs[n][0]], JC.code_of(ref.funcs[n][1])
+        elif o == CALLJ:
+            call_arity[t] = b2[k + 1] if k + 1 < bc.n and op[k + 1] == POPN else 0
+            continue
+        else:
+            sig = ref.native(n)
+            ps, rc = [JC.code_of(x) for x, _p in sig[0]], JC.code_of(sig[1])
+        call_arity[t] = len(ps)
+        param_codes[t] = ps
+        ret_code[t] = rc
+    pos_label = dict((bc.arg[k], k) for k in range(bc.n) if bc.op[k] == LABEL)
+    dead = {}
+    for k in range(bc.n):
+        if bc.op[k] == CALLN and (bc.arg[k] & 0xFFFFFFFF) in unknown:
+            dead[k] = result_is_dead(bc, k, pos_label)
+    call_statements = [k for k, d in dead.items() if d]
+    all_dead = collections.defaultdict(lambda: True)
+    int_to_real = set()
+    for k, d in dead.items():
+        if d is not True:
+            all_dead[bc.arg[k] & 0xFFFFFFFF] = False
+        if k + 1 < bc.n and bc.op[k + 1] == I2R and bc.b2[k + 1] == 0 and not stray_i2r(bc, k + 1):
+            int_to_real.add(bc.arg[k] & 0xFFFFFFFF)
+    an = JC.Analysis(_CallTokens(bc, call_statements))
+    _args, equations, _dest, _assign = an.simulate(call_arity, ret_code)
+    why = {}
+    while True:
+        votes = collections.defaultdict(collections.Counter)
+        for toks, excesses in equations.items():
+            unk = [t for t in toks if t not in call_arity]
+            if not unk or len(set(unk)) != 1 or unk[0] in why:
+                continue
+            known_sigs = sum(call_arity[t] for t in toks if t in call_arity)
+            for ex, cnt in excesses.items():
+                rest_n = ex - known_sigs
+                votes[unk[0]][rest_n // len(unk) if rest_n >= 0 and rest_n % len(unk) == 0 else -1] += cnt
+        added = 0
+        for t, c in votes.items():
+            if len(c) == 1 and next(iter(c)) >= 0:
+                call_arity[t] = next(iter(c))
+                added += 1
+            else:
+                why[t] = 'its call sites disagree on the argument count (%s)' % ', '.join(
+                    '%s x%d' % ('?' if a < 0 else a, m) for a, m in sorted(c.items()))
+        if not added:
+            break
+    for toks, excesses in equations.items():
+        if all(t in call_arity for t in toks) and any(sum(call_arity[t] for t in toks) != ex for ex in excesses):
+            for t in set(toks):
+                if t in unknown:
+                    why.setdefault(t, 'the argument count does not close every statement it is in')
+    for t in unknown:
+        if t not in call_arity and t not in why:
+            why[t] = ('every call shares its statement with another unknown call, so the argument count of each one '
+                      'is not determined')
+    solved = [t for t in unknown if t in call_arity and t not in why]
+    args, _eq, dst, _assign = an.simulate(call_arity, ret_code)
+    passed_to = collections.defaultdict(set)
+    for t2, sites in args.items():
+        for _s, srcs in sites:
+            for i, src in enumerate(srcs):
+                if src[0] == 'r':
+                    passed_to[src[1]].add((t2, i))
+    norm = lambda c: -1 if c == 2 else c
+    rets, params = {}, {}
+    null_fits = False
+    for _round in range(2 * len(solved) + 2):
+        changed_any = False
+        for t in solved:
+            if t not in rets:
+                type_codes, is_numeric = set([4] if t in int_to_real else []), False
+                for t2, i in passed_to.get(t, ()):
+                    pc = param_codes.get(t2) or params.get(t2)
+                    if pc is not None and i < len(pc):
+                        type_codes.add(norm(pc[i]))
+                    else:
+                        is_numeric = True
+                for d in dst.get(t, ()):
+                    if d[0] == 'v':
+                        type_codes.add(norm(d[2]))
+                    elif d[0] == 'c':
+                        type_codes.add(norm(d[1]))
+                    elif d[0] == 'b':
+                        type_codes.add(8)
+                    elif d[0] == 'n':
+                        is_numeric = True
+                type_codes.discard(-1)
+                if len(type_codes) == 1 and next(iter(type_codes)) in CODE_TYPE:
+                    rets[t] = next(iter(type_codes))
+                    ret_code[t] = rets[t]
+                    changed_any = True
+                elif not type_codes and not is_numeric and all_dead[t]:
+                    rets[t] = 0
+                    ret_code[t] = 0
+                    changed_any = True
+            if t not in params:
+                sites = args.get(t, ())
+                cols = [set() for _i in range(call_arity[t])]
+                for _s, srcs in sites:
+                    if len(srcs) == call_arity[t]:
+                        for i, src in enumerate(srcs):
+                            cols[i].add(JC._code(src, ret_code))
+                for c in cols:
+                    only_null = c == {2} or c == {2, -1}
+                    c.discard(-1)
+                    c.discard(2)
+                    if only_null and null_fits:
+                        c.add(7)
+                if all(len(c) == 1 and next(iter(c)) in CODE_TYPE for c in cols) and (sites or not cols):
+                    params[t] = [next(iter(c)) for c in cols]
+                    changed_any = True
+        if not changed_any:
+            if null_fits:
+                break
+            null_fits = True
+    names = []
+    for t in solved:
+        n = tokens[t][0]
+        if t not in rets:
+            why[t] = 'the call sites do not show what it returns'
+        elif t not in params:
+            why[t] = 'the call sites do not show the type of every argument'
+        else:
+            sig = ([(CODE_TYPE[c], 'p%d' % (i + 1)) for i, c in enumerate(params[t])],
+                   CODE_TYPE.get(rets[t], 'nothing'))
+            if n in ref.inferred and ref.inferred[n] != sig:
+                why[t] = 'two call tokens of the same name disagree'
+                continue
+            ref.inferred[n] = sig
+            names.append(n)
+    for t, w in why.items():
+        n = tokens[t][0]
+        ref.inferred.pop(n, None)
+        ref.not_inferred.setdefault(n, w)
+        if n in names:
+            names.remove(n)
+    return names
+
+
+def signature_of_inferred(ref, inf):
+    out = []
+    for n, (params, ret) in ref.inferred.items():
+        ps = [(inf.kind.get(('line', n, '#%d' % i), 'handle') if t == 'handle' else t, pn)
+              for i, (t, pn) in enumerate(params)]
+        rt = inf.kind.get(('r', n), 'handle') if ret == 'handle' else ret
+        ref.inferred[n] = (ps, rt)
+        line = 'native %s takes %s returns %s' % (n, ', '.join('%s %s' % p for p in ps) or 'nothing', rt)
+        ref.extra_text[n] = INFERRED_NOTE + '\n' + line
+        out.append(line)
+    return out
 
 
 class Function(object):
@@ -664,6 +948,12 @@ class Inference(object):
                     self.nodes.add(('line', f.fname, n))
             if f.ret == 7:
                 self.nodes.add(('r', f.fname))
+        for n, (params, ret) in ref.inferred.items():
+            for i, (t, _pn) in enumerate(params):
+                if t == 'handle':
+                    self.nodes.add(('line', n, '#%d' % i))
+            if ret == 'handle':
+                self.nodes.add(('r', n))
         self.flows = []
 
     def expr_type(self, e, f):
@@ -684,7 +974,7 @@ class Inference(object):
             return None
         if k == 'call':
             n = e[1]
-            if n in self.funcs:
+            if n in self.funcs or n in self.ref.inferred:
                 return ('no', ('r', n)) if ('r', n) in self.nodes else None
             t = self.ref.signature(n)[1]
             return ('t', t) if self.ref.is_handle(t) else None
@@ -773,6 +1063,10 @@ class Inference(object):
                     for (c, pn), a in zip(g.params, x[2]):
                         if c == 7:
                             self.flow(self.expr_type(a, f), ('no', ('line', n, pn)), 'arg %s' % n)
+                elif n in self.ref.inferred:
+                    for i, a in enumerate(x[2]):
+                        if ('line', n, '#%d' % i) in self.nodes:
+                            self.flow(self.expr_type(a, f), ('no', ('line', n, '#%d' % i)), 'arg %s' % n)
                 else:
                     params = self.ref.signature(n)[0]
                     for (t, _pn), a in zip(params, x[2]):
@@ -1592,7 +1886,7 @@ def cited(globals_block, funcs):
         elif k in ('exitwhen', 'return') and c[1] is not None:
             walk_expr(c[1], visit)
 
-    for _code, _n, _const, e in globals_block:
+    for _cod_g, _n, _const, e in globals_block:
         if e is not None:
             walk_expr(e, visit)
     for f in funcs:
@@ -1737,6 +2031,8 @@ class _Writes(object):
             params = self.ref.native(native)[0]
         except DecompileError:
             return True
+        if native in self.ref.inferred:
+            return any(t in CODE_TYPES or t == 'handle' for t, _n in params)
         return any(t in CODE_TYPES for t, _n in params)
 
     def from_(self, function):
@@ -2284,6 +2580,7 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
     try:
         ref = Reference(common, blizzard, extra_natives, map_own)
         ref.bytecode_types(bc)
+        infer_natives(bc, ref)
         constant_calls, constants_skipped = strip_constant_calls(bc, ref)
     except DecompileError:
         raise
@@ -2307,6 +2604,7 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
         inf.collect(globals_block)
         inf.pin_hook_types(funcs)
         types = inf.resolve()
+        inferred = signature_of_inferred(ref, inf)
         imp = Printer(ref, inf)
         faithful = imp.program(globals_block, funcs, natives, list(header_text))
     except DecompileError:
@@ -2370,7 +2668,9 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
                             and g not in bc.constant_comparisons],
               'constant_calls': constant_calls, 'constant_calls_skipped': constants_skipped,
               'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons,
-              'register_stall': stall, 'notes': []}
+              'register_stall': stall, 'notes': [], 'inferred_natives': inferred}
+    for ln in inferred:
+        report['notes'].append('a native in no table, its signature inferred from the bytecode: %s' % ln)
     if stall:
         report['notes'].append("the map's bytecode was patched after compile: one register reused in `%s` (%s at "
                                "instruction %d); the restored text compiles with the normal numbering"
