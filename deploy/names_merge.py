@@ -42,6 +42,8 @@ def clean(line):
         return None
     if any(ord(c) < 0x20 or ord(c) == 0x7f for c in n) or n.count(' ') > 6:
         return None
+    if ':' in n or any(c in '"*?<>|' for c in n):
+        return None
     return n
 
 
