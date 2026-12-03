@@ -3857,5 +3857,7 @@
  "exit code {0}": "çıkış kodu {0}",
  "the translator did not start in {0} s": "çevirmen {0} sn içinde başlamadı",
  "the translator stopped while starting ({0})": "çevirmen başlarken durdu ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Haritanın kendi betiği, hile paketi eklenmeden önce Lua söz dizimi denetimini geçmiyor: {0}. Sorun hile paketinde değil, haritanın kendisinde (Lua bu betiği olduğu gibi reddediyor, bu yüzden oyun da yükleyemez); önce haritanın düzeltilmesi gerekir."
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Haritanın kendi betiği, hile paketi eklenmeden önce Lua söz dizimi denetimini geçmiyor: {0}. Sorun hile paketinde değil, haritanın kendisinde (Lua bu betiği olduğu gibi reddediyor, bu yüzden oyun da yükleyemez); önce haritanın düzeltilmesi gerekir.",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor ücretsizdir. Bunun için para ödediyseniz dolandırıldınız. Resmi indirme:",
+ "Comment added at the top of the script: {0}": "Betiğin en üstüne yorum eklendi: {0}"
 }
