@@ -119,7 +119,7 @@ def model_for(lang, quality='best'):
 
 
 def info(lang):
-    out = {'language': lang or '', 'name': LANGUAGE_NAMES.get(lang, ''), 'models': [], 'ocr': None}
+    out = {'language': lang or '', 'name': LANGUAGE_NAMES.get(lang, ''), 'models': [], 'ocr': None, 'large': None}
     try:
         from doctor.translation import image_translate
         out['ocr'] = image_translate.ocr_info(lang)
@@ -130,6 +130,11 @@ def info(lang):
         if name:
             out['models'].append({'quality': q, 'model': name, 'size': (MODEL_ZIPS.get(name) or {}).get('size', 0),
                                   'installed': installed(name)})
+    if lang in MODELS:
+        try:
+            out['large'] = large_info()
+        except Exception:
+            pass
     return out
 
 
@@ -246,6 +251,480 @@ class Engine(object):
                 out[i] = hyps if n > 1 else hyps[0]
             p(min(len(order), start + batch), len(order))
         return out
+
+    def close(self):
+        pass
+
+
+LARGE = 'large'
+LLM_NAME = 'Hy-MT3-1.8B'
+LLM_DIR = 'hy-mt3-1.8b'
+LLM_FILE = 'Hy-MT3-1.8B-Q4_K_M.gguf'
+LLM_MODEL = {'url': 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/' + LLM_FILE,
+             'size': 1348432160, 'sha256': 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942'}
+LLAMA_TAG = 'b12930'
+LLAMA_URL = 'https://github.com/ggml-org/llama.cpp/releases/download/' + LLAMA_TAG + '/'
+LLAMA_BUILDS = {
+    ('win', 'cpu'): {'file': 'llama-b12930-bin-win-cpu-x64.zip', 'size': 25565679,
+                     'sha256': 'a1ce0f00f42a8cb7f3eff56b34f5f795c4b8a727b759119209fcfeeba2293bd0'},
+    ('win', 'vulkan'): {'file': 'llama-b12930-bin-win-vulkan-x64.zip', 'size': 38095854,
+                        'sha256': '7e2d15ddddead6eb4104b1fe7381029d42a7c12e81ed590aa99d5516632f99b7'},
+    ('linux', 'cpu'): {'file': 'llama-b12930-bin-ubuntu-x64.tar.gz', 'size': 23722355,
+                       'sha256': 'cdf102b73cbc500e341b62609b9e080e0204d1a266f64095399574a21e4d9e00'},
+    ('linux', 'vulkan'): {'file': 'llama-b12930-bin-ubuntu-vulkan-x64.tar.gz', 'size': 35993040,
+                          'sha256': 'fe4f2a0a61d91572237b27790cd3e76dcc899d2de4e8ac03e3c4433f938a69f0'},
+}
+LLM_PROMPT_ZH = '将以下文本翻译成英语，注意只需要输出翻译后的结果，不要额外解释：\n\n%s'
+LLM_PROMPT = 'Translate the following segment into English, without additional explanation.\n\n%s'
+LLM_SAMPLING = {'top_p': 0.6, 'top_k': 20, 'repeat_penalty': 1.05}
+LLM_SLOTS = 4
+SOFTWARE_GPU = re.compile(r'llvmpipe|lavapipe|swiftshader|basic render|softpipe', re.I)
+LLM_JUNK = '⁇'
+
+
+def _platform():
+    return 'win' if os.name == 'nt' else 'linux'
+
+
+def llm_model_path():
+    return os.path.join(models_dir(), LLM_DIR, LLM_FILE)
+
+
+def llm_model_installed():
+    p = llm_model_path()
+    return os.path.isfile(p) and os.path.getsize(p) == LLM_MODEL['size']
+
+
+def llama_dir(kind):
+    return os.path.join(models_dir(), 'llama.cpp-%s-%s' % (LLAMA_TAG, kind))
+
+
+def llama_exe(kind):
+    return os.path.join(llama_dir(kind), 'llama-server.exe' if os.name == 'nt' else 'llama-server')
+
+
+def llama_installed(kind):
+    return os.path.isfile(llama_exe(kind))
+
+
+def vulkan_loader():
+    import ctypes
+    try:
+        if os.name == 'nt':
+            ctypes.WinDLL('vulkan-1.dll')
+        else:
+            ctypes.CDLL('libvulkan.so.1')
+        return True
+    except OSError:
+        return False
+
+
+def large_info():
+    kind = 'vulkan' if vulkan_loader() else 'cpu'
+    size = (0 if llm_model_installed() else LLM_MODEL['size']) + \
+        (0 if llama_installed(kind) else LLAMA_BUILDS[(_platform(), kind)]['size'])
+    return {'quality': LARGE, 'model': LLM_NAME, 'size': size, 'installed': not size}
+
+
+def llm_url(name, url):
+    base = os.environ.get('DMD_LLM_URL')
+    return base.rstrip('/\\') + '/' + name if base else url
+
+
+def _fetch(url, dest, want, progress, label):
+    import urllib.request
+    p = progress or _nothing
+    part = dest + '.part'
+    h = hashlib.sha256()
+    got = 0
+    if os.path.isfile(url):
+        src = open(url, 'rb')
+        total = os.path.getsize(url)
+    else:
+        src = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'DevosMapDoctor'}),
+                                     timeout=60, context=_ssl_context())
+        total = int(src.headers.get('Content-Length') or 0) or want.get('size') or 0
+    try:
+        with src, open(part, 'wb') as out:
+            last = 0
+            while True:
+                chunk = src.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+                h.update(chunk)
+                got += len(chunk)
+                if total and got - last >= (4 << 20):
+                    last = got
+                    p(label % (got >> 20, total >> 20))
+        if want and (got != want['size'] or h.hexdigest() != want['sha256']):
+            raise OSError('the download of %s is incomplete or damaged' % os.path.basename(dest))
+        os.replace(part, dest)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
+def llm_download_model(progress=None):
+    os.makedirs(os.path.dirname(llm_model_path()), exist_ok=True)
+    _fetch(llm_url(LLM_FILE, LLM_MODEL['url']), llm_model_path(), LLM_MODEL, progress,
+           'Downloading the translation model: %d of %d MB')
+
+
+def llama_download(kind, progress=None):
+    want = LLAMA_BUILDS[(_platform(), kind)]
+    os.makedirs(models_dir(), exist_ok=True)
+    arc = llama_dir(kind) + '.download'
+    _fetch(llm_url(want['file'], LLAMA_URL + want['file']), arc, want, progress,
+           'Downloading the translation program: %d of %d MB')
+    tmp = llama_dir(kind) + '.new'
+    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        _unpack(arc, _mk(tmp))
+        if not os.path.isfile(os.path.join(tmp, os.path.basename(llama_exe(kind)))):
+            raise OSError('the %s model is missing files' % ('llama.cpp ' + kind))
+        shutil.rmtree(llama_dir(kind), ignore_errors=True)
+        os.replace(tmp, llama_dir(kind))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if os.path.exists(arc):
+            os.remove(arc)
+
+
+def _unpack(arc, dest):
+    import stat
+    import tarfile
+    if arc.endswith('.download') and zipfile.is_zipfile(arc):
+        with zipfile.ZipFile(arc) as z:
+            for info in z.infolist():
+                base = info.filename.replace('\\', '/').split('/')[-1]
+                if not base or info.is_dir() or base in ('.', '..'):
+                    continue
+                with z.open(info) as f, open(os.path.join(dest, base), 'wb') as o:
+                    shutil.copyfileobj(f, o)
+        return
+    links = []
+    with tarfile.open(arc, 'r:gz') as t:
+        for m in t.getmembers():
+            base = m.name.replace('\\', '/').rstrip('/').split('/')[-1]
+            if not base or base in ('.', '..'):
+                continue
+            if m.issym():
+                if '/' not in m.linkname and m.linkname not in ('.', '..'):
+                    links.append((base, m.linkname))
+                continue
+            if not m.isfile():
+                continue
+            out = os.path.join(dest, base)
+            with t.extractfile(m) as f, open(out, 'wb') as o:
+                shutil.copyfileobj(f, o)
+            os.chmod(out, stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR | stat.S_IRGRP | stat.S_IXGRP |
+                                                        stat.S_IROTH | stat.S_IXOTH if m.mode & 0o111 else 0))
+    for _round in range(4):
+        for base, target in links:
+            p = os.path.join(dest, base)
+            if os.path.lexists(p):
+                continue
+            try:
+                os.symlink(target, p)
+            except OSError:
+                if os.path.isfile(os.path.join(dest, target)):
+                    shutil.copyfile(os.path.join(dest, target), p)
+
+
+def gpu_devices(exe, timeout=60):
+    import subprocess
+    try:
+        r = subprocess.run([exe, '--list-devices'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           stdin=subprocess.DEVNULL, timeout=timeout, env=_server_env(exe),
+                           creationflags=_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return parse_devices(r.stdout.decode('utf-8', 'replace'))
+
+
+def parse_devices(out):
+    found = re.findall(r'^\s*Vulkan\d+:\s*(.+?)\s*$', out, re.M)
+    return [d for d in found if not SOFTWARE_GPU.search(d)]
+
+
+_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
+_LIVE_SERVERS = set()
+
+
+def _server_env(exe):
+    env = dict((k, v) for k, v in os.environ.items() if not k.startswith('LLAMA_ARG_'))
+    if os.name != 'nt':
+        rest = env.get('LD_LIBRARY_PATH_ORIG', '') if getattr(sys, 'frozen', False) else env.get('LD_LIBRARY_PATH', '')
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(x for x in (os.path.dirname(exe), rest) if x)
+    return env
+
+
+def _kill_on_close(proc):
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    k32.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    k32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+
+    class _Basic(ctypes.Structure):
+        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('LimitFlags', wintypes.DWORD),
+                    ('c', ctypes.c_size_t), ('d', ctypes.c_size_t), ('e', wintypes.DWORD), ('f', ctypes.c_size_t),
+                    ('g', wintypes.DWORD), ('h', wintypes.DWORD)]
+
+    class _Io(ctypes.Structure):
+        _fields_ = [('x%d' % i, ctypes.c_uint64) for i in range(6)]
+
+    class _Extended(ctypes.Structure):
+        _fields_ = [('Basic', _Basic), ('Io', _Io), ('ProcessMemoryLimit', ctypes.c_size_t),
+                    ('JobMemoryLimit', ctypes.c_size_t), ('PeakProcessMemoryUsed', ctypes.c_size_t),
+                    ('PeakJobMemoryUsed', ctypes.c_size_t)]
+    job = k32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    info = _Extended()
+    info.Basic.LimitFlags = 0x2000
+    if k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)) and \
+            k32.AssignProcessToJobObject(job, int(proc._handle)):
+        return job
+    k32.CloseHandle(job)
+    return None
+
+
+def _die_with_parent():
+    import ctypes
+    import signal
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGKILL), 0, 0, 0)
+    except Exception:
+        pass
+
+
+def _stop_all():
+    for s in list(_LIVE_SERVERS):
+        s.stop()
+
+
+class LlamaServer(object):
+    def __init__(self, exe, model, gpu, threads=0, slots=LLM_SLOTS):
+        self.exe, self.model, self.gpu, self.slots = exe, model, gpu, slots
+        self.threads = threads or max(1, min(8, (os.cpu_count() or 2) // 2))
+        self.proc = self.job = None
+        self.port = 0
+        self.key = hashlib.sha256(os.urandom(32)).hexdigest()[:32]
+        self.log = os.path.join(os.path.dirname(exe), 'server.log')
+
+    def command(self):
+        return [self.exe, '-m', self.model, '--host', '127.0.0.1', '--port', str(self.port), '--api-key', self.key,
+                '-c', str(2048 * self.slots), '-np', str(self.slots), '-t', str(self.threads),
+                '-ngl', '99' if self.gpu else '0', '-cram', '0', '--no-webui']
+
+    def start(self, timeout=300, poll=0.25):
+        import atexit
+        import socket
+        import subprocess
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            self.port = s.getsockname()[1]
+        if not _LIVE_SERVERS:
+            atexit.register(_stop_all)
+        with open(self.log, 'wb') as log:
+            self.proc = subprocess.Popen(self.command(), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                         env=_server_env(self.exe), cwd=os.path.dirname(self.exe),
+                                         creationflags=_NO_WINDOW,
+                                         preexec_fn=_die_with_parent if os.name != 'nt' else None)
+        _LIVE_SERVERS.add(self)
+        try:
+            self.job = _kill_on_close(self.proc)
+        except Exception:
+            self.job = None
+        try:
+            end = time.time() + timeout
+            while time.time() < end:
+                if self.proc.poll() is not None:
+                    raise OSError('the translator stopped while starting (%s)' % self._log_tail())
+                try:
+                    if self._get('/health', 5).get('status') == 'ok':
+                        return self
+                except Exception:
+                    pass
+                time.sleep(poll)
+            raise OSError('the translator did not start in %d s' % timeout)
+        except BaseException:
+            self.stop()
+            raise
+
+    def _log_tail(self):
+        try:
+            with open(self.log, 'rb') as f:
+                lines = [x for x in f.read().decode('utf-8', 'replace').splitlines() if x.strip()]
+            return (lines[-1] if lines else 'exit code %s' % self.proc.returncode)[:200]
+        except OSError:
+            return 'exit code %s' % self.proc.returncode
+
+    def _opener(self):
+        import urllib.request
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def _get(self, path, timeout):
+        import urllib.request
+        r = urllib.request.Request('http://127.0.0.1:%d%s' % (self.port, path),
+                                   headers={'Authorization': 'Bearer ' + self.key})
+        with self._opener().open(r, timeout=timeout) as f:
+            return json.load(f)
+
+    def chat(self, prompt, temperature=0.0, max_tokens=256, seed=0, timeout=600):
+        import urllib.request
+        body = dict(LLM_SAMPLING, messages=[{'role': 'user', 'content': prompt}], temperature=temperature,
+                    max_tokens=max_tokens, seed=seed)
+        r = urllib.request.Request('http://127.0.0.1:%d/v1/chat/completions' % self.port,
+                                   data=json.dumps(body).encode('utf-8'),
+                                   headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.key})
+        with self._opener().open(r, timeout=timeout) as f:
+            return json.load(f)['choices'][0]['message']['content'] or ''
+
+    def alive(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def stop(self):
+        import subprocess
+        p, self.proc = self.proc, None
+        _LIVE_SERVERS.discard(self)
+        if p is not None and p.poll() is None:
+            try:
+                p.kill()
+                p.wait(10)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        if self.job:
+            import ctypes
+            job, self.job = self.job, None
+            ctypes.WinDLL('kernel32').CloseHandle(ctypes.c_void_p(job))
+
+
+def start_llm(threads=0, progress=None, server_class=None):
+    p = progress or _nothing
+    server_class = server_class or LlamaServer
+    if not llm_model_installed():
+        p('Downloading the translation model')
+        llm_download_model(p)
+    tried = []
+    if vulkan_loader():
+        try:
+            if not llama_installed('vulkan'):
+                llama_download('vulkan', p)
+            if gpu_devices(llama_exe('vulkan')):
+                p('Starting the translator on the graphics card')
+                s = server_class(llama_exe('vulkan'), llm_model_path(), True, threads).start()
+                try:
+                    ok = _first_answer(s)
+                except BaseException:
+                    s.stop()
+                    raise
+                if ok:
+                    return s
+                s.stop()
+                tried.append('the graphics card gave no answer')
+        except Exception as e:
+            tried.append(translation_io._error(e))
+    if not llama_installed('cpu'):
+        llama_download('cpu', p)
+    p('Starting the translator on the processor')
+    s = server_class(llama_exe('cpu'), llm_model_path(), False, threads).start()
+    s.fallback = tried
+    return s
+
+
+def _first_answer(server):
+    try:
+        return bool(server.chat(LLM_PROMPT % 'Hallo Welt', max_tokens=16, timeout=120).strip())
+    except Exception:
+        return False
+
+
+LLM_ASCII = {'–': '-', '—': '-', '‒': '-', '―': '-', '−': '-', '…': '...',
+             '→': '->', '←': '<-', '⇒': '=>', '×': 'x', '‘': "'", '’': "'",
+             '‚': "'", '“': '"', '”': '"', '„': '"', ' ': ' ', ' ': ' ', '​': '',
+             '•': '-', '±': '+/-', '≤': '<=', '≥': '>=', '≈': '~', '÷': '/'}
+RX_LLM_TALK = re.compile(r"\b(?:breakdown|explanation|translat\w*|literally|in english|the original (?:text|sentence)|"
+                         r"the source (?:text|sentence)|here is the)\b", re.I)
+RX_LLM_PREFACE = re.compile(r'^\s*(?:english|translation|english translation|answer)\s*:\s*', re.I)
+QUOTES = (('"', '"'), ("'", "'"), ('“', '”'), ('‘', '’'), ('「', '」'), ('『', '』'))
+
+
+def llm_output(src, out):
+    o = (out or '').strip()
+    o = RX_LLM_PREFACE.sub('', o).strip()
+    if not o or '\n' in o or '\r' in o:
+        return LLM_JUNK
+    for a, b in QUOTES:
+        if len(o) > 2 and o.startswith(a) and o.endswith(b) and not src.strip().startswith(a) and \
+                a not in o[1:-1] and b not in o[1:-1]:
+            o = o[1:-1].strip()
+            break
+    if RX_LLM_TALK.search(o) and not RX_LLM_TALK.search(src) and len(o.split()) > 3:
+        if not re.search('[翻译譯訳번역]', src):
+            return LLM_JUNK
+    if len(o) > 40 + 8 * len(src):
+        return LLM_JUNK
+    o = ''.join(LLM_ASCII.get(c, c) for c in unicodedata.normalize('NFKC', o))
+    if any(ord(c) > 127 for c in o):
+        o = ''.join(c for c in unicodedata.normalize('NFKD', o) if not unicodedata.combining(c) or c in src)
+        o = unicodedata.normalize('NFC', o)
+    plain = set(re.findall(r'\d+', src))
+    o = RX_THOUSANDS.sub(lambda m: m.group(0).replace(',', '') if m.group(0).replace(',', '') in plain and
+                         m.group(0) not in src else m.group(0), o)
+    return ' '.join(o.split())
+
+
+class LlmEngine(object):
+    def __init__(self, lang, server):
+        self.lang = lang
+        self.server = server
+        self.name = LLM_NAME
+
+    def prompt(self, text):
+        return (LLM_PROMPT_ZH if self.lang == 'zh' else LLM_PROMPT) % text
+
+    def one(self, text, temperature=0.0, seed=0):
+        try:
+            raw = self.server.chat(self.prompt(text), temperature, min(512, 4 * len(text) + 32), seed)
+        except Exception:
+            if not self.server.alive():
+                raise OSError('the translator stopped')
+            return LLM_JUNK
+        return llm_output(text, raw)
+
+    def translate(self, texts, progress=None, batch=32, beam=4, n=1):
+        import concurrent.futures
+        p = progress or _nothing
+        jobs = [(i, k) for i in range(len(texts)) for k in range(n)]
+        out = [None] * len(texts) if n == 1 else [[None] * n for _t in texts]
+        ex = concurrent.futures.ThreadPoolExecutor(getattr(self.server, 'slots', LLM_SLOTS))
+        try:
+            futs = dict((ex.submit(self.one, texts[i], 0.0 if n == 1 else 0.7, k + 1), (i, k)) for i, k in jobs)
+            done, last = 0, 0
+            for f in concurrent.futures.as_completed(futs):
+                i, k = futs[f]
+                if n == 1:
+                    out[i] = f.result()
+                else:
+                    out[i][k] = f.result()
+                done += 1
+                if done - last >= 8 or done == len(jobs):
+                    last = done
+                    p(done // n, len(texts))
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        return out
+
+    def close(self):
+        self.server.stop()
 
 
 PROTECT = re.compile(r'(\|[cC][0-9a-fA-F]{8}|\|[rRnN]|%(?:\d+\$)?[sd]|\\[n"\\]|\r\n|[\r\n]|'
@@ -909,17 +1388,32 @@ def translate_map(path, out_file, progress=None, only=None, quality='best', lang
         rep.update(state='failed', error='the texts are not in a language the local translation knows (Chinese, '
                                          'Korean, Japanese, Russian, Vietnamese or Thai)')
         return rep
-    name = model_for(lang, quality)
+    name = LLM_NAME if quality == LARGE else model_for(lang, quality)
     rep['model'] = name
     try:
-        if not installed(name):
-            p('Downloading the translation model')
-            download(name, p)
-        p('Loading the translation model')
-        engine = Engine(name, threads)
+        if quality == LARGE:
+            engine = LlmEngine(lang, start_llm(threads, p))
+        else:
+            if not installed(name):
+                p('Downloading the translation model')
+                download(name, p)
+            p('Loading the translation model')
+            engine = Engine(name, threads)
     except Exception as e:
         rep.update(state='failed', error='cannot get the translation model %s (%s)' % (name, translation_io._error(e)))
         return rep
+    try:
+        return _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images)
+    except OSError as e:
+        if quality != LARGE:
+            raise
+        rep.update(state='failed', error='cannot get the translation model %s (%s)' % (name, translation_io._error(e)))
+        return rep
+    finally:
+        engine.close()
+
+
+def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images):
     if images:
         n, _lang, err = translation_io.add_images(mt, path, p)
         rep['images'] = {'entries': n, 'error': err}
