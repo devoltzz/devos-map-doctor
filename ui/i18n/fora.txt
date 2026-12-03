@@ -205,3 +205,6 @@ Hy-MT3-1.8B-Q4_K_M.gguf
 Translate the following segment into English, without additional explanation.
 llvmpipe|lavapipe|swiftshader|basic render|softpipe
 Bearer {0}
+Prepared
+Saved
+Translated
