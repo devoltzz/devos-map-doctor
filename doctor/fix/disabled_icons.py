@@ -4,6 +4,7 @@ import shutil
 import struct
 import tempfile
 
+from doctor.app import job_progress
 from doctor.fix import unprotect
 from doctor.mpq import import_lint
 
@@ -280,11 +281,13 @@ def make_disabled(data, name=''):
 
 def _make(missing):
     repl, failed = [], []
-    for icon, dis, _uses, data in missing:
-        try:
-            repl.append((dis, make_disabled(data, icon)))
-        except Exception as e:
-            failed.append([icon, str(e)[:80] or type(e).__name__])
+    with job_progress.stage('make'):
+        for k, (icon, dis, _uses, data) in enumerate(missing):
+            job_progress.avanca(k, len(missing))
+            try:
+                repl.append((dis, make_disabled(data, icon)))
+            except Exception as e:
+                failed.append([icon, str(e)[:80] or type(e).__name__])
     return repl, failed
 
 
