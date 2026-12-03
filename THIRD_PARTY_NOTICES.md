@@ -215,6 +215,17 @@ the OPUS-MT team), converted to the CTranslate2 format with their weights unchan
 license (CC-BY 4.0 or Apache-2.0) inside its zip file. Tiedemann, J. and Thottingal, S. (2020): OPUS-MT - Building open
 translation services for the World (EAMT 2020).
 
+## The "Large" machine translation: Hy-MT3 and llama.cpp
+
+https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF (Apache-2.0), https://github.com/ggml-org/llama.cpp (MIT)
+
+Neither is in the program. The first time the "Large" quality is chosen, the program downloads them from their own pages
+and checks each file by its size and sha256: the model Tencent Hy-MT3-1.8B (Copyright (C) 2026 Tencent, Apache License
+2.0; the GGUF file Hy-MT3-1.8B-Q4_K_M.gguf, unchanged) from Hugging Face, and the llama.cpp server of the release b12930
+(Copyright (c) The ggml authors, MIT License; the Windows or Ubuntu build, CPU or Vulkan, unchanged) from the ggml-org
+GitHub releases. The program runs that server on this computer only (127.0.0.1) while it translates, and stops it when
+the translation ends; the texts never leave the computer.
+
 ## The text in images: onnxruntime and PaddleOCR
 
 https://github.com/microsoft/onnxruntime (MIT), https://github.com/PaddlePaddle/PaddleOCR (Apache-2.0),
