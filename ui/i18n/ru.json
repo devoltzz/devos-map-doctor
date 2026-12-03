@@ -3858,5 +3858,7 @@
  "exit code {0}": "код выхода {0}",
  "the translator did not start in {0} s": "переводчик не запустился за {0} с",
  "the translator stopped while starting ({0})": "переводчик остановился при запуске ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Собственный скрипт карты не проходит проверку синтаксиса Lua ещё до добавления чит-пакета: {0}. Проблема в самой карте, а не в чит-пакете (Lua отклоняет этот скрипт в таком виде, поэтому игра тоже не сможет его загрузить); сначала нужно исправить карту."
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Собственный скрипт карты не проходит проверку синтаксиса Lua ещё до добавления чит-пакета: {0}. Проблема в самой карте, а не в чит-пакете (Lua отклоняет этот скрипт в таком виде, поэтому игра тоже не сможет его загрузить); сначала нужно исправить карту.",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor бесплатен. Если вы за него заплатили, вас обманули. Официальная загрузка:",
+ "Comment added at the top of the script: {0}": "В начало скрипта добавлен комментарий: {0}"
 }
