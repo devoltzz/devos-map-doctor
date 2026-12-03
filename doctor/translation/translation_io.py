@@ -619,10 +619,11 @@ def script_language(a, read):
 
 
 RX_GRT_VECTOR = re.compile(rb'"\+\w+\[[^\]\r\n]{1,80}\]\+"')
+RX_GRT_VECTOR_SET = re.compile(rb'\bset\s+\w+\s*\[[^\]\r\n]*[-+*][^\r\n]{0,400}?\]\s*=\s*"(?:[^"\\]|\\.)"')
 
 
 def _grt_fold(mt, b):
-    if b'LoadStr' not in b and not RX_GRT_VECTOR.search(b):
+    if b'LoadStr' not in b and not RX_GRT_VECTOR.search(b) and not RX_GRT_VECTOR_SET.search(b):
         return b
     try:
         from doctor.translation import grt_text
