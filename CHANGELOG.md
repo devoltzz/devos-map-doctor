@@ -3,6 +3,17 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.9 (2026-12-03)
+
+### Changed
+
+- Small changes to the window, the command line help and the reports of the actions that save a map.
+- Devo's Map Doctor is free. The only official download is https://github.com/devoltzz/devos-map-doctor/releases.
+
+### Known limits
+
+- Nothing in this release was tested in the game.
+
 ## 3.0.8 (2026-12-03)
 
 ### New
