@@ -14,6 +14,11 @@ LUA = 'lua'
 NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
 PACK_FILE = {JASS: 'pack.j', LUA: 'pack.lua'}
 _PACKS = None
+MAP_OWN_LUA = (
+    'The map\'s own script does not pass the Lua syntax check, before the cheat pack is added: %s. This is a '
+    'problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot '
+    'load it either); the map has to be fixed first.'
+)
 
 
 def _mod():
@@ -807,18 +812,25 @@ def _injeta(p, pack, text, name, bruto, opcoes, mapa, out_path, out, durable=Fal
         durable_code = _durable_jass(text, pack, pack_body, mark_line) if durable else None
     elif pack.get('place') == 'end':
         base = text.replace('\r\n', '\n')
-        fim = _lua_fim(base)
+        from doctor.script import lua_ast
+        try:
+            fim = _lua_fim(base)
+        except lua_ast.LuaSyntaxError as e:
+            out['syntax'] = {'ok': False, 'detail': 'lua_ast: %s' % e, 'semantic': False}
+            out['lines'] = [('bad', MAP_OWN_LUA % ('lua_ast: %s' % e))]
+            return out
         new_text = (base[:fim].rstrip('\n') + '\n'
                     + ('-- %s %s%s\n' % (MARK_NAME, MARK_HEAD, pack['id'] + ':' + (usados.get('activator') or '')))
-                    + _lua_obfusca(pack_body) + '\n' + base[fim:])
+                    + lua_ast.isolate(_lua_obfusca(pack_body)) + base[fim:])
         durable_code = None
         if durable:
             out['durable'] = {'wct': False, 'reason': 'this pack wraps the map\'s main function, so it goes at the end '
                                                       'of the script; the World Editor writes the custom script header '
                                                       'before main, where the pack would never start'}
     else:
+        from doctor.script import lua_ast
         new_text = ('-- %s %s%s\n' % (MARK_NAME, MARK_HEAD, pack['id'] + ':' + (usados.get('activator') or ''))) \
-            + _lua_obfusca(pack_body) + '\n' + text.replace('\r\n', '\n')
+            + lua_ast.isolate(_lua_obfusca(pack_body)) + text.replace('\r\n', '\n')
         durable_code = (
             (new_text[: len(new_text) - len(text.replace('\r\n', '\n'))].rstrip('\n'), None) if durable else None
         )
@@ -842,7 +854,9 @@ def _injeta(p, pack, text, name, bruto, opcoes, mapa, out_path, out, durable=Fal
             ok, det = _lua_check(new_text)
         out['syntax'] = {'ok': bool(ok), 'detail': det, 'semantic': bool(semantico)}
         if not ok:
-            out['lines'] = [('bad', 'The injected script does not pass the syntax check: %s' % det)]
+            ok0, det0 = _lua_check(text) if pack['language'] == LUA else (True, None)
+            out['lines'] = [('bad', MAP_OWN_LUA % det0 if not ok0 else
+                             'The injected script does not pass the syntax check: %s' % det)]
             return out
         p('Writing the map')
         empty = _open_map(mapa)
