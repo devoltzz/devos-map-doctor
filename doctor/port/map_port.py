@@ -1532,6 +1532,36 @@ def report_text(details):
                     os.path.basename(ar.get('manifest') or 'arte_manifesto.tsv'),
                 )
             )
+        mo = ar.get('built_names') or {}
+        if mo.get('file_set') or mo.get('dynamic_map') or ar.get('portrait_paths'):
+            L.append(
+                '- %d of them are named by a file name the script builds (start and end written in it), %d are '
+                'unit portraits (_portrait); %d name(s) the script builds from no written start: no package file '
+                'can be chosen for them'
+                % (mo.get('file_set', 0), ar.get('portrait_paths', 0), mo.get('dynamic_map', 0))
+            )
+        outside = [(t, x) for by in (ar.get('left_out') or {}).values() for t, x in by.items()]
+        if outside or ar.get('no_list'):
+            sum_expr = {}
+            for t, x in outside:
+                s = sum_expr.setdefault(t, [0, 0])
+                s[0] += x[0]
+                s[1] += x[1]
+            L.append(
+                '- left out of the map: %d file(s) of the packages (%.1f MB) that nothing of the map asks for (%s)%s'
+                % (
+                    sum(x[0] for x in sum_expr.values()),
+                    sum(x[1] for x in sum_expr.values()) / 1e6,
+                    ', '.join('%s %d' % (t, x[0]) for t, x in sorted(sum_expr.items(), key=lambda kv: -kv[1][1]))
+                    or '-',
+                    (
+                        '; %s list no files, so only the files the map names were looked up there'
+                        % ', '.join(ar['no_list'])
+                    )
+                    if ar.get('no_list')
+                    else '',
+                )
+            )
         if ar.get('local_vars'):
             L.append(
                 '- %d file(s) (%.1f MB) from a folder of loose files stay OUT of the map, as the map used them: '
@@ -2104,6 +2134,10 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     'local_bytes': arte['local_bytes'],
                     'identical': arte.get('identical') or {},
                     'mhec': arte.get('mhec') or {},
+                    'left_out': arte.get('left_out') or {},
+                    'no_list': arte.get('no_list') or [],
+                    'built_names': arte.get('built_names') or {},
+                    'portrait_paths': arte.get('portrait_paths', 0),
                     'manifest': manifest,
                 }
                 WARNINGS.extend(arte['warnings'][:20])
