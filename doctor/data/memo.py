@@ -90,6 +90,72 @@ def save(kind, k, value):
     return True
 
 
+LOCK_STALE = 10.0
+LOCK_WAIT = 900.0
+
+
+def once(kind, k, make, valid=None):
+    valid = valid or (lambda v: v is not None)
+    value = load(kind, k)
+    if valid(value):
+        return value
+    p = _path(kind, k)
+    if p is None:
+        return make()
+    lock = p + '.lock'
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        fd = None
+    except OSError:
+        return make()
+    if fd is None:
+        end = time.time() + LOCK_WAIT
+        while time.time() < end:
+            try:
+                if time.time() - os.stat(lock).st_mtime > LOCK_STALE:
+                    os.remove(lock)
+                    break
+            except OSError:
+                break
+            time.sleep(0.1)
+        value = load(kind, k)
+        if valid(value):
+            return value
+        value = make()
+        save(kind, k, value)
+        return value
+    stop = _heartbeat(lock)
+    try:
+        value = make()
+        save(kind, k, value)
+        return value
+    finally:
+        stop()
+        os.close(fd)
+        try:
+            os.remove(lock)
+        except OSError:
+            pass
+
+
+def _heartbeat(lock):
+    try:
+        import threading
+        done = threading.Event()
+
+        def beat():
+            while not done.wait(1.0):
+                try:
+                    os.utime(lock, None)
+                except OSError:
+                    return
+        threading.Thread(target=beat, daemon=True).start()
+        return done.set
+    except Exception:
+        return lambda: None
+
+
 def _sweep():
     base = folder()
     if base is None:
