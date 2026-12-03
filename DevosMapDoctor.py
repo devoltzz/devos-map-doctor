@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.9'
+VERSION = '3.0.10'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -1215,9 +1215,19 @@ def editor_text(r):
                     % ev.get('version_num')))
     else:
         out.append(('info', '  - Keep JassHelper enabled (the default) when you save the map.'))
-    if sv.get('natives') or sv.get('hooks'):
+    origins = sv.get('origins')
+    if origins is None and (sv.get('natives') or sv.get('hooks')):
+        origins = {'kk': sv.get('natives', 0) + sv.get('hooks', 0)}
+    if (origins or {}).get('kk'):
         out.append(('info', '  - The script declares %s only the KK platform provides: the map will not run until they '
-                            'are ported.' % pluralize(sv.get('natives', 0) + sv.get('hooks', 0), 'native', 'natives')))
+                            'are ported.' % pluralize(origins['kk'], 'native', 'natives')))
+    if (origins or {}).get('japi'):
+        out.append(('info', '  - The script declares %s of the japi/YDWE plugins, which patch the 1.2x game in memory: '
+                            'the map will not run until they '
+                            'are ported.' % pluralize(origins['japi'], 'native', 'natives')))
+    if (origins or {}).get('other_entries'):
+        out.append(('info', '  - The script declares %s the game does not have: the map will not run until they '
+                            'are ported.' % pluralize(origins['other_entries'], 'native', 'natives')))
     if generated:
         placed_files = set(x['file_name'] for x in details.get('count') or [] if x.get('from_script'))
         if not placed_files:
@@ -1269,7 +1279,7 @@ def editor_text(r):
     return out
 
 
-def execute(action_code, map_path, progress=None, safe_units=True, statuses=None):
+def execute(action_code, map_path, progress=None, safe_units=True, statuses=None, mark=False):
     statuses = [] if statuses is None else statuses
     if action_code == 'diag':
         d = D.diagnose(map_path, progress)
@@ -1284,10 +1294,18 @@ def execute(action_code, map_path, progress=None, safe_units=True, statuses=None
         if action_code == 'unprotect':
             r = D.unprotect(map_path, output, progress)
             statuses.append(r.get('status'))
-            return unprotection_text(r)
-        r = D.prepare_for_editor(map_path, output, progress, safe_units=safe_units)
-        statuses.append(r.get('status'))
-        return editor_text(r)
+            line_list = unprotection_text(r)
+        else:
+            r = D.prepare_for_editor(map_path, output, progress, safe_units=safe_units)
+            statuses.append(r.get('status'))
+            line_list = editor_text(r)
+        if mark:
+            from doctor.app import doctor_app
+
+            line_list = list(line_list) + doctor_app.mark_saved_map(
+                output, 'fix' if action_code == 'unprotect' else 'editor', VERSION
+            )
+        return line_list
     finally:
         D.release_reserved(output)
 
@@ -1372,6 +1390,7 @@ def main(argv=None):
                     progress=lambda c: print('   [%s]' % STAGES.get(c, c), file=out),
                     safe_units=safe_units,
                     statuses=statuses,
+                    mark=True,
                 ):
                     print(('## ' if st == 'heading' else '') + txt, file=out)
                 print(file=out)
