@@ -913,6 +913,41 @@ def port_step(out, progress, module, nothing):
             os.remove(tmp)
 
 
+MARK = False
+MARK_VERBS = {'fix': 'Fixed', 'editor': 'Prepared', 'port': 'Ported', 'cheatpack_inject': 'Saved',
+              'qol_apply': 'Saved', 'script_lua': 'Saved', 'diag_make': 'Saved', 'downgrade_w3i': 'Saved'}
+MARK_TEXT = 'Comment added at the top of the script: %s'
+
+
+def mark_lines(path, verb, version):
+    try:
+        from doctor.fix import doctor_mark
+        r = doctor_mark.mark_map(path, verb, version)
+    except Exception:
+        return []
+    return [('info', MARK_TEXT % r['text'])] if r.get('state') == 'marked' else []
+
+
+def mark_outputs(G, job, task, result):
+    verb = MARK_VERBS.get(task)
+    if not verb or not isinstance(result, dict):
+        return
+    if (job.get('extras') or {}).get('translation'):
+        verb = 'Translated'
+    targets = [(result.get('file'), verb)]
+    if isinstance(result.get('editor'), dict):
+        targets.append((result['editor'].get('file'), 'Prepared'))
+    version = getattr(G, 'VERSION', None) or getattr(G, 'VERSION', None) or ''
+    for path, v in targets:
+        if not isinstance(path, str) or os.path.splitext(path)[1].lower() not in ('.w3x', '.w3m') or not _filled(path):
+            continue
+        new = mark_lines(path, v, version)
+        if new:
+            result['lines'] = list(result.get('lines') or []) + page_lines(new)
+            if result.get('report'):
+                append_report(result['report'], [t for _s, t in new])
+
+
 def run_job(job, emit, G):
     from doctor.fix import unprotect as D
 
@@ -938,7 +973,10 @@ def run_job(job, emit, G):
         emit(ev)
 
     try:
-        return _run_job(job, emit_named, G, D, task, path, progress)
+        result = _run_job(job, emit_named, G, D, task, path, progress)
+        if MARK and named:
+            mark_outputs(G, job, task, result)
+        return result
     finally:
         job_progress.unbind()
         for p in named:
@@ -1595,6 +1633,8 @@ def _stdout_to_stderr():
 
 def worker_main(window=None):
     window = window or sys.modules['__main__']
+    global MARK
+    MARK = True
     from doctor.app import windows_rules
     windows_rules.apply()
     out = os.fdopen(os.dup(1), 'w', encoding='utf-8', newline='\n')
