@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 
+from doctor.app import job_progress
 from doctor.triggers import gui_render
 from doctor.script import jass_ast
 from doctor.script import jass_normal
@@ -2178,14 +2179,16 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     ctx = _Context(src, td, lang, mod, nodes, gtypes, mt_vars, own, header, set(rit_idents), set(order),
                    set(v.name for v in wtg_vars), rep['optimized'])
     decisions = collections.OrderedDict()
-    for init in inits:
-        d = _Decision(init, names.get(init) or init[len('InitTrig_'):], own[init])
-        why_text = 'no matcher (%s)' % why if mod is None else _gui(ctx, d, obfuscated)
-        if why_text:
-            _text_trigger(ctx, d, obfuscated, why_text)
-        else:
-            ctx.header.update(d.external)
-        decisions[d.ident] = d
+    with job_progress.stage('gui'):
+        for k, init in enumerate(inits):
+            job_progress.avanca(k, len(inits))
+            d = _Decision(init, names.get(init) or init[len('InitTrig_'):], own[init])
+            why_text = 'no matcher (%s)' % why if mod is None else _gui(ctx, d, obfuscated)
+            if why_text:
+                _text_trigger(ctx, d, obfuscated, why_text)
+            else:
+                ctx.header.update(d.external)
+            decisions[d.ident] = d
     triggers = []
     texts = []
     pos = dict((n, k) for k, n in enumerate(src.functions))
@@ -2216,7 +2219,8 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     removed_globals = set('udg_' + v.name for v in wtg_vars) | set('gg_trg_' + x for x in order)
     header_text = _header_text(src, removed, removed_globals)
     rep['timing_decide'] = round(time.time() - t0, 3)
-    _assemble(res, src, td, mt, texts, header_text, decisions, editor_files)
+    with job_progress.stage('assemble'):
+        _assemble(res, src, td, mt, texts, header_text, decisions, editor_files)
     rep['gui'] = sum(1 for d in decisions.values() if d.kind == 'gui')
     rep['text'] = [{'name': d.name, 'reason': d.reason} for d in decisions.values() if d.kind == 'text']
     rep['disabled'] = [x for x in order if x not in decisions]
