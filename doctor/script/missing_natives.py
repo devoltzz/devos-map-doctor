@@ -50,3 +50,14 @@ def family(fname):
             return rot
     return 'other_entries'
 
+
+ORIGINS = (('kk', r'^(?:Dz[A-Z]\w*|KK[A-Z]\w*|RequestExtra\w+Data)$'),
+           ('japi', r'^(?:EX[A-Z]\w*|japi_\w+|(?:YD|yd)\w*|ConvertUnits|IgnoredUnits|MergeUnits)$'))
+
+
+def origin(fname):
+    for rot, rx in ORIGINS:
+        if re.match(rx, fname):
+            return rot
+    return 'other_entries'
+
