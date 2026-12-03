@@ -3858,5 +3858,7 @@
  "exit code {0}": "終了コード {0}",
  "the translator did not start in {0} s": "翻訳エンジンが {0} 秒以内に起動しませんでした",
  "the translator stopped while starting ({0})": "翻訳エンジンが起動中に停止しました ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "チートパックを追加する前から、マップ自体のスクリプトが Lua の構文チェックを通りません: {0}。問題はチートパックではなくマップ自体にあります (Lua はこのスクリプトをそのままでは受け付けないため、ゲームも読み込めません)。先にマップを修正する必要があります。"
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "チートパックを追加する前から、マップ自体のスクリプトが Lua の構文チェックを通りません: {0}。問題はチートパックではなくマップ自体にあります (Lua はこのスクリプトをそのままでは受け付けないため、ゲームも読み込めません)。先にマップを修正する必要があります。",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor は無料です。お金を払って入手したなら、詐欺に遭っています。公式ダウンロード：",
+ "Comment added at the top of the script: {0}": "スクリプトの先頭にコメントを追加しました：{0}"
 }
