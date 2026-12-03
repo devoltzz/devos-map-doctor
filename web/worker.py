@@ -74,6 +74,8 @@ sys.argv = [os.path.join(ENGINE, 'DevosMapDoctor.py')]
 import DevosMapDoctor as G
 from doctor.app import doctor_app as A
 
+A.MARK = True
+
 
 def files_now():
     seen = {}
