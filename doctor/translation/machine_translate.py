@@ -763,6 +763,82 @@ def _expand_mult(m):
     return '%d' % round(v) if abs(v - round(v)) < 1e-6 else ('%f' % v).rstrip('0').rstrip('.')
 
 
+_NUM_ZH = '零〇一二两三四五六七八九十百千万亿'
+RX_NUMERAL_RUN_ZH = re.compile(r'(?<![\d.' + _NUM_ZH + r'])[一二两三四五六七八九'
+                               r'十][' + _NUM_ZH + r']+(?![\d' + _NUM_ZH + r'])(?!分之)')
+RX_PERCENT_ZH = re.compile(r'百分之[ \t]*(?:(\d+(?:\.\d+)?)|([零〇一二两三四'
+                           r'五六七八九十百千]+)(?:点([零〇一二'
+                           r'三四五六七八九]+))?)')
+RX_DECIMAL_UNIT_ZH = re.compile(r'(?<![\d.' + _NUM_ZH + r'])([一二两三四五六七八'
+                                r'九])点([零〇一二三四五六七八九]+)'
+                                r'([千万亿])')
+_BIG_UNITS_ZH = '百千万亿'
+_DIGITS_ZH = {'零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5,
+              '六': 6, '七': 7, '八': 8, '九': 9}
+
+
+def _digits_of(s):
+    return ''.join(str(_DIGITS_ZH[c]) for c in s)
+
+
+def _terms_spans(s, lang):
+    spans = []
+    for src, _en in _terms(lang):
+        if len(src) >= 2:
+            k = s.find(src)
+            while k >= 0:
+                spans.append((k, k + len(src)))
+                k = s.find(src, k + 1)
+    return spans
+
+
+def _thousands(v):
+    if abs(v - round(v)) < 1e-6:
+        return '{:,}'.format(int(round(v)))
+    return ('%f' % v).rstrip('0').rstrip('.')
+
+
+def zh_numerals(s, lang='zh'):
+    if not any(c in s for c in _NUM_ZH):
+        return s
+    from doctor.translation import tr_pair_check
+
+    def pct(m):
+        if m.group(1):
+            return m.group(1) + '%'
+        w = m.group(2)
+        v = 100 if w == '百' else tr_pair_check._zh_value(w)
+        if v is None and w == '零':
+            v = 0
+        if v is None:
+            return m.group(0)
+        return '%d%s%%' % (v, '.' + _digits_of(m.group(3)) if m.group(3) else '')
+
+    s = RX_PERCENT_ZH.sub(pct, s)
+
+    def dec(m):
+        v = float(_digits_of(m.group(1)) + '.' + _digits_of(m.group(2))) * MULT_ZH[m.group(3)]
+        return _thousands(v)
+
+    s = RX_DECIMAL_UNIT_ZH.sub(dec, s)
+    spans = None
+
+    def run(m):
+        nonlocal spans
+        w = m.group(0)
+        if not any(c in _BIG_UNITS_ZH for c in w):
+            return w
+        v = tr_pair_check._zh_value(w)
+        if not v or v == 1:
+            return w
+        if spans is None:
+            spans = _terms_spans(s, lang)
+        if any(a < m.end() and m.start() < b for a, b in spans):
+            return w
+        return _thousands(v)
+    return RX_NUMERAL_RUN_ZH.sub(run, s)
+
+
 class Plan(object):
     def __init__(self, lang, text=''):
         self.lang = lang
@@ -872,6 +948,7 @@ def expand_numbers(s, lang):
     s = RX_MULT_W.sub(_expand_mult, s)
     if lang in ('zh', 'ja'):
         s = RX_MULT_ZH.sub(_expand_mult, s)
+        s = zh_numerals(s, lang)
     if lang == 'ko':
         s = RX_ENHANCE_KO.sub(r'+\1', s)
         s = RX_EOK_MAN_KO.sub(lambda m: '%d' % (int(m.group(1)) * 10 ** 8 + int(m.group(2)) * MULT_KO[m.group(3)]), s)
