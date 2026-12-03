@@ -3857,5 +3857,7 @@
  "exit code {0}": "結束代碼 {0}",
  "the translator did not start in {0} s": "翻譯器未能在 {0} 秒內啟動",
  "the translator stopped while starting ({0})": "翻譯器在啟動時停止（{0}）",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "地圖本身的腳本在加入作弊包之前就無法通過 Lua 語法檢查：{0}。問題出在地圖本身，而不是作弊包（Lua 拒絕按原樣執行此腳本，因此遊戲也無法載入它）；需要先修復地圖。"
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "地圖本身的腳本在加入作弊包之前就無法通過 Lua 語法檢查：{0}。問題出在地圖本身，而不是作弊包（Lua 拒絕按原樣執行此腳本，因此遊戲也無法載入它）；需要先修復地圖。",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor 是免費的。如果你花錢買了它，你被騙了。官方下載：",
+ "Comment added at the top of the script: {0}": "已在腳本頂端加入註解：{0}"
 }
