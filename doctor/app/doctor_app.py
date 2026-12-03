@@ -131,6 +131,76 @@ def cached_diagnosis(D, path, progress):
     return d
 
 
+TAB_MEMO = False
+TAB_MEMO_TASKS = ('card', 'files', 'cheatpacks', 'qol', 'triggers', 'models_list', 'translation_groups', 'reforged')
+TAB_MEMO_BYTES = 32 << 20
+
+
+def _stamp(path):
+    try:
+        st = os.stat(path)
+        return path, st.st_size, st.st_mtime_ns
+    except OSError:
+        return path, None
+
+
+def _tab_memo_key(job, task):
+    from doctor.data import memo
+    other = sorted((k, repr(v)) for k, v in job.items() if k not in ('task', 'map', 'quiet'))
+    game, code = None, None
+    try:
+        from doctor.data import casc_wc3
+        game = (_stamp(os.path.join(casc_wc3.DEFAULT_GAME, '.build.info')),
+                _stamp(os.path.join(casc_wc3.DEFAULT_GAME, casc_wc3.PACK_MANIFEST)))
+    except Exception:
+        pass
+    try:
+        from doctor.mpq import mpqnames
+        index = (_stamp(mpqnames.INDEX), _stamp(mpqnames.BIG_INDEX))
+    except Exception:
+        index = None
+    if not getattr(sys, 'frozen', False):
+        here = os.path.dirname(os.path.abspath(__file__))
+        roots = [here] + [os.path.normpath(os.path.join(here, '..', '..', 'common', d))
+                          for d in ('scripts', 'kk', 'cheatpacks', 'app')]
+        newest = 0
+        for root in roots:
+            for folder, _dirs, files in os.walk(root):
+                for f in files:
+                    try:
+                        newest = max(newest, os.stat(os.path.join(folder, f)).st_mtime_ns)
+                    except OSError:
+                        pass
+        code = newest
+    return memo.key(task, memo.file_key(job['map']), other, game, index, code)
+
+
+def tab_memo(job, task, make):
+    from doctor.data import memo
+    if not (TAB_MEMO and task in TAB_MEMO_TASKS and job.get('map') and memo.folder()):
+        return make()
+    if task == 'reforged' and job.get('version'):
+        return make()
+    try:
+        k = _tab_memo_key(job, task)
+    except (OSError, ValueError):
+        return make()
+    r = memo.load('tab', k)
+    if isinstance(r, dict):
+        if task == 'reforged':
+            r['versions'] = game_versions()
+        return r
+    r = make()
+    if isinstance(r, dict) and not r.get('error'):
+        try:
+            size = len(pickle.dumps(r, protocol=pickle.HIGHEST_PROTOCOL))
+        except Exception:
+            size = TAB_MEMO_BYTES + 1
+        if size <= TAB_MEMO_BYTES:
+            memo.save('tab', k, r)
+    return r
+
+
 def _jsonable(x):
     if isinstance(x, dict):
         return dict((str(k), _jsonable(v)) for k, v in x.items())
@@ -208,6 +278,11 @@ STEP_TEXT = {
         'Imported textures that are byte-for-byte copies of each other get a few bytes more each (the old '
         'workaround for a World Editor 3.0 crash; the copies themselves are harmless).',
     ),
+    'readable_names': (
+        'Give the obfuscated names readable ones',
+        'Names like OoOo00oo become names by role and type, such as Trig_UnitDeath_3 or unit_12. The '
+        'original names cannot come back.',
+    ),
 }
 REASON_TEXT = {
     'editor_requires': 'Required: the editor cannot open the map without it.',
@@ -222,6 +297,7 @@ REASON_TEXT = {
     'not_needed': 'Not needed for this map.',
     'tables_ok': 'Not needed: the tables are fine.',
     'no_identical': 'Not needed: no imported texture is a copy of another.',
+    'not_obfuscated': 'Not needed: the script names are not obfuscated.',
 }
 
 
@@ -928,6 +1004,11 @@ def mark_lines(path, verb, version):
     return [('info', MARK_TEXT % r['text'])] if r.get('state') == 'marked' else []
 
 
+def mark_saved_map(path, task, version):
+    verb = MARK_VERBS.get(task)
+    return mark_lines(path, verb, version) if verb and _filled(path) else []
+
+
 def mark_outputs(G, job, task, result):
     verb = MARK_VERBS.get(task)
     if not verb or not isinstance(result, dict):
@@ -954,7 +1035,7 @@ def run_job(job, emit, G):
     from doctor.app import job_progress
     task, path = job['task'], job.get('map')
 
-    job_progress.step_on(emit)
+    job_progress.step_on(emit, job)
 
     def progress(code, total=None):
         if isinstance(code, int) and isinstance(total, int):
@@ -1030,7 +1111,7 @@ def _run_job(job, emit, G, D, task, path, progress):
     if task == 'translation_export':
         from doctor.translation import translation_io
         translation_io.writing_hook = lambda p: emit({'type': 'writing', 'path': p})
-    return tool(job, progress)
+    return tab_memo(job, task, lambda: tool(job, progress))
 
 
 def _card(job, progress):
@@ -1633,8 +1714,9 @@ def _stdout_to_stderr():
 
 def worker_main(window=None):
     window = window or sys.modules['__main__']
-    global MARK
+    global MARK, TAB_MEMO
     MARK = True
+    TAB_MEMO = True
     from doctor.app import windows_rules
     windows_rules.apply()
     out = os.fdopen(os.dup(1), 'w', encoding='utf-8', newline='\n')
