@@ -4,7 +4,7 @@
 (() => {
   const CONFIG = window.DOCTOR_WEB || {};
   const SETTINGS = 'doctor.settings';
-  const SIZE_LIMIT = CONFIG.sizeLimit || 450 * 1024 * 1024;
+  const SIZE_LIMIT = CONFIG.sizeLimit || 1024 * 1024 * 1024;
   const workers = {};
   const picked = new Map();
   const where = new Map();
@@ -70,6 +70,7 @@
         }
         if (e.type === 'result' || e.type === 'error') finish(key, e);
         emit(e);
+        if (e.type === 'result' && job && job.task === 'open') setTimeout(() => showMemory(job.map), 0);
       }
     };
     w.onerror = ev => bad(new Error(ev.message || 'the worker could not start'));
@@ -187,38 +188,101 @@
     "editor": [[0,68],[1,119],[47,167],[54,878],[148,1230],[421,2668],[450,2668]],
     "files": [[0,82],[12,143],[47,293],[54,826],[148,1085],[421,1238],[450,1238]],
     "fix": [[0,68],[1,99],[47,167],[54,260],[148,604],[421,715],[450,715]],
-    "guide": [[0,68],[12,82],[47,140],[54,382],[148,429],[280,3483],[450,3483]],
+    "guide": [[0,68],[12,82],[47,140],[54,382],[148,429],[280,3483],[450,3483],[465,4506]],
     "models_export": [[0,82],[12,143],[47,289],[54,826],[148,905],[280,1060],[421,1238],[450,1238]],
     "open": [[0,68],[12,99],[47,201],[54,260],[76,344],[148,457],[150,607],[421,608],[450,608]],
-    "port": [[0,82],[1,119],[12,143],[47,316],[54,572],[148,928],[280,3533],[450,3533]],
+    "port": [[0,82],[1,119],[12,143],[47,316],[54,572],[148,928],[280,3533],[450,3533],[465,4506]],
     "script": [[0,47],[1,57],[12,69],[47,117],[54,151],[76,184],[148,207],[150,301],[450,301]]
   } ;
   const MEMORY_BUDGET = 2048;
-  function memoryNeed(task, job) {
+  const MEMORY_HARD = 4096;
+  function memoryFor(task, mb) {
     const h = MEMORY[task];
+    if (!h) return 0;
+    const [xl, yl] = h[h.length - 1];
+    if (mb > xl) return Math.round(yl * mb / xl);
+    let i = 1;
+    while (i < h.length - 1 && h[i][0] < mb) i++;
+    const [[x0, y0], [x1, y1]] = [h[i - 1], h[i]];
+    return Math.round(Math.max(y0, y0 + (y1 - y0) * (mb - x0) / (x1 - x0)));
+  }
+  function memoryNeed(task, job) {
     const sizes = [job.map].concat(Array.isArray(job.maps) ? job.maps : [])
       .map(p => picked.get(p)).filter(Boolean).map(f => f.size / 1048576);
-    if (!h || !sizes.length) return 0;
-    const x = Math.max(...sizes);
-    let i = 1;
-    while (i < h.length - 1 && h[i][0] < x) i++;
-    const [[x0, y0], [x1, y1]] = [h[i - 1], h[i]];
-    return Math.round(Math.max(y0, y0 + (y1 - y0) * (x - x0) / (x1 - x0)));
+    return sizes.length ? memoryFor(task, Math.max(...sizes)) : 0;
   }
 
-  function startJob(task, params, silent) {
+  const MEMORY_SHOWN = [['fix', 'Fix map'], ['editor', 'Open in World Editor'], ['port', 'Port to Reforged']];
+  function showMemory(path) {
+    const view = document.getElementById('mapview');
+    const old = document.getElementById('webMemory');
+    if (old) old.remove();
+    const f = picked.get(path);
+    if (!view || !f) return;
+    const needs = MEMORY_SHOWN.map(([t, label]) => [label, memoryFor(t, f.size / 1048576)]);
+    if (!needs.some(([, n]) => n >= MEMORY_BUDGET / 2)) return;
+    const over = needs.some(([, n]) => n > MEMORY_BUDGET);
+    const line = document.createElement('div');
+    line.id = 'webMemory';
+    line.className = 'muted';
+    line.style.cssText = 'font-size: 12px; margin-top: 4px;' + (over ? ' color: var(--warn);' : '');
+    const add = (text, tag) => { const e = document.createElement(tag || 'span'); e.textContent = text; line.appendChild(e); return e; };
+    add('Memory in this browser:', 'b');
+    needs.forEach(([label, n], i) => {
+      add(i ? ' · ' : ' ');
+      add(label);
+      add(' ');
+      add('about ' + n + ' MB');
+    });
+    if (over) {
+      add('. ');
+      add('A browser gives a page about 2 GB: a job above it will most likely stop half way. The program for Windows or Linux has no such limit.');
+    }
+    const badges = document.getElementById('badges');
+    if (badges && badges.parentNode) badges.parentNode.insertBefore(line, badges.nextSibling); else view.prepend(line);
+  }
+
+  async function askMemory(need) {
+    const title = 'This may need about ' + need + ' MB of memory';
+    const body = 'A browser gives a page about 2 GB, so this will most likely stop half way. The estimate is on the safe side: some maps need much less. The program for Windows or Linux has no such limit.';
+    if (typeof window.dialog === 'function') {
+      const p = document.createElement('p');
+      p.textContent = body;
+      return window.dialog(title, p, [['Download the program', 'github'], ['Run anyway', 'run', true], ['Cancel', null]]);
+    }
+    return window.confirm(title + '. ' + body) ? 'run' : null;
+  }
+
+  async function startVisible(task, params) {
+    const need = memoryNeed(task, Object.assign({}, params || {}));
+    if (need > MEMORY_BUDGET && need <= MEMORY_HARD) {
+      const choice = await askMemory(need);
+      if (choice !== 'run') {
+        if (choice === 'github' && CONFIG.repository) {
+          window.open('https://github.com/' + CONFIG.repository + '/releases/latest', '_blank', 'noopener');
+        }
+        const id = 'job' + (++next);
+        setTimeout(() => emit({ type: 'cancelled', job: id }), 0);
+        return id;
+      }
+      return startJob(task, params, null, true);
+    }
+    return startJob(task, params, null);
+  }
+
+  function startJob(task, params, silent, allowed) {
     const id = 'job' + (++next);
     const key = params && params.quiet ? 'quiet' : 'main';
     const job = Object.assign({}, params || {}, { task, id });
     delete job.quiet;
     const need = memoryNeed(task, job);
-    if (need > MEMORY_BUDGET) {
+    if (need > (allowed ? MEMORY_HARD : MEMORY_BUDGET)) {
       const ev = { type: 'error', job: id, message: 'This needs about ' + need + ' MB of memory and a browser gives a page about 2 GB: it would stop half way. The program for Windows or Linux has no such limit (Download on GitHub).' };
       setTimeout(() => (silent ? silent.resolve(ev) : emit(ev)), 0);
       return id;
     }
     const outs = [job.file, job.folder, job.zip].filter(p => typeof p === 'string' && p.startsWith('/out/'));
-    jobs.set(id, { key, outs, silent });
+    jobs.set(id, { key, outs, silent, task, map: job.map });
     const rec = worker(key);
     rec.ready.catch(e => {
       if (!jobs.has(id)) return;
@@ -263,7 +327,7 @@
       window.open('https://github.com/' + CONFIG.repository + '/issues/new?' + q, '_blank', 'noopener');
       return true;
     },
-    start: async (task, params) => startJob(task, params, null),
+    start: (task, params) => startVisible(task, params),
     cancel: async id => {
       const job = jobs.get(id);
       if (!job) return false;
