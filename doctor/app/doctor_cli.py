@@ -6,6 +6,8 @@ import time
 
 
 USAGE = '''Devo's Map Doctor {version}, command line
+Devo's Map Doctor is free. If you paid for it, you were scammed.
+Official download: https://github.com/devoltzz/devos-map-doctor
 
 usage: doctor <command> <map> [options]
 
@@ -1519,9 +1521,12 @@ def main(argv, window, version=''):
     def run(job):
         real = sys.stdout
         sys.stdout = open(os.devnull, 'w', encoding='utf-8') if out.quiet else sys.stderr
+        mark = doctor_app.MARK
+        doctor_app.MARK = True
         try:
             return doctor_app.run_job(job, out.event, window)
         finally:
+            doctor_app.MARK = mark
             if sys.stdout is not sys.stderr:
                 sys.stdout.close()
             sys.stdout = real
