@@ -44,9 +44,16 @@ def _nothing(*_a, **_k):
     pass
 
 
+_LAST_LINES = [None, None]
+
+
 def _lines(text):
+    if _LAST_LINES[0] is text:
+        return list(_LAST_LINES[1])
     parts = re.split(r'(\r\n?|\n)', text)
-    return [parts[i] + (parts[i + 1] if i + 1 < len(parts) else '') for i in range(0, len(parts), 2)]
+    out = [parts[i] + (parts[i + 1] if i + 1 < len(parts) else '') for i in range(0, len(parts), 2)]
+    _LAST_LINES[0], _LAST_LINES[1] = text, out
+    return list(out)
 
 
 def _skip(line, i):
@@ -421,8 +428,14 @@ RX_RANDOM_SET = re.compile(r'^\s*set\s+([\w\[\]().+\-* ]+?)\s*=\s*(GetRandom(?:I
 STOP_WORDS = ('and', 'or', 'then', 'not', 'if', 'elseif', 'return')
 
 
+_RX_CODE_STOP = re.compile('["\'/]')
+
+
 def _code_part(line):
-    i, n = 0, len(line)
+    m = _RX_CODE_STOP.search(line)
+    if m is None:
+        return line.rstrip('\r\n')
+    i, n = m.start(), len(line)
     while i < n:
         c = line[i]
         if c in '"\'':
