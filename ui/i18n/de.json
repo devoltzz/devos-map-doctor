@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} und {1} der Karte sind für das Plattform-Plugin verschlüsselt (ein 16-Byte-XOR): Nur das Plugin liest sie, ohne es (in Reforged oder nachdem \"Karte reparieren\" das Plugin abgeschaltet hat) werden sie nicht geladen. \"Karte reparieren\" dekodiert sie.",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "{0} japi-Funktion(en) der Karte rufen die YDWE-Engine-DLL auf, die Reforged nicht lädt, und die Port-Schicht hat keinen Rumpf dafür: Sie liefern 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "{0} Modelle und {1} Texturen der Karte sind für das Plattform-Plugin verschlüsselt (ein 16-Byte-XOR), das Reforged nicht lädt: In Reforged werden sie nicht angezeigt. Karte reparieren dekodiert sie, und Auf Reforged portieren erledigt das von selbst.",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} der Modelle fanden keinen Platz im Dateiindex und behalten nur den Namen des Plugins: Die Modelle werden ohne sie angezeigt."
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} der Modelle fanden keinen Platz im Dateiindex und behalten nur den Namen des Plugins: Die Modelle werden ohne sie angezeigt.",
+ "Large": "Groß",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "Groß ist ein KI-Übersetzer mit der besten Qualität: ein großer Download (von Hugging Face und der GitHub-Seite von llama.cpp) und deutlich langsamer; er nutzt die Grafikkarte, wenn es eine gibt.",
+ "Starting the translator on the graphics card": "Übersetzer wird auf der Grafikkarte gestartet",
+ "Starting the translator on the processor": "Übersetzer wird auf dem Prozessor gestartet",
+ "the graphics card gave no answer": "die Grafikkarte hat nicht geantwortet",
+ "the translator stopped": "der Übersetzer wurde beendet",
+ "Downloading the translation program: {0} of {1} MB": "Übersetzungsprogramm wird heruntergeladen: {0} von {1} MB",
+ "exit code {0}": "Exit-Code {0}",
+ "the translator did not start in {0} s": "der Übersetzer ist nicht in {0} s gestartet",
+ "the translator stopped while starting ({0})": "der Übersetzer wurde beim Start beendet ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Das Skript der Karte selbst besteht die Lua-Syntaxprüfung nicht, noch bevor das Cheat-Paket hinzugefügt wird: {0}. Das Problem liegt in der Karte selbst, nicht im Cheat-Paket (Lua lehnt dieses Skript so ab, also kann auch das Spiel es nicht laden); die Karte muss zuerst repariert werden."
 }
