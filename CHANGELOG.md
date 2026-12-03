@@ -3,6 +3,22 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.8 (2026-12-03)
+
+### New
+
+- **Translation, a third quality: "Large".** It uses Tencent's Hy-MT3 translation model (1.8B, Apache-2.0) through llama.cpp, and its translations are much closer to what a person would write than the other two qualities. The first time you choose it, the program downloads the model (1.35 GB) and llama.cpp (about 25 to 40 MB); after that nothing leaves your computer. It uses your graphics card when it has one (Vulkan), and the processor otherwise. It is slower: on a big Chinese RPG it took about 2.5 minutes with a graphics card, and it can take 30 minutes or more with the processor alone. "Best" stays the default.
+- **Open in World Editor, KKWE compiled scripts (`kkmap.jc`) that call a platform native the program does not know:** the native's signature is now worked out from the compiled script itself, so the script still goes back into JASS. The two natives of the report are also added (`DzUnitUIClearLevelArrayInteger`, `DzSetUnitDataCacheReal`).
+
+### Fixed
+
+- **Cheat pack on a Lua map with many top-level local variables** (for example FiresOverEversong): the injected Lua pushed the map past Lua's limit of 200 local variables and the syntax check refused it. The injected code now runs in a function of its own and adds no local variable to the map's own. The same was done for the other code the program adds to a Lua map (the lobby image, the quality-of-life changes, the diagnosis copy). If the map alone is already over the limit, the message now says that the problem is in the map itself.
+
+### Known limits
+
+- The web page cannot open very big maps (about 2 GB of memory at most): use the program for Windows or Linux for those.
+- Nothing in this release was tested in the game.
+
 ## 3.0.7 (2026-12-02)
 
 ### New
