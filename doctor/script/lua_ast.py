@@ -1521,6 +1521,10 @@ def _decode(buf):
     return Chunk(body, functions, comments)
 
 
+def isolate(code, nl='\n'):
+    return ';(function(...)' + nl + code.strip('\r\n') + nl + 'end)(...);' + nl
+
+
 def recursion_room(f):
     import functools
 
