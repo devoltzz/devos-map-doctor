@@ -2958,7 +2958,7 @@ function reviewImage(x) {
 }
 
 const MT_LANGUAGES = { zh: 'Chinese', ko: 'Korean', ja: 'Japanese', ru: 'Russian', vi: 'Vietnamese', th: 'Thai' };
-const MT_QUALITY = { best: 'Best', fast: 'Fast' };
+const MT_QUALITY = { best: 'Best', fast: 'Fast', large: 'Large' };
 
 function machineCard(none) {
   const head = [el('h2', { text: 'Local machine translation' }),
@@ -2972,22 +2972,26 @@ function machineCard(none) {
   if (!m || !(m.models || []).length) return el('div', { class: 'card' }, ...head,
     el('p', { class: 'muted', text: 'The texts of this map are not in a language it knows. It translates Chinese, ' +
       'Korean, Japanese, Russian, Vietnamese and Thai into English.' }));
-  if (!m.models.some(x => x.quality === state.mtQuality)) state.mtQuality = m.models[0].quality;
+  const models = m.models.concat(m.large ? [m.large] : []);
+  if (!models.some(x => x.quality === state.mtQuality)) state.mtQuality = m.models[0].quality;
   const mb = n => Math.max(1, Math.round(n / 1048576)) + ' MB';
   const size = x => x.installed ? 'already downloaded' : mb(x.size) + ' to download';
-  const choice = m.models.length > 1 ? el('div', { class: 'row', style: 'margin:8px 0' },
-    m.models.map(x => el('label', { style: 'display:inline-flex;gap:6px;align-items:center;margin-right:18px;' +
+  const choice = models.length > 1 ? el('div', { class: 'row', style: 'margin:8px 0' },
+    models.map(x => el('label', { style: 'display:inline-flex;gap:6px;align-items:center;margin-right:18px;' +
       'cursor:pointer' }, el('input', { type: 'radio', name: 'mtq', checked: x.quality === state.mtQuality,
       onchange: () => { state.mtQuality = x.quality; renderTranslation(); } }),
     el('span', { text: MT_QUALITY[x.quality] }), el('span', { class: 'faint', text: size(x) })))) : null;
-  const picked = m.models.find(x => x.quality === state.mtQuality);
+  const picked = models.find(x => x.quality === state.mtQuality);
   return el('div', { class: 'card' }, ...head,
     el('p', {}, el('span', { text: 'From ' + (MT_LANGUAGES[m.language] || m.language) + ' to English.' }),
-      m.models.length === 1 ? ' ' : null, m.models.length === 1 ? el('span', { class: 'faint', text: size(picked) }) :
+      models.length === 1 ? ' ' : null, models.length === 1 ? el('span', { class: 'faint', text: size(picked) }) :
         null),
     choice,
     m.models.length > 1 ? el('p', { class: 'faint', text: 'Best reads game text more accurately; Fast is a smaller download ' +
       'and takes about half the time.' }) : null,
+    m.large ? el('p', { class: 'faint', text: 'Large is an AI translator with the best quality: a big download (from ' +
+      'Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.' }) :
+      null,
     el('button', { class: 'btn needs-idle', text: 'Translate on this computer...', disabled: !!state.running || none,
       onclick: () => machineTranslate(picked) }),
     el('p', { class: 'faint', style: 'margin-top:10px', text: 'A machine translation is a first pass: names and ' +
