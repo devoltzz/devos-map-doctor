@@ -945,3 +945,42 @@ native SaveDzEffectGroupHandle takes hashtable table, integer parentKey, integer
 native LoadDzEffectGroupHandle takes hashtable table, integer parentKey, integer childKey returns dzeffectgroup
 native DzSetUnitDataCacheReal takes integer uid, integer id, integer index, real v returns nothing
 native DzUnitUIClearLevelArrayInteger takes integer uid, integer id, integer lv returns nothing
+native DzDebugString takes string msg returns nothing
+native DzAPI_Map_MissionComplete takes player whichPlayer, string key, string value returns nothing
+native DzAPI_Map_GetActivityData takes nothing returns string
+native DzAPI_Map_IsRPGLadder takes nothing returns boolean
+native DzAPI_Map_UpdatePlayerHero takes player whichPlayer, unit whichUnit returns nothing
+native DzAPI_Map_GetLadderLevel takes player whichPlayer returns integer
+native DzAPI_Map_GetLadderRank takes player whichPlayer returns integer
+native DzAPI_Map_GetGuildRole takes player whichPlayer returns integer
+native DzAPI_Map_ChangeStoreItemCount takes integer team, string itemId, integer count returns nothing
+native DzAPI_Map_ChangeStoreItemCoolDown takes integer team, string itemId, integer seconds returns nothing
+native DzAPI_Map_ToggleStore takes player whichPlayer, boolean show returns nothing
+native DzAPI_Map_GetServerArchiveEquip takes player whichPlayer, string key returns integer
+native DzAPI_Map_GetServerArchiveDrop takes player whichPlayer, string key returns string
+native DzAPI_Map_OrpgTrigger takes player whichPlayer, string key returns nothing
+native DzAPI_Map_GetUserID takes player whichPlayer returns integer
+native DzAPI_Map_UseConsumablesItem takes player whichPlayer, string key returns nothing
+native DzAPI_Map_Statistics takes player whichPlayer, string eventKey, string eventType returns nothing
+native DzTextTagGetStartAlpha takes texttag t returns integer
+native DzSimpleFrameIsVisible takes integer frame returns boolean
+native DzSimpleFrameRemoveFromRegistry takes integer frame returns nothing
+native DzGetSimpleUIParent takes nothing returns integer
+native DzFrameSetDisabledText takes integer frame, string text returns nothing
+native DzFrameSetHighlightText takes integer frame, string text returns nothing
+native DzFrameGetPriority takes integer frame returns integer
+native DzConvertWorldPositionX takes real x, real y, real z returns real
+native DzConvertWorldPositionY takes real x, real y, real z returns real
+native DzConvertWorldPositionDepth takes real x, real y, real z returns real
+native DzChangeTerrain takes string fileName returns boolean
+native DzUnitIsShowingHpBar takes unit whichUnit returns boolean
+native DzUnitOverheadOffset takes unit whichUnit returns real
+native DzUnitGetLevel takes unit whichUnit returns integer
+native DzSetMiscCustomFoodCeiling takes integer value returns nothing
+native DzSetMiscCustomUpkeepUsage takes integer index, integer value returns nothing
+native DzClearJassStringNotReference takes nothing returns nothing
+native DzBlockSelectModeCommand takes nothing returns nothing
+native DzGetMapFilePath takes nothing returns string
+native DzDoodadGetAddress takes integer doodad returns integer
+native DzItemResetColor takes item whichItem returns nothing
+native DzGetCodeName takes code func returns string
