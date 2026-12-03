@@ -15,6 +15,11 @@
 
 </div>
 
+> **Devo's Map Doctor is free.** If you paid for it, you were scammed. Official download:
+> https://github.com/devoltzz/devos-map-doctor
+>
+> 这个工具是免费的。如果你花钱买了它，你被骗了。官方下载：https://github.com/devoltzz/devos-map-doctor
+
 ## Get it
 
 | | |
