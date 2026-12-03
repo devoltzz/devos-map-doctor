@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} и {1} карты зашифрованы (16-байтовым XOR) для плагина платформы: их читает только плагин, поэтому без него (в Reforged или после того, как «Починить карту» отключила плагин) они не загружаются. «Починить карту» расшифровывает их.",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "Функций japi карты, вызывающих DLL движка YDWE, которую Reforged не загружает, а в слое порта для них нет тела: {0}; они возвращают 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "Моделей: {0}, текстур: {1} на карте зашифрованы (16-байтовым XOR) для плагина платформы, которого Reforged не загружает: в Reforged они не отображаются. «Починить карту» расшифровывает их, а Порт делает это сам.",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "Моделям в количестве {0} не нашлось места в индексе файлов, и у них осталось только имя плагина: модели отображаются без них."
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "Моделям в количестве {0} не нашлось места в индексе файлов, и у них осталось только имя плагина: модели отображаются без них.",
+ "Large": "Большая",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "Большая — ИИ-переводчик с лучшим качеством: большая загрузка (с Hugging Face и страницы llama.cpp на GitHub) и намного медленнее; использует видеокарту, если она есть.",
+ "Starting the translator on the graphics card": "Запуск переводчика на видеокарте",
+ "Starting the translator on the processor": "Запуск переводчика на процессоре",
+ "the graphics card gave no answer": "видеокарта не ответила",
+ "the translator stopped": "переводчик остановился",
+ "Downloading the translation program: {0} of {1} MB": "Загрузка программы перевода: {0} из {1} MB",
+ "exit code {0}": "код выхода {0}",
+ "the translator did not start in {0} s": "переводчик не запустился за {0} с",
+ "the translator stopped while starting ({0})": "переводчик остановился при запуске ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Собственный скрипт карты не проходит проверку синтаксиса Lua ещё до добавления чит-пакета: {0}. Проблема в самой карте, а не в чит-пакете (Lua отклоняет этот скрипт в таком виде, поэтому игра тоже не сможет его загрузить); сначала нужно исправить карту."
 }
