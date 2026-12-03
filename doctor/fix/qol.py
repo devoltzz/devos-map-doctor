@@ -1281,13 +1281,13 @@ function QoL_Init()
     FogMaskEnable(false)
   end
 end
-do
+;(function(...)
   local map_main = main
   function main()
     if map_main then map_main() end
     QoL_Init()
   end
-end
+end)(...);
 """
 RX_LUA_NAME = re.compile(r'GetPlayerName\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*(==|~=)\s*(["\'])((?:\\.|(?!\3).)*)\3')
 
