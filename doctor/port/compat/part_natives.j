@@ -4856,6 +4856,41 @@ function DzAbilitySetEnable takes ability whichAbility,boolean enable,boolean hi
     set u=null
 endfunction
 
+hashtable DB_abpos_ht=null
+
+function DzSetUnitAbilityButtonPos takes unit whichUnit,integer abilcode,integer x,integer y returns boolean
+    local ability a
+    local integer h
+    local integer k
+    if whichUnit==null then
+        return false
+    endif
+    set a=BlzGetUnitAbility(whichUnit,abilcode)
+    if a==null then
+        return false
+    endif
+    if DB_abpos_ht==null then
+        set DB_abpos_ht=InitHashtable()
+    endif
+    set h=GetHandleId(a)
+    set k=GetHandleId(whichUnit)
+    if x<0 or x>3 or y<0 or y>2 then
+        if LoadInteger(DB_abpos_ht,k,abilcode)!=h then
+            call SaveInteger(DB_abpos_ht,k,abilcode,h)
+            call BlzUnitHideAbility(whichUnit,abilcode,true)
+        endif
+    elseif LoadInteger(DB_abpos_ht,k,abilcode)==h then
+        call RemoveSavedInteger(DB_abpos_ht,k,abilcode)
+        call BlzUnitHideAbility(whichUnit,abilcode,false)
+    endif
+    set a=null
+    return true
+endfunction
+
+function DzSetUnitAbilityUpdate takes unit whichUnit,integer abilcode returns boolean
+    return whichUnit!=null
+endfunction
+
 function DzGetSelectedLeaderUnit takes nothing returns unit
     if DB_sel_g==null then
         return null
