@@ -943,3 +943,5 @@ native DzForEffectGroup takes dzeffectgroup whichEffectGroup, code callback retu
 native DzHandle2EffectGroup takes integer handleID returns dzeffectgroup
 native SaveDzEffectGroupHandle takes hashtable table, integer parentKey, integer childKey, dzeffectgroup g returns boolean
 native LoadDzEffectGroupHandle takes hashtable table, integer parentKey, integer childKey returns dzeffectgroup
+native DzSetUnitDataCacheReal takes integer uid, integer id, integer index, real v returns nothing
+native DzUnitUIClearLevelArrayInteger takes integer uid, integer id, integer lv returns nothing
