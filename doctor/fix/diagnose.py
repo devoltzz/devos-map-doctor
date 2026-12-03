@@ -642,7 +642,8 @@ def instrument_lua(text, log_path, header, before=False, interval=INTERVAL, ring
                          'ring': int(ring), 'events': min(EVENTS, int(ring)), 'interval': repr(float(interval)),
                          'tail': tail, 'init_defs': defs}
     nl = _newline(text)
-    block = block.replace('\n', nl)
+    from doctor.script import lua_ast
+    block = nl + lua_ast.isolate(block.replace('\n', nl), nl)
     info = {'functions': 0, 'marked': 0, 'entries': 0, 'where': 'start' if before else 'end'}
     if init_dir:
         info['init'] = {'functions': INIT_FUNCTIONS, 'calls': 0, 'hot': 0, 'skipped_functions': 0, 'skipped_calls': 0}
