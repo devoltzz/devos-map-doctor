@@ -3883,6 +3883,7 @@ function wire() {
   $('#btnOpen2').onclick = pickMap;
   $('#btnReport').onclick = reportProblem;
   $('#btnAbout').onclick = showAbout;
+  $('#freeLink').onclick = e => { if (!web()) { e.preventDefault(); api().open_url(e.currentTarget.href); } };
   $('#btnCancel').onclick = cancelRunning;
   $$('#modes button').forEach(b => { b.onclick = () => selectMode(b.dataset.mode); });
   $$('.subtabs button').forEach(b => { b.onclick = () => selectTab(b.dataset.tab); });
