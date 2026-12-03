@@ -16,6 +16,7 @@ from doctor.fix import duplicate_textures
 from doctor.models import jpeg_flat
 from doctor.data import skin_split
 from doctor.triggers import wtg_triggers
+from doctor.app import job_progress
 
 
 CRLF = '\r\n'
@@ -753,6 +754,7 @@ def decompiled_script(a, kind, classic=False, proof=True):
     body_text, info = return_fixes.applies(body_text)
     details['real_returns'] = info['real_blocks']
     details['return_fixes'] = info
+    details['origins'] = dict(details.get('origins') or {})
     return body_text, details, compiled, j_name
 
 
@@ -1022,9 +1024,10 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
         body_text = body_text[3:]
     default_value, details['n_players'] = None, None
     if not is_lua:
-        body_text, default_value, details['n_players'] = to_standard_script(body_text, b_w3i, log,
-                                                         a.read('war3map.doo') if a.find('war3map.doo') else None,
-                                                         tgt['ref'] if tgt is not None else None)
+        with job_progress.stage('default_value'):
+            body_text, default_value, details['n_players'] = to_standard_script(body_text, b_w3i, log,
+                                                             a.read('war3map.doo') if a.find('war3map.doo') else None,
+                                                             tgt['ref'] if tgt is not None else None)
         details['optimizer'] = default_value
         if tgt is not None:
             details['kept_locals'] = []
@@ -1037,6 +1040,26 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
             details['declared_platform_natives'] = natives_outside_game(body_text)
             details['kept_locals'] = []
             body_text, details['renamed_locals'] = locals_without_clash(body_text, log, kept=details['kept_locals'])
+    if not is_lua:
+        try:
+            from doctor.translation import grt_text
+            _t8 = body_text.encode('latin-1').decode('utf-8', 'surrogateescape')
+            _d8, _i8 = grt_text.dobra(_t8)
+            _n8 = sum(u for _e, u in _i8['vectors'].values()) + _i8['folded']
+            if _n8:
+                body_text = _d8.encode('utf-8', 'surrogateescape').decode('latin-1')
+                details['split_text'] = {'piece_list': _n8, 'joined': _i8['joined'],
+                                         'remaining_count': sum(_i8.get('vectors_left', {}).values())}
+        except Exception as e:
+            _warning('grt_text', e, log)
+        if step_on('readable_names'):
+            try:
+                from doctor.fix import readable_names
+                body_text, _r8 = readable_names.renomeia(body_text)
+                if _r8['status'] == 'done':
+                    details['readable_names'] = dict((k, v) for k, v in _r8.items() if k != 'map_path')
+            except Exception as e:
+                _warning('readable_names', e, log)
     expected_len = body_text
     counts = inflated_counts.analyze_map(a)
     broken = dict((x['file_name'], x) for x in counts)
@@ -1231,20 +1254,21 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
 
     restoration = None
     if trigger_list and step_on('gui_triggers'):
-        restoration = (
-            restore_triggers(raw_bytes[3:] if details['good'] else raw_bytes, is_lua, log, editor_file_set)
-            if is_lua
-            else restore_triggers(
-                body_text.encode('latin-1'),
-                is_lua,
-                log,
-                editor_file_set,
-                details['n_players'],
-                default_value,
-                read_file,
-                tgt,
+        with job_progress.stage('trigger_list'):
+            restoration = (
+                restore_triggers(raw_bytes[3:] if details['good'] else raw_bytes, is_lua, log, editor_file_set)
+                if is_lua
+                else restore_triggers(
+                    body_text.encode('latin-1'),
+                    is_lua,
+                    log,
+                    editor_file_set,
+                    details['n_players'],
+                    default_value,
+                    read_file,
+                    tgt,
+                )
             )
-        )
     restored = restoration is not None and restoration[0].get('used', False)
     if restoration is not None:
         details['restoration'] = restoration[0]
