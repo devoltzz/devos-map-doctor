@@ -2658,8 +2658,17 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
                          [n for n in natives if n in from_game] +
                          [n for _c, n, _k, _e in globals_block if n in ref.globals_block or n in from_game]))
     global_clashes = sorted(set(n for _c, n, _k, _e in globals_block if n in ref.globals_block or n in from_game))
+    origins = {}
+    try:
+        from doctor.script import missing_natives
+    except ImportError:
+        missing_natives = None
+    for n in (set(natives) | set(g for g in hooks if g not in outside)) if missing_natives else ():
+        o = missing_natives.origin(n)
+        origins[o] = origins.get(o, 0) + 1
     report = {'instructions': total, 'globals_block': len(globals_block), 'functions': len(funcs) - len(hooks),
               'natives': len(natives), 'hooks': len(hooks) - len(outside), 'hooks_left_out': outside,
+              'origins': origins,
               'clashes': clashes, 'global_clashes': global_clashes, 'handles': len(types),
               'bad_flows': len(inf.bad_ones), 'jumps_restored': len(restored_jumps),
               'renamed_names': renamed_names,
