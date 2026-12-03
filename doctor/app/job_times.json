@@ -1,0 +1,1413 @@
+{
+ "about": "Seconds of each stage of the Doctor jobs: sum of c[feature] x min(feature, lim[feature]) (andamento.job_features), p = how often it happens, order = where it starts (fraction of the job). Refit: python common/scripts/andamento_tempos.py ajusta <runs>.",
+ "extras": {
+  "extra_console_sides": {
+   "c": {
+    "1": 1.1148,
+    "mb": 0.0318
+   },
+   "inner": {
+    "extra_console_sides/console_sides": [
+     0.0,
+     0.97
+    ],
+    "extra_console_sides/console_sides/l_checking_the_new_map": [
+     0.899,
+     0.97
+    ],
+    "extra_console_sides/console_sides/l_checking_the_new_map/untouched_files": [
+     0.904,
+     0.967
+    ],
+    "extra_console_sides/console_sides/l_reading_the_map": [
+     0.0,
+     0.88
+    ],
+    "extra_console_sides/console_sides/l_reading_the_map/closure": [
+     0.005,
+     0.132
+    ],
+    "extra_console_sides/console_sides/l_reading_the_map/derived": [
+     0.132,
+     0.29
+    ],
+    "extra_console_sides/console_sides/l_reading_the_map/running_scope": [
+     0.291,
+     0.876
+    ],
+    "extra_console_sides/console_sides/l_writing_the_new_map": [
+     0.88,
+     0.899
+    ]
+   },
+   "lim": {
+    "mb": 85.679
+   },
+   "n": 4,
+   "order": 0.202
+  },
+  "extra_disabled_icons": {
+   "c": {
+    "mb": 0.0427
+   },
+   "inner": {
+    "extra_disabled_icons/disabled_icons": [
+     0.0,
+     1.0
+    ],
+    "extra_disabled_icons/disabled_icons/l_checking_the_new_map": [
+     0.82,
+     1.0
+    ],
+    "extra_disabled_icons/disabled_icons/l_checking_the_new_map/untouched_files": [
+     0.823,
+     0.998
+    ],
+    "extra_disabled_icons/disabled_icons/l_making_disabled_icons": [
+     0.59,
+     0.809
+    ],
+    "extra_disabled_icons/disabled_icons/l_making_disabled_icons/make": [
+     0.59,
+     0.809
+    ],
+    "extra_disabled_icons/disabled_icons/l_reading_the_map": [
+     0.0,
+     0.59
+    ],
+    "extra_disabled_icons/disabled_icons/l_reading_the_map/closure": [
+     0.004,
+     0.395
+    ],
+    "extra_disabled_icons/disabled_icons/l_reading_the_map/derived": [
+     0.398,
+     0.419
+    ],
+    "extra_disabled_icons/disabled_icons/l_reading_the_map/listfile": [
+     0.396,
+     0.398
+    ],
+    "extra_disabled_icons/disabled_icons/l_reading_the_map/running_scope": [
+     0.421,
+     0.598
+    ],
+    "extra_disabled_icons/disabled_icons/l_writing_the_new_map": [
+     0.809,
+     0.82
+    ]
+   },
+   "lim": {
+    "mb": 140.331
+   },
+   "n": 21,
+   "order": 0.102
+  },
+  "extra_fdf": {
+   "c": {
+    "1": 2.044
+   },
+   "inner": {
+    "extra_fdf/fdf": [
+     0.0,
+     0.987
+    ],
+    "extra_fdf/fdf/l_reading_the_map": [
+     0.0,
+     0.897
+    ],
+    "extra_fdf/fdf/l_reading_the_map/closure": [
+     0.002,
+     0.146
+    ],
+    "extra_fdf/fdf/l_reading_the_map/derived": [
+     0.146,
+     0.147
+    ],
+    "extra_fdf/fdf/l_reading_the_map/listfile": [
+     0.146,
+     0.146
+    ],
+    "extra_fdf/fdf/l_reading_the_map/running_scope": [
+     0.148,
+     0.897
+    ],
+    "extra_fdf/fdf/l_writing_the_new_map": [
+     0.897,
+     0.987
+    ]
+   },
+   "n": 2,
+   "order": 0.478
+  },
+  "extra_graphics_modes": {
+   "c": {
+    "1": 1.9603,
+    "mb": 0.0939
+   },
+   "inner": {
+    "extra_graphics_modes/graphics_modes": [
+     0.0,
+     1.0
+    ],
+    "extra_graphics_modes/graphics_modes/c_reading_the_models": [
+     0.03,
+     0.086
+    ],
+    "extra_graphics_modes/graphics_modes/l_checking_the_new_map": [
+     0.375,
+     1.0
+    ],
+    "extra_graphics_modes/graphics_modes/l_checking_the_new_map/closure": [
+     0.613,
+     0.843
+    ],
+    "extra_graphics_modes/graphics_modes/l_checking_the_new_map/derived": [
+     0.843,
+     0.847
+    ],
+    "extra_graphics_modes/graphics_modes/l_checking_the_new_map/running_scope": [
+     0.851,
+     0.922
+    ],
+    "extra_graphics_modes/graphics_modes/l_checking_the_new_map/untouched_files": [
+     0.414,
+     0.608
+    ],
+    "extra_graphics_modes/graphics_modes/l_looking_the_paths_up_in_the_game_layers": [
+     0.124,
+     0.153
+    ],
+    "extra_graphics_modes/graphics_modes/l_measuring_the_size": [
+     0.197,
+     0.251
+    ],
+    "extra_graphics_modes/graphics_modes/l_reading_the_game_files": [
+     0.153,
+     0.197
+    ],
+    "extra_graphics_modes/graphics_modes/l_reading_the_object_data": [
+     0.086,
+     0.124
+    ],
+    "extra_graphics_modes/graphics_modes/l_writing_the_new_map": [
+     0.251,
+     0.375
+    ]
+   },
+   "lim": {
+    "mb": 100.996
+   },
+   "n": 8,
+   "order": 0.128
+  },
+  "extra_model_paths": {
+   "c": {
+    "mb": 0.0705
+   },
+   "inner": {
+    "extra_model_paths/model_paths": [
+     0.0,
+     0.98
+    ],
+    "extra_model_paths/model_paths/l_checking_the_new_map": [
+     0.569,
+     0.98
+    ],
+    "extra_model_paths/model_paths/l_finding_the_file_names": [
+     0.004,
+     0.542
+    ],
+    "extra_model_paths/model_paths/l_finding_the_file_names/closure": [
+     0.006,
+     0.453
+    ],
+    "extra_model_paths/model_paths/l_finding_the_file_names/derived": [
+     0.453,
+     0.455
+    ],
+    "extra_model_paths/model_paths/l_finding_the_file_names/listfile": [
+     0.453,
+     0.453
+    ],
+    "extra_model_paths/model_paths/l_finding_the_file_names/running_scope": [
+     0.456,
+     0.54
+    ],
+    "extra_model_paths/model_paths/l_reading_the_map": [
+     0.0,
+     0.004
+    ],
+    "extra_model_paths/model_paths/l_reading_the_object_data": [
+     0.542,
+     0.552
+    ],
+    "extra_model_paths/model_paths/l_writing_the_new_map": [
+     0.552,
+     0.569
+    ]
+   },
+   "lim": {
+    "mb": 92.966
+   },
+   "n": 4,
+   "order": 0.518
+  },
+  "extra_requirements": {
+   "c": {
+    "1": 3.2832
+   },
+   "inner": {
+    "extra_requirements/requirements": [
+     0.0,
+     1.0
+    ],
+    "extra_requirements/requirements/l_reading_the_map": [
+     0.0,
+     0.042
+    ],
+    "extra_requirements/requirements/l_writing_the_new_map": [
+     0.042,
+     1.0
+    ],
+    "extra_requirements/requirements/l_writing_the_new_map/closure": [
+     0.046,
+     0.464
+    ],
+    "extra_requirements/requirements/l_writing_the_new_map/derived": [
+     0.464,
+     0.466
+    ],
+    "extra_requirements/requirements/l_writing_the_new_map/listfile": [
+     0.464,
+     0.464
+    ],
+    "extra_requirements/requirements/l_writing_the_new_map/running_scope": [
+     0.467,
+     0.625
+    ]
+   },
+   "n": 8,
+   "order": 0.358
+  },
+  "extra_shrink": {
+   "c": {
+    "1": 13.4569,
+    "mb": 1.3879
+   },
+   "inner": {
+    "extra_shrink/shrink": [
+     0.0,
+     0.998
+    ],
+    "extra_shrink/shrink/c_checking_the_files": [
+     0.955,
+     0.998
+    ],
+    "extra_shrink/shrink/c_compressing": [
+     0.054,
+     0.934
+    ],
+    "extra_shrink/shrink/c_reading_the_files": [
+     0.0,
+     0.004
+    ],
+    "extra_shrink/shrink/c_rewriting_textures": [
+     0.038,
+     0.054
+    ],
+    "extra_shrink/shrink/c_storing_the_compressed_files": [
+     0.934,
+     0.955
+    ],
+    "extra_shrink/shrink/l_checking_the_new_map": [
+     0.955,
+     0.955
+    ],
+    "extra_shrink/shrink/l_choosing_the_sector_size": [
+     0.004,
+     0.038
+    ],
+    "extra_shrink/shrink/l_done": [
+     0.998,
+     0.998
+    ],
+    "extra_shrink/shrink/l_reading_the_map": [
+     0.0,
+     0.0
+    ],
+    "extra_shrink/shrink/l_writing_the_new_map": [
+     0.955,
+     0.955
+    ]
+   },
+   "lim": {
+    "mb": 140.331
+   },
+   "n": 16,
+   "order": 0.075
+  }
+ },
+ "fitted": "2026-12-03",
+ "runs": 144,
+ "tasks": {
+  "cheatpack_inject": {
+   "inner": {},
+   "n": 9,
+   "stages": {
+    "checking_the_result": {
+     "c": {
+      "mb": 0.0131
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 8,
+     "order": 0.879,
+     "p": 0.889
+    },
+    "checking_the_syntax": {
+     "c": {
+      "1": 0.1674
+     },
+     "n": 8,
+     "order": 0.657,
+     "p": 0.889
+    },
+    "injecting_it_into_the_script": {
+     "c": {
+      "1": 0.1473
+     },
+     "n": 8,
+     "order": 0.049,
+     "p": 0.889
+    },
+    "obfuscating_the_script": {
+     "c": {
+      "1": 0.7359
+     },
+     "n": 8,
+     "order": 0.128,
+     "p": 0.889
+    },
+    "reading_the_cheat_pack": {
+     "c": {
+      "mb": 0.0
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 8,
+     "order": 0.048,
+     "p": 0.889
+    },
+    "writing_the_map": {
+     "c": {
+      "1": 0.1098
+     },
+     "n": 8,
+     "order": 0.804,
+     "p": 0.889
+    }
+   }
+  },
+  "editor": {
+   "inner": {
+    "editor/default_value": [
+     0.001,
+     0.109
+    ],
+    "editor/trigger_list": [
+     0.229,
+     0.994
+    ],
+    "editor/trigger_list/assemble": [
+     0.648,
+     0.992
+    ],
+    "editor/trigger_list/gui": [
+     0.507,
+     0.729
+    ],
+    "name_list/closure": [
+     0.004,
+     0.246
+    ],
+    "name_list/derived": [
+     0.246,
+     0.367
+    ],
+    "name_list/listfile": [
+     0.21,
+     0.211
+    ],
+    "name_list/running_scope": [
+     0.367,
+     0.999
+    ],
+    "slk_objects/p_checking_the_written_map": [
+     0.992,
+     1.0
+    ],
+    "slk_objects/p_checking_the_written_map/compare": [
+     0.996,
+     0.999
+    ],
+    "slk_objects/p_finding_the_file_names": [
+     0.002,
+     0.068
+    ],
+    "slk_objects/p_reading_the_ability_tables": [
+     0.696,
+     0.985
+    ],
+    "slk_objects/p_reading_the_item_tables": [
+     0.652,
+     0.696
+    ],
+    "slk_objects/p_reading_the_map": [
+     0.001,
+     0.002
+    ],
+    "slk_objects/p_reading_the_unit_tables": [
+     0.071,
+     0.676
+    ],
+    "slk_objects/p_writing_the_map": [
+     0.985,
+     0.992
+    ],
+    "verify/compare": [
+     0.045,
+     0.056
+    ]
+   },
+   "n": 18,
+   "stages": {
+    "carver": {
+     "c": {
+      "1": 1.396
+     },
+     "n": 1,
+     "order": 0.0,
+     "p": 0.056
+    },
+    "data_bytes": {
+     "c": {
+      "1": 0.1319
+     },
+     "n": 12,
+     "order": 0.0,
+     "p": 0.667
+    },
+    "editor": {
+     "c": {
+      "1": 6.1664
+     },
+     "n": 18,
+     "order": 0.323,
+     "p": 1.0
+    },
+    "ids": {
+     "c": {
+      "1": 3.352
+     },
+     "n": 1,
+     "order": 0.094,
+     "p": 0.056
+    },
+    "listing": {
+     "c": {
+      "mb": 0.0063
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 7,
+     "order": 0.08,
+     "p": 0.389
+    },
+    "name_list": {
+     "c": {
+      "1": 0.3508
+     },
+     "n": 15,
+     "order": 0.004,
+     "p": 0.833
+    },
+    "repair": {
+     "c": {
+      "mb": 0.0248
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 8,
+     "order": 0.003,
+     "p": 0.444
+    },
+    "save": {
+     "c": {
+      "mb": 0.0004
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 16,
+     "order": 0.016,
+     "p": 0.889
+    },
+    "script": {
+     "c": {
+      "1": 8.145
+     },
+     "n": 2,
+     "order": 0.028,
+     "p": 0.111
+    },
+    "sector_bytes": {
+     "c": {
+      "1": 1.621
+     },
+     "n": 1,
+     "order": 0.001,
+     "p": 0.056
+    },
+    "slk_objects": {
+     "c": {
+      "1": 3.2106,
+      "mb": 0.1306
+     },
+     "lim": {
+      "mb": 85.679
+     },
+     "n": 9,
+     "order": 0.083,
+     "p": 0.5
+    },
+    "verify": {
+     "c": {
+      "1": 0.4377,
+      "mb": 0.0525
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 18,
+     "order": 0.025,
+     "p": 1.0
+    }
+   }
+  },
+  "fix": {
+   "inner": {
+    "name_list/closure": [
+     0.001,
+     0.659
+    ],
+    "name_list/derived": [
+     0.661,
+     0.695
+    ],
+    "name_list/listfile": [
+     0.66,
+     0.661
+    ],
+    "name_list/running_scope": [
+     0.727,
+     0.998
+    ],
+    "verify/compare": [
+     0.779,
+     0.985
+    ]
+   },
+   "n": 30,
+   "stages": {
+    "carver": {
+     "c": {
+      "1": 1.401
+     },
+     "n": 1,
+     "order": 0.002,
+     "p": 0.033
+    },
+    "data_bytes": {
+     "c": {
+      "1": 0.1466
+     },
+     "n": 23,
+     "order": 0.004,
+     "p": 0.767
+    },
+    "ids": {
+     "c": {
+      "1": 3.624
+     },
+     "n": 2,
+     "order": 0.146,
+     "p": 0.067
+    },
+    "listing": {
+     "c": {
+      "mb": 0.0073
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 13,
+     "order": 0.009,
+     "p": 0.433
+    },
+    "name_list": {
+     "c": {
+      "mb": 0.0081
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 13,
+     "order": 0.001,
+     "p": 0.433
+    },
+    "repair": {
+     "c": {
+      "mb": 0.0151
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 15,
+     "order": 0.001,
+     "p": 0.5
+    },
+    "save": {
+     "c": {
+      "mb": 0.0004
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 29,
+     "order": 0.042,
+     "p": 0.967
+    },
+    "sector_bytes": {
+     "c": {
+      "1": 1.437
+     },
+     "n": 2,
+     "order": 0.001,
+     "p": 0.067
+    },
+    "verify": {
+     "c": {
+      "1": 0.2172,
+      "mb": 0.0223
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 29,
+     "order": 0.043,
+     "p": 0.967
+    }
+   }
+  },
+  "open": {
+   "inner": {},
+   "n": 18,
+   "stages": {
+    "counts": {
+     "c": {
+      "1": 1.2023
+     },
+     "n": 18,
+     "order": 0.123,
+     "p": 1.0
+    },
+    "fake_files": {
+     "c": {
+      "mb": 0.006
+     },
+     "lim": {
+      "mb": 100.996
+     },
+     "n": 17,
+     "order": 0.086,
+     "p": 0.944
+    },
+    "read_map": {
+     "c": {
+      "mb": 0.0017
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 18,
+     "order": 0.003,
+     "p": 1.0
+    },
+    "tables": {
+     "c": {
+      "mb": 0.0053
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 18,
+     "order": 0.011,
+     "p": 1.0
+    }
+   }
+  },
+  "port": {
+   "inner": {
+    "assemble/attach": [
+     0.45,
+     0.95
+    ],
+    "assemble/verify": [
+     0.95,
+     1.0
+    ],
+    "chain/p_0b": [
+     0.019,
+     0.095
+    ],
+    "chain/p_0e": [
+     0.099,
+     0.145
+    ],
+    "chain/p_0f": [
+     0.145,
+     0.185
+    ],
+    "chain/p_0g": [
+     0.185,
+     0.237
+    ],
+    "chain/p_0h": [
+     0.237,
+     0.299
+    ],
+    "chain/p_10-12": [
+     0.637,
+     0.872
+    ],
+    "chain/p_7b": [
+     0.453,
+     0.498
+    ],
+    "chain/p_7c": [
+     0.39,
+     0.453
+    ],
+    "chain/p_8": [
+     0.498,
+     0.571
+    ],
+    "chain/p_9": [
+     0.571,
+     0.637
+    ],
+    "chain/p_g1": [
+     0.872,
+     0.912
+    ],
+    "chain/p_g2": [
+     0.912,
+     1.0
+    ],
+    "extraction/name_list": [
+     0.002,
+     0.56
+    ],
+    "extraction/name_list/closure": [
+     0.002,
+     0.258
+    ],
+    "extraction/name_list/derived": [
+     0.263,
+     0.267
+    ],
+    "extraction/name_list/listfile": [
+     0.258,
+     0.263
+    ],
+    "extraction/name_list/running_scope": [
+     0.267,
+     0.56
+    ],
+    "protection/p_confere": [
+     0.895,
+     1.0
+    ],
+    "protection/p_confere/compare": [
+     0.982,
+     0.999
+    ],
+    "protection/p_conserto": [
+     0.237,
+     0.666
+    ],
+    "protection/p_contagens": [
+     0.133,
+     0.237
+    ],
+    "protection/p_grava": [
+     0.888,
+     0.895
+    ],
+    "protection/p_ids": [
+     0.666,
+     0.888
+    ],
+    "protection/p_le_mapa": [
+     0.016,
+     0.043
+    ],
+    "protection/p_tabelas": [
+     0.043,
+     0.133
+    ],
+    "reading_the_map/closure": [
+     0.003,
+     0.221
+    ],
+    "reading_the_map/derived": [
+     0.221,
+     0.359
+    ],
+    "reading_the_map/listfile": [
+     0.236,
+     0.237
+    ],
+    "reading_the_map/running_scope": [
+     0.359,
+     0.886
+    ]
+   },
+   "n": 4,
+   "stages": {
+    "adjustments": {
+     "c": {
+      "mb": 0.3322
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.599,
+     "p": 1.0
+    },
+    "assemble": {
+     "c": {
+      "mb": 0.0474
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.762,
+     "p": 1.0
+    },
+    "chain": {
+     "c": {
+      "mb": 0.4783
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.327,
+     "p": 1.0
+    },
+    "checking_the_new_map": {
+     "c": {
+      "mb": 0.0298
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 3,
+     "order": 0.964,
+     "p": 0.75
+    },
+    "checks": {
+     "c": {
+      "mb": 0.1143
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.778,
+     "p": 1.0
+    },
+    "diagnostico": {
+     "c": {
+      "mb": 0.029
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.257,
+     "p": 1.0
+    },
+    "extraction": {
+     "c": {
+      "1": 0.8519
+     },
+     "n": 4,
+     "order": 0.027,
+     "p": 1.0
+    },
+    "layer": {
+     "c": {
+      "mb": 0.143
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.274,
+     "p": 1.0
+    },
+    "looking_for_files_that_replace_the_game_": {
+     "c": {
+      "1": 2.8759
+     },
+     "n": 4,
+     "order": 0.965,
+     "p": 1.0
+    },
+    "making_disabled_icons": {
+     "c": {
+      "mb": 0.0115
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 3,
+     "order": 0.961,
+     "p": 0.75
+    },
+    "prepare_stage": {
+     "c": {
+      "1": 0.495
+     },
+     "n": 4,
+     "order": 0.002,
+     "p": 1.0
+    },
+    "protection": {
+     "c": {
+      "1": 1.5256
+     },
+     "n": 4,
+     "order": 0.008,
+     "p": 1.0
+    },
+    "reading_the_map": {
+     "c": {
+      "mb": 0.2166
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.835,
+     "p": 1.0
+    },
+    "script": {
+     "c": {
+      "1": 6.4643
+     },
+     "n": 4,
+     "order": 0.036,
+     "p": 1.0
+    },
+    "writing_the_new_map": {
+     "c": {
+      "mb": 0.0055
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 3,
+     "order": 0.963,
+     "p": 0.75
+    }
+   }
+  },
+  "qol_apply": {
+   "inner": {},
+   "n": 10,
+   "stages": {
+    "checking_the_written_map": {
+     "c": {
+      "mb": 0.0152
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 10,
+     "order": 0.857,
+     "p": 1.0
+    },
+    "editing_the_script": {
+     "c": {
+      "1": 0.7984
+     },
+     "n": 10,
+     "order": 0.049,
+     "p": 1.0
+    },
+    "fixing_the_mpq_header": {
+     "c": {
+      "1": 4.104
+     },
+     "n": 1,
+     "order": 0.41,
+     "p": 0.1
+    },
+    "reading_the_map": {
+     "c": {
+      "mb": 0.0013
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 10,
+     "order": 0.026,
+     "p": 1.0
+    },
+    "running_pjass": {
+     "c": {
+      "1": 0.4414
+     },
+     "n": 9,
+     "order": 0.649,
+     "p": 0.9
+    },
+    "writing_the_map": {
+     "c": {
+      "1": 0.0808
+     },
+     "n": 10,
+     "order": 0.783,
+     "p": 1.0
+    }
+   }
+  },
+  "reforged": {
+   "inner": {
+    "finding_the_file_names/c_checking_models": [
+     0.009,
+     0.246
+    ],
+    "finding_the_file_names/c_checking_textures": [
+     0.286,
+     0.363
+    ],
+    "finding_the_file_names/l_checking_the_console": [
+     0.911,
+     1.0
+    ],
+    "finding_the_file_names/l_checking_the_frame_files_the_game_files_": [
+     0.373,
+     0.857
+    ],
+    "finding_the_file_names/l_checking_the_icons": [
+     0.89,
+     0.911
+    ],
+    "finding_the_file_names/l_checking_the_imported_files": [
+     0.857,
+     0.86
+    ],
+    "finding_the_file_names/l_checking_the_object_data": [
+     0.363,
+     0.373
+    ],
+    "finding_the_file_names/l_checking_the_textures": [
+     0.86,
+     0.89
+    ],
+    "finding_the_file_names/l_done": [
+     0.246,
+     0.363
+    ],
+    "finding_the_file_names/l_finding_the_file_names": [
+     0.285,
+     0.286
+    ],
+    "finding_the_file_names/l_reading_the_map": [
+     0.284,
+     0.285
+    ]
+   },
+   "n": 34,
+   "stages": {
+    "checking_the_console": {
+     "c": {
+      "1": 0.006
+     },
+     "n": 1,
+     "order": 0.994,
+     "p": 0.029
+    },
+    "checking_the_frame_files_the_game_files_": {
+     "c": {
+      "1": 0.997
+     },
+     "n": 1,
+     "order": 0.054,
+     "p": 0.029
+    },
+    "checking_the_icons": {
+     "c": {
+      "1": 0.002
+     },
+     "n": 1,
+     "order": 0.992,
+     "p": 0.029
+    },
+    "checking_the_imported_files": {
+     "c": {
+      "1": 0.001
+     },
+     "n": 1,
+     "order": 0.991,
+     "p": 0.029
+    },
+    "checking_the_natives": {
+     "c": {
+      "1": 0.5832
+     },
+     "n": 27,
+     "order": 0.179,
+     "p": 0.794
+    },
+    "checking_the_object_data": {
+     "c": {
+      "1": 0.002
+     },
+     "n": 1,
+     "order": 0.052,
+     "p": 0.029
+    },
+    "checking_the_textures": {
+     "c": {
+      "1": 0.001
+     },
+     "n": 1,
+     "order": 0.992,
+     "p": 0.029
+    },
+    "done": {
+     "c": {
+      "mb": 0.0032
+     },
+     "lim": {
+      "mb": 27.673
+     },
+     "n": 6,
+     "order": 0.19,
+     "p": 0.176
+    },
+    "finding_the_file_names": {
+     "c": {
+      "1": 1.2551,
+      "mb": 0.1304
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 34,
+     "order": 0.336,
+     "p": 1.0
+    },
+    "reading_the_archive": {
+     "c": {
+      "mb": 0.0011
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 34,
+     "order": 0.006,
+     "p": 1.0
+    },
+    "reading_the_map": {
+     "c": {
+      "mb": 0.0004
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 34,
+     "order": 0.336,
+     "p": 1.0
+    },
+    "reading_the_script": {
+     "c": {
+      "1": 0.7131,
+      "mb": 0.0122
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 29,
+     "order": 0.008,
+     "p": 0.853
+    },
+    "running_the_start_of_the_script": {
+     "c": {
+      "1": 0.7605
+     },
+     "n": 27,
+     "order": 0.282,
+     "p": 0.794
+    }
+   }
+  },
+  "translation_machine": {
+   "inner": {
+    "loading_the_translation_model/c_translating": [
+     0.269,
+     0.999
+    ],
+    "loading_the_translation_model/l_map_info": [
+     1.0,
+     1.0
+    ],
+    "loading_the_translation_model/l_object_data": [
+     1.0,
+     1.0
+    ],
+    "loading_the_translation_model/l_profiles": [
+     1.0,
+     1.0
+    ],
+    "loading_the_translation_model/l_reading_map": [
+     1.0,
+     1.0
+    ],
+    "loading_the_translation_model/l_strings": [
+     1.0,
+     1.0
+    ],
+    "loading_the_translation_model/l_writing": [
+     0.999,
+     1.0
+    ]
+   },
+   "n": 4,
+   "stages": {
+    "checking_translations": {
+     "c": {
+      "1": 0.4886
+     },
+     "n": 4,
+     "order": 0.999,
+     "p": 1.0
+    },
+    "frame_definitions": {
+     "c": {
+      "mb": 0.0776
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.005,
+     "p": 1.0
+    },
+    "loading_the_translation_model": {
+     "c": {
+      "mb": 9.7262
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.014,
+     "p": 1.0
+    },
+    "lua": {
+     "c": {
+      "mb": 0.0125
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.013,
+     "p": 1.0
+    },
+    "map_info": {
+     "c": {
+      "mb": 0.0004
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.001,
+     "p": 1.0
+    },
+    "object_data": {
+     "c": {
+      "mb": 0.0019
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.001,
+     "p": 1.0
+    },
+    "profiles": {
+     "c": {
+      "1": 0.115
+     },
+     "n": 4,
+     "order": 0.001,
+     "p": 1.0
+    },
+    "reading_map": {
+     "c": {
+      "1": 0.1549
+     },
+     "n": 4,
+     "order": 0.0,
+     "p": 1.0
+    },
+    "script": {
+     "c": {
+      "mb": 0.074
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.001,
+     "p": 1.0
+    },
+    "strings": {
+     "c": {
+      "mb": 0.0
+     },
+     "lim": {
+      "mb": 140.331
+     },
+     "n": 4,
+     "order": 0.001,
+     "p": 1.0
+    }
+   }
+  }
+ }
+}
