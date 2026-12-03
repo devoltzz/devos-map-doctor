@@ -180,7 +180,8 @@ STEP_FLAGS = {'mpq': 'unprotect', 'fake_list': 'fake-files', 'fake_list': 'fake-
               'editor_only_files': 'editor-files', 'editor_only_files': 'editor-files',
               'inflated_counts': 'counts', 'inflated_counts': 'counts', 'invalid_doodads': 'doodads',
               'invalid_doodads': 'doodads', 'gui_triggers': 'gui-triggers', 'script_objects': 'script-objects',
-              'safe_units': 'safe-units'}
+              'safe_units': 'safe-units',
+              'readable_names': 'readable-names', 'readable_names': 'readable-names'}
 EXTRA_FLAGS = {
     'models': 'models',
     'model-names': 'model_names',
