@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} a {1} mapy jsou šifrované (16bajtovým XOR) pro plugin platformy: čte je jen plugin, takže bez něj (v Reforged nebo poté, co ho \"Opravit mapu\" vypnula) se nenačtou. \"Opravit mapu\" je dekóduje.",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "Funkce japi mapy ({0}) volají DLL enginu YDWE, který Reforged nenačítá, a vrstva portu pro ně nemá tělo: vracejí 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "Modely ({0}) a textury ({1}) mapy jsou šifrované (16bajtovým XOR) pro plugin platformy, který Reforged nenačítá: v Reforged se nezobrazí. Opravit mapu je dekóduje a Port to udělá sám.",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "Modely ({0}) nenašly místo v indexu souborů a ponechávají jen název pluginu: modely se zobrazí bez nich."
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "Modely ({0}) nenašly místo v indexu souborů a ponechávají jen název pluginu: modely se zobrazí bez nich.",
+ "Large": "Velký",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "Velký je překladač s AI v nejlepší kvalitě: velké stahování (z Hugging Face a ze stránky llama.cpp na GitHubu) a mnohem pomalejší; používá grafickou kartu, pokud nějaká je.",
+ "Starting the translator on the graphics card": "Spouštím překladač na grafické kartě",
+ "Starting the translator on the processor": "Spouštím překladač na procesoru",
+ "the graphics card gave no answer": "grafická karta neodpověděla",
+ "the translator stopped": "překladač se zastavil",
+ "Downloading the translation program: {0} of {1} MB": "Stahuji překladový program: {0} z {1} MB",
+ "exit code {0}": "návratový kód {0}",
+ "the translator did not start in {0} s": "překladač se nespustil do {0} s",
+ "the translator stopped while starting ({0})": "překladač se zastavil při spouštění ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Vlastní skript mapy neprojde kontrolou syntaxe Lua, ještě před přidáním balíčku cheatů: {0}. Problém je v samotné mapě, ne v balíčku cheatů (Lua tento skript v této podobě odmítá, takže ho nenačte ani hra); nejdřív je potřeba opravit mapu."
 }
