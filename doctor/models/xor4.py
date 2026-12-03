@@ -768,6 +768,147 @@ def names_by_pattern(a, known, targets, cap=4000000):
     return new_ones
 
 
+DEFAULT_FOLDERS = ('', 'war3mapImported\\', 'ReplaceableTextures\\CommandButtons\\',
+                   'ReplaceableTextures\\CommandButtonsDisabled\\', 'ReplaceableTextures\\PassiveButtons\\',
+                   'ReplaceableTextures\\', 'Textures\\', 'UI\\', 'UI\\Widgets\\', 'UI\\Feedback\\', 'Abilities\\',
+                   'Units\\', 'Doodads\\', 'Objects\\', 'Buildings\\', 'Sound\\')
+_OTHER_EXTS = ('.png', '.tga', '.blp', '.mdx', '.dds', '.mdl')
+
+
+def name_forms(L, hash_key, ext):
+    import math
+    tail = ext + SALT
+    out = []
+    for m in sorted({L, 2 * L, 4 * L}):
+        if m <= len(tail) or m // math.gcd(4, m) != L:
+            continue
+        P = [None] * m
+        ok = True
+        for r in range(L):
+            q = (4 * r) % m
+            if P[q] is not None and P[q] != hash_key[r]:
+                ok = False
+                break
+            P[q] = hash_key[r]
+        s0 = m - len(tail)
+        if ok and all(P[s0 + i] is None or P[s0 + i] == tail[i] for i in range(len(tail))):
+            out.append((m, P[:s0]))
+    return out
+
+
+RX_NUMBER_END = re.compile(r'^(.*?)(\d+)(\.[^.\\]+)$')
+
+
+def _sibling_folders(d):
+    out = {d}
+    for from_, new_value in (('commandbuttons\\', ('commandbuttonsdisabled\\', 'passivebuttons\\')),
+                             ('commandbuttonsdisabled\\', ('commandbuttons\\', 'passivebuttons\\')),
+                             ('passivebuttons\\', ('commandbuttons\\', 'commandbuttonsdisabled\\'))):
+        if d.lower().endswith(from_):
+            out |= {d[:len(d) - len(from_)] + p for p in new_value}
+    return out
+
+
+def names_from_key(a, matches, known, cited=(), turns_done=4):
+    pending_ones = dict((bi, v) for bi, v in matches.items() if bi not in known and v[2])
+    new_ones = {}
+
+    def verify(fname, bi):
+        try:
+            r = a.find(fname)
+        except Exception:
+            return False
+        return bool(r) and r[1] == bi
+
+    cited_patterns = []
+    for c in cited:
+        c = c.replace('/', '\\').strip()
+        if '%d' not in c and '%02d' not in c:
+            continue
+        for x in {c, c.lstrip(' %*"=;'), c[1:]}:
+            for k in range(1000):
+                cited_patterns.append(x.replace('%02d', '%02d' % k, 1).replace('%d', str(k), 1))
+    for _goes_back in range(turns_done):
+        if not pending_ones:
+            break
+        all_items = list(known.values()) + list(new_ones.values())
+        folders = set(DEFAULT_FOLDERS)
+        folders_of = collections.defaultdict(set)
+        name_families = collections.defaultdict(set)
+        for k, n in enumerate(all_items + cited_patterns):
+            n = n.replace('/', '\\')
+            d, _, b = n.rpartition('\\')
+            d = d + '\\' if d else ''
+            sibling_dirs = _sibling_folders(d)
+            b = b.lower()
+            folders_of[b] |= sibling_dirs
+            m = RX_NUMBER_END.match(b)
+            if m:
+                name_families[(m.group(1), m.group(3))] |= sibling_dirs
+                if any('buttons' in x.lower() for x in sibling_dirs):
+                    st = m.group(1)
+                    name_families[(st[3:] if st.startswith('dis') else 'dis' + st, m.group(3))] |= sibling_dirs
+            if k < len(all_items):
+                folders |= sibling_dirs
+        folders = sorted(folders)
+        by_size = collections.defaultdict(list)
+        for b in folders_of:
+            by_size[len(b)].append(b)
+        more = {}
+        for bi, (kind, L, hash_key) in pending_ones.items():
+            exts = {'mdx': ('.mdx',), 'blp': ('.blp',)}.get(kind, _OTHER_EXTS)
+            achou = None
+            for ext in exts:
+                for _m, p in name_forms(L, hash_key, ext.encode()):
+                    if None not in p:
+                        b = bytes(p).decode('utf-8', 'surrogateescape') + ext
+                        achou = next((d + b for d in folders if verify(d + b, bi)), None)
+                    else:
+                        n = len(p) + len(ext)
+                        seen = set()
+                        for b in by_size.get(n, ()):
+                            if not b.endswith(ext):
+                                continue
+                            c = ''.join(chr(p[i]) if i < len(p) and p[i] is not None else b[i] for i in range(n))
+                            if c not in seen:
+                                seen.add(c)
+                                achou = next((d + c for d in sorted(folders_of[b]) if verify(d + c, bi)), None)
+                                if achou:
+                                    break
+                        if not achou:
+                            for (st, ex), family_dirs in name_families.items():
+                                w = n - len(st) - len(ex)
+                                if ex != ext or not 1 <= w <= 4:
+                                    continue
+                                if any(p[i] is not None and p[i] != ord(st[i]) for i in range(len(st))):
+                                    continue
+                                dig = [p[len(st) + i] for i in range(w)]
+                                if any(x is not None and not 48 <= x <= 57 for x in dig):
+                                    continue
+                                for k in range(10 ** w):
+                                    s = '%0*d' % (w, k)
+                                    if any(x is not None and x != ord(s[i]) for i, x in enumerate(dig)):
+                                        continue
+                                    c = st + s + ex
+                                    achou = next((d + c for d in sorted(family_dirs) if verify(d + c, bi)), None)
+                                    if achou:
+                                        break
+                                if achou:
+                                    break
+                    if achou:
+                        break
+                if achou:
+                    break
+            if achou:
+                more[bi] = achou
+        if not more:
+            break
+        new_ones.update(more)
+        for bi in more:
+            pending_ones.pop(bi)
+    return new_ones
+
+
 TEMPLATES_MAX = 400
 
 
@@ -797,6 +938,8 @@ def to_map(entry, output, log=None):
     except Exception:
         pass
     name_list.update(harvest_names(a, name_list, texts))
+    cited = [m.decode('utf-8', 'surrogateescape') for t in texts if b'%' in t
+             for m in RX_W3P_PATH.findall(bytes(t)) if b'%' in m]
     del texts
     for _goes_back in range(3):
         unclosed = []
@@ -826,12 +969,22 @@ def to_map(entry, output, log=None):
             if m is not None:
                 templates.add(m)
     templates = sorted(templates)
+    kept_plain, matches = {}, {}
+    for bi in masked:
+        if bi in name_list:
+            continue
+        c, info = restore(mpqnames.read_unnamed(a, bi, whole=True), templates=templates)
+        kept_plain[bi] = (c, info)
+        if c is not None and info.get('hash_key'):
+            matches[bi] = (info['kind'], info['L'], info['hash_key'].encode('latin-1'))
+    named_by_key = names_from_key(a, matches, name_list, cited) if matches else {}
+    name_list.update(named_by_key)
     tally = collections.Counter()
 
     def swap(bi, d):
         if not is_masked(d):
             return d
-        c, info = restore(d, fname=name_list.get(bi), templates=templates)
+        c, info = kept_plain.pop(bi) if bi in kept_plain else restore(d, fname=name_list.get(bi), templates=templates)
         tally[(info['kind'], c is not None)] += 1
         tally['by_name'] += bool(info.get('by_name'))
         return c if c is not None else d
@@ -840,6 +993,7 @@ def to_map(entry, output, log=None):
     out = dict((t, (tally[(t, True)], tally[(t, False)])) for t in ('mdx', 'blp', 'other'))
     out['by_name'] = tally['by_name']
     out['name_list'] = len(name_list)
+    out['named_by_key'] = len(named_by_key)
     if log:
         log('0c. masked models/textures (Qimp): %d of %d MDX and %d of %d BLP restored in place (%d by their name)'
             % (out['mdx'][0], sum(out['mdx']), out['blp'][0], sum(out['blp']), out['by_name']))
