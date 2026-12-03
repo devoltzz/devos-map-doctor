@@ -1,5 +1,7 @@
 # The real progress of a job: nested scopes with counts, which the page learns the length of.
 import contextlib
+import json
+import os
 import re
 import time
 
@@ -14,11 +16,18 @@ _stack = []
 _last = [0.0]
 
 
-def step_on(emit):
+def step_on(emit, job=None):
     global _emit
     _emit = emit
     del _stack[:]
     _last[0] = 0.0
+    if job is not None:
+        try:
+            p = plan_of(job)
+            if p:
+                emit(p)
+        except Exception:
+            pass
 
 
 def unbind():
@@ -166,3 +175,73 @@ def legacy(body_text, is_stage=True, fase=True):
         del _stack[-1:]
     _stack.append((fname, str(body_text).strip()))
     _send(str(body_text).strip())
+
+
+TIMINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'job_times.json')
+_coefs = {}
+
+
+def time_model(path=None):
+    path = path or TIMINGS
+    if path not in _coefs:
+        try:
+            with open(path, encoding='utf-8') as f:
+                _coefs[path] = json.load(f)
+        except (OSError, ValueError):
+            _coefs[path] = {}
+    return _coefs[path]
+
+
+def snake_name(name):
+    return re.sub(r'(?<!^)([A-Z])', r'_\1', str(name)).lower()
+
+
+def job_features(job, wanted=('mb',)):
+    try:
+        size = os.path.getsize(job.get('map') or '')
+    except (OSError, TypeError, ValueError):
+        size = 0
+    feats = {'1': 1.0, 'mb': max(size / 1e6, 0.05), 'script': 0.0, 'files': 0.0}
+    if size and ('script' in wanted or 'files' in wanted):
+        try:
+            from doctor.mpq import mpqread
+            a = mpqread.Archive(job['map'])
+            feats['files'] = len(a.blocks) / 1000.0
+            for n in ('war3map.j', 'scripts\\war3map.j', 'war3map.lua'):
+                f = a.find(n)
+                if f:
+                    feats['script'] = max(feats['script'], a.blocks[f[1]][2] / 1e6)
+        except Exception:
+            pass
+    return feats
+
+
+def stage_seconds(c, feats):
+    k, lim = c.get('c') or {}, c.get('lim') or {}
+    secs = sum(float(v) * min(feats.get(n, 0.0), float(lim.get(n, 1e18))) for n, v in k.items())
+    return max(secs, 0.0) * float(c.get('p', 1))
+
+
+def plan_of(job, coefs=None):
+    m = time_model() if coefs is None else coefs
+    t = (m.get('tasks') or {}).get(job.get('task'))
+    if not t:
+        return None
+    wanted = set()
+    for c in list((t.get('stages') or {}).values()) + list((m.get('extras') or {}).values()):
+        wanted.update(n for n, v in (c.get('c') or {}).items() if v)
+    feats = job_features(job, wanted)
+    rows = [(float(c.get('order', 0.5)), name, stage_seconds(c, feats)) for name, c in (t.get('stages') or {}).items()]
+    known = m.get('extras') or {}
+    inner = dict(t.get('inner') or {})
+    for k, v in sorted((job.get('extras') or {}).items()):
+        c = known.get('extra_' + snake_name(k))
+        if v and c:
+            rows.append((float(c.get('order', 0.5)), 'extra_' + snake_name(k), stage_seconds(c, feats)))
+            inner.update(c.get('inner') or {})
+    rows.sort()
+    stages = [[name, round(s, 2)] for _o, name, s in rows if s > 0.005]
+    total = sum(s for _n, s in stages)
+    if total <= 0:
+        return None
+    return {'type': 'plan', 'secs': round(total, 2), 'stages': stages, 'inner': inner}
