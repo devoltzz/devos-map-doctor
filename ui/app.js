@@ -272,6 +272,7 @@ window.doctor = {
       setTimeout(() => { if (pendingEvents[ev.job] === list) delete pendingEvents[ev.job]; }, 60000);
       return;
     }
+    if (ev.type === 'plan') { if (ev.secs > 0 && Array.isArray(ev.stages)) job.plan = ev; return; }
     if (ev.type === 'progress') {
       if (!job.quiet) noteScope(job, ev);
       if (!job.quiet && state.running === ev.job && state.cancelling !== ev.job) {
@@ -368,6 +369,13 @@ function learnTime(job) {
     h.n = Math.min(h.n + 1, 20);
     timing[k] = h;
   }
+  if (job.plan && job.plan.secs > 0) {
+    const r = Math.min(Math.max(secs / job.plan.secs, 0.5), 2);
+    for (const k of new Set([job.key, job.task])) {
+      const old = timing['plan:' + k];
+      timing['plan:' + k] = { ratio: old && old.ratio > 0 ? Math.exp(Math.log(old.ratio) * 0.85 + Math.log(r) * 0.15) : r };
+    }
+  }
   saveSettings();
 }
 
@@ -390,9 +398,21 @@ function stageFrac(job, h, top, stageSecs, now) {
 }
 
 function estimate(job) {
+  const now = (Date.now() - job.started) / 1000;
+  const own = estimateLearned(job, now);
+  const pe = job.plan ? planEstimate(job.plan, job, now, planRatio(job)) : null;
+  if (!pe) return own;
+  const both = own && !own.step && own.left > 0 && pe.left > 0;
+  const mix = both ? Math.min(1.5 * now / (now + pe.left), 1) : 0;
+  const est = both ? Math.exp((1 - mix) * Math.log(pe.left) + mix * Math.log(own.left)) : pe.left;
+  job.leftShown = smoothLeft(job.leftShown, est, job.leftAt === undefined ? 0 : now - job.leftAt);
+  job.leftAt = now;
+  return { frac: Math.min(Math.max(now / (now + job.leftShown), 0), 0.99), left: job.leftShown };
+}
+
+function estimateLearned(job, now) {
   const t = state.settings.timing || {};
   const h = t[job.key] || t[job.task];
-  const now = (Date.now() - job.started) / 1000;
   const c = job.count;
   const stepLeft = c && c.done > c.d0 && c.at > c.t0 ? (c.total - c.done) * (c.at - c.t0) / (c.done - c.d0) : null;
   const stepOnly = () => (c ? { frac: c.done / c.total, left: stepLeft, step: true } : null);
@@ -443,6 +463,108 @@ function advanceShown(job, frac, left, now) {
   return (job.shown = Math.min(prev + step, 0.99));
 }
 
+const PLAN_PRIOR = 0.3;
+const PLAN_OVERRUN = 0.7;
+function planPieceFrac(plan, obs, top, secs, now) {
+  const parts = obs.path.split('/'), c = obs.count, inner = plan.inner || {};
+  for (let i = parts.length; i >= 2; i--) {
+    const p = parts.slice(0, i).join('/'), iv = inner[p];
+    if (!iv) continue;
+    const s = iv[0], e = Math.max(iv[1], iv[0]);
+    if (c && (c.path === p || c.path.startsWith(p + '/'))) return s + (e - s) * c.done / c.total;
+    const span = (e - s) * secs, begun = obs.seen[p] === undefined ? now : obs.seen[p];
+    return s + (e - s) * (span > 0 ? Math.min(Math.max(now - begun, 0) / span, 0.95) : 0.95);
+  }
+  if (c && c.path === top) return c.done / c.total;
+  const begun = obs.seen[top] === undefined ? now : obs.seen[top];
+  return secs > 0 ? Math.min(Math.max(now - begun, 0) / secs, 0.95) : 0.95;
+}
+function planEstimate(plan, obs, now, r0) {
+  const stages = plan.stages || [], at = {};
+  stages.forEach((s, i) => { at[s[0]] = i; });
+  const top = obs.path ? obs.path.split('/')[0] : '';
+  let r = r0 > 0 ? r0 : 1, last = -1, done = 0, odd = 0;
+  for (const p of Object.keys(obs.seen)) {
+    if (p.indexOf('/') >= 0) continue;
+    if (at[p] === undefined) {
+      if (p !== top) odd += (obs.ended[p] === undefined ? now : obs.ended[p]) - obs.seen[p];
+      continue;
+    }
+    last = Math.max(last, at[p]);
+    if (p !== top) done += stages[at[p]][1];
+  }
+  let ahead = 0;
+  stages.forEach((s, i) => { if (i > last && obs.seen[s[0]] === undefined) ahead += s[1]; });
+  const cur = top && at[top] !== undefined ? stages[at[top]][1] : 0;
+  const oddNow = top && at[top] === undefined ? now - (obs.seen[top] || 0) : 0;
+  const oddLeft = top && at[top] === undefined ? Math.max(oddNow * 0.5, 1) : 0;
+  const elapsed = Math.max(now - odd - oddNow, 0);
+  let work = done, total = done + cur + ahead;
+  if (!(total > 0)) return null;
+  let f = 0;
+  const cc = obs.count, counting = !!(cc && cur > 0 && (cc.path === top || cc.path.startsWith(top + '/')));
+  const tR = counting ? Math.min(obs.seen[cc.path] === undefined ? cc.t0 : obs.seen[cc.path], now) : now;
+  const oR = counting ? Object.assign({}, obs, { count: null, path: cc.path }) : obs;
+  const elapsedR = counting ? Math.max(tR - odd, 0) : elapsed;
+  for (let pass = 0; pass < 2; pass++) {
+    f = cur > 0 ? planPieceFrac(plan, oR, top, cur * r, tR) : 0;
+    work = done + cur * f;
+    if (work > 0 && elapsedR > 0) {
+      const w = work / (work + PLAN_PRIOR * total);
+      r = Math.min(Math.max(w * (elapsedR / work) + (1 - w) * (r0 > 0 ? r0 : 1), 0.2), 10);
+    }
+  }
+  if (counting) {
+    f = planPieceFrac(plan, obs, top, cur * r, now);
+    work = done + cur * f;
+  }
+  let left = !top ? Math.max(total * r - now, total * r * 0.1) : (total - work) * r + oddLeft;
+  if (cur > 0) {
+    const inStage = Math.max(tR - (obs.seen[top] || 0), 0);
+    left += Math.max(PLAN_OVERRUN * inStage - (1 - f) * cur * r, 0);
+  }
+  const c = obs.count;
+  if (c && top && at[top] !== undefined && (c.path === top || c.path.startsWith(top + '/')) &&
+      c.done > c.d0 && c.at - c.t0 >= 1) {
+    let iv = c.path === top ? [0, 1] : null;
+    for (let q = c.path; !iv && q.indexOf('/') > 0; q = q.slice(0, q.lastIndexOf('/'))) iv = (plan.inner || {})[q];
+    const pieceLeft = Math.max((c.total - c.done) * (c.at - c.t0) / (c.done - c.d0) - (now - c.at), 0);
+    if (iv) {
+      const e = Math.max(iv[1], iv[0]), share = (e - iv[0]) * cur;
+      const inPiece = now - (obs.seen[c.path] === undefined ? c.t0 : obs.seen[c.path]);
+      const k = share > 0.05 ? Math.min(Math.max((inPiece + pieceLeft) / share, 0.3 * r), 5 * r) : r;
+      const byCount = pieceLeft + (1 - e) * cur * k + ahead * r + oddLeft;
+      const wc = Math.min(1, 0.5 + 2 * (c.done - c.d0) / c.total);
+      left = wc * byCount + (1 - wc) * left;
+    } else left = Math.max(left, pieceLeft + ahead * r + oddLeft);
+  }
+  return { left: Math.max(left, 0), ratio: r, work, total };
+}
+function smoothLeft(prev, est, dt) {
+  if (prev === null || prev === undefined || !isFinite(prev)) return est;
+  const natural = Math.max(prev - dt, 0);
+  const tau = est < natural ? 2 : 8;
+  return natural + (est - natural) * (1 - Math.exp(-dt / tau));
+}
+function leftText(secs) {
+  if (!(secs >= 1)) return 'almost done';
+  if (secs < 10) return 'a few seconds left';
+  const s = Math.max(Math.round(secs * 0.2) * 5, 10);
+  const n = Math.max(Math.round(secs / 60), 1);
+  const m = Math.round(secs / 300) * 5, h = Math.floor(m / 60);
+  let t = 'about ' + h + ' h left';
+  if (secs < 60) t = 'about ' + s + ' s left';
+  else if (secs < 3600) t = 'about ' + n + ' min left';
+  else if (m % 60) t = 'about ' + h + ' h ' + (m % 60) + ' min left';
+  return t;
+}
+
+function planRatio(job) {
+  const t = state.settings.timing || {};
+  const h = t['plan:' + job.key] || t['plan:' + job.task];
+  return h && h.ratio > 0 ? h.ratio : 1;
+}
+
 function renderCat() {
   const line = $('#catline');
   const job = state.running && state.jobs[state.running];
@@ -463,7 +585,7 @@ function renderCat() {
     const full = Math.round(e.frac * BAR);
     bar = '[' + '\u2588'.repeat(full) + '\u2591'.repeat(BAR - full) + '] ' + Math.round(e.frac * 100) + '%';
     tail = e.left === null || e.left === undefined ? clock(now) + ' so far' :
-      e.left >= 1 ? '~' + clock(e.left) + (e.step ? ' left in this step' : ' left') : 'almost done';
+      e.step ? (e.left >= 1 ? '~' + clock(e.left) + ' left in this step' : 'almost done') : leftText(e.left);
   } else {
     const span = BAR - 3, k = Math.floor(now * 6) % (2 * span), at = k < span ? k : 2 * span - k;
     bar = '[' + '\u2591'.repeat(at) + '\u2588\u2588\u2588' + '\u2591'.repeat(span - at) + ']';
@@ -989,6 +1111,7 @@ const FLAGS = { mpq: 'unprotect', falsos: 'fake-files', fake_list: 'fake-files',
   script_restore: 'script-back', arquivos_do_editor: 'editor-files', editor_only_files: 'editor-files',
   contagem_inflada: 'counts', inflated_counts: 'counts', doodads_invalidos: 'doodads', invalid_doodads: 'doodads',
   gatilhos_gui: 'gui-triggers', objetos_do_script: 'script-objects', unidades_seguras: 'safe-units',
+  nomes_legiveis: 'readable-names', readable_names: 'readable-names',
   texturas_iguais: 'identical-textures', duplicate_textures: 'identical-textures', 'x:models': 'models', 'x:modelNames': 'model-names', 'x:portraits': 'portraits',
   'x:dataPointers': 'data-pointers', 'x:kkTextures': 'kk-textures', 'x:disabledIcons': 'green-icons', 'x:consoleSides': 'console-sides',
   'x:uabi': 'uabi', 'x:preload': 'preload', 'x:singlePlayer': 'single-player', 'x:card': 'card',
@@ -1378,7 +1501,7 @@ function setTabState(name, st) {
 
 async function loadTabsInBackground(gen) {
   const groups = loadTranslationGroups(gen);
-  for (const name of ['card', 'files', 'script', 'cheatpacks', 'qol', 'triggers', 'models']) {
+  for (const name of TAB_ORDER) {
     if (gen !== state.gen) return;
     const before = new Set(state.quietJobs);
     let limit;
@@ -1393,6 +1516,7 @@ async function loadTabsInBackground(gen) {
   await groups;
 }
 
+const TAB_ORDER = ['script', 'cheatpacks', 'card', 'qol', 'models', 'files', 'triggers'];
 const TAB_TIME_LIMIT = 300;
 
 function selectTab(name) {
