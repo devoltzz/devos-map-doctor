@@ -78,6 +78,7 @@ RX_GAME_CACHE = re.compile(r'InitGameCache(?:BJ)?\s*\(\s*(' + _LIT + ')')
 RX_SAVE_GAME_CACHE = re.compile(r'SaveGameCache\s*\(')
 RX_MIRROR_CALL = re.compile(r'(?:SetMapName|SetMapDescription|SetPlayerName)\s*\([^()]*(?:\([^()]*\)[^()]*)?\Z')
 MIRRORS = (('name', 'SetMapName'), ('description', 'SetMapDescription'))
+RX_HIGH_BYTE = re.compile(rb'[\x80-\xff]')
 RX_PATHLIKE = re.compile(r'[\\/]|\.(?:mdx|mdl|blp|tga|dds|wav|mp3|flac|ogg|txt|slk|fdf|toc|j|ai|pld|w3x|w3m)$', re.I)
 
 WRITING = (('han', '㐀-䶿一-鿿豈-﫿', 2), ('kana', '぀-ヿㇰ-ㇿ', 2),
@@ -116,11 +117,15 @@ def _script_text(b):
     return b.decode(enc, 'replace')
 
 
-def _text(b):
+def _text(b, prior=None):
     if b is None:
         return None
     from doctor.viewers import map_files
-    return b.decode(map_files.guess_encoding(b), 'replace').replace('\r\n', '\n')
+    return b.decode(map_files.guess_encoding(b, prior=prior), 'replace').replace('\r\n', '\n')
+
+
+class StringTable(dict):
+    prior = None
 
 
 def _b64(b):
@@ -144,9 +149,13 @@ def _get(a, name):
 
 
 def wts_strings(wts):
-    out = {}
-    for m in object_names.wts_entries(wts or b''):
-        out.setdefault(int(m.group(1)), _text(m.group(2)))
+    out = StringTable()
+    found = list(object_names.wts_entries(wts or b''))
+    if any(RX_HIGH_BYTE.search(m.group(2)) for m in found):
+        from doctor.viewers import map_files
+        out.prior = map_files.map_encoding([m.group(2) for m in found])
+    for m in found:
+        out.setdefault(int(m.group(1)), _text(m.group(2), out.prior))
     return out
 
 
@@ -173,7 +182,7 @@ def wts_set(wts, number, text):
 
 
 def _resolve(raw, strings):
-    t = _text(raw)
+    t = _text(raw, getattr(strings, 'prior', None))
     m = RX_TRIGSTR.match(t or '')
     if not m:
         return t, None
