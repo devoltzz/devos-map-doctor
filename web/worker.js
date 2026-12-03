@@ -69,19 +69,34 @@ async function boot() {
   post({ type: 'ready' });
 }
 
-const BIG_FILE = 200 * 1024 * 1024;
-
 async function addFile(path, file) {
   const dir = '/in/' + (mounts++);
   py.FS.mkdirTree(dir);
-  if (file.size >= BIG_FILE) {
-    py.FS.writeFile(dir + '/' + file.name, new Uint8Array(await file.arrayBuffer()), { canOwn: true });
-  } else {
-    py.FS.mount(py.FS.filesystems.WORKERFS, { files: [file] }, dir);
-  }
+  py.FS.mount(py.FS.filesystems.WORKERFS, { files: [file] }, dir);
   try { py.FS.unlink(path); } catch (e) { }
   py.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')) || '/');
   py.FS.symlink(dir + '/' + file.name, path);
+}
+
+const PIECE = 16 * 1024 * 1024;
+
+function asBlob(p) {
+  const size = py.FS.stat(p).size;
+  const s = py.FS.open(p, 'r');
+  const parts = [];
+  try {
+    for (let pos = 0; pos < size;) {
+      const piece = new Uint8Array(Math.min(PIECE, size - pos));
+      const n = py.FS.read(s, piece, 0, piece.length, pos);
+      if (n <= 0) break;
+      parts.push(n === piece.length ? piece : piece.subarray(0, n));
+      pos += n;
+      if (parts.length >= 4) parts.splice(0, parts.length, new Blob(parts));
+    }
+  } finally {
+    py.FS.close(s);
+  }
+  return new Blob(parts);
 }
 
 function readFile(rid, path) {
@@ -91,9 +106,9 @@ function readFile(rid, path) {
       p = '/out/' + path.split('/').filter(Boolean).pop() + '.zip';
       self.zipFolder(path, p);
     }
-    const bytes = py.FS.readFile(p);
+    const bytes = asBlob(p);
     if (p !== path) try { py.FS.unlink(p); } catch (e) { }
-    post({ type: 'read', rid, name: p.split('/').pop(), bytes }, [bytes.buffer]);
+    post({ type: 'read', rid, name: p.split('/').pop(), bytes });
   } catch (e) {
     post({ type: 'read', rid, error: String(e && e.message || e) });
   }
