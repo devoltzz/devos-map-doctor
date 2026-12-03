@@ -199,15 +199,41 @@ def _of_game(path, has_in_map):
 def judge(paths, casc=None):
     out, how = {}, 'table'
     t = table()
+    seen, key, new = _measured(casc)
     for p in sorted(set(paths)):
-        m = measure(casc, p) if casc is not None else None
-        if m is not None:
+        if p in seen:
+            got, layers = seen[p]
+        else:
+            m = measure(casc, p) if casc is not None else None
+            got, layers = m is not None, (lost(m) if m is not None else None)
+            if key is not None:
+                seen[p] = (got, layers)
+                new.append(p)
+        if got:
             how = 'game'
-            if affected(p, lost(m)):
-                out[p] = lost(m)
+            if affected(p, layers):
+                out[p] = layers
         elif affected(p, t.get(p)):
             out[p] = t[p]
+    if new:
+        from doctor.data import memo
+        memo.save('pick', key, seen)
     return out, how
+
+
+def _measured(casc):
+    if casc is None:
+        return {}, None, []
+    try:
+        from doctor.data import memo
+        if not memo.folder() or not getattr(casc, 'build_key', None):
+            return {}, None, []
+        key = memo.key('pick', getattr(casc, 'game', '').lower(), getattr(casc, 'build_key', ''),
+                       getattr(casc, 'version_num', ''))
+    except Exception:
+        return {}, None, []
+    seen = memo.load('pick', key)
+    return (seen if isinstance(seen, dict) else {}), key, []
 
 
 def scan(path, progress=None, casc=None):
