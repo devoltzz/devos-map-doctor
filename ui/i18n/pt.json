@@ -3859,5 +3859,7 @@
  "exit code {0}": "código de saída {0}",
  "the translator did not start in {0} s": "o tradutor não iniciou em {0} s",
  "the translator stopped while starting ({0})": "o tradutor parou ao iniciar ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "O próprio script do mapa não passa na verificação de sintaxe do Lua, antes de o pacote de cheats ser adicionado: {0}. O problema é do próprio mapa, não do pacote de cheats (o Lua recusa este script como ele está, então o jogo também não consegue carregá-lo); o mapa precisa ser consertado antes."
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "O próprio script do mapa não passa na verificação de sintaxe do Lua, antes de o pacote de cheats ser adicionado: {0}. O problema é do próprio mapa, não do pacote de cheats (o Lua recusa este script como ele está, então o jogo também não consegue carregá-lo); o mapa precisa ser consertado antes.",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "O Devo's Map Doctor é gratuito. Se você pagou por ele, foi enganado. Download oficial:",
+ "Comment added at the top of the script: {0}": "Comentário adicionado no topo do script: {0}"
 }
