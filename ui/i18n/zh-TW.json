@@ -3846,5 +3846,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "地圖的 {0} 與 {1} 已為平台外掛加密（16 位元組 XOR）：只有外掛能讀取，因此沒有外掛時（在 Reforged 中，或「修復地圖」關閉外掛後）它們無法載入。「修復地圖」會將其解碼。",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "地圖中有 {0} 個 japi 函式呼叫 YDWE 引擎 DLL，而 Reforged 不會載入該 DLL，移植層也沒有對應的實作：它們會回傳 0（{1}）",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "地圖的 {0} 個模型與 {1} 張貼圖已為平台外掛加密（16 位元組 XOR），而 Reforged 不會載入該外掛：在 Reforged 中它們不會顯示。修復地圖會將其解碼，移植也會自動處理。",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} 個模型在檔案索引中找不到空間，只保留外掛使用的名稱：這些模型會在沒有它們的情況下顯示。"
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} 個模型在檔案索引中找不到空間，只保留外掛使用的名稱：這些模型會在沒有它們的情況下顯示。",
+ "Large": "大型",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "大型是 AI 翻譯器，品質最好：下載量大（來自 Hugging Face 和 llama.cpp 的 GitHub 頁面），速度慢很多；有顯示卡時會使用顯示卡。",
+ "Starting the translator on the graphics card": "正在顯示卡上啟動翻譯器",
+ "Starting the translator on the processor": "正在處理器上啟動翻譯器",
+ "the graphics card gave no answer": "顯示卡沒有回應",
+ "the translator stopped": "翻譯器已停止",
+ "Downloading the translation program: {0} of {1} MB": "正在下載翻譯程式：{0} / {1} MB",
+ "exit code {0}": "結束代碼 {0}",
+ "the translator did not start in {0} s": "翻譯器未能在 {0} 秒內啟動",
+ "the translator stopped while starting ({0})": "翻譯器在啟動時停止（{0}）",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "地圖本身的腳本在加入作弊包之前就無法通過 Lua 語法檢查：{0}。問題出在地圖本身，而不是作弊包（Lua 拒絕按原樣執行此腳本，因此遊戲也無法載入它）；需要先修復地圖。"
 }
