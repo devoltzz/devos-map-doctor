@@ -177,3 +177,7 @@ function DzSetEffectAttachedModelScale takes effect whichEffect,real scaleX,real
     set c=null
     return true
 endfunction
+
+function DzUnitGetLevel takes unit whichUnit returns integer
+    return GetUnitLevel(whichUnit)
+endfunction
