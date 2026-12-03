@@ -3857,5 +3857,7 @@
  "exit code {0}": "รหัสออก {0}",
  "the translator did not start in {0} s": "ตัวแปลไม่เริ่มทำงานภายใน {0} วินาที",
  "the translator stopped while starting ({0})": "ตัวแปลหยุดขณะเริ่มทำงาน ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "สคริปต์ของแมปเองไม่ผ่านการตรวจไวยากรณ์ Lua ตั้งแต่ก่อนเพิ่มแพ็กโกง: {0} ปัญหาอยู่ที่ตัวแมปเอง ไม่ใช่แพ็กโกง (Lua ปฏิเสธสคริปต์นี้ตามที่เป็นอยู่ เกมจึงโหลดไม่ได้เช่นกัน) ต้องแก้แมปก่อน"
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "สคริปต์ของแมปเองไม่ผ่านการตรวจไวยากรณ์ Lua ตั้งแต่ก่อนเพิ่มแพ็กโกง: {0} ปัญหาอยู่ที่ตัวแมปเอง ไม่ใช่แพ็กโกง (Lua ปฏิเสธสคริปต์นี้ตามที่เป็นอยู่ เกมจึงโหลดไม่ได้เช่นกัน) ต้องแก้แมปก่อน",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor ใช้งานได้ฟรี หากคุณจ่ายเงินซื้อมา แสดงว่าคุณถูกหลอก ดาวน์โหลดอย่างเป็นทางการ:",
+ "Comment added at the top of the script: {0}": "เพิ่มความคิดเห็นไว้ที่บนสุดของสคริปต์แล้ว: {0}"
 }
