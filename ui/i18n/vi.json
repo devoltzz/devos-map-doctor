@@ -3857,5 +3857,7 @@
  "exit code {0}": "mã thoát {0}",
  "the translator did not start in {0} s": "trình dịch không khởi động trong {0} giây",
  "the translator stopped while starting ({0})": "trình dịch dừng khi đang khởi động ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Chính script của bản đồ không qua được kiểm tra cú pháp Lua, ngay cả trước khi thêm gói cheat: {0}. Lỗi nằm ở chính bản đồ, không phải ở gói cheat (Lua từ chối script này như hiện tại, nên trò chơi cũng không tải được); cần sửa bản đồ trước."
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Chính script của bản đồ không qua được kiểm tra cú pháp Lua, ngay cả trước khi thêm gói cheat: {0}. Lỗi nằm ở chính bản đồ, không phải ở gói cheat (Lua từ chối script này như hiện tại, nên trò chơi cũng không tải được); cần sửa bản đồ trước.",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor là miễn phí. Nếu bạn đã trả tiền cho nó, bạn đã bị lừa. Tải xuống chính thức:",
+ "Comment added at the top of the script: {0}": "Đã thêm chú thích ở đầu script: {0}"
 }
