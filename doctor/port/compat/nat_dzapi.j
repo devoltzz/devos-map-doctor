@@ -49,3 +49,18 @@ endfunction
 function DzAPI_Map_GetPublicArchive takes player whichPlayer,string key returns string
     return RequestExtraStringData(32,whichPlayer,key,null,false,0,0,0)
 endfunction
+
+function DzAPI_Map_GetUserID takes player whichPlayer returns integer
+    local integer h
+    if whichPlayer==null then
+        return 0
+    endif
+    set h=StringHash("kkuid:"+DB_nome_conta(whichPlayer))
+    if h<0 then
+        set h=-(h+1)
+    endif
+    if h==0 then
+        set h=1
+    endif
+    return h
+endfunction
