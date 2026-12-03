@@ -3858,5 +3858,7 @@
  "exit code {0}": "návratový kód {0}",
  "the translator did not start in {0} s": "překladač se nespustil do {0} s",
  "the translator stopped while starting ({0})": "překladač se zastavil při spouštění ({0})",
- "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Vlastní skript mapy neprojde kontrolou syntaxe Lua, ještě před přidáním balíčku cheatů: {0}. Problém je v samotné mapě, ne v balíčku cheatů (Lua tento skript v této podobě odmítá, takže ho nenačte ani hra); nejdřív je potřeba opravit mapu."
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Vlastní skript mapy neprojde kontrolou syntaxe Lua, ještě před přidáním balíčku cheatů: {0}. Problém je v samotné mapě, ne v balíčku cheatů (Lua tento skript v této podobě odmítá, takže ho nenačte ani hra); nejdřív je potřeba opravit mapu.",
+ "Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:": "Devo's Map Doctor je zdarma. Pokud jste za něj zaplatili, byli jste podvedeni. Oficiální stažení:",
+ "Comment added at the top of the script: {0}": "Na začátek skriptu byl přidán komentář: {0}"
 }
