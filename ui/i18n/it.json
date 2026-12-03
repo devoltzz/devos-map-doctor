@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} e {1} della mappa sono cifrati (uno XOR a 16 byte) per il plugin della piattaforma: solo il plugin li legge, quindi senza di esso (in Reforged, o dopo che \"Ripara mappa\" ha disattivato il plugin) non si caricano. \"Ripara mappa\" li decodifica.",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "{0} funzioni japi della mappa chiamano la DLL del motore YDWE, che Reforged non carica, e il livello di port non ha un corpo per esse: rispondono 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "{0} modelli e {1} texture della mappa sono cifrati (uno XOR a 16 byte) per il plugin della piattaforma, che Reforged non carica: in Reforged non vengono mostrati. Ripara mappa li decodifica, e Port lo fa da solo.",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} dei modelli non hanno trovato spazio nell'indice dei file e conservano solo il nome del plugin: i modelli vengono mostrati senza di esse."
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} dei modelli non hanno trovato spazio nell'indice dei file e conservano solo il nome del plugin: i modelli vengono mostrati senza di esse.",
+ "Large": "Grande",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "Grande è un traduttore IA con la migliore qualità: un download grande (da Hugging Face e dalla pagina GitHub di llama.cpp) e molto più lento; usa la scheda grafica quando c'è.",
+ "Starting the translator on the graphics card": "Avvio del traduttore sulla scheda grafica",
+ "Starting the translator on the processor": "Avvio del traduttore sul processore",
+ "the graphics card gave no answer": "la scheda grafica non ha risposto",
+ "the translator stopped": "il traduttore si è fermato",
+ "Downloading the translation program: {0} of {1} MB": "Download del programma di traduzione: {0} di {1} MB",
+ "exit code {0}": "codice di uscita {0}",
+ "the translator did not start in {0} s": "il traduttore non si è avviato in {0} s",
+ "the translator stopped while starting ({0})": "il traduttore si è fermato all'avvio ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Lo script della mappa stessa non supera il controllo di sintassi Lua, prima che venga aggiunto il pacchetto di trucchi: {0}. Il problema è nella mappa stessa, non nel pacchetto di trucchi (Lua rifiuta questo script così com'è, quindi nemmeno il gioco può caricarlo); prima bisogna riparare la mappa."
 }
