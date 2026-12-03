@@ -1,4 +1,4 @@
-# Joins back the script text the GRT protector split into letters, into whole literals.
+# Joins back the script text a protector split into letters or bytes, into whole literals.
 import collections
 import re
 
@@ -125,14 +125,232 @@ def fold_arrays(body_text):
     return s.encode('latin-1').decode('utf-8', 'surrogateescape'), info
 
 
+RX_STRING_VECTOR = re.compile(r'\bstring\s+array\s+(\w+)')
+_RX_EXPR_TOK = re.compile(r'''\s+|StringHash\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)|\$[0-9A-Fa-f]+|0[xX][0-9A-Fa-f]+|\d+|'''
+                          r"""'((?:[^'\\]|\\.){1,4})'|[-+*/()]|.""", re.S)
+_ESC = {'n': '\n', 't': '\t', 'r': '\r', 'b': '\b', 'f': '\f'}
+
+
+def _s32(v):
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v >= 1 << 31 else v
+
+
+def _unescaped(t):
+    return re.sub(r'\\(.)', lambda m: _ESC.get(m.group(1), m.group(1)), t, flags=re.S)
+
+
+def _hash_128(b):
+    from doctor.script import sstrhash
+    return _s32(sstrhash.sstrhash2_bytes(b))
+
+
+def _hash_no_slash_fold(b):
+    from doctor.script import sstrhash
+    return _s32(sstrhash._lookup2(bytes(x - 0x20 if 0x61 <= x <= 0x7A else x for x in b)))
+
+
+HASHES = (_hash_128, _hash_no_slash_fold)
+
+
+def _expr_tokens(e):
+    out = []
+    for m in _RX_EXPR_TOK.finditer(e):
+        t = m.group(0)
+        if t.isspace():
+            continue
+        if m.group(1) is not None:
+            out.append(('h', _unescaped(m.group(1)).encode('latin-1')))
+        elif m.group(2) is not None:
+            v = 0
+            for ch in _unescaped(m.group(2)):
+                v = v * 256 + ord(ch)
+            out.append(('n', v))
+        elif t[0] == '$':
+            out.append(('n', int(t[1:], 16)))
+        elif t[:2] in ('0x', '0X'):
+            out.append(('n', int(t[2:], 16)))
+        elif t.isdigit():
+            out.append(('n', int(t, 8) if len(t) > 1 and t[0] == '0' else int(t)))
+        elif t in '+-*/()':
+            out.append(('o', t))
+        else:
+            return None
+    return out or None
+
+
+def _evaluate_sum(toks, hash_fn):
+    pos = [0]
+
+    def ve():
+        return toks[pos[0]] if pos[0] < len(toks) else (None, None)
+
+    def factor():
+        k, v = ve()
+        if k == 'o' and v == '-':
+            pos[0] += 1
+            x = factor()
+            return None if x is None else _s32(-x)
+        if k == 'o' and v == '+':
+            pos[0] += 1
+            return factor()
+        if k == 'o' and v == '(':
+            pos[0] += 1
+            x = sum_expr()
+            if ve() != ('o', ')'):
+                return None
+            pos[0] += 1
+            return x
+        if k == 'n':
+            pos[0] += 1
+            return _s32(v)
+        if k == 'h':
+            pos[0] += 1
+            return hash_fn(v)
+        return None
+
+    def term():
+        x = factor()
+        while x is not None and ve()[0] == 'o' and ve()[1] in '*/':
+            op = ve()[1]
+            pos[0] += 1
+            y = factor()
+            if y is None or (op == '/' and y == 0):
+                return None
+            x = _s32(x * y) if op == '*' else _s32(int(abs(x) // abs(y)) * (1 if (x < 0) == (y < 0) else -1))
+        return x
+
+    def sum_expr():
+        x = term()
+        while x is not None and ve()[0] == 'o' and ve()[1] in '+-':
+            op = ve()[1]
+            pos[0] += 1
+            y = term()
+            if y is None:
+                return None
+            x = _s32(x + y if op == '+' else x - y)
+        return x
+
+    v = sum_expr()
+    return v if pos[0] == len(toks) else None
+
+
+def index_values(e):
+    toks = _expr_tokens(e)
+    if toks is None:
+        return set()
+    if not any(k == 'h' for k, _v in toks):
+        v = _evaluate_sum(toks, None)
+        return set() if v is None else {v}
+    return set(v for v in (_evaluate_sum(toks, h) for h in HASHES) if v is not None)
+
+
+def _closing_bracket(s, i):
+    level, k, n = 0, i, len(s)
+    while k < n:
+        ch = s[k]
+        if ch == '"' or ch == "'":
+            k += 1
+            while k < n and s[k] != ch:
+                if s[k] in '\r\n' and ch == "'":
+                    return -1
+                k += 2 if s[k] == '\\' else 1
+        elif ch == '[':
+            level += 1
+        elif ch == ']':
+            level -= 1
+            if level == 0:
+                return k
+        elif ch in '\r\n':
+            return -1
+        k += 1
+    return -1
+
+
+_RX_LIT_AFTER = re.compile(r'\s*=\s*("(?:[^"\\]|\\.)*")')
+_RX_ONE_BYTE = re.compile(r'"(?:[^"\\]|\\.)"', re.S)
+_RX_SET_BYTE = re.compile(r'\bset\s+(\w+)\s*\[[^\r\n]{1,400}?\]\s*=\s*"(?:[^"\\]|\\.)"')
+_RX_SUM = re.compile(r'[-+*/]|StringHash')
+
+
+def fold_sum_vectors(body_text, minimum=8):
+    b = body_text.encode('utf-8', 'surrogateescape')
+    s = b.decode('latin-1')
+    if '[' not in s:
+        return body_text, {}, {}, 0
+    counts = collections.Counter(m.group(1) for m in _RX_SET_BYTE.finditer(s))
+    name_list = sorted(n for n in set(RX_STRING_VECTOR.findall(s)) if counts[n] >= minimum)
+    info, unresolved = {}, {}
+    replacements = []
+    for fname in name_list:
+        rx = re.compile(r'(?<![\w$])' + re.escape(fname) + r'\s*\[')
+        tab, readings, invalid, sum_reads = {}, [], False, 0
+        for m in rx.finditer(s):
+            ab = m.end() - 1
+            close_at = _closing_bracket(s, ab)
+            if close_at < 0:
+                invalid = True
+                break
+            before = s[max(0, m.start() - 12):m.start()]
+            if re.search(r'\bset\s+$', before):
+                lit = _RX_LIT_AFTER.match(s, close_at + 1)
+                vals = index_values(s[ab + 1:close_at])
+                if lit is None or len(vals) != 1 or not _RX_ONE_BYTE.fullmatch(lit.group(1)):
+                    invalid = True
+                    break
+                k = vals.pop()
+                if k in tab and tab[k] != lit.group(1):
+                    invalid = True
+                    break
+                tab[k] = lit.group(1)
+                if _RX_SUM.search(s[ab + 1:close_at]):
+                    sum_reads += 1
+            else:
+                readings.append((m.start(), close_at + 1, s[ab + 1:close_at]))
+        if invalid or len(tab) < minimum or not readings or sum_reads * 2 < len(tab):
+            continue
+        uses = missing = 0
+        for begin, end_pos, e in readings:
+            achou = set(tab[v] for v in index_values(e) if v in tab)
+            if len(achou) == 1:
+                replacements.append((begin, end_pos, achou.pop()))
+                uses += 1
+            else:
+                missing += 1
+        if uses:
+            info[fname] = [len(tab), uses]
+            if missing:
+                unresolved[fname] = missing
+    if not replacements:
+        return body_text, info, unresolved, 0
+    replacements.sort()
+    out, pos = [], 0
+    for begin, end_pos, lit in replacements:
+        if begin < pos:
+            continue
+        out.append(s[pos:begin])
+        out.append(lit)
+        pos = end_pos
+    out.append(s[pos:])
+    s, joined = _join_literals(''.join(out))
+    return s.encode('latin-1').decode('utf-8', 'surrogateescape'), info, unresolved, joined
+
+
 def dobra(body_text, tables=None):
     body_text, vectors = fold_arrays(body_text)
+    body_text, sum_vectors, unresolved, joined = fold_sum_vectors(body_text)
+    for _n, (_e, _u) in sum_vectors.items():
+        if _n in vectors:
+            vectors[_n] = [max(vectors[_n][0], _e), vectors[_n][1] + _u]
+        else:
+            vectors[_n] = [_e, _u]
     consts, refusal = _constant_tables(body_text, tables)
     info = {'tables': dict((tb, len(d)) for tb, d in consts.items()), 'folded': 0, 'joined': 0,
-            'refused_files': refusal, 'missing_key': 0, 'vectors': vectors}
+            'refused_files': refusal, 'missing_key': 0, 'vectors': vectors, 'vectors_left': unresolved}
     if not consts:
         if any(u for _n, u in vectors.values()):
             body_text, info['joined'] = _join_literals(body_text)
+        info['joined'] += joined
         return body_text, info
     out, pos = [], 0
     for m in RX_LOAD.finditer(body_text):
@@ -168,4 +386,5 @@ def dobra(body_text, tables=None):
         info['folded'] += 1
     out.append(body_text[pos:])
     new, info['joined'] = _join_literals(''.join(out))
+    info['joined'] += joined
     return new, info
