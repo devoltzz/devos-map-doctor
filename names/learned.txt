@@ -19134,7 +19134,6 @@ Zyl_Tiudi2.blp
 Zyl_Tiudi3.blp
 zzpf-new.mdx
 ZZQZ.blp
-[2_new_names.txt](https:\\github.com\user-attachments\files\34479840\2_new_names.txt)
 [AKE] 301.mdx
 [AKE]316.mdx
 [ake]war3ake.com - 4896224659545965698818656_0.blp
@@ -19185,7 +19184,6 @@ ZZQZ.blp
 [light]lightcircle45g.mdx
 [light]light_blue.mdx
 [light]light_white.mdx
-[maps_dz_rpg_A078365F5AAC87E181607FFFE5563997_new_names.txt](https:\\github.com\user-attachments\files\33924674\maps_dz_rpg_A078365F5AAC87E181607FFFE5563997_new_names.txt)
 [model]\doodads\[doodads]2013-zxcao1_soft.mdx
 [model]\effect\lxf_cross_flash\lxf_cross_flash_0.blp
 [model]\effect\lxf_cross_flash\lxf_cross_flash_1.blp
@@ -19237,9 +19235,7 @@ ZZQZ.blp
 [mx]h-js_1.blp
 [mx]h-js_4.blp
 [MX][TZ]SYZT.blp
-[names.txt](https:\\github.com\user-attachments\files\34066474\names.txt)
 [plant]mz_lilypad03.mdx
-[PumpkinTD_v2.3c_editor_new_names.txt](https:\\github.com\user-attachments\files\34068288\PumpkinTD_v2.3c_editor_new_names.txt)
 [rock]6fw_spire_a05.mdx
 [rock]6fw_spire_a07.mdx
 [rock]6fw_spire_b01.mdx
