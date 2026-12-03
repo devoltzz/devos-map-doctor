@@ -385,7 +385,48 @@ def _frequency(text, frequent):
 _RANKS = {}
 
 
-def guess_encoding(data, script=False):
+CJK_PAGES = ('gbk', 'big5', 'euc-kr', 'cp949')
+SHORT_BYTES = 2 * SHORT_PAIRS
+RX_CJK_CHAR = re.compile('[㐀-䶿一-鿿가-힣぀-ヿ]')
+
+
+def _non_ascii(data):
+    return len(RX_HIGH_BYTE.findall(data))
+
+
+def map_encoding(blobs):
+    weight = {}
+    total = 0
+    for b in blobs:
+        if not b:
+            continue
+        n = _non_ascii(b)
+        if n <= SHORT_BYTES:
+            continue
+        enc = guess_encoding(b)
+        weight[enc] = weight.get(enc, 0) + n
+        total += n
+    if not total:
+        return None
+    if 'cp949' in weight or 'euc-kr' in weight:
+        weight['euc-kr'] = weight['cp949'] = weight.get('euc-kr', 0) + weight.get('cp949', 0)
+    enc = max(weight, key=weight.get)
+    if enc not in CJK_PAGES or weight[enc] < 0.7 * total:
+        return None
+    return 'cp949' if enc in ('cp949', 'euc-kr') else enc
+
+
+def guess_encoding(data, script=False, prior=None):
+    if prior in CJK_PAGES and data and not data.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')):
+        n = _non_ascii(data[:1 << 20])
+        if 0 < n <= SHORT_BYTES:
+            u = _decodes(data, 'utf-8')
+            if not (u is not None and RX_CJK_CHAR.search(u)) and _decodes(data, prior) is not None:
+                return prior
+    return _guess_encoding(data, script)
+
+
+def _guess_encoding(data, script=False):
     sample = data[:1 << 20]
     if script and not sample.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')):
         text = b'\n'.join(RX_SCRIPT_TEXT.findall(data[:16 << 20]))[:1 << 20]
