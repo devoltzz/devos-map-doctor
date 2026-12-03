@@ -152,10 +152,11 @@ def _jass_edit(text):
 
 def _lua_edit(text):
     nl = '\r\n' if text.count('\r\n') * 2 > text.count('\n') else '\n'
-    tail = ('-- %s: the real minimap back in game' % MARK, 'do', '  local map_main = main', '  function main()',
-            '    if map_main then map_main() end', '    ' + CALL_LUA, '  end', 'end')
-    new = text + ('' if text.endswith(('\n', '\r')) else nl) + nl.join(tail) + nl
     from doctor.script import lua_ast
+    tail = ('-- %s: the real minimap back in game' % MARK,
+            lua_ast.isolate(nl.join(('local map_main = main', 'function main()', '  if map_main then map_main() end',
+                                     '  ' + CALL_LUA, 'end')), nl).rstrip('\r\n'))
+    new = text + ('' if text.endswith(('\n', '\r')) else nl) + nl.join(tail) + nl
     try:
         lua_ast.parse(new)
     except lua_ast.LuaSyntaxError:
