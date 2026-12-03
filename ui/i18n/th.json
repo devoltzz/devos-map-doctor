@@ -3846,5 +3846,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} และ {1} ของแมพถูกเข้ารหัส (XOR 16 ไบต์) สำหรับปลั๊กอินแพลตฟอร์ม: มีแต่ปลั๊กอินที่อ่านได้ ดังนั้นถ้าไม่มีปลั๊กอิน (ใน Reforged หรือหลังจาก \"ซ่อมแมพ\" ปิดปลั๊กอินแล้ว) จะโหลดไม่ได้ \"ซ่อมแมพ\" จะถอดรหัสให้",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "ฟังก์ชัน japi {0} รายการของแมพเรียกใช้ DLL เอนจินของ YDWE ซึ่ง Reforged ไม่โหลด และเลเยอร์พอร์ตไม่มีเนื้อหาให้: ฟังก์ชันเหล่านั้นตอบ 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "โมเดล {0} รายการและเท็กซ์เจอร์ {1} รายการของแมพถูกเข้ารหัส (XOR 16 ไบต์) สำหรับปลั๊กอินแพลตฟอร์ม ซึ่ง Reforged ไม่โหลด: ใน Reforged จะไม่แสดง ซ่อมแมพจะถอดรหัสให้ และพอร์ตทำเองอัตโนมัติ",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "โมเดล {0} รายการหาที่ในดัชนีไฟล์ไม่พบ จึงเหลือเพียงชื่อของปลั๊กอิน: โมเดลจะแสดงโดยไม่มีสิ่งเหล่านั้น"
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "โมเดล {0} รายการหาที่ในดัชนีไฟล์ไม่พบ จึงเหลือเพียงชื่อของปลั๊กอิน: โมเดลจะแสดงโดยไม่มีสิ่งเหล่านั้น",
+ "Large": "ใหญ่",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "ใหญ่ คือตัวแปลภาษา AI คุณภาพดีที่สุด: ดาวน์โหลดขนาดใหญ่ (จาก Hugging Face และหน้า GitHub ของ llama.cpp) และช้ากว่ามาก; ใช้การ์ดจอเมื่อมี",
+ "Starting the translator on the graphics card": "กำลังเริ่มตัวแปลบนการ์ดจอ",
+ "Starting the translator on the processor": "กำลังเริ่มตัวแปลบนโปรเซสเซอร์",
+ "the graphics card gave no answer": "การ์ดจอไม่ตอบสนอง",
+ "the translator stopped": "ตัวแปลหยุดทำงาน",
+ "Downloading the translation program: {0} of {1} MB": "กำลังดาวน์โหลดโปรแกรมแปลภาษา: {0} จาก {1} MB",
+ "exit code {0}": "รหัสออก {0}",
+ "the translator did not start in {0} s": "ตัวแปลไม่เริ่มทำงานภายใน {0} วินาที",
+ "the translator stopped while starting ({0})": "ตัวแปลหยุดขณะเริ่มทำงาน ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "สคริปต์ของแมปเองไม่ผ่านการตรวจไวยากรณ์ Lua ตั้งแต่ก่อนเพิ่มแพ็กโกง: {0} ปัญหาอยู่ที่ตัวแมปเอง ไม่ใช่แพ็กโกง (Lua ปฏิเสธสคริปต์นี้ตามที่เป็นอยู่ เกมจึงโหลดไม่ได้เช่นกัน) ต้องแก้แมปก่อน"
 }
