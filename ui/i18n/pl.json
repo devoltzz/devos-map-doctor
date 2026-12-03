@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "{0} i {1} mapy są zaszyfrowane (16-bajtowy XOR) dla wtyczki platformy: czyta je tylko wtyczka, więc bez niej (w Reforged lub gdy \"Napraw mapę\" wyłączyło wtyczkę) się nie wczytują. \"Napraw mapę\" je odszyfrowuje.",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "{0} funkcji japi mapy wywołuje bibliotekę DLL silnika YDWE, której Reforged nie wczytuje, a warstwa portu nie ma dla nich ciała: zwracają 0 ({1})",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "{0} modeli i {1} tekstur mapy jest zaszyfrowanych (16-bajtowy XOR) dla wtyczki platformy, której Reforged nie wczytuje: w Reforged się nie wyświetlają. \"Napraw mapę\" je odszyfrowuje, a Port robi to sam.",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} modeli nie zmieściło się w indeksie plików i zachowuje tylko nazwę wtyczki: modele wyświetlają się bez nich."
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "{0} modeli nie zmieściło się w indeksie plików i zachowuje tylko nazwę wtyczki: modele wyświetlają się bez nich.",
+ "Large": "Duża",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "Duża to tłumacz AI o najlepszej jakości: duże pobieranie (z Hugging Face i ze strony llama.cpp na GitHubie) i dużo wolniejsze działanie; używa karty graficznej, jeśli jest.",
+ "Starting the translator on the graphics card": "Uruchamianie tłumacza na karcie graficznej",
+ "Starting the translator on the processor": "Uruchamianie tłumacza na procesorze",
+ "the graphics card gave no answer": "karta graficzna nie odpowiedziała",
+ "the translator stopped": "tłumacz się zatrzymał",
+ "Downloading the translation program: {0} of {1} MB": "Pobieranie programu tłumaczącego: {0} z {1} MB",
+ "exit code {0}": "kod wyjścia {0}",
+ "the translator did not start in {0} s": "tłumacz nie uruchomił się w {0} s",
+ "the translator stopped while starting ({0})": "tłumacz zatrzymał się podczas uruchamiania ({0})",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "Własny skrypt mapy nie przechodzi kontroli składni Lua, jeszcze przed dodaniem pakietu kodów: {0}. Problem leży w samej mapie, nie w pakiecie kodów (Lua odrzuca ten skrypt w obecnej postaci, więc gra też nie może go wczytać); najpierw trzeba naprawić mapę."
 }
