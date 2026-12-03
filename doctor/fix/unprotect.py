@@ -133,6 +133,8 @@ def steps(diag):
         place('editor', hash_key, ed == 'needs_work', reason=None if ed == 'needs_work' else 'editor_is_ready')
     identical = bool((diag.get('editor') or {}).get('duplicate_textures'))
     place('editor', 'duplicate_textures', identical, reason=None if identical else 'no_identical', default_on=False)
+    is_soup = bool(diag.get('names_obfuscated'))
+    place('editor', 'readable_names', is_soup, reason=None if is_soup else 'not_obfuscated')
     for problem in slk_patch.PROBLEMS:
         present = SLK_CODE[problem] in code_part
         place('editor', 'data:' + problem, present and needs_work, reason=None if present else 'tables_ok')
@@ -852,6 +854,11 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         from doctor.fix import editor_version
         r['jassnative'] = editor_version.jassnative_mark(j)
         r['without_jasshelper'] = editor_version.uncompiled_custom_script(j)
+        try:
+            from doctor.fix import readable_names
+            r['names_obfuscated'] = readable_names.pluralize(j) >= readable_names.MINIMUM
+        except Exception:
+            r['names_obfuscated'] = False
     if r['script'] in ('jass', 'lua'):
         from doctor.data import map_formats
         r['locale_scripts'] = sorted(map_formats.locale_script_names(a.find))
@@ -1203,15 +1210,10 @@ def _memo_key(a):
 
 def map_names(a):
     hash_key = _memo_key(a)
-    if hash_key:
-        from doctor.data import memo
-        stored_value = memo.load('names', hash_key)
-        if isinstance(stored_value, list):
-            return stored_value
-    name_list = _map_names(a)
-    if hash_key:
-        memo.save('names', hash_key, name_list)
-    return name_list
+    if not hash_key:
+        return _map_names(a)
+    from doctor.data import memo
+    return memo.once('names', hash_key, lambda: _map_names(a), lambda v: isinstance(v, list))
 
 
 def _unnamed_left(a, name_list):
@@ -1347,14 +1349,17 @@ def _listfile_and_fake(file_path, name_list):
 def check_untouched(a, b, name_list, done=()):
     done = set(n.lower() for n in done)
     n = 0
-    for fname in name_list:
-        if fname.lower() in done:
-            continue
-        x = _read(a, fname)
-        if x is not None:
-            if _read(b, fname) != x:
-                raise RuntimeError('%s changed' % fname)
-            n += 1
+    name_list = list(name_list)
+    with job_progress.stage('untouched_files'):
+        for k, fname in enumerate(name_list):
+            job_progress.avanca(k + 1, len(name_list))
+            if fname.lower() in done:
+                continue
+            x = _read(a, fname)
+            if x is not None:
+                if _read(b, fname) != x:
+                    raise RuntimeError('%s changed' % fname)
+                n += 1
     return n
 
 
@@ -2100,7 +2105,10 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
                 t = os.path.join(tmp, '3_slk_objects.w3x')
                 with quiet():
                     slk_rep = slk_objects.fix(
-                        src, t, _nothing, version=editor_version.base_version(version_num) if version_num else '3.0'
+                        src,
+                        t,
+                        job_progress.call_expr(),
+                        version=editor_version.base_version(version_num) if version_num else '3.0',
                     )
                 res['slk_objects'] = dict((k, v) for k, v in slk_rep.items()
                                           if k in ('state', 'lines', 'written', 'reason', 'error'))
