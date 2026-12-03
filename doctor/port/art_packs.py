@@ -52,6 +52,97 @@ def mdx_references(d):
         return []
 
 
+RX_SUFFIX = re.compile(r'\.(?:blp|tga|dds|mdl|mdx|wav|mp3|flac|ogg)$', re.I)
+
+
+def built_names(script):
+    pairs, dynamic_fields = set(), []
+    for ln in script.split('\n'):
+        if '"' not in ln or '.' not in ln:
+            continue
+        lits = list(RX_LITERAL.finditer(ln))
+        for i, m in enumerate(lits):
+            end_pos = m.group(1).replace(B + B, B).replace('/', B)
+            if not RX_SUFFIX.search(end_pos) or B in end_pos:
+                continue
+            before = ln[:m.start()].rstrip()
+            more = before.endswith('+')
+            if not (more or before.endswith(',') and end_pos.startswith('.')):
+                continue
+            begin = None
+            for j in range(i - 1, -1, -1):
+                t = lits[j].group(1).replace(B + B, B).replace('/', B)
+                if B in t and not RX_SUFFIX.search(t):
+                    begin = t
+                    break
+            if begin is None:
+                for j in range(i):
+                    t = lits[j].group(1).replace(B + B, B).replace('/', B)
+                    if len(t.strip()) >= 3 and not RX_SUFFIX.search(t):
+                        begin = t
+                        break
+            if begin is None:
+                if more:
+                    dynamic_fields.append(ln.strip()[:160])
+                continue
+            begin = begin.strip().lstrip(B).lower()
+            while B + B in begin:
+                begin = begin.replace(B + B, B)
+            pairs.add((begin, end_pos.lower()))
+    return pairs, dynamic_fields
+
+
+def package_names(art_pack):
+    x = art_pack.art_pack if isinstance(art_pack, WithMhec) else art_pack
+    if isinstance(x, Folder):
+        out, seen = {}, set()
+        for k, c in sorted(x.idx.items()):
+            if c not in seen:
+                seen.add(c)
+                out[os.path.relpath(c, x.root).replace(os.sep, B).replace('/', B)] = os.path.getsize(c)
+        return out
+    if isinstance(x, Zip):
+        out, seen = {}, set()
+        for k, i in x.idx.items():
+            if id(i) not in seen:
+                seen.add(id(i))
+                out[Folder.hash_key(i.filename)] = i.file_size
+        return out
+    try:
+        name_list = mpqread.listfile_names(x)
+    except Exception:
+        return None
+    if not name_list:
+        return None
+    out = {}
+    for n in name_list:
+        try:
+            e = x.find(n)
+            out[n] = x.blocks[e[1]][2] if e is not None else 0
+        except Exception:
+            out[n] = 0
+    return out
+
+
+def built_requests(pairs, lists_out):
+    ped = collections.defaultdict(set)
+    imp = 'war3mapimported' + B
+    for begin, end_pos in sorted(pairs):
+        who = 'script (built name %s*%s)' % (begin, end_pos)
+        for _n, listing in lists_out:
+            for fname in listing or ():
+                low = fname.replace('/', B).lower()
+                if not low.endswith(end_pos):
+                    continue
+                if low.startswith(begin):
+                    ped[norm(fname)].add(who)
+                elif begin.startswith(imp) and low.startswith(begin[len(imp):]):
+                    ped[norm('war3mapImported' + B + fname)].add(who)
+                elif low.startswith(imp) and low[len(imp):].startswith(begin):
+                    ped[norm(fname[len(imp):])].add(who)
+    return ped
+
+
 def requested_ones(script, data_bytes=None, extract=None):
     ped = collections.defaultdict(set)
     for m in RX_LITERAL.finditer(script):
@@ -309,9 +400,24 @@ def port_owned(map_data):
     return owned
 
 
-def resolve(map_path, packages, ped, in_game, log=print, owned=None):
+def portrait_of(p):
+    low = p.lower()
+    if not low.endswith('.mdx') or low.endswith('_portrait.mdx'):
+        return None
+    return p[:-4] + '_portrait.mdx'
+
+
+def resolve(map_path, packages, ped, in_game, log=print, owned=None, portrait_paths=False):
     import_it, missing_items, seen = {}, {}, set()
+    optional_paths = set()
     work_queue = list(ped)
+
+    def asks_portrait(p):
+        r = portrait_of(p) if portrait_paths else None
+        if r and r.lower() not in seen and r not in ped:
+            optional_paths.add(r.lower())
+            ped[r].add('portrait of ' + p)
+            work_queue.append(r)
 
     def finds(p):
         for pack_name, art_pack in packages:
@@ -327,7 +433,10 @@ def resolve(map_path, packages, ped, in_game, log=print, owned=None):
         if k in seen:
             continue
         seen.add(k)
-        if map_path.find(p) or in_game(p) or (owned is not None and owned(p)):
+        if map_path.find(p) or (owned is not None and owned(p)):
+            asks_portrait(p)
+            continue
+        if in_game(p):
             continue
         origin = finds(p)
         conv = None
@@ -343,9 +452,12 @@ def resolve(map_path, packages, ped, in_game, log=print, owned=None):
                     conv = c
                     break
         if origin is None:
-            missing_items[p] = ped.get(p, {'an imported model'})
+            if k not in optional_paths:
+                missing_items[p] = ped.get(p, {'an imported model'})
             continue
         import_it[p] = origin + (conv,)
+        if origin[0] != 'game':
+            asks_portrait(p)
         if p.lower().endswith('.mdx') and origin[1] is not None:
             try:
                 d = origin[1].read(origin[2]) or b''
@@ -395,7 +507,11 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
             return None
 
     ped = requested_ones(script, data_bytes, extract)
-    imp, missing_items = resolve(a, art_pack, ped, in_game, log, port_owned(map_data))
+    lists_out = [(n, package_names(x)) for n, x in art_pack]
+    pairs, dynamic_fields = built_names(script)
+    for p, who in built_requests(pairs, lists_out).items():
+        ped[p] |= who
+    imp, missing_items = resolve(a, art_pack, ped, in_game, log, port_owned(map_data), portrait_paths=True)
     for folder in (dest, local):
         if folder and os.path.isdir(folder):
             shutil.rmtree(folder)
@@ -491,6 +607,30 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
         import_sha.setdefault(sha, p)
         details['manifest'].append((p, source, cpath, len(d), '; '.join(sorted(ped.get(p, set())))[:200], sha, equal))
     details['by_pack'] = dict(details['by_pack'])
+    details['built_names'] = {'pairs': sorted(pairs), 'file_set': sum(1 for p in imp if any(
+        q.startswith('script (built name') for q in ped.get(p, ()))), 'dynamic_fields': len(dynamic_fields),
+        'examples': dynamic_fields[:5]}
+    details['portrait_paths'] = sum(1 for p in imp if any(q.startswith('portrait of ') for q in ped.get(p, ())))
+    in_use = collections.defaultdict(set)
+    for p, (source, _arq, cpath, _c) in imp.items():
+        in_use[source].add(cpath.replace('/', B).lower())
+    all_items = set(p.lower() for p in imp)
+    details['left_out'], details['no_list'] = {}, []
+    for n, listing in lists_out:
+        if listing is None:
+            details['no_list'].append(n)
+            continue
+        by = {}
+        for fname, sz in listing.items():
+            low = fname.replace('/', B).lower()
+            if low in in_use[n]:
+                continue
+            kind = 'same path taken from another package' if low in all_items else \
+                (os.path.splitext(low)[1] or '(no extension)')
+            x = by.setdefault(kind, [0, 0])
+            x[0] += 1
+            x[1] += sz
+        details['left_out'][n] = by
     details['mhec'] = {'decoded_count': mh.decoded_count, 'failures': len(mh.failures)}
     details['xor'] = mh.xor
     if mh.failures:
@@ -514,6 +654,23 @@ def import_it(map_path, packages, script, dest, data_bytes=None, extract=None, c
             details['identical']['map_path'],
             details['identical']['is_pack'],
             details['identical']['game'],
+        )
+    )
+    left_out_count = sum(x[0] for by in details['left_out'].values() for x in by.values())
+    left_out_bytes = sum(x[1] for by in details['left_out'].values() for x in by.values())
+    log(
+        'art from packages: %d file(s) of the packages (%.1f MB) left out: nothing of the map asks for them%s; %d built '
+        'name(s) of the script brought %d file(s), %d built from no literal start (not resolvable); %d portrait(s)'
+        % (
+            left_out_count,
+            left_out_bytes / 1e6,
+            ('; packages that cannot list their files: %s' % ', '.join(details['no_list']))
+            if details['no_list']
+            else '',
+            len(pairs),
+            details['built_names']['file_set'],
+            len(dynamic_fields),
+            details['portrait_paths'],
         )
     )
     if mh.decoded_count:
