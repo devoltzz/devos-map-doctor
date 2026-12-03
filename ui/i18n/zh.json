@@ -3847,5 +3847,16 @@
  "{0} and {1} of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads them, so without it (in Reforged, or after \"Fix map\" turned the plugin off) they do not load. \"Fix map\" decodes them.": "地图的 {0} 和 {1} 已为平台插件加密（16字节XOR）：只有插件能读取，因此没有插件时（在 Reforged 中，或“修复地图”关闭插件后）它们无法加载。“修复地图”会将其解码。",
  "{0} japi function(s) of the map call the YDWE engine DLL, which Reforged does not load, and the port layer has no body for them: they answer 0 ({1})": "地图中有 {0} 个 japi 函数调用 YDWE 引擎 DLL，而 Reforged 不会加载它，移植层也没有为它们提供实现：它们返回 0（{1}）",
  "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.": "地图的 {0} 个模型和 {1} 张贴图已为平台插件加密（16字节XOR），而 Reforged 不会加载该插件：在 Reforged 中它们不会显示。修复地图会将其解码，移植也会自动完成。",
- "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "其中 {0} 个模型在文件索引中找不到空位，只保留了插件使用的名称：这些模型显示时将缺少相应内容。"
+ "{0} of the models found no room in the file index and keep only the plugin's name: the models show without them.": "其中 {0} 个模型在文件索引中找不到空位，只保留了插件使用的名称：这些模型显示时将缺少相应内容。",
+ "Large": "大型",
+ "Large is an AI translator with the best quality: a big download (from Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.": "大型是 AI 翻译器，质量最好：下载量大（来自 Hugging Face 和 llama.cpp 的 GitHub 页面），速度慢很多；有显卡时会使用显卡。",
+ "Starting the translator on the graphics card": "正在显卡上启动翻译器",
+ "Starting the translator on the processor": "正在处理器上启动翻译器",
+ "the graphics card gave no answer": "显卡没有响应",
+ "the translator stopped": "翻译器已停止",
+ "Downloading the translation program: {0} of {1} MB": "正在下载翻译程序：{0} / {1} MB",
+ "exit code {0}": "退出代码 {0}",
+ "the translator did not start in {0} s": "翻译器未能在 {0} 秒内启动",
+ "the translator stopped while starting ({0})": "翻译器在启动时停止（{0}）",
+ "The map's own script does not pass the Lua syntax check, before the cheat pack is added: {0}. This is a problem in the map itself, not in the cheat pack (Lua refuses this script as it is, so the game cannot load it either); the map has to be fixed first.": "地图自身的脚本在加入作弊包之前就无法通过 Lua 语法检查：{0}。问题出在地图本身，而不是作弊包（Lua 拒绝按原样运行此脚本，因此游戏也无法加载它）；需要先修复地图。"
 }
