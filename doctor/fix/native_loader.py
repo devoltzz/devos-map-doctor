@@ -11,7 +11,8 @@ PROGRAM_EXTS = ('.dll', '.exe', '.asi', '.mix', '.sys', '.ocx', '.cpl', '.scr')
 RX_AI_CALL = re.compile(r'\b(?:StartCampaignAI|StartMeleeAI)[ \t]*\([^\r\n]*?,[ \t]*"([^"\r\n]+)"[ \t]*\)')
 RX_INT32 = re.compile(r'(?<![\w$.])(?:0[xX]([0-9A-Fa-f]{1,8})|\$([0-9A-Fa-f]{1,8})|([1-9][0-9]{0,9}))(?![\w.])')
 RX_PROGRAM_NAME = re.compile(r'[\w.\-]{1,64}\.(?:dll|exe|asi)\b', re.I)
-RX_OFFSET = re.compile(r'[ \t]*\+[ \t]*(?:0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+)?[ \t]*,?[ \t]*$|[ \t,]+$')
+_NUMBER_CHARS = frozenset('$0123456789abcdefABCDEFxX')
+RX_NUMBER = re.compile(r'0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+')
 RX_FILE_NAME = re.compile(r'[\w\-]{1,64}\.[A-Za-z0-9]{2,4}\b')
 SYSTEM_DLLS = frozenset(('kernel32.dll', 'kernelbase.dll', 'ntdll.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll',
                          'shell32.dll', 'ole32.dll', 'oleaut32.dll', 'msvcrt.dll', 'ws2_32.dll', 'wininet.dll',
@@ -41,6 +42,36 @@ def installer_of(data):
     return None
 
 
+def _cut(s, lo, hi):
+    def back(i, chars):
+        while i > lo and s[i - 1] in chars:
+            i -= 1
+        return i
+    starts = []
+    s2 = back(hi, ' \t,')
+    if s2 < hi:
+        starts.append(s2)
+    i = back(hi, ' \t')
+    if i > lo and s[i - 1] == ',':
+        i = back(i - 1, ' \t')
+    j = i
+    while j > lo and (s[j - 1] in _NUMBER_CHARS or s[j - 1].isdecimal()):
+        j -= 1
+    if j == i or RX_NUMBER.fullmatch(s, j, i):
+        k = back(j, ' \t')
+        if k > lo and s[k - 1] == '+':
+            starts.append(back(k - 1, ' \t'))
+    return min(starts) if starts else hi
+
+
+def _same_place(text, a, b):
+    if b is None:
+        return False
+    if a[0] == b[0]:
+        return a[1] == b[1]
+    return a[1] - a[0] == b[1] - b[0] and text[a[0]:a[1]] == text[b[0]:b[1]]
+
+
 def spelled_names(text, rx=RX_PROGRAM_NAME):
     out = []
     run = []
@@ -54,6 +85,7 @@ def spelled_names(text, rx=RX_PROGRAM_NAME):
     def text_bytes(b):
         return bool(b) and all(32 < c < 127 for c in b)
     last, last_target = -1, None
+    seen, line_start = 0, 0
     for m in RX_INT32.finditer(text):
         if m.group(3):
             v = int(m.group(3))
@@ -63,9 +95,12 @@ def spelled_names(text, rx=RX_PROGRAM_NAME):
                 continue
         else:
             v = int(m.group(1) or m.group(2), 16)
-        line_start = text.rfind('\n', 0, m.start()) + 1
-        target = RX_OFFSET.sub('', text[line_start:m.start()])
-        if last >= 0 and (m.start() - last >= 400 or target != last_target):
+        nl = text.rfind('\n', seen, m.start())
+        if nl >= 0:
+            line_start = nl + 1
+        seen = m.start()
+        target = (line_start, _cut(text, line_start, m.start()))
+        if last >= 0 and (m.start() - last >= 400 or not _same_place(text, target, last_target)):
             flush()
         last, last_target = m.end(), target
         parts = struct.pack('<I', v).split(b'\0')
