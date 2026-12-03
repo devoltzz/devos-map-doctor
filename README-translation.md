@@ -90,8 +90,8 @@ Open the map ("Open map..." or drop it on the window), then click **TRANSLATION*
 
 - **Export**: "What to export" lists the files, ticked. "None" and "All" untick or tick them all. "Export as JSON..."
   and "Export for Google Translate / DeepL..." write the file to translate.
-- **Local machine translation**: the language the Doctor found ("From Chinese to English."), "Best" or "Fast", and
-  "Translate on this computer...".
+- **Local machine translation**: the language the Doctor found ("From Chinese to English."), "Best", "Fast" or
+  "Large", and "Translate on this computer...".
 - **Import**: "Load a translation..." reads a translated file and checks it against the map. The result shows
   under it: how many texts pass the checks, and a table with each text left out and why.
 
@@ -104,7 +104,8 @@ texts into English on your computer. Nothing is sent anywhere.
 2. In "What to export", untick what you do not want translated. Leave everything ticked for a full translation.
 3. Optional: tick "Also read the text in the images (OCR, slower)" to translate the text painted in the images too
    (see [the text in the images](#6-the-text-in-the-images)).
-4. In "Local machine translation", pick "Best" or "Fast".
+4. In "Local machine translation", pick "Best" or "Fast" (or ["Large"](#the-large-quality-an-ai-translator), the
+   best quality, much slower).
 5. Click "Translate on this computer..." and choose where to save the file (it suggests `<map>.en.translation.json`).
 6. Wait. The first time, the model is downloaded. A big RPG takes 1 to 3 minutes on a common processor (longer
    with the text in the images).
@@ -138,6 +139,29 @@ What the Doctor does around the model, so you do not have to:
 The models come from the [`translation-models`](https://github.com/devoltzz/devos-map-doctor/releases/tag/translation-models) release of
 this repository, checked by size and sha256 before use, and kept in `%LOCALAPPDATA%\DevosMapDoctor\models` (Windows)
 or `~/.local/share/DevosMapDoctor/models` (Linux).
+
+### The "Large" quality: an AI translator
+
+"Large" is an optional third choice, never the default: Tencent's
+[Hy-MT3-1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) (Apache-2.0), a translation AI, run by
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) on your computer. It reads whole sentences better than "Best":
+fewer half sentences dropped and fewer made-up names. It is the same work around the model as above, with the same
+checks.
+
+| | "Large" |
+|---|---|
+| Download, the first time | the model, 1.35 GB (Hugging Face), and the llama.cpp program, 24 to 38 MB (its GitHub page) |
+| Languages | the same six |
+| A big map on a 6-core processor | about 30 to 50 minutes ("Best": 1 to 3 minutes) |
+| The same map on a graphics card (an RTX 4060) | about 10 minutes |
+
+These times are rough guidance: they depend on the map and on the computer. You do not choose the device: when the
+computer has a graphics card that Vulkan sees (NVIDIA, AMD or Intel, with its driver), the Doctor uses it; when there is
+none, or the card fails to start the translator, it uses the processor.
+
+Both files are checked by size and sha256 before use and kept in the same `models` folder. While it translates, the
+Doctor runs the llama.cpp server as a child program that only answers on this computer (127.0.0.1); it stops when the
+translation ends, or when you cancel or close the program. After the download nothing leaves your computer.
 
 > [!NOTE]
 > A machine translation is a first pass. Names and some game words come out literal (an "Archmage" may come out as
@@ -493,7 +517,7 @@ protection" ticked, and "Apply the translation" in the same run.
 
 ### The machine translation does not download
 
-The models come from GitHub. Check the connection and try again: a model is checked before use, so a broken download
+The models come from GitHub ("Large": Hugging Face and GitHub). Check the connection and try again: a model is checked before use, so a broken download
 is never used. On a computer without internet, copy the `DevosMapDoctor\models` folder from another computer to the
 same place (see [way 1](#1-local-machine-translation)).
 
@@ -508,6 +532,7 @@ doctor translation export map.w3x texts.html
 doctor translation export map.w3x texts.json --only=war3map.wts,war3map.w3t --images
 doctor translation machine map.w3x english.json
 doctor translation machine map.w3x english.json --quality=fast --images
+doctor translation machine map.w3x english.json --quality=large
 doctor translation check map.w3x texts.json
 doctor translation override map.w3x texts.json
 doctor fix map.w3x --translation=texts.json
@@ -527,7 +552,7 @@ doctor editor map.w3x --translation=texts.json
 |---|---|
 | `--only=<file>,...` | only the texts of these files (`war3map.w3i`, `war3map.wts`, `war3map.j`, `war3map.w3u`, `Units\ItemStrings.txt`...) |
 | `--images` | the text in the images too (export and machine) |
-| `--quality=best` or `fast` | the model of the machine translation (`best` when the language has it) |
+| `--quality=best`, `fast` or `large` | the model of the machine translation (`best` when the language has it; `large`: the AI translator, much slower) |
 | `--json` | prints everything the job returned, with the texts left out and why |
 
 A text the script compares goes out with every entry that has it, also from files `--only=` left out: they have to be
