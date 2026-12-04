@@ -3881,5 +3881,10 @@
  "about {0} min left": "осталось около {0} мин",
  "about {0} s left": "осталось около {0} с",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "не вошло в карту: файлов из пакетов: {0} ({1} MB), которые карте не нужны ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "Из них {0} названы именем файла, которое строит скрипт (в нём записаны начало и конец), {1} — портреты юнитов (_portrait); имён, которые скрипт строит без записанного начала: {2} — для них нельзя выбрать файл из пакетов"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "Из них {0} названы именем файла, которое строит скрипт (в нём записаны начало и конец), {1} — портреты юнитов (_portrait); имён, которые скрипт строит без записанного начала: {2} — для них нельзя выбрать файл из пакетов",
+ "by hash": "по хешу",
+ "no hidden KK record stream in this map": "в этой карте нет скрытого потока записей KK",
+ "writing the map: {0} files ({1} unnamed {2})": "запись карты: файлов — {0} (без имени — {1}, {2})",
+ "{0} (by name)": "{0} (по имени)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} скрыто после MPQ (виртуальный MPQ KK, {1}): там вся карта целиком. «Починить карту» помещает их в обычную карту."
 }
