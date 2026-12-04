@@ -91,6 +91,31 @@ def files_now():
     return seen
 
 
+SCRIPT_NAMES = ('war3map.j', 'scripts\\war3map.j', 'war3map.lua', 'scripts\\war3map.lua', 'kkmap.jc', 'war3map.bin')
+
+
+def memory_features(path):
+    try:
+        try:
+            from doctor.mpq import mpqread
+        except ImportError:
+            import mpqread
+        a = mpqread.Archive(path)
+        live = [b for b in a.blocks if b[3] & 0x80000000]
+
+        def size_of(name):
+            r = a.find(name)
+            return a.blocks[r[1]][2] if r and r[1] < len(a.blocks) else 0
+        mib = 1048576.0
+        return {'mib': round(os.path.getsize(path) / mib, 1), 'files': len(live),
+                'unpacked_mib': round(sum(b[2] for b in live) / mib, 1),
+                'largest_mib': round(max((b[2] for b in live), default=0) / mib, 1),
+                'script_mib': round(max(size_of(n) for n in SCRIPT_NAMES) / mib, 1),
+                'kk': bool(a.find('kkmap.jc') or a.find('war3map.bin'))}
+    except (Exception, SystemExit):
+        return None
+
+
 def run(job_json, emit_js):
     job = json.loads(job_json)
     ident = job.pop('id')
@@ -103,6 +128,8 @@ def run(job_json, emit_js):
     t0 = time.time()
     try:
         result = A.run_job(job, emit, G)
+        if job.get('task') == 'open' and isinstance(result, dict):
+            result = dict(result, memory_features=memory_features(job.get('map')))
         final = {'type': 'result', 'data': result, 'seconds': round(time.time() - t0, 1)}
     except BaseException as e:
         final = {'type': 'error', 'message': '%s: %s' % (type(e).__name__, e) if str(e) else type(e).__name__,
