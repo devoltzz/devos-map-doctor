@@ -136,14 +136,20 @@ def _resolve(n4, strong, weak, Lmax=L_MAX):
             yield L, bytes(hash_key)
 
 
-def _check_mdx(c):
+RX_LIGHT_TRACK = re.compile(rb'KL[A-Z0-9]{2}')
+
+
+def _check_mdx(c, short_light=False):
     if c[:4] != b'MDLX':
         return False
     n, p = len(c), 4
     vers = None
+    last_pos = None
     while p < n:
         if p + 8 > n or bytes(c[p:p + 4]) not in MDX_TAGS:
-            return False
+            return bool(short_light and last_pos == b'LITE' and vers in (800, 900, 1000, 1100)
+                        and RX_LIGHT_TRACK.fullmatch(bytes(c[p:p + 4])))
+        last_pos = bytes(c[p:p + 4])
         sz = struct.unpack_from('<I', c, p + 4)[0]
         if c[p:p + 4] == b'VERS' and sz == 4:
             vers = struct.unpack_from('<I', c, p + 8)[0]
@@ -458,7 +464,7 @@ def _check_png(c):
     return len(raw) > 0
 
 
-def _restore_paletted_blp(d, cap=200000):
+def _restore_paletted_blp(d, cap=200000, all_entries=False):
     import itertools
     import math
     n = len(d)
@@ -543,8 +549,10 @@ def _restore_paletted_blp(d, cap=200000):
                     continue
                 if all(x[0] != c for x in hits):
                     hits.append((c, L, hash_key))
-            if len(hits) > 1:
+            if len(hits) > 1 and not all_entries:
                 return None, None, 'paletted BLP1: more than one key passes the header'
+    if all_entries:
+        return hits
     if len(hits) == 1:
         return hits[0]
     return None, None, 'paletted BLP1: no key gives a coherent header'
@@ -573,8 +581,11 @@ def restore(d, attempts=6, fname=None, templates=()):
     if fname:
         P = key_from_name(fname)
         c = unmask(d, P)
-        if kind == 'other' or (_check_mdx if kind == 'mdx' else _check_blp)(c):
+        if kind == 'other' or (_check_mdx(c) if kind == 'mdx' else _check_blp(c)):
             info.update(hash_key=P.decode('latin-1'), L=len(P), by_name=True)
+            return c, info
+        if kind == 'mdx' and _check_mdx(c, short_light=True):
+            info.update(hash_key=P.decode('latin-1'), L=len(P), by_name=True, short_light=True)
             return c, info
     if kind == 'other':
         body = bytes(d[:-len(TRAILER)])
@@ -909,6 +920,215 @@ def names_from_key(a, matches, known, cited=(), turns_done=4):
     return new_ones
 
 
+BRUTE_MAX = 4
+BRUTE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789_'
+BRUTE_CAP = 100000000
+RX_NUMBER_INSIDE = re.compile(r'\d+')
+_INDEX_FOLDERS = {}
+
+
+def matches_key(fname, L, hash_key):
+    P = key_from_name(fname)
+    return all(P[(4 * r) % len(P)] == hash_key[r] for r in range(L))
+
+
+def block_pairs(a, block_list):
+    block_list = set(block_list)
+    out = {}
+    ht, n_ht = getattr(a, 'ht', None), getattr(a, 'hash_n_read', None) or 0
+    for i in range(n_ht if ht is not None else 0):
+        b = ht[4 * i + 3]
+        if b < 0xFFFFFFFE and (b & 0x0FFFFFFF) in block_list:
+            out[(ht[4 * i], ht[4 * i + 1])] = b & 0x0FFFFFFF
+    return out
+
+
+def names_from_index(a, block_list, index_):
+    if index_ is None or not block_list:
+        return {}
+    import numpy as np
+    pairs = sorted(block_pairs(a, block_list).items())
+    if not pairs:
+        return {}
+    idx = index_.lookup_batch(np.array([p[0][0] for p in pairs], dtype=np.uint32),
+                              np.array([p[0][1] for p in pairs], dtype=np.uint32))
+    out = {}
+    for (_pair, bi), i in zip(pairs, idx):
+        if i >= 0 and bi not in out:
+            out[bi] = index_.fname(int(i)).replace('/', '\\')
+    return out
+
+
+def index_folders(index_):
+    k = id(index_)
+    if k not in _INDEX_FOLDERS:
+        visited = {}
+        blob, offs = index_.blob, index_.offs
+        for i in range(len(index_)):
+            n = blob[offs[i]:offs[i + 1]]
+            j = max(n.rfind(b'\\'), n.rfind(b'/'))
+            if j > 0:
+                p = n[:j + 1].replace(b'/', b'\\')
+                visited.setdefault(p.upper(), p)
+        _INDEX_FOLDERS.clear()
+        _INDEX_FOLDERS[k] = [visited[x].decode('utf-8', 'surrogateescape') for x in sorted(visited)]
+    return _INDEX_FOLDERS[k]
+
+
+def _hash_batch_find(cands, pairs):
+    from doctor.mpq import mpqlib
+    out = {}
+    cands = sorted(set(cands))
+    for i in range(0, len(cands), 1000000):
+        batch = [c.encode('utf-8', 'surrogateescape') for c in cands[i:i + 1000000]]
+        h1, h2 = mpqlib.hashstr_batch(batch, 1), mpqlib.hashstr_batch(batch, 2)
+        for n, x, y in zip(batch, h1, h2):
+            bi = pairs.get((int(x), int(y)))
+            if bi is not None and bi not in out:
+                out[bi] = n.decode('utf-8', 'surrogateescape')
+    return out
+
+
+def brute_force_mask(folders, bitmask, targets_a, alphabet=BRUTE_ALPHABET):
+    import numpy as np
+    from doctor.mpq import mpqlib
+    crypt = np.array(mpqlib.CRYPT, dtype=np.uint32)
+    upper_of = mpqlib.MPQ_UPPERCASE
+    base = 1 << 8
+    alf = np.array([upper_of[ord(x)] for x in alphabet], dtype=np.uint32)
+    tgt = np.array(sorted(targets_a), dtype=np.uint32)
+    v1, v2 = [], []
+    for p in folders:
+        s1, s2 = 0x7FED7FED, 0xEEEEEEEE
+        for ch in p.encode('utf-8', 'surrogateescape'):
+            c = upper_of[ch]
+            s1 = int(crypt[base + c]) ^ ((s1 + s2) & 0xFFFFFFFF)
+            s2 = (c + s1 + s2 + (s2 << 5) + 3) & 0xFFFFFFFF
+        v1.append(s1)
+        v2.append(s2)
+    out = []
+    five, three = np.uint32(5), np.uint32(3)
+
+    def step_size(s1, s2, c):
+        s1n = crypt[base + c] ^ (s1 + s2)
+        return s1n, c + s1n + s2 + (s2 << five) + three
+
+    def advance(s1, s2, pos, letters):
+        while pos < len(bitmask):
+            if bitmask[pos] == '?':
+                if s1.size * len(alf) > 8000000:
+                    for k in range(len(alf)):
+                        a1, a2 = step_size(s1, s2, np.full(s1.size, alf[k], dtype=np.uint32))
+                        advance(a1, a2, pos + 1, letters + [('singular', k)])
+                    return
+                n = s1.size
+                s1, s2 = step_size(np.repeat(s1, len(alf)), np.repeat(s2, len(alf)), np.tile(alf, n))
+                letters = letters + [('col', len(alf))]
+            else:
+                s1, s2 = step_size(s1, s2, np.full(s1.size, upper_of[ord(bitmask[pos])], dtype=np.uint32))
+            pos += 1
+        for h in np.nonzero(np.isin(s1, tgt))[0]:
+            h = int(h)
+            ks = []
+            for kind, v in reversed(letters):
+                if kind == 'col':
+                    ks.append(h % v)
+                    h //= v
+                else:
+                    ks.append(v)
+            it = iter(reversed(ks))
+            out.append(folders[h] + ''.join(alphabet[next(it)] if x == '?' else x for x in bitmask))
+
+    with np.errstate(over='ignore'):
+        advance(np.array(v1, dtype=np.uint32), np.array(v2, dtype=np.uint32), 0, [])
+    return out
+
+
+def second_pass_names(a, pending_ones, known, index_=None, turns_done=3, brute_max=BRUTE_MAX):
+    pending_ones = dict((bi, v) for bi, v in pending_ones.items() if bi not in known and v[2])
+    new_ones = {}
+    if not pending_ones:
+        return new_ones
+    pairs = block_pairs(a, pending_ones)
+
+    def accept(matches):
+        for bi, n in sorted(matches.items()):
+            v = pending_ones.get(bi)
+            if v and matches_key(n, v[1], v[2]):
+                new_ones[bi] = n
+                pending_ones.pop(bi)
+
+    def forms(bi):
+        kind, L, hash_key = pending_ones[bi]
+        out = []
+        for ext in {'mdx': ('.mdx',), 'blp': ('.blp',)}.get(kind, _OTHER_EXTS):
+            for _m, p in name_forms(L, hash_key, ext.encode()):
+                out.append(''.join('?' if x is None else chr(x) for x in p) + ext)
+        return out
+
+    accept(names_from_index(a, list(pending_ones), index_))
+    done = {}
+    integers = [f for bi in sorted(pending_ones) for f in forms(bi) if '?' not in f]
+    if index_ is not None and integers and pending_ones:
+        accept(_hash_batch_find([d + n for d in [''] + index_folders(index_) for n in integers],
+                                dict((k, v) for k, v in pairs.items() if v in pending_ones)))
+    for _goes_back in range(turns_done):
+        if not pending_ones:
+            break
+        before = len(new_ones)
+        all_items = list(known.values()) + list(new_ones.values())
+        folders = {}
+        for n in all_items:
+            d = n.replace('/', '\\').rpartition('\\')[0]
+            for x in _sibling_folders(d + '\\' if d else ''):
+                folders.setdefault(x.upper(), x)
+        for x in DEFAULT_FOLDERS:
+            folders.setdefault(x.upper(), x)
+        folders = [folders[k] for k in sorted(folders)]
+        by_size = collections.defaultdict(list)
+        for bi in sorted(pending_ones):
+            for f in forms(bi):
+                by_size[len(f)].append(f.lower())
+
+        def button_slot(c, f):
+            return all(y == '?' or x == y for x, y in zip(c, f))
+
+        cands = set()
+        for b in sorted(set(n.replace('/', '\\').rpartition('\\')[2] for n in all_items)):
+            bl = b.lower()
+            for mo in RX_NUMBER_INSIDE.finditer(bl):
+                i, j = mo.span()
+                for w in range(1, 5):
+                    for f in by_size.get(len(bl) - (j - i) + w, ()):
+                        if not (button_slot(bl[:i], f[:i]) and button_slot(bl[j:], f[i + w:])):
+                            continue
+                        for k in range(10 ** w):
+                            s = '%0*d' % (w, k)
+                            if button_slot(s, f[i:i + w]):
+                                cands.add(b[:i] + s + b[j:])
+        if cands:
+            accept(_hash_batch_find([d + c for d in folders for c in sorted(cands)],
+                                    dict((k, v) for k, v in pairs.items() if v in pending_ones)))
+        for bi in sorted(pending_ones, key=lambda x: (min([f.count('?') for f in forms(x)] or [99]), x)):
+            if bi not in pending_ones:
+                continue
+            targets = dict((k, v) for k, v in pairs.items() if v == bi)
+            for f in forms(bi):
+                q = f.count('?')
+                if not 0 < q <= brute_max or len(folders) * len(BRUTE_ALPHABET) ** q > BRUTE_CAP:
+                    continue
+                if done.get((bi, f)) == folders:
+                    continue
+                done[(bi, f)] = folders
+                achou = _hash_batch_find(brute_force_mask(folders, f, set(k[0] for k in targets)), targets)
+                accept(achou)
+                if bi not in pending_ones:
+                    break
+        if len(new_ones) == before:
+            break
+    return new_ones
+
+
 TEMPLATES_MAX = 400
 
 
@@ -931,10 +1151,10 @@ def to_map(entry, output, log=None):
         if is_masked(d):
             masked.append(bi)
         elif len(d) < (32 << 20):
-            texts.append(d)
+            texts.append(b'\0'.join(RX_W3P_PATH.findall(bytes(d))))
     try:
         from doctor.script import ydwe_aes
-        texts += list(ydwe_aes.map_own(a)['lua_modules'].values())
+        texts += [b'\0'.join(RX_W3P_PATH.findall(bytes(m))) for m in ydwe_aes.map_own(a)['lua_modules'].values()]
     except Exception:
         pass
     name_list.update(harvest_names(a, name_list, texts))
@@ -979,6 +1199,51 @@ def to_map(entry, output, log=None):
             matches[bi] = (info['kind'], info['L'], info['hash_key'].encode('latin-1'))
     named_by_key = names_from_key(a, matches, name_list, cited) if matches else {}
     name_list.update(named_by_key)
+    index_ = None
+    if [bi for bi in matches if bi not in name_list] or [bi for bi in kept_plain if kept_plain[bi][0] is None]:
+        try:
+            index_ = mpqnames.load_big()
+        except Exception:
+            index_ = None
+    pend = dict((bi, v) for bi, v in matches.items() if bi not in name_list)
+    read_count = set()
+
+    def by_name(bi, n):
+        c, info = restore(mpqnames.read_unnamed(a, bi, whole=True), fname=n)
+        if c is not None and (info['kind'] != 'other' or mpqnames.content_matches(n, c)):
+            kept_plain[bi] = (c, info)
+            name_list[bi] = n
+            return True
+        return False
+    for _goes_back in range(3):
+        before = len(name_list)
+        second_pass = second_pass_names(
+            a, dict((bi, v) for bi, v in pend.items() if bi not in name_list), name_list, index_
+        )
+        name_list.update(second_pass)
+        named_by_key.update(second_pass)
+        sealed = sorted(bi for bi in kept_plain if kept_plain[bi][0] is None and bi not in name_list)
+        for bi, n in sorted(names_from_index(a, sealed, index_).items()):
+            by_name(bi, n)
+        for bi in sealed:
+            d = mpqnames.read_unnamed(a, bi, whole=True)
+            if bi in name_list or is_masked(d) != 'blp' or len(d) <= 1185 or d[161] == 0xD8:
+                continue
+            for _c, L, hash_key in _restore_paletted_blp(bytes(d[:-len(TRAILER)]), all_entries=True):
+                n = second_pass_names(a, {bi: ('blp', L, hash_key)}, name_list, index_).get(bi)
+                if n and by_name(bi, n):
+                    break
+        unclosed = [kept_plain[bi][0] for bi in sorted(kept_plain)
+                    if bi not in read_count and kept_plain[bi][0] is not None and kept_plain[bi][0][:4] == b'MDLX']
+        read_count.update(bi for bi in kept_plain if kept_plain[bi][0] is not None)
+        for bi, n in sorted(harvest_names(a, name_list, unclosed).items()):
+            if bi in pend and bi not in name_list and matches_key(n, pend[bi][1], pend[bi][2]):
+                name_list[bi] = n
+                named_by_key[bi] = n
+            elif bi in kept_plain and kept_plain[bi][0] is None:
+                by_name(bi, n)
+        if len(name_list) == before:
+            break
     tally = collections.Counter()
 
     def swap(bi, d):
