@@ -355,7 +355,7 @@ def skeleton_map(body_text, name_list):
     map_path = {}
     for n in name_list:
         k, new = 1, SKELETON_PREFIX + n
-        while re.search(r'\b%s\b' % re.escape(new), body_text) or new in map_path.values():
+        while (new in body_text and re.search(r'\b%s\b' % re.escape(new), body_text)) or new in map_path.values():
             k += 1
             new = 'devo%d_%s' % (k, n)
         map_path[n] = new
@@ -1052,6 +1052,13 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
                                          'remaining_count': sum(_i8.get('vectors_left', {}).values())}
         except Exception as e:
             _warning('grt_text', e, log)
+        try:
+            from doctor.translation import grt_text
+            body_text, _g8 = grt_text.fold_globals(body_text)
+            if _g8['readings']:
+                details['global_texts'] = _g8
+        except Exception as e:
+            _warning('grt_text', e, log)
         if step_on('readable_names'):
             try:
                 from doctor.fix import readable_names
@@ -1333,6 +1340,7 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
             len(raw_bytes),
         )
         details.pop('typecast_jasshelper', None)
+        details.pop('global_texts', None)
     details['replaced'] = []
     if trigger_list:
         if restored:
