@@ -35,6 +35,39 @@ def _rename_global(body_text, name_list):
     return rx.sub(lambda m: 'kkm_' + m.group(1), body_text)
 
 
+def _inside_text(body_text, pos):
+    begin = body_text.rfind('\n', 0, pos) + 1
+    i, quoted = begin, False
+    while i < pos:
+        c = body_text[i]
+        if quoted and c == '\\':
+            i += 2
+            continue
+        if c == '"':
+            quoted = not quoted
+        elif not quoted and body_text.startswith('//', i):
+            return True
+        i += 1
+    return quoted
+
+
+def _rename_functions(body_text, name_list):
+    name_list = sorted(set(name_list))
+    if not name_list:
+        return body_text
+    first_pos = {}
+    for n in name_list:
+        m = re.search(r'(?m)^[ \t]*function[ \t]+%s[ \t]+takes\b' % re.escape(n), body_text)
+        first_pos[n] = m.start() if m else 0
+    rx = re.compile(r'\b(%s)\b' % '|'.join(map(re.escape, name_list)))
+
+    def swap(m):
+        if m.start() < first_pos[m.group(1)] and not _inside_text(body_text, m.start()):
+            return m.group(0)
+        return 'kkm_' + m.group(1)
+    return rx.sub(swap, body_text)
+
+
 def applies(body_text, expected_count=None, ref_dir=None, version_num=None):
     info = {'failures': [], 'removed_ones': []}
     m_start = RX_GLOBALS.search(body_text)
@@ -72,7 +105,7 @@ def applies(body_text, expected_count=None, ref_dir=None, version_num=None):
     functions = sorted(
         set(re.findall(r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes\b', body_text)) & (from_game | set(ref))
     )
-    body_text = _rename_global(body_text, functions)
+    body_text = _rename_functions(body_text, functions)
     if functions:
         info['functions'] = functions
     body_text, res = reserved_names(body_text)
