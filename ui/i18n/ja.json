@@ -3881,5 +3881,10 @@
  "about {0} min left": "残り約{0}分",
  "about {0} s left": "残り約{0}秒",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "マップから除外: マップが要求していないパッケージのファイル{0}個({1} MB)({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "そのうち{0}個はスクリプトが組み立てるファイル名で指定されており(先頭と末尾が書かれています)、{1}個はユニットの肖像(_portrait)です。{2}個の名前は、書かれた先頭がないままスクリプトが組み立てるため、パッケージのファイルを選べません"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "そのうち{0}個はスクリプトが組み立てるファイル名で指定されており(先頭と末尾が書かれています)、{1}個はユニットの肖像(_portrait)です。{2}個の名前は、書かれた先頭がないままスクリプトが組み立てるため、パッケージのファイルを選べません",
+ "by hash": "ハッシュ指定",
+ "no hidden KK record stream in this map": "このマップには隠されたKKレコードストリームはありません",
+ "writing the map: {0} files ({1} unnamed {2})": "マップを書き込み中: {0}個のファイル(名前なし{1}個・{2})",
+ "{0} (by name)": "{0}(名前指定)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "MPQの後ろに隠された{0}(KK仮想MPQ、{1}): マップ全体がここにあります。「マップを修正」で通常のマップに組み込みます。"
 }
