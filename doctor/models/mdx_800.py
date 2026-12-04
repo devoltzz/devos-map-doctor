@@ -8,7 +8,7 @@ from doctor.fix import mdx_struct
 LAYER_TRACKS_800 = ('KMTF', 'KMTA')
 LIGHT_TRACKS_800 = ('KLAS', 'KLAE', 'KLAC', 'KLAI', 'KLBI', 'KLBC', 'KLAV')
 LIGHT_800 = 44
-DROP = (b'FAFX', b'BPOS')
+DROP = (b'FAFX', b'BPOS', b'DILG')
 MAX_GROUPS = 255
 
 
