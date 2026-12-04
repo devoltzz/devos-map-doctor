@@ -3880,5 +3880,10 @@
  "about {0} min left": "còn khoảng {0} phút",
  "about {0} s left": "còn khoảng {0} giây",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "không đưa vào bản đồ: {0} tệp của các gói ({1} MB) mà bản đồ không yêu cầu ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} trong số đó được gọi bằng tên tệp mà script tự ghép (phần đầu và phần cuối được viết trong đó), {1} là chân dung đơn vị (_portrait); {2} tên mà script ghép từ phần đầu không được viết ra: không thể chọn tệp gói nào cho chúng"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} trong số đó được gọi bằng tên tệp mà script tự ghép (phần đầu và phần cuối được viết trong đó), {1} là chân dung đơn vị (_portrait); {2} tên mà script ghép từ phần đầu không được viết ra: không thể chọn tệp gói nào cho chúng",
+ "by hash": "theo hash",
+ "no hidden KK record stream in this map": "bản đồ này không có luồng bản ghi KK ẩn",
+ "writing the map: {0} files ({1} unnamed {2})": "đang ghi bản đồ: {0} tệp ({1} chưa có tên {2})",
+ "{0} (by name)": "{0} (theo tên)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} bị ẩn sau MPQ (MPQ ảo KK, {1}): toàn bộ bản đồ nằm ở đó. \"Sửa bản đồ\" sẽ đưa chúng vào một bản đồ thông thường."
 }
