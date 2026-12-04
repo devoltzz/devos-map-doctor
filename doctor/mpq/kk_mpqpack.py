@@ -523,5 +523,54 @@ def extract(path, out_dir, names=(), index=True, progress=None, deep=False):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return {'records': len(pairs), 'named': sum(1 for h in pairs if h in named), 'bytes': total, 'layout': lay,
-            'files': files}
+            'files': files, 'pairs': pairs, 'names': [named.get(h) for h in pairs]}
+
+
+MAP_CORE = ('war3map.w3i',)
+MAP_SCRIPTS = ('war3map.j', 'war3map.lua', 'scripts\\war3map.j', 'kkmap.jc', 'kkmap.jc1')
+
+
+def holds_map(d, lay):
+    pairs = set()
+    for e0, e1, *_r in records(d, lay, decode=False):
+        pairs.add((e0 ^ lay.k0, e1 ^ lay.k1) if lay.k0 is not None else (e0, e1))
+    return all(_hashes(n) in pairs for n in MAP_CORE) and any(_hashes(n) in pairs for n in MAP_SCRIPTS)
+
+
+def pack_to_map(path, out, names=(), index=True, progress=None, every=False):
+    import tempfile
+    from doctor.mpq import kk_came
+    from doctor.mpq import mpqread
+    tmp = tempfile.mkdtemp(prefix='devos_pack_')
+    try:
+        r = extract(path, tmp, names, index, progress)
+        if r['layout'] is None:
+            raise ValueError('no hidden KK record stream in this map')
+        items, used, unnamed = [], set(), 0
+        for (disk, _size), h, real in zip(r['files'], r['pairs'], r['names']):
+            if real is None or real.lower() in used:
+                unnamed += 1
+                if not every:
+                    continue
+                real = 'unknown_files\\' + disk.rsplit('\\', 1)[-1]
+            used.add(real.lower())
+            items.append((real, h, os.path.join(tmp, disk.replace('\\', os.sep))))
+        r['unnamed'] = unnamed
+        if progress:
+            progress('writing the map: %d files (%d unnamed %s)'
+                     % (len(items), unnamed, 'by hash' if every else 'left out'))
+        w = kk_came._write_map(out, items, kk_came._map_header(path), all_items=every)
+        b = mpqread.Archive(out)
+        errors = []
+        for name, _h, p in items:
+            with open(p, 'rb') as f:
+                plain = f.read()
+            if b.read('', bi=w['index_'][name]) != plain:
+                errors.append(name)
+            elif not name.lower().startswith('unknown_files\\') and b.read(name) != plain:
+                errors.append(name + ' (by name)')
+        r.update({'out': os.path.abspath(out), 'map_file_count': len(items), 'every': every, 'errors': errors})
+        return r
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
