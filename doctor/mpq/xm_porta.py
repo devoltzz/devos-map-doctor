@@ -7,8 +7,9 @@ ACTIVE = {}
 ENGINE_NOTES = (
     'this map runs on the xmload engine: its game logic is ported and its frame interface is drawn on '
     'Reforged frames; the parts made with cocos2d-x inside its DLL (Cocos* natives) are not drawn',
-    'the server of this map is answered on this computer as if it were there: progress is saved locally '
-    '(rankings and online rewards stay empty)',
+    'the server of this map is answered on this computer as if it were there: progress is saved locally, the '
+    'routes whose rules the port knows are answered by them, the rest with an empty answer (rankings show '
+    'only this player)',
     'the natives of its DLL listed as stubs below are in part answered at run time by the runtime of this engine '
     '(the bridge between JASS and Lua, lists, big numbers, object data, unit enumeration)',
 )
@@ -20,14 +21,35 @@ def ui_flags():
     return {'KK_UI_LARGA': 'true', 'KK_UI_MOUSE_POS': 'true', 'KK_UI_PAI': 'true'}
 
 
-def _runtime():
+ROUTE_SETS = (
+    ('xmload_srv_api1_archive.lua', (b'/api/v1/client', b'/equip/dazao', b'/pet/hechong', b'/inventory/bag')),
+    ('xmload_srv_api1_core.lua', (b'/api/v1/client', b'/game/enter', b'/player/getPlayerDoc', b'/game/reward')),
+)
+
+
+def route_sets(texts):
+    out = []
+    for name, cited in ROUTE_SETS:
+        if all(any(c in t for t in texts) for c in cited):
+            out.append(name)
+    return out
+
+
+def _runtime(sets=()):
     import glob
     from doctor.port import ydwe_port
     main = ydwe_port._route_data('ydwe', 'xmload.lua')
+    folder = os.path.dirname(main)
     parts = []
-    for p in sorted(glob.glob(os.path.join(os.path.dirname(main), 'xmload_nat_*.lua'))) + [main]:
+    for p in (sorted(glob.glob(os.path.join(folder, 'xmload_nat_*.lua'))) + [main] +
+              [os.path.join(folder, s) for s in sets]):
         with open(p, 'rb') as f:
             parts.append(f.read().rstrip(b'\r\n') + b'\n')
+    k = len(parts) - len(sets) - 1
+    end = b'return true\n'
+    if sets and parts[k].endswith(end):
+        parts[k] = parts[k][:-len(end)]
+        parts.append(end)
     return b''.join(parts)
 
 
@@ -156,9 +178,26 @@ def finish_map(out, log=print):
         return 0
     from doctor.port import game_files
     names = game_files.shadowed(out)
+    own = []
+    try:
+        from doctor.fix import game_paths
+        from doctor.models import model_check
+        g = game_paths.open_game(None)
+        a = model_check._open(out)[0] if names and g is not None else None
+        if a is not None:
+            own = game_files.own_art(a, names, g)
+        del a
+    except Exception:
+        own = []
+    keep = set(own)
+    names = [n for n in names if n not in keep]
     if names:
         game_files.remove(out, names)
     log('6b. %d file(s) at the paths of the game itself taken out' % len(names))
+    if own:
+        log('   ' + game_files.kept_line(own))
+    if ACTIVE.get('route_sets'):
+        log('   the rules of its server answered by: %s' % ', '.join(ACTIVE['route_sets']))
     return len(names)
 
 
@@ -167,9 +206,11 @@ def apply_modules(collected, entries):
         return False
     modules = dict(ACTIVE['modules'])
     names = 'local XM_NATIVES = {%s}\n' % ', '.join("'%s'" % n for n in ACTIVE.get('natives', ()))
+    sets = route_sets([m['data_bytes'] for m in modules.values() if isinstance(m.get('data_bytes'), bytes)])
+    ACTIVE['route_sets'] = sets
     modules['__xm_runtime.lua'] = {
         'block_entry': 89999,
-        'data_bytes': names.encode('ascii') + _runtime(),
+        'data_bytes': names.encode('ascii') + _runtime(sets),
         'forma': 'body_text',
         'origin': 'runtime',
     }
