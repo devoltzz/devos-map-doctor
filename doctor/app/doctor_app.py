@@ -137,6 +137,19 @@ def _cached(path):
     return d
 
 
+def plan_job(job):
+    try:
+        if job.get('task') == 'open' or not job.get('map'):
+            return job
+        d = _cached(job['map'])
+        if d is None:
+            return job
+        from doctor.app import job_progress
+        return dict(job, plan_feats=job_progress.content_features(d))
+    except Exception:
+        return job
+
+
 def cached_diagnosis(D, path, progress):
     d = _cached(path)
     if d is not None:
@@ -300,6 +313,20 @@ STEP_TEXT = {
         'Names like OoOo00oo become names by role and type, such as Trig_UnitDeath_3 or unit_12. The '
         'original names cannot come back.',
     ),
+    'jrp_open': (
+        'Open the platform-protected models and textures',
+        'The JRP1 files become normal models and textures, with the key the platform SDK in the map carries.',
+    ),
+    'keep_platform_data': (
+        'Keep the platform data',
+        'The copy also keeps the platform loader and its encrypted container, so it still starts on '
+        'the KK platform. About twice as big.',
+    ),
+    'ehta_lua': (
+        'Open the Lua game of the platform package',
+        'The Lua 5.3 modules of the EHTA package become readable .lua files under ehta\\ in the map, '
+        'decompiled, with the engine\'s opcode numbering restored.',
+    ),
 }
 REASON_TEXT = {
     'editor_requires': 'Required: the editor cannot open the map without it.',
@@ -315,6 +342,8 @@ REASON_TEXT = {
     'tables_ok': 'Not needed: the tables are fine.',
     'no_identical': 'Not needed: no imported texture is a copy of another.',
     'not_obfuscated': 'Not needed: the script names are not obfuscated.',
+    'no_came': 'Not needed: no KK CAME container.',
+    'no_ehta': 'Not needed: no EHTA Lua package in the container.',
 }
 
 
@@ -343,7 +372,7 @@ def page_steps(D, d):
     return out
 
 
-NOTICE_CODES = ('ntfs_copy',)
+NOTICE_CODES = ('ntfs_copy', 'came_kept')
 NO_MAP = ('not_a_map', 'incomplete', 'cannot_read')
 
 
@@ -376,6 +405,21 @@ def page_b0(path):
     return {'present': True, 'modules': len(det.get('modules') or [])}
 
 
+def page_tmo(path):
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        from doctor.port import tmo_port
+        info = tmo_port.inspect_map(path)
+    except Exception:
+        return None
+    if not info:
+        return None
+    d = info.get('decision') or {}
+    return {'calls': info['calls'], 'mode': d.get('mode'), 'lua': info['lua'], 'alone': info['alone'],
+            'switches': list(d.get('switches') or [])}
+
+
 def page_summary(D, d):
     codes = sorted(set(p['code'] for p in d.get('protections') or []))
     data = [c for c in codes if c in D.DATA_ONLY]
@@ -386,13 +430,18 @@ def page_summary(D, d):
         'protected': any(c not in D.BUTTON3_ONLY and c not in D.DATA_ONLY and c not in NOTICE_CODES for c in codes),
         'editor_ready': (d.get('editor') or {}).get('status') == 'ready',
         'script': d.get('script'),
-        'script_label': SCRIPT_LABEL.get(d.get('script')) or (d.get('script') and 'unknown'),
+        'script_label': (
+            'KK loader (the whole map after the MPQ)'
+            if d.get('script') == 'kk_encrypted' and (d.get('kk_virtual_mpq') or {}).get('map_path')
+            else SCRIPT_LABEL.get(d.get('script')) or (d.get('script') and 'unknown')
+        ),
         'can_fix': d.get('fixable') == 'yes' or (d.get('fixable') == 'nothing' and bool(d.get('lua_engine'))),
         'campaign': bool(d.get('campaign_info')),
         'package': d.get('kind') == 'is_pack',
         'package_info': page_package(d.get('is_pack')),
         'no_edit': bool(d.get('no_edit')),
         'b0': page_b0(d.get('file_name')),
+        'tmo': page_tmo(d.get('file_name')),
         'no_map': d.get('fixable') in NO_MAP and not d.get('no_edit'),
     }
 
@@ -746,11 +795,15 @@ def page_stub(s):
 
 def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, textures=False, balance=False,
              strip_indent=False, game_files=False, lossy=False, classic=False, to='', on_load=False, b0=True,
-             editor_copy=False):
+             editor_copy=False, tmo='auto'):
     if to:
         from doctor.data import wc3_versions
         if wc3_versions.normalize(to) != wc3_versions.REFORGED:
             return run_port_version(D, G, path, to, progress, emit)
+    from doctor.port import tmo_port
+    tmo_info = tmo_port.inspect_map(path)
+    if tmo_info and tmo_info['alone'] and tmo != 'off':
+        return tmo_alone_port(D, G, path, tmo, progress, emit, editor_copy)
     from doctor.port import map_port
     from doctor.app import job_progress
     out = D.free_output(path, '_reforged')
@@ -765,6 +818,9 @@ def run_port(D, G, path, progress, emit, packages=(), memory=True, icons=False, 
     try:
         try:
             source, b0_lines = b0_step(path, work, b0, progress)
+            if tmo_info:
+                source, tmo_lines = tmo_step(source, work, tmo)
+                b0_lines = b0_lines + tmo_lines
             r = map_port.map_port(
                 source,
                 os.path.join(work, 'port'),
@@ -853,6 +909,50 @@ def b0_step(path, work, on, progress):
     r = b0_port.run(path, prepared, progress=progress)
     done = (r.get('prepare') or {}).get('state') == 'done'
     return (prepared if done else path), r['report']['lines']
+
+
+TMO_MODES = ('auto', 'local', 'server', 'off')
+TMO_OFF_LINE = ('TMO launcher: left as it is (the option was off): without the launcher the map locks what asks it '
+                '(login, server time, the server save).')
+
+
+def tmo_step(path, work, mode):
+    if mode == 'off':
+        return path, [TMO_OFF_LINE]
+    from doctor.port import tmo_port
+    source, lines, _res = tmo_port.prepare_copy(path, work, mode)
+    return source, lines
+
+
+def tmo_alone_port(D, G, path, mode, progress, emit, editor_copy=False):
+    from doctor.app import job_progress
+    from doctor.port import tmo_port
+    out = D.free_output(path, '_reforged')
+    emit({'type': 'output', 'path': out})
+    report = os.path.splitext(out)[0] + '.report.txt'
+    job_progress.topo('tmo', 'Emulating the TMO launcher')
+    try:
+        r = tmo_port.port_map(path, out, mode, report=report)
+    except BaseException as e:
+        write_port_failure(report, '%s: %s' % (type(e).__name__, e), traceback.format_exc()[-3000:])
+        raise
+    done = r['state'] == 'done'
+    if not done:
+        D.release_reserved(out)
+    lines = [['title', 'Port to Reforged 3.0: %s' % os.path.basename(path)],
+             ['good', 'Result: ported (the map already runs on Reforged; only the TMO launcher was missing)'] if done
+             else ['bad', 'The port stopped: %s' % r['error']]]
+    lines += [['info', ('  ' if t.startswith('- ') else '') + t] for t in r['lines']]
+    pair = editor_pair_step(D, G, out, progress, emit) if done and editor_copy else None
+    if pair:
+        lines += pair['lines']
+        append_report(report, pair['report'])
+    return {'lines': lines, 'file': out if done else None, 'report': report, 'outcome': 'ok' if done else 'failed',
+            'editor': {'file': pair['file'], 'outcome': pair['outcome']} if pair else None,
+            'port': {'g1': None, 'g2': (r['gate'] in ('pass', 'same')) if r['gate'] else None, 'stubs': [],
+                     'warnings': [], 'error': r['error'], 'log': None, 'removed': [], 'form': 'tmo', 'jn': False,
+                     'implemented': 0, 'declared': 0, 'size': os.path.getsize(out) if done else None, 'seconds': None,
+                     'tmo': {'mode': r['mode'], 'calls': r['calls']}}}
 
 
 EDITOR_FILES = ('war3map.wtg', 'war3mapUnits.doo')
@@ -1052,7 +1152,7 @@ def run_job(job, emit, G):
     from doctor.app import job_progress
     task, path = job['task'], job.get('map')
 
-    job_progress.step_on(emit, job)
+    job_progress.step_on(emit, plan_job(job))
 
     def progress(code, total=None):
         if isinstance(code, int) and isinstance(total, int):
@@ -1104,7 +1204,8 @@ def _run_job(job, emit, G, D, task, path, progress):
                         job.get('icons', False), job.get('textures', False), job.get('balance', False),
                         job.get('strip_indent', False), job.get('game_files', False), job.get('lossy', False),
                         job.get('classic', False), job.get('to') or '', job.get('on_load', False),
-                        job.get('b0', True) is not False, job.get('editor_copy') is True)
+                        job.get('b0', True) is not False, job.get('editor_copy') is True,
+                        job.get('tmo') if job.get('tmo') in TMO_MODES else 'auto')
     if task == 'cheatpack_inject':
         return _cheatpack_inject(job, progress, emit)
     if task == 'qol_apply':
@@ -1119,6 +1220,8 @@ def _run_job(job, emit, G, D, task, path, progress):
         return _downgrade_w3i(job, progress, emit)
     if task == 'translation_override':
         return _translation_override(job, progress, emit)
+    if task == 'translation_machine':
+        return _translation_machine(job, progress, emit)
     tool = TOOLS.get(task)
     if tool is None:
         raise ValueError('unknown task %r' % task)
@@ -1431,14 +1534,16 @@ def _translation_check(job, progress):
     return translation_io.check(job['map'], job['file'], progress)
 
 
-def _translation_machine(job, progress):
+def _translation_machine(job, progress, emit=lambda event: None):
     from doctor.translation import machine_translate
     from doctor.translation import translation_io
     r = machine_translate.translate_map(job['map'], job['file'], progress, job.get('only'),
                                         job.get('quality') or 'best', images=bool(job.get('images')),
-                                        keep=job.get('keep'))
+                                        keep=job.get('keep'), log=emit)
     if r.get('state') == 'done':
         r['check'] = translation_io.check(job['map'], job['file'], progress)
+    if r.get('log'):
+        r['log_file'] = machine_translate.write_log(job['map'], r['log'], os.path.dirname(os.path.abspath(job['file'])))
     return r
 
 
