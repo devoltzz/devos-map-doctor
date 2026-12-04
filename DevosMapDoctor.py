@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.10'
+VERSION = '3.0.11'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -254,6 +254,11 @@ def describe(p):
             % pluralize(p.get('file_set', 0), 'file', 'files')
         )
     if c == 'kk_virtual_mpq':
+        if p.get('map_path'):
+            return (
+                '%s hidden after the MPQ (KK virtual MPQ, %s): the whole map is there. "Fix map" puts them '
+                'into a normal map.' % (pluralize(p.get('file_set', 0), 'file', 'files'), mb(p.get('byte_size', 0)))
+            )
         return ('%s hidden after the MPQ (KK virtual MPQ, %s): "files" lists them and "extract" takes them out.'
                 % (pluralize(p.get('file_set', 0), 'file', 'files'), mb(p.get('byte_size', 0))))
     if c == 'script_kkwe':
