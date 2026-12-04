@@ -3882,5 +3882,10 @@
  "about {0} min left": "faltam cerca de {0} min",
  "about {0} s left": "faltam cerca de {0} s",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "deixados fora do mapa: {0} arquivo(s) dos pacotes ({1} MB) que nada no mapa pede ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} deles são nomeados por um nome de arquivo que o script monta (início e fim escritos nele), {1} são retratos de unidade (_portrait); {2} nome(s) que o script monta sem início escrito: nenhum arquivo dos pacotes pode ser escolhido para eles"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} deles são nomeados por um nome de arquivo que o script monta (início e fim escritos nele), {1} são retratos de unidade (_portrait); {2} nome(s) que o script monta sem início escrito: nenhum arquivo dos pacotes pode ser escolhido para eles",
+ "by hash": "por hash",
+ "no hidden KK record stream in this map": "nenhum fluxo de registros KK escondido neste mapa",
+ "writing the map: {0} files ({1} unnamed {2})": "gravando o mapa: {0} arquivos ({1} sem nome {2})",
+ "{0} (by name)": "{0} (por nome)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} escondido(s) depois do MPQ (MPQ virtual do KK, {1}): o mapa inteiro está lá. \"Consertar mapa\" os coloca em um mapa normal."
 }
