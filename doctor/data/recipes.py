@@ -1036,6 +1036,7 @@ class Analysis(object):
                     self.facts(branches[0][0], env, facts, negated=True)
                     continue
                 made, open_before, certain, closed = [], False, None, branches[-1][0] is None
+                falls = []
                 for cond, b in branches:
                     holds = self.truth(cond, env) if cond is not None else True
                     if holds is False:
@@ -1050,6 +1051,8 @@ class Analysis(object):
                         sub.update(own)
                     be = self.block(b, env, sub, depth, info)
                     made.append(be)
+                    if not (b and b[-1][0] == 'ret'):
+                        falls.append(be)
                     self.site(be, be.facts, dict(info, line=s[1]))
                     if cond is not None and own.items() and not be.creates and be.removes:
                         for t, n in be.removes.items():
@@ -1062,12 +1065,16 @@ class Analysis(object):
                     be = self.block(certain, env, facts, depth, info)
                     eff.merge(be)
                     env, facts = be.env, be.facts
-                elif closed and made:
-                    common = set(made[0].creates)
-                    for be in made[1:]:
-                        common &= set(be.creates)
-                    for t in common:
-                        eff.add(eff.creates, t, min(be.creates[t] or 1 for be in made))
+                else:
+                    if closed and made:
+                        common = set(made[0].creates)
+                        for be in made[1:]:
+                            common &= set(be.creates)
+                        for t in common:
+                            eff.add(eff.creates, t, min(be.creates[t] or 1 for be in made))
+                    for k in set(x for be in falls for x in be.env if be.env.get(x) != env.get(x)):
+                        vals = [be.env.get(k) for be in falls] + ([] if closed else [env.get(k)])
+                        env[k] = vals[0] if all(v == vals[0] for v in vals[1:]) and vals[0] is not None else UNK
         eff.facts = facts
         eff.env = env
         return eff
