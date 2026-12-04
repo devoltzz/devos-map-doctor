@@ -159,6 +159,7 @@ function mapState() {
     editorVersion: 'reforged',
     portResult: null, portPackages: [], portTargets: null, portTarget: '',
     portB0: null,
+    portTmo: null,
     diag: { mode: 'entry', result: null, logs: null, log: null, crashes: null, crash: null, replays: null, replay: null,
       checkMap: true },
     models: { maps: [], list: null, filter: '', mapFilter: -1, hidePortraits: false, page: 1, sel: new Set(),
@@ -177,6 +178,7 @@ const state = Object.assign({
   portMemory: true, portTextures: true, portIcons: true, portClassic: false, portOnLoad: false, portBalance: false,
   portGameFiles: false, portLossy: false, portEditorCopy: false,
   modelsTarget: 'reforged',
+  jobLog: [], mtLog: null,
 }, mapState());
 
 const api = () => new Proxy(window.pywebview.api, { get(target, name) {
@@ -273,6 +275,7 @@ window.doctor = {
       return;
     }
     if (ev.type === 'plan') { if (ev.secs > 0 && Array.isArray(ev.stages)) job.plan = ev; return; }
+    if (ev.type === 'mt_log') { noteMtLog(ev.job, job, ev); return; }
     if (ev.type === 'progress') {
       if (!job.quiet) noteScope(job, ev);
       if (!job.quiet && state.running === ev.job && state.cancelling !== ev.job) {
@@ -283,6 +286,7 @@ window.doctor = {
     }
     if (ev.type !== 'result' && ev.type !== 'cancelled' && ev.type !== 'error') return;
     delete state.jobs[ev.job];
+    noteJobEnd(ev.job, job, ev);
     state.quietJobs.delete(ev.job);
     if (state.running === ev.job) endJob();
     const stale = job.gen !== state.gen;
@@ -403,7 +407,7 @@ function estimate(job) {
   const pe = job.plan ? planEstimate(job.plan, job, now, planRatio(job)) : null;
   if (!pe) return own;
   const both = own && !own.step && own.left > 0 && pe.left > 0;
-  const mix = both ? Math.min(1.5 * now / (now + pe.left), 1) : 0;
+  const mix = both ? Math.min(1.5 * now / (now + pe.left), 1) * (1 - (job.plan.content || 0)) : 0;
   const est = both ? Math.exp((1 - mix) * Math.log(pe.left) + mix * Math.log(own.left)) : pe.left;
   job.leftShown = smoothLeft(job.leftShown, est, job.leftAt === undefined ? 0 : now - job.leftAt);
   job.leftAt = now;
@@ -3118,6 +3122,10 @@ function machineCard(none) {
       null,
     el('button', { class: 'btn needs-idle', text: 'Translate on this computer...', disabled: !!state.running || none,
       onclick: () => machineTranslate(picked) }),
+    mtLogView('mtLog'),
+    el('p', { class: 'faint', style: 'margin-top:10px' }, el('button', { class: 'btn small', text: 'Show the log',
+      onclick: showSessionLog }), ' ', el('span', { text: 'Ctrl+L, anywhere in the window: how long each job of ' +
+      'this session took.' })),
     el('p', { class: 'faint', style: 'margin-top:10px', text: 'A machine translation is a first pass: names and ' +
       'some game words come out literal. The file can be reviewed and loaded again before you share the map.' }));
 }
@@ -3144,6 +3152,137 @@ async function machineTranslate(model) {
       { actions: [[showLabel('Show'), () => showFile(p)]] });
   } catch (e) { failed(e, 'Translating on this computer'); }
 }
+
+const JOB_LOG_MAX = 300;
+
+function logDuration(s) {
+  s = Math.max(0, Number(s) || 0);
+  if (s < 60) return s.toFixed(1) + ' s';
+  s = Math.round(s);
+  if (s < 3600) return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s';
+  return Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ' min';
+}
+
+function isLogKey(e) {
+  return !!(e && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'l');
+}
+
+function mtLogRows(m) {
+  if (!m || !(m.summary || m.live)) return [];
+  const x = m.summary || m.live;
+  const rows = [['Engine', x.engine + ' (' + (MT_QUALITY[x.tier] || x.tier) + ')', true]];
+  if (x.backend) rows.push(['Backend', x.backend, true]);
+  rows.push(['Runs on', (x.device || '?') + (x.threads ? ', ' + x.threads + ' threads' : ''), true]);
+  for (const why of x.why_cpu || []) rows.push(['Not on the graphics card', why, true]);
+  for (const n of x.npu || []) rows.push(['NPU', n + ' (not used: neither translation engine runs on an NPU)']);
+  if (!m.summary) {
+    rows.push(['Pieces', x.done + ' of ' + x.total]);
+    rows.push(['Speed', (Number(x.rate) || 0).toFixed(1) + ' per second now, ' + (Number(x.avg) || 0).toFixed(1) +
+      ' on average']);
+    rows.push(['Time', logDuration(x.elapsed) + ' gone' + (x.eta === null || x.eta === undefined ? '' :
+      ', about ' + logDuration(x.eta) + ' left')]);
+    if (x.done >= x.total && m.outcome === undefined) rows.push(['Now', 'Checking the pieces and trying again the ' +
+      'ones that lost a number']);
+    else if (x.text) rows.push(['Now translating', x.text, true]);
+    if (m.outcome && m.outcome !== 'done') rows.push(['Result', m.outcome === 'cancelled' ? 'Cancelled.' :
+      'The translation did not finish.']);
+    return rows;
+  }
+  rows.push(['Pieces', x.done + ' of ' + x.pieces + ' sent to the model']);
+  rows.push(['Loading the model', logDuration(x.load_seconds)]);
+  rows.push(['Model pass', logDuration(x.model_seconds) + ', ' + (Number(x.avg) || 0).toFixed(1) +
+    ' pieces per second on average']);
+  if (x.retry_seconds) rows.push(['Second tries', logDuration(x.retry_seconds)]);
+  rows.push(['Total', logDuration(x.total_seconds)]);
+  rows.push(['Result', x.state === 'done' ? 'Translated ' + (x.translated || 0) + ' of ' + (x.entries || 0) +
+    ' texts.' : 'The translation did not finish.']);
+  if (m.logFile) rows.push(['Log file', m.logFile, true]);
+  return rows;
+}
+
+function sessionLogText(jobs, m) {
+  const out = [];
+  const rows = mtLogRows(m);
+  if (rows.length) out.push('Machine translation', ...rows.map(r => '  ' + r[0] + ': ' + r[1]), '');
+  out.push('Jobs of this session');
+  if (!jobs.length) out.push('  (none has ended yet)');
+  for (const j of jobs) out.push('  ' + new Date(j.at).toTimeString().slice(0, 8) + '  ' + logDuration(j.seconds)
+    .padStart(14) + '  ' + j.outcome.padEnd(9) + '  ' + j.label + (j.quiet ? ' (background)' : '') +
+    (j.map ? '  [' + j.map + ']' : ''));
+  return out.join('\n');
+}
+
+function noteMtLog(id, job, ev) {
+  if (job.quiet) return;
+  if (!state.mtLog || state.mtLog.job !== id) state.mtLog = { job: id, map: state.map, live: null, summary: null };
+  state.mtLog.live = ev;
+  drawMtLog();
+}
+
+function noteJobEnd(id, job, ev) {
+  const outcome = ev.type === 'result' ? 'done' : ev.type === 'cancelled' ? 'cancelled' : 'failed';
+  const seconds = ev.type === 'result' && typeof ev.seconds === 'number' ? ev.seconds :
+    (Date.now() - job.started) / 1000;
+  const data = ev.type === 'result' && ev.data && typeof ev.data === 'object' ? ev.data : {};
+  state.jobLog.push({ task: job.task, label: job.label || job.task, quiet: !!job.quiet, seconds,
+    outcome: outcome === 'done' && data.state === 'failed' ? 'failed' : outcome, at: job.started,
+    map: job.gen === state.gen ? base(state.map) : '' });
+  if (state.jobLog.length > JOB_LOG_MAX) state.jobLog.splice(0, state.jobLog.length - JOB_LOG_MAX);
+  if (job.task !== 'translation_machine' || job.quiet) return;
+  if (!state.mtLog || state.mtLog.job !== id) state.mtLog = { job: id, map: state.map, live: null, summary: null };
+  state.mtLog.outcome = state.jobLog[state.jobLog.length - 1].outcome;
+  if (data.log) { state.mtLog.summary = data.log; state.mtLog.logFile = data.log_file || null; }
+  drawMtLog();
+}
+
+function mtLogBody(m) {
+  const rows = mtLogRows(m);
+  if (!rows.length) return [];
+  return [el('h3', { text: m.summary ? 'The last translation' : 'Translating now' }),
+    el('div', { class: 'form' }, rows.map(([k, v, raw]) => [el('span', { class: 'muted', text: k }),
+      el('span', raw ? { translate: 'no', text: v } : { text: v })]).flat())];
+}
+function mtLogView(id) {
+  const m = state.mtLog;
+  const show = m && (id !== 'mtLog' || m.map === state.map);
+  return el('div', { id, style: 'margin-top:12px' }, show ? mtLogBody(m) : []);
+}
+function drawMtLog() {
+  const m = state.mtLog;
+  for (const id of ['mtLog', 'mtLogPanel']) {
+    const box = $('#' + id);
+    if (box && box.replaceChildren) box.replaceChildren(...(m && (id !== 'mtLog' || m.map === state.map) ?
+      mtLogBody(m) : []));
+  }
+}
+
+function showSessionLog() {
+  if ($('#sessionLog')) return;
+  const jobs = state.jobLog.slice().reverse();
+  const body = el('div', { id: 'sessionLog', style: 'max-height:65vh;overflow:auto;min-width:min(720px,80vw)' },
+    mtLogView('mtLogPanel'),
+    el('h3', { text: 'Jobs of this session' }),
+    jobs.length ? el('div', { class: 'form' }, jobs.map(j => [
+      el('span', { class: 'muted', translate: 'no', text: new Date(j.at).toTimeString().slice(0, 8) + '  ' +
+        logDuration(j.seconds) }),
+      el('span', {}, el('span', j.quiet ? { translate: 'no', text: j.label } : { text: j.label }),
+        j.quiet ? el('span', { class: 'faint', text: ' (background)' }) :
+        null, j.outcome !== 'done' ? el('span', { class: 'faint', text: ' (' + j.outcome + ')' }) : null,
+      j.map ? el('span', { class: 'faint', translate: 'no', text: '  ' + j.map }) : null)]).flat()) :
+      el('p', { class: 'muted', text: 'No job has ended yet.' }),
+    el('p', { class: 'faint', style: 'margin-top:10px', text: 'Ctrl+L opens this log anywhere in the window. The ' +
+      'last translation is also written next to the map, in <map>_translation_log.txt.' }));
+  dialog('Session log', body, [['Copy', 'copy'], ['Close', null, true]]).then(async v => {
+    if (v === 'copy') {
+      await copyText(sessionLogText(state.jobLog, state.mtLog));
+      toast('The log is in the clipboard.');
+    }
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (isLogKey(e)) { e.preventDefault(); showSessionLog(); }
+});
 
 async function exportTexts(kind) {
   if (state.running) return;
@@ -3271,6 +3410,7 @@ function renderPort() {
       el('p', { class: 'lead', text: 'To Reforged. For KK or M16 maps (DzAPI, japi, JN): fills in the platform ' +
         'natives, makes the save local and ports the menus. Saves the map and a report next to it.' }),
       platform ? el('p', { class: 'muted', text: platform }) : null,
+      tmoAloneNote(),
       el('p', { class: 'muted', text: 'Big maps take minutes.' }),
       packagesBox(),
       el('ul', { class: 'steps', style: 'margin:6px 0 4px' },
@@ -3285,6 +3425,7 @@ function renderPort() {
           detail: 'Makes the disabled art of the imported icons (a dead hero, another unit\'s items).',
           onchange: e => { state.portIcons = e.target.checked; } }),
         b0Item(),
+        tmoItem(),
         optionItem({ checked: state.portEditorCopy === true, title: 'Also save a copy for the World Editor',
           detail: 'Runs Open in World Editor on the ported map in the same job: the _editor copy is the one to edit, ' +
             'the ported map the one to play.',
@@ -3927,6 +4068,33 @@ function b0Item() {
     onchange: e => { state.portB0 = e.target.checked; } });
 }
 
+const TMO_DETAIL = {
+  local: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
+    'server time). The character save stays in the map\'s own save file.',
+  server: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
+    'server time). The map saves only on the launcher\'s server: that save is kept on this PC, in the map\'s save folder.',
+  launcher: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
+    'server time). The map asks it for no save.',
+};
+
+function tmoItem() {
+  const t = state.open && state.open.summary && state.open.summary.tmo;
+  if (!t) return null;
+  if (t.lua) {
+    return optionItem({ checked: false, disabled: true, title: 'Emulate the TMO launcher',
+      detail: 'The map talks to the Korean TMO launcher from Lua, which the port does not emulate.' });
+  }
+  return optionItem({ checked: state.portTmo !== false, title: 'Emulate the TMO launcher',
+    detail: TMO_DETAIL[t.mode] || TMO_DETAIL.server,
+    onchange: e => { state.portTmo = e.target.checked; } });
+}
+
+function tmoAloneNote() {
+  const t = state.open && state.open.summary && state.open.summary.tmo;
+  return t && t.alone && state.portTmo !== false ? el('p', { class: 'muted', text: 'This map already runs on ' +
+    'Reforged: the port only emulates the TMO launcher, and the rest of the map stays byte for byte.' }) : null;
+}
+
 async function runPort() {
   if (state.running) return;
   status('Porting the map...');
@@ -3935,7 +4103,8 @@ async function runPort() {
       icons: state.portIcons !== false, textures: state.portTextures !== false, balance: state.portBalance === true,
       game_files: state.portGameFiles === true, lossy: state.portLossy === true, strip_indent: stripIndentOn(),
       classic: state.portClassic === true, on_load: state.portOnLoad === true, to: state.portTarget || '',
-      b0: state.portB0 !== false, editor_copy: state.portEditorCopy === true },
+      b0: state.portB0 !== false, editor_copy: state.portEditorCopy === true,
+      tmo: state.portTmo === false ? 'off' : 'auto' },
       { label: state.portTarget ? 'Porting the map to ' + state.portTarget + '...' : 'Porting the map to Reforged...' });
     state.portResult = r;
     state.results.port = r;
