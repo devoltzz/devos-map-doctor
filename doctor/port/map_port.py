@@ -68,7 +68,7 @@ def unprotected_result(map_path, root, log):
     if isinstance(d, SystemExit) or not isinstance(d, dict):
         return map_path
     code_part = set(p['code'] for p in d.get('protections') or [])
-    if 'kk_encrypted' in code_part:
+    if 'kk_encrypted' in code_part and not (d.get('kk_virtual_mpq') or {}).get('map_path'):
         raise Aborts(
             'the map is ENCRYPTED by the KK platform: kkmap.jc is only the loader, the real map is outside the '
             'MPQ and only the KK client decrypts it, so it cannot be ported'
