@@ -18,6 +18,8 @@ def _mb(n):
 def version_warning(size, version, limit):
     if not size or not limit or size <= limit:
         return None
-    return ('The map is %.1f MB: Warcraft III %s sends and accepts maps up to %d MB in a game with other players. It '
-            'still plays in single player and in a game with only computers.' % (_mb(size), version, limit // MIB))
+    return ('The map is %.1f MB. In a game with other players it depends on their game: the unpatched Warcraft III %s '
+            'does not send or accept a map above %d MB (a check in its Game.dll), and the patches and loaders many '
+            'players use with 1.24 to 1.28 raise that limit. Single player and a game with only computers do not check '
+            'the size.' % (_mb(size), version, limit // MIB))
 
