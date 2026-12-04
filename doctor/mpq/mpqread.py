@@ -325,6 +325,7 @@ def _on_disk_min():
 class BytesOnDisk:
     WINDOW = 1 << 20
     whole_copies = 0
+    on_disk = True
 
     def __init__(self, path):
         self.path = path
