@@ -209,3 +209,5 @@ Prepared
 Saved
 Translated
 plan:{0}
+unknown kind {0}: models, source, {1}
+{0} map function(s) with no parameter called from the trigger actions as a trigger with no event whose actions are the function, the calls as Run Trigger (TriggerExecute: the function at once in a new thread that keeps the event responses, measured in the game; nothing it runs waits, asks for the triggering trigger or runs an unknown target); pjass: {1}
