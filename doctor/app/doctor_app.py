@@ -77,10 +77,38 @@ def cache_base():
     return memo.default_folder()
 
 
+_ENGINE = []
+
+
+def _engine_identity():
+    if not _ENGINE:
+        if getattr(sys, 'frozen', False):
+            _ENGINE.append(('exe',) + tuple(_stamp(sys.executable)))
+        else:
+            _ENGINE.append(('code', _engine_code_stamp()))
+    return _ENGINE[0]
+
+
+def _engine_code_stamp():
+    here = os.path.dirname(os.path.abspath(__file__))
+    roots = [here] + [os.path.normpath(os.path.join(here, '..', '..', 'common', d))
+                      for d in ('scripts', 'kk', 'cheatpacks', 'app')]
+    newest = 0
+    for root in roots:
+        for folder, _dirs, files in os.walk(root):
+            for f in files:
+                try:
+                    newest = max(newest, os.stat(os.path.join(folder, f)).st_mtime_ns)
+                except OSError:
+                    pass
+    return newest
+
+
 def _cache_file(path):
     st = os.stat(path)
     key = hashlib.sha1(('%s|%d|%d|%d' % (os.path.abspath(path).lower(), st.st_size, st.st_mtime_ns,
                                          st.st_ctime_ns)).encode())
+    key.update(repr(_engine_identity()).encode('utf-8', 'surrogateescape'))
     key = key.hexdigest()
     folder = os.environ.get('DOCTOR_CACHE') or cache_base()
     os.makedirs(folder, exist_ok=True)
@@ -160,18 +188,7 @@ def _tab_memo_key(job, task):
     except Exception:
         index = None
     if not getattr(sys, 'frozen', False):
-        here = os.path.dirname(os.path.abspath(__file__))
-        roots = [here] + [os.path.normpath(os.path.join(here, '..', '..', 'common', d))
-                          for d in ('scripts', 'kk', 'cheatpacks', 'app')]
-        newest = 0
-        for root in roots:
-            for folder, _dirs, files in os.walk(root):
-                for f in files:
-                    try:
-                        newest = max(newest, os.stat(os.path.join(folder, f)).st_mtime_ns)
-                    except OSError:
-                        pass
-        code = newest
+        code = _engine_code_stamp()
     return memo.key(task, memo.file_key(job['map']), other, game, index, code)
 
 
