@@ -3880,5 +3880,10 @@
  "about {0} min left": "約剩 {0} 分鐘",
  "about {0} s left": "約剩 {0} 秒",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "未放入地圖：資源包中有 {0} 個檔案（{1} MB）是地圖完全用不到的（{2}）{3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "其中 {0} 個以腳本組出的檔名指定（其中寫明了開頭與結尾），{1} 個是單位頭像（_portrait）；{2} 個名稱由腳本組出，且沒有明確寫出的開頭：無法為它們選擇資源包檔案"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "其中 {0} 個以腳本組出的檔名指定（其中寫明了開頭與結尾），{1} 個是單位頭像（_portrait）；{2} 個名稱由腳本組出，且沒有明確寫出的開頭：無法為它們選擇資源包檔案",
+ "by hash": "依雜湊",
+ "no hidden KK record stream in this map": "此地圖中沒有隱藏的 KK 記錄串流",
+ "writing the map: {0} files ({1} unnamed {2})": "正在寫入地圖：{0} 個檔案（{1} 個未命名，{2}）",
+ "{0} (by name)": "{0}（依名稱）",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "MPQ 之後隱藏了 {0}（KK 虛擬 MPQ，{1}）：整張地圖都在其中。「修復地圖」會將它們放入一般地圖中。"
 }
