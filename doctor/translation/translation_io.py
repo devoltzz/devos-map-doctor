@@ -543,7 +543,7 @@ def layer_spans(text):
     for m in RX_LAYER_MARK.finditer(text):
         if m.group(2) == 'INI' and inside is None:
             inside = (m.group(1), m.start())
-        elif m.group(2) == 'FIM' and inside and inside[0] == m.group(1):
+        elif m.group(2) == 'ENDINGS' and inside and inside[0] == m.group(1):
             spans.append((inside[1], m.end()))
             inside = None
     if inside:
