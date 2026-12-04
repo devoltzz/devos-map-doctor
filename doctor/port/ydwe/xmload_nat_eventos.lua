@@ -241,6 +241,13 @@ do
 
 
 
+
+
+
+
+
+
+
   S.spell = S.spell or {}
   S.dmg_depth = S.dmg_depth or 0
   S.track_spells = function()
@@ -265,7 +272,7 @@ do
     local c = C()
     if S.dmg_depth > 0 then return 0 end
     local ok, atk = pcall(c.common.BlzGetEventIsAttack)
-    if ok and atk then return 0 end
+    if ok and atk then return 0x4161746B end
     local src = c.common.GetEventDamageSource()
     local s = live(src) and S.spell[src] or nil
     if s == nil or c.game_time() - s.t > 8.0 then return 0 end
