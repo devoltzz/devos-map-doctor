@@ -80,6 +80,11 @@ TRACKS_1200 = {
     'camera': {'KCTR': 3, 'KCRL': 1, 'KTTR': 3},
     'slot': {'KMTF': 1},
 }
+VERSIONS_READ = VERSIONS + (1800,)
+TRACKS_1800 = dict(TRACKS_1200, light_1200=dict(TRACKS_1200['light_1200'], KLSI=1),
+                   camera=dict(TRACKS_1200['camera'], IDUF=1, ELAF=1, PTSF=1))
+LIGHT_1800 = 72
+KNOWN_1800 = ('DILG',)
 SLOTS_1200 = 6
 LIGHT_1200, CAMERA_1200, FAFX_1200, BPOS_1200 = 44, 120, 340, 48
 INTEGER_TRACKS = ('KMTF', 'KRTX')
@@ -163,7 +168,8 @@ class _Reader(object):
 
     def tracks(self, p, end_pos, owner, kind, stop_at_other_tag=False):
         d = self.d
-        table = TRACKS_1200[kind] if self.m['version_num'] == 1200 and kind in TRACKS_1200 else TRACK_WORDS[kind]
+        table = TRACKS_1200[kind] if self.m['version_num'] == 1200 and kind in TRACKS_1200 else \
+            TRACKS_1800[kind] if self.m['version_num'] == 1800 and kind in TRACKS_1800 else TRACK_WORDS[kind]
         while p < end_pos:
             if stop_at_other_tag and d[p:p + 4].decode('latin-1') not in table:
                 return p
@@ -227,12 +233,13 @@ class _Reader(object):
                     self.emitter(tag, p + 4, p + total)
                     p += total
                     continue
-                if tag == 'LITE' and self.m['version_num'] == 1200:
+                if tag == 'LITE' and self.m['version_num'] in (1200, 1800):
+                    light_1200 = LIGHT_1800 if self.m['version_num'] == 1800 else LIGHT_1200
                     q, n = self.no(p + 4, p + total, tag)
-                    if q + LIGHT_1200 > p + total:
+                    if q + light_1200 > p + total:
                         raise _Stop('file_not_closed', 'LITE "%s": %d byte(s) after the node, the light has %d' % (
-                            n['fname'], p + total - q, LIGHT_1200))
-                    self.tracks(q + LIGHT_1200, p + total, 'LITE "%s"' % n['fname'], 'light_1200')
+                            n['fname'], p + total - q, light_1200))
+                    self.tracks(q + light_1200, p + total, 'LITE "%s"' % n['fname'], 'light_1200')
                     p += total
                     continue
                 oid, parent, flags = struct.unpack_from('<iiI', d, p + 4 + 84)
@@ -333,7 +340,7 @@ class _Reader(object):
                 owner = 'material %d layer %d' % (len(self.m['mats']), k)
                 n0 = len(self.m['tracks'])
                 slots = None
-                if self.m['version_num'] == 1200:
+                if self.m['version_num'] in (1200, 1800):
                     if linc < 60:
                         raise _Stop('file_not_closed', '%s: %d bytes (a 1200 layer has at least 60)' % (owner, linc))
                     if any(_bad(v) for v in struct.unpack_from('<6f', d, q + 28)):
@@ -395,7 +402,7 @@ class _Reader(object):
             if q + 12 + 28 + 4 > gf:
                 raise _Stop('file_not_closed', 'GEOS: geoset %d ends before its material and box' % gi)
             g['material'], g['cluster'], g['flags'] = struct.unpack_from('<III', d, q)
-            if self.m['version_num'] == 1200:
+            if self.m['version_num'] in (1200, 1800):
                 if q + 12 + 84 + 28 + 4 > gf:
                     raise _Stop('file_not_closed', 'GEOS: geoset %d ends before its level of detail and box' % gi)
                 g['lod'] = struct.unpack_from('<I', d, q + 12)[0]
@@ -408,12 +415,12 @@ class _Reader(object):
             g['seq_bboxes'] = nex
             q += 28 * nex
             g['TANG'] = g['SKIN'] = None
-            while self.m['version_num'] == 1200 and d[q:q + 4] in (b'TANG', b'SKIN'):
+            while self.m['version_num'] in (1200, 1800) and d[q:q + 4] in (b'TANG', b'SKIN'):
                 tag = d[q:q + 4].decode()
                 if g[tag] is not None:
                     raise _Stop('file_not_closed', 'GEOS: geoset %d: %s twice' % (gi, tag))
                 n = struct.unpack_from('<I', d, q + 4)[0] if q + 8 <= gf else 0
-                width = 16 if tag == 'TANG' else 1
+                width = 16 if tag == 'TANG' else 2 if self.m['version_num'] == 1800 else 1
                 if q + 8 > gf or n > 0x4000000 or q + 8 + n * width > gf:
                     raise _Stop(
                         'file_not_closed', 'GEOS: geoset %d: %s of %d elements passes the geoset' % (gi, tag, n)
@@ -469,10 +476,9 @@ class _Reader(object):
                 if sz != 4:
                     raise _Stop('file_not_closed', 'VERS of %d bytes' % sz)
                 m['version_num'] = struct.unpack_from('<I', d, off)[0]
-                if m['version_num'] not in VERSIONS:
-                    raise _Stop(
-                        'file_not_closed', 'version %d (this reader is the version 800 and 1200 one)' % m['version_num']
-                    )
+                if m['version_num'] not in VERSIONS_READ:
+                    raise _Stop('file_not_closed', 'version %d (this reader is the version 800, 1200 and 1800 one)'
+                                % m['version_num'])
             elif m['version_num'] is None:
                 raise _Stop('file_not_closed', 'chunk %r before VERS' % tag)
             elif tag == 'MODL':
@@ -537,6 +543,14 @@ class _Reader(object):
                                                        'header byte)' % inc)
                     self.tracks(q + CAMERA_1200, q + inc, 'CAMS "%s"' % self.fname(q + 4, 80), 'camera')
                     q += inc
+            elif tag == 'CAMS' and m['version_num'] == 1800:
+                q = off
+                while q < end_pos:
+                    inc = self.u32(q, end_pos, 'CAMS') & 0xFFFFFF
+                    if inc < CAMERA_1200 or q + inc > end_pos:
+                        raise _Stop('file_not_closed', 'CAMS: a camera of %d bytes' % inc)
+                    self.tracks(q + CAMERA_1200, q + inc, 'CAMS "%s"' % self.fname(q + 4, 80), 'camera')
+                    q += inc
             elif tag == 'CAMS':
                 q = off
                 while q < end_pos:
@@ -544,12 +558,14 @@ class _Reader(object):
                     if inc < 120 or q + inc > end_pos:
                         raise _Stop('file_not_closed', 'CAMS: a camera of %d bytes' % inc)
                     q += inc
-            elif tag == 'CORN' and m['version_num'] == 1200:
+            elif tag == 'CORN' and m['version_num'] in (1200, 1800):
                 self.nodes(tag, off, end_pos)
-            elif tag == 'FAFX' and m['version_num'] == 1200:
+            elif tag == 'FAFX' and m['version_num'] in (1200, 1800):
                 if sz % FAFX_1200:
                     raise _Stop('file_not_closed', 'FAFX of %d bytes (not a multiple of %d)' % (sz, FAFX_1200))
-            elif tag == 'BPOS' and m['version_num'] == 1200:
+            elif tag in KNOWN_1800 and m['version_num'] == 1800:
+                pass
+            elif tag == 'BPOS' and m['version_num'] in (1200, 1800):
                 n = self.u32(off, end_pos, 'BPOS')
                 if 4 + BPOS_1200 * n != sz:
                     raise _Stop('file_not_closed', 'BPOS: %d bind poses in %d bytes' % (n, sz))
@@ -776,7 +792,11 @@ class _Reader(object):
                 if ns != 8 * nv:
                     self.finds('geoset_index', 'geoset %d: a SKIN of %d for %d vertices (8 each)' % (gi, ns, nv))
                 else:
-                    skin_id = d[only_problems:only_problems + ns]
+                    skin_id = (
+                        struct.unpack_from('<%dH' % ns, d, only_problems)
+                        if m['version_num'] == 1800
+                        else d[only_problems : only_problems + ns]
+                    )
                     nmats = g['MATS'][0]
                     high = max([skin_id[i] for i in range(ns) if i % 8 < 4 and skin_id[i + 4]] or [0])
                     if high >= max(nmats, 1):
