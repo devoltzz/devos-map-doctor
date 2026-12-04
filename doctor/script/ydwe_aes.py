@@ -89,11 +89,32 @@ def decipher(d, ks):
     return None, None
 
 
+_BLANKS = frozenset(b' \t\r\n\x0b\x0c')
+
+
+def start_refuses(p):
+    t = bytes(p).lstrip()
+    return any(c not in B64 and c not in _BLANKS for c in t[:512])
+
+
+def may_be_cipher(a, bi):
+    from doctor.mpq import mpqread
+    try:
+        if a.blocks[bi][3] & mpqread.FLAG_ENCRYPT:
+            return True
+        v, p = a.validate_light(bi, None)
+    except Exception:
+        return True
+    return not (v == 'ok' and p and start_refuses(p))
+
+
 def map_own(a, block_list=None, log=None):
     from doctor.mpq import mpqnames
     if block_list is None:
         block_list = {}
         for bi in a.pointed_blocks():
+            if not may_be_cipher(a, bi):
+                continue
             d = mpqnames.read_unnamed(a, bi, whole=True)
             if d and looks_ciphered(d):
                 block_list[bi] = d
