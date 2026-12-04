@@ -3880,5 +3880,10 @@
  "about {0} min left": "залишилося близько {0} хв",
  "about {0} s left": "залишилося близько {0} с",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "не потрапило в мапу: файлів із пакетів: {0} ({1} MB), яких мапа не потребує ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} із них названо ім'ям файлу, яке скрипт складає (початок і кінець записано в ньому), {1} — портрети юнітів (_portrait); назв, які скрипт складає без записаного початку: {2}; для них не можна вибрати жоден файл пакета"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} із них названо ім'ям файлу, яке скрипт складає (початок і кінець записано в ньому), {1} — портрети юнітів (_portrait); назв, які скрипт складає без записаного початку: {2}; для них не можна вибрати жоден файл пакета",
+ "by hash": "за хешем",
+ "no hidden KK record stream in this map": "У цій мапі немає прихованого потоку записів KK",
+ "writing the map: {0} files ({1} unnamed {2})": "запис мапи: файлів: {0} (без імені: {1}, {2})",
+ "{0} (by name)": "{0} (за назвою)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} приховано після MPQ (віртуальний MPQ KK, {1}): там уся мапа. \"Виправити мапу\" переносить їх у звичайну мапу."
 }
