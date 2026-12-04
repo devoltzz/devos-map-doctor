@@ -202,7 +202,10 @@ def job_features(job, wanted=('mb',)):
     except (OSError, TypeError, ValueError):
         size = 0
     feats = {'1': 1.0, 'mb': max(size / 1e6, 0.05), 'script': 0.0, 'files': 0.0}
-    if size and ('script' in wanted or 'files' in wanted):
+    given = dict((k, float(v)) for k, v in (job.get('plan_feats') or {}).items()
+                 if isinstance(v, (int, float)) and not isinstance(v, bool))
+    feats.update(given)
+    if size and (('script' in wanted and 'script' not in given) or ('files' in wanted and 'files' not in given)):
         try:
             from doctor.mpq import mpqread
             a = mpqread.Archive(job['map'])
@@ -216,10 +219,38 @@ def job_features(job, wanted=('mb',)):
     return feats
 
 
+SLK_OBJECT_TABLES = ('units\\unitdata.slk', 'units\\itemdata.slk', 'units\\abilitydata.slk')
+
+
+def content_features(d):
+    if not isinstance(d, dict):
+        return {}
+    sc = d.get('script_counts') or {}
+    script = d.get('script')
+    restore = (
+        1.0
+        if script in ('jass', 'lua') and 'war3map.wtg' in ((d.get('editor') or {}).get('missing_items') or ())
+        else 0.0
+    )
+    return {'needs_restore': restore,
+            'compiled_script': 1.0 if script in ('kkwe', 'j2b', 'kk_encrypted') else 0.0,
+            'uses_slk': 1.0 if any(str(n).lower() in SLK_OBJECT_TABLES for n in d.get('slk') or ()) else 0.0,
+            'fix_needed': 1.0 if d.get('fixable') == 'yes' else 0.0,
+            'has_protection': 1.0 if d.get('protections') else 0.0,
+            'trigger_k': restore * sc.get('creates', 0) / 1000.0,
+            'init_k': restore * sc.get('init_trigs', 0) / 1000.0,
+            'script_mb': sc.get('bytes', 0) / 1e6}
+
+
 def stage_seconds(c, feats):
     k, lim = c.get('c') or {}, c.get('lim') or {}
+    if c.get('base') and any(n not in feats for n in k):
+        k, lim = c['base'].get('c') or {}, c['base'].get('lim') or {}
     secs = sum(float(v) * min(feats.get(n, 0.0), float(lim.get(n, 1e18))) for n, v in k.items())
-    return max(secs, 0.0) * float(c.get('p', 1))
+    p = c.get('p', 1)
+    if c.get('when') in feats and len(c.get('p_when') or ()) == 2:
+        p = c['p_when'][1 if feats[c['when']] > 0 else 0]
+    return max(secs, 0.0) * float(p)
 
 
 def plan_of(job, coefs=None):
@@ -232,6 +263,7 @@ def plan_of(job, coefs=None):
         wanted.update(n for n, v in (c.get('c') or {}).items() if v)
     feats = job_features(job, wanted)
     rows = [(float(c.get('order', 0.5)), name, stage_seconds(c, feats)) for name, c in (t.get('stages') or {}).items()]
+    by_content = sum(s for (_o, name, s) in rows if _from_content(t['stages'][name], feats))
     known = m.get('extras') or {}
     inner = dict(t.get('inner') or {})
     for k, v in sorted((job.get('extras') or {}).items()):
@@ -244,4 +276,15 @@ def plan_of(job, coefs=None):
     total = sum(s for _n, s in stages)
     if total <= 0:
         return None
-    return {'type': 'plan', 'secs': round(total, 2), 'stages': stages, 'inner': inner}
+    out = {'type': 'plan', 'secs': round(total, 2), 'stages': stages, 'inner': inner}
+    if by_content > 0:
+        out['content'] = round(min(by_content / total, 1.0), 3)
+    return out
+
+
+def _from_content(c, feats):
+    base = ('1', 'mb', 'script', 'files')
+    if c.get('when') in feats and c.get('when') not in base:
+        return True
+    k = c.get('c') or {}
+    return not (c.get('base') and any(n not in feats for n in k)) and any(n not in base and n in feats for n in k)
