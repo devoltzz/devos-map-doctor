@@ -77,7 +77,7 @@ def is_came_file(file_path):
 
 
 def _i32(d, off):
-    return struct.unpack_from('<i', d, off)[0]
+    return struct.unpack_from('<i', *M._slice_at(d, off, 4))[0]
 
 
 def layout(d, base=None):
@@ -89,10 +89,10 @@ def layout(d, base=None):
         return None
     if bytes(d[base:base + 8]) != CAME:
         return None
-    record_count = struct.unpack_from('<I', d, base + 8)[0]
+    record_count = struct.unpack_from('<I', *M._slice_at(d, base + 8, 4))[0]
     hpos = _i32(d, base + 0x10)
     bpos = _i32(d, base + 0x14)
-    hn, bn = struct.unpack_from('<II', d, base + 0x18)
+    hn, bn = struct.unpack_from('<II', *M._slice_at(d, base + 0x18, 8))
     hash_abs = (base + hpos) & 0xFFFFFFFF
     block_abs = (base + bpos) & 0xFFFFFFFF
     if not (0 < hn <= 0x10000 and 0 < bn <= 0x10000):
@@ -108,7 +108,7 @@ def layout(d, base=None):
 def _stream_end(d, record_count):
     end_pos = len(d)
     if len(d) >= 0x74 and bytes(d[-0x74:-0x70]) == b'MHAU':
-        n_trailer = struct.unpack_from('<I', d, len(d) - 0x74 + 8)[0]
+        n_trailer = struct.unpack_from('<I', *M._slice_at(d, len(d) - 0x74 + 8, 4))[0]
         candidate = len(d) - 0x74 - n_trailer * 4 - 28
         if record_count < candidate <= len(d):
             end_pos = candidate
@@ -121,7 +121,7 @@ def _layout_without_mark(d):
     if base is None:
         return None
     hpos, bpos = _i32(d, base + 0x10), _i32(d, base + 0x14)
-    hn, bn = struct.unpack_from('<II', d, base + 0x18)
+    hn, bn = struct.unpack_from('<II', *M._slice_at(d, base + 0x18, 8))
     if hpos >= 0 or bpos >= 0 or not (0 < hn <= 0x10000 and 0 < bn <= 0x10000):
         return None
     hash_abs, block_abs = base + hpos, base + bpos
@@ -138,14 +138,18 @@ def _layout_without_mark(d):
         return None
     lay['record_count'] = first_pos
     lay['end_pos'] = _stream_end(d, first_pos)
-    pos, previous, pluralize = first_pos, -1, 0
+    pos, previous, pluralize, order = first_pos, -1, 0, None
     while pos + 12 <= lay['end_pos']:
-        a, _b, size = struct.unpack_from('<3I', d, pos)
-        if size < 0x1C or pos + 12 + size > lay['end_pos'] or a < previous:
+        a, _b, size = struct.unpack_from('<3I', *M._slice_at(d, pos, 12))
+        if size < 0x1C or pos + 12 + size > lay['end_pos']:
             return None
+        if a < previous and order is None:
+            order = pluralize
         previous = a
         pos += 12 + size
         pluralize += 1
+    if order is not None and (order < 2 or order * 10 < pluralize * 9):
+        return None
     return lay if pos == lay['end_pos'] and pluralize >= 2 else None
 
 
@@ -425,6 +429,21 @@ def record_count(d, lay, out_limit=None):
             return
 
 
+def records_out_of_order(d, lay):
+    pos = lay['record_count']
+    for _a, _b, size, p in record_count(d, lay):
+        pos = p + size
+    end_pos = lay.get('end_pos', len(d))
+    out = []
+    while pos + 12 <= end_pos:
+        a, b, size = struct.unpack_from('<3I', d, pos)
+        if size < 0x1C or pos + 12 + size > end_pos:
+            return []
+        out.append((a, b, size, pos + 12))
+        pos += 12 + size
+    return out if pos == end_pos else []
+
+
 def read_record(d, a, b, size, pos, key):
     zstd, AES = _libs()
     nonce = bytes(d[pos:pos + 12])
@@ -470,8 +489,14 @@ def info(d=None, file_path=None):
             }
             if editor_profile or _cache_read().get(pe['sha256']):
                 key_state = 'editor_profile' if editor_profile else 'cache'
+        mk = None
+        try:
+            mk = jrp_master(d, lay, pe_info=pe, search=False) if pe else None
+        except Exception:
+            mk = None
         return {'base': lay['base'], 'record_count': n, 'bytes': total, 'sdk': sdk, 'hash_key': key_state,
-                'hash_n': lay['hash_n'], 'block_n': lay['block_n'], 'first_pos': lay['record_count']}
+                'hash_n': lay['hash_n'], 'block_n': lay['block_n'], 'first_pos': lay['record_count'],
+                'jrp_key': mk['how'] if mk else None}
     finally:
         if closed:
             d.close()
@@ -488,7 +513,15 @@ def _pairs_of(file_path):
     return d, f, lay
 
 
-def extract(file_path, folder, name_list=(), index=True, progress=None):
+def jrp_master(d, lay, pe_info=None, search=True, progress_cb=None):
+    from doctor.mpq import kk_jrp1
+    pe = pe_info or find_pe(d, lay)
+    if not pe:
+        return None
+    return kk_jrp1.master_key(pe['pe'], pe['sha256'], search=search, progress_cb=progress_cb)
+
+
+def extract(file_path, folder, name_list=(), index=True, progress=None, jrp=False):
     _z, _AES = _libs()
     d, f, lay = _pairs_of(file_path)
     try:
@@ -496,15 +529,41 @@ def extract(file_path, folder, name_list=(), index=True, progress=None):
         os.makedirs(tmp, exist_ok=True)
         ch = hash_key(d, lay, progress)
         pairs = []
+        jrp_rel = {'envelopes': 0, 'opened': 0, 'not_opened': 0, 'key': None}
+        jrp_key = False
         for i, (a, b, size, pos) in enumerate(record_count(d, lay)):
             plain = read_record(d, a, b, size, pos, ch['key'])
             if plain is None:
                 raise CameError('record %d (hash %08X %08X) does not decrypt: the key is wrong' % (i, a, b))
+            if jrp and plain[:4] == b'JRP1':
+                from doctor.mpq import kk_jrp1
+                if kk_jrp1.is_jrp1(plain):
+                    jrp_rel['envelopes'] += 1
+                    if jrp_key is False:
+                        mk = jrp_master(d, lay, progress_cb=progress)
+                        jrp_key = mk['key'] if mk else None
+                        jrp_rel['key'] = mk['how'] if mk else None
+                    try:
+                        if jrp_key is None:
+                            raise kk_jrp1.JrpError('no master key')
+                        plain = kk_jrp1.open_envelope(plain, jrp_key)
+                        jrp_rel['opened'] += 1
+                    except kk_jrp1.JrpError:
+                        jrp_rel['not_opened'] += 1
             with open(os.path.join(tmp, '%08d' % i), 'wb') as fh:
                 fh.write(plain)
             pairs.append((a, b, len(plain)))
             if progress and i % 500 == 0:
                 progress('decrypt: %d records' % (i + 1))
+        outside = 0
+        for a, b, size, pos in records_out_of_order(d, lay):
+            plain = read_record(d, a, b, size, pos, ch['key'])
+            if plain is None:
+                continue
+            with open(os.path.join(tmp, '%08d' % len(pairs)), 'wb') as fh:
+                fh.write(plain)
+            pairs.append((a, b, len(plain)))
+            outside += 1
         hash_pairs = [(a, b) for a, b, _s in pairs]
         named = kk_mpqpack.name_records(hash_pairs, name_list, index)
         mined = set()
@@ -551,6 +610,8 @@ def extract(file_path, folder, name_list=(), index=True, progress=None):
             'unnamed': unnamed,
             'pairs': [(a, b) for a, b, _s in pairs],
             'hash_key': {'sdk': ch['sdk'], 'origin': ch['origin'], 'kek_rva': ch['kek_rva'], 'blob': ch.get('blob')},
+            'jrp': jrp_rel if jrp else None,
+            'out_of_order': outside,
         }
     finally:
         shutil.rmtree(os.path.join(folder, '_came_raw'), ignore_errors=True)
@@ -579,7 +640,35 @@ def _map_header(file_path):
     return header
 
 
-def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_items=False):
+PLATFORM_NAMES = ('kkmap.jc', 'war3map.w3i', 'war3mapPreview.tga', 'war3map.mmp', 'jass_loader.dll',
+                  'jass_loader.dll.sign', 'new_callback', 'war3map.j', 'war3map.lua', '(listfile)')
+PLATFORM_FIRST = ('kkmap.jc',)
+
+
+def platform_files(d, lay):
+    raw = bytes(d[lay['hash_abs']:lay['hash_abs'] + lay['hash_n'] * 16])
+    ht = M.decrypt_bytes(raw, M.HASH_TABLE_KEY)
+    names = {(M.hashstr(n, 1), M.hashstr(n, 2)): n for n in PLATFORM_NAMES}
+    bt = block_list(d, lay)
+    out = []
+    for i in range(lay['hash_n']):
+        ha, hb, _loc, bi = struct.unpack_from('<IIII', ht, i * 16)
+        if bi >= len(bt):
+            continue
+        off, csize, size, flags = bt[bi]
+        if not flags & 0x80000000 or flags & 0x00010000:
+            continue
+        a = lay['base'] + off
+        if a + csize > len(d):
+            continue
+        record_body = decompress_zstd(bytes(d[a:a + csize]), size) if csize else b''
+        if record_body is None or len(record_body) != size:
+            continue
+        out.append((names.get((ha, hb)), (ha, hb), record_body))
+    return out
+
+
+def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_items=False, kept=None):
     sector_bytes = 512 << sector_shift
     special_names = ('(listfile)', '(attributes)', '(signature)')
     name_list = sorted(
@@ -598,6 +687,11 @@ def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_it
     with open(output, 'wb') as out:
         out.write(map_header)
         out.write(bytes(32))
+        rel0 = 32
+        if kept:
+            out.write(bytes(len(map_header) + kept['shift'] - out.tell()))
+            _copy_span(kept['src'], kept['prefix'][0], kept['prefix'][1], out)
+            rel0 = out.tell() - len(map_header)
         data_bytes = 0
         blocks_v = []
         hash_entries = []
@@ -614,7 +708,7 @@ def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_it
                 raw_bytes = len(data_f)
                 if hashes is None:
                     hashes = (M.hashstr(fname, 1), M.hashstr(fname, 2))
-            blocks_v.append((32 + data_bytes, len(body), raw_bytes, fl or mpq_rebuild.F_EXISTS))
+            blocks_v.append((rel0 + data_bytes, len(body), raw_bytes, fl or mpq_rebuild.F_EXISTS))
             out.write(body)
             data_bytes += len(body)
             hash_entries.append((fname, hashes, len(blocks_v) - 1))
@@ -636,33 +730,79 @@ def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_it
             for t in tab:
                 hv += [0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF] if t is None else [t[0], t[1], 0, t[2]]
         bv = [v for b in blocks_v for v in b]
-        hash_pos = 32 + data_bytes
+        hash_pos = rel0 + data_bytes
         block_pos = hash_pos + 16 * hm
         total = block_pos + 16 * len(blocks_v)
         out.write(M.encrypt(hv, M.HASH_TABLE_KEY))
         out.write(M.encrypt(bv, M.BLOCK_TABLE_KEY))
+        stream = None
+        if kept:
+            stream = out.tell()
+            _copy_span(kept['src'], kept['stream'][0], kept['stream'][1], out)
+            out.seek(kept['base'] + kept['shift'])
+            out.write(CAME + struct.pack('<IHH', stream, 2, kept['sector']))
         out.seek(len(map_header))
         out.write(struct.pack('<4sIIHHIIII', MPQ_MAGIC, 32, total, 0, sector_shift, hash_pos, block_pos, hm,
                               len(blocks_v)))
     return {'file_set': len(item_entries), 'bytes': os.path.getsize(output), 'all_items': all_items,
-            'index_': {n: bi for n, _h, bi in hash_entries}}
+            'index_': {n: bi for n, _h, bi in hash_entries}, 'stream': stream}
 
 
-def to_map(file_path, output, name_list=(), index=True, progress=None, all_items=False):
+def _copy_span(src, begin, end_pos, out, step_size=1 << 22):
+    with open(src, 'rb') as fh:
+        fh.seek(begin)
+        missing = end_pos - begin
+        while missing > 0:
+            b = fh.read(min(step_size, missing))
+            if not b:
+                raise CameError('the original ended earlier than expected')
+            out.write(b)
+            missing -= len(b)
+
+
+def kept_container(d):
+    lay = layout(d)
+    if lay is None:
+        return False
+    n = min(len(d), lay['base'])
+    for o in range(0, n, 0x200):
+        if bytes(d[o:o + 4]) != MPQ_MAGIC:
+            continue
+        hsize, _asize, ver = struct.unpack_from('<IIH', *M._slice_at(d, o + 4, 10))
+        hpos, bpos = struct.unpack_from('<II', *M._slice_at(d, o + 0x10, 8))
+        return hsize == 0x20 and ver == 0 and 0x20 <= hpos < len(d) - o and 0x20 <= bpos < len(d) - o
+    return False
+
+
+def to_map(file_path, output, name_list=(), index=True, progress=None, all_items=False, jrp=False, keep_platform=False,
+           extras=()):
     import tempfile
     tmp = tempfile.mkdtemp(prefix='devos_came_')
     try:
-        r = extract(file_path, tmp, name_list, index, progress)
+        r = extract(file_path, tmp, name_list, index, progress, jrp=jrp)
         item_entries = []
         for (fname, _size), (a, b) in zip(r['file_set'], r['pairs']):
             if fname.lower().startswith('unknown_files\\') and not all_items:
                 continue
             item_entries.append((fname, (a, b), os.path.join(tmp, fname.replace('\\', os.sep))))
+        if extras:
+            existing_ones = set(n.lower() for n, _h, _p in item_entries)
+            for fname, extra_path in extras:
+                if fname.lower() in existing_ones:
+                    raise CameError('the extra file %r already exists in the map' % fname)
+                if not os.path.isfile(extra_path):
+                    raise CameError('the extra file %r is missing' % fname)
+                item_entries.append((fname, None, extra_path))
+                existing_ones.add(fname.lower())
+        kept = None
+        if keep_platform:
+            kept, plat = _kept_plan(file_path, tmp, item_entries)
+            item_entries = plat
         if progress:
             progress('writes the map: %d files (%s)' % (
                 len(item_entries), ('%d unnamed go in by hash' % r['unnamed']) if all_items
                 else ('%d unnamed are left out' % r['unnamed'])))
-        w = _write_map(output, item_entries, _map_header(file_path), all_items=all_items)
+        w = _write_map(output, item_entries, _map_header(file_path), all_items=all_items, kept=kept)
         b = mpqread.Archive(output)
         error_list = []
         for fname, _h, p in item_entries:
@@ -680,7 +820,75 @@ def to_map(file_path, output, name_list=(), index=True, progress=None, all_items
                 'error_list': error_list,
             }
         )
+        if kept:
+            r['platform'] = dict(kept['report'], stream=w['stream'], base=kept['base'] + kept['shift'],
+                                 records_equal=check_kept(file_path, output))
+            if not r['platform']['records_equal']:
+                error_list.append('the kept container does not read back as the original')
         return r
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _kept_plan(file_path, tmp, item_entries):
+    d, f, lay = _pairs_of(file_path)
+    try:
+        if lay['base'] + 0x200 + 8 > SCAN_LIMIT:
+            raise CameError('the container header would leave the first 64 KB')
+        sector = struct.unpack_from('<H', *M._slice_at(d, lay['base'] + 0x0E, 2))[0]
+        plat = platform_files(d, lay)
+        header = len(_map_header(file_path))
+        kept = {'src': file_path, 'shift': 0x200, 'base': lay['base'], 'sector': sector,
+                'prefix': (header, lay['record_count']), 'stream': (lay['record_count'], len(d))}
+    finally:
+        d.close()
+        f.close()
+    by_hash = {h: i for i, (_n, h, _p) in enumerate(item_entries)}
+    item_entries = list(item_entries)
+    folder = os.path.join(tmp, '_platform')
+    os.makedirs(folder, exist_ok=True)
+    added, replaced = [], []
+    for k, (fname, hashes, record_body) in enumerate(plat):
+        if fname in ('(listfile)', 'war3map.j', 'war3map.lua'):
+            continue
+        if hashes in by_hash and fname not in PLATFORM_FIRST:
+            continue
+        p = os.path.join(folder, '%02d' % k)
+        with open(p, 'wb') as fh:
+            fh.write(record_body)
+        label = fname or 'unknown_files\\platform_%08X_%08X.bin' % hashes
+        if hashes in by_hash:
+            i = by_hash[hashes]
+            item_entries[i] = (item_entries[i][0], hashes, p)
+            replaced.append(label)
+        else:
+            item_entries.append((label, hashes, p))
+            added.append(label)
+    kept['report'] = {'added': added, 'replaced': replaced}
+    return kept, item_entries
+
+
+def check_kept(original, kept_map):
+    fa = open(original, 'rb')
+    fb = open(kept_map, 'rb')
+    try:
+        da = mmap.mmap(fa.fileno(), 0, access=mmap.ACCESS_READ)
+        db = mmap.mmap(fb.fileno(), 0, access=mmap.ACCESS_READ)
+        try:
+            la, lb = layout(da), layout(db)
+            if la is None or lb is None or not kept_container(db) or kept_container(da):
+                return False
+            if hash_key(da, la)['key'] != hash_key(db, lb)['key']:
+                return False
+            ra, rb = list(record_count(da, la)), list(record_count(db, lb))
+            if [x[:3] for x in ra] != [x[:3] for x in rb] or lb['end_pos'] != len(db):
+                return False
+            ia, ib = la['record_count'], lb['record_count']
+            return hashlib.sha256(da[ia:la['end_pos']]).digest() == hashlib.sha256(db[ib:lb['end_pos']]).digest()
+        finally:
+            da.close()
+            db.close()
+    finally:
+        fa.close()
+        fb.close()
 
