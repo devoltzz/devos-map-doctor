@@ -3881,5 +3881,10 @@
  "about {0} min left": "environ {0} min restantes",
  "about {0} s left": "environ {0} s restantes",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "laissés hors de la carte : {0} fichier(s) des packs ({1} MB) dont rien dans la carte n'a besoin ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} d'entre eux sont nommés par un nom de fichier que le script construit (début et fin écrits dedans), {1} sont des portraits d'unités (_portrait) ; {2} nom(s) que le script construit sans début écrit : aucun fichier de pack ne peut être choisi pour eux"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} d'entre eux sont nommés par un nom de fichier que le script construit (début et fin écrits dedans), {1} sont des portraits d'unités (_portrait) ; {2} nom(s) que le script construit sans début écrit : aucun fichier de pack ne peut être choisi pour eux",
+ "by hash": "par hash",
+ "no hidden KK record stream in this map": "aucun flux d'enregistrements KK caché dans cette carte",
+ "writing the map: {0} files ({1} unnamed {2})": "écriture de la carte : {0} fichiers ({1} sans nom {2})",
+ "{0} (by name)": "{0} (par nom)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} caché(s) après le MPQ (MPQ virtuel KK, {1}) : toute la carte s'y trouve. \"Réparer la carte\" les place dans une carte normale."
 }
