@@ -23,18 +23,29 @@ def u16(buf, off):
     return struct.unpack_from('<H', buf, off)[0]
 
 
+def _mpq_offsets(d):
+    if not getattr(type(d), 'on_disk', False):
+        yield from range(0, len(d) - 32, 0x200)
+        return
+    i = d.find(b'MPQ')
+    while 0 <= i < len(d) - 32:
+        if i % 0x200 == 0:
+            yield i
+        i = d.find(b'MPQ', i + 1)
+
+
 def scan_header(d, fname=None):
     h, skipped = M.find_header(d, fname)
     picked = h.offset if h else None
     existing = set(o for o, _m in skipped)
     decoys = list(skipped)
-    for o in range(0, len(d) - 32, 0x200):
+    for o in _mpq_offsets(d):
         sig = d[o:o + 4]
         if o in existing or o == picked:
             continue
         if sig[:3] == b'MPQ' and sig != SIG and (picked is None or o < picked):
             decoys.append((o, 'signature %s (tampered magic)' % sig.hex()))
-        elif sig == SIG and picked is not None and o > picked and u32(d, o + 4) >= 0x20:
+        elif sig == SIG and picked is not None and o > picked and u32(*M._slice_at(d, o + 4, 4)) >= 0x20:
             decoys.append((o, 'candidate also accepted (StormLib stops at the first one)'))
     decoys.sort()
     return picked, decoys
