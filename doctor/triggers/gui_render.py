@@ -16,7 +16,7 @@ LUA_FOURCC_AS_NUMBER = True
 FOURCC_REDEFINED = [False]
 _RX_LUA_FOURCC = re.compile(
     r'(--\[(=*)\[.*?\]\2\]|--[^\n]*|\[(=*)\[.*?\]\3\]|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\')'
-    r'|(?<![\w.:])FourCC\s*\(\s*(["\'])([\x20-\x7e]{4})\4\s*\)', re.S)
+    r'|(?<![\w.:])FourCC\s*\(\s*(["\'])([\x20-\x7e]{4,})\4\s*\)', re.S)
 RX_LUA_FOURCC_DEFINED = re.compile(r'(?<![\w.:])FourCC\s*=(?!=)|\bfunction\s+FourCC\b|\blocal\s+FourCC\b')
 
 
@@ -24,6 +24,12 @@ def fourcc_value(code):
     if len(code) != 4 or any(not 0x20 <= ord(c) <= 0x7e for c in code):
         return None
     return (ord(code[0]) << 24) | (ord(code[1]) << 16) | (ord(code[2]) << 8) | ord(code[3])
+
+
+def fourcc_game_value(code):
+    if len(code) < 4 or any(not 0x20 <= ord(c) <= 0x7e for c in code):
+        return None
+    return fourcc_value(code[:4])
 
 
 def fourcc_as_number():
@@ -34,7 +40,7 @@ def _lua_fourcc_numbers(text):
     def one(m):
         if m.group(1) is not None or '\\' in m.group(5) or m.group(4) in m.group(5):
             return m.group(0)
-        return str(fourcc_value(m.group(5)))
+        return str(fourcc_game_value(m.group(5)))
     return _RX_LUA_FOURCC.sub(one, text)
 
 
