@@ -3,6 +3,21 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.11 (2026-12-03)
+
+### Fixed
+
+- **Old KK platform maps with the map hidden after the MPQ** (the "KK virtual MPQ" with its whole map inside, like an old 羁绊1): "Fix map" now writes the whole map back as a normal map, and "Open in World Editor" opens it. Before, the program said the real map was not in the file (issue #133).
+- **Open in World Editor, KKWE compiled scripts edited after they were compiled** (for example a trigger added by a map re-upload site): the script now goes back into JASS, and compiled again it still gives the same instructions as the map. The added trigger stays in the script as it is in the map (issue #133).
+- **KK platform CAME maps without their usual marker** (like 我在峡谷打僵尸 1.0.62): "Fix map" now decrypts them. Files with the platform's JRP1 asset protection stay as they are (issue #133).
+- **85 more KK platform natives** from a newer KKWE (item tooltips and ability fields, buff events and others) are declared (issue #133).
+- **The program now forgets the result of an earlier diagnosis when it is updated**, so a map that an older version could not open is diagnosed again by the new one.
+
+### Known limits
+
+- Port does not take the old KK virtual MPQ maps yet: use "Fix map" first.
+- Nothing in this release was tested in the game.
+
 ## 3.0.10 (2026-12-03)
 
 ### New
