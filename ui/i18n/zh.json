@@ -3881,5 +3881,10 @@
  "about {0} min left": "约剩 {0} 分钟",
  "about {0} s left": "约剩 {0} 秒",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "已从地图中排除：资源包中的 {0} 个文件（{1} MB），地图中没有任何内容用到它们（{2}）{3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "其中 {0} 个由脚本拼接出的文件名指定（脚本中写明了开头和结尾），{1} 个是单位头像（_portrait）；{2} 个名称由脚本拼接且没有写明的开头：无法为它们选择任何资源包文件"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "其中 {0} 个由脚本拼接出的文件名指定（脚本中写明了开头和结尾），{1} 个是单位头像（_portrait）；{2} 个名称由脚本拼接且没有写明的开头：无法为它们选择任何资源包文件",
+ "by hash": "按哈希",
+ "no hidden KK record stream in this map": "此地图中没有隐藏的 KK 记录流",
+ "writing the map: {0} files ({1} unnamed {2})": "正在写入地图：{0} 个文件（{1} 个未命名，{2}）",
+ "{0} (by name)": "{0}（按名称）",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "MPQ 之后隐藏了 {0}（KK 虚拟 MPQ，{1}）：整张地图都在其中。“修复地图”会将它们放入普通地图。"
 }
