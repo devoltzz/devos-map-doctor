@@ -739,8 +739,11 @@ def execute_triggers(text, skip=()):
     globals_ = set(g.name for g in tree.globals) | (opaque.names if opaque is not None else set())
     code = _code_of(text)
     strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
+    early = init_runs(tree, opaque)
     out = {}
     for name, where in sorted(sites.items()):
+        if any(w in early for w in where):
+            continue
         f = fs.get(name)
         ident = name
         if f is None or f.params or f.return_type != 'nothing' or name.startswith(('Trig_', 'InitTrig_')) or \
@@ -791,6 +794,127 @@ def execute_triggers(text, skip=()):
     lines = new.split('\n')
     lines[eg:eg] = ['    trigger gg_trg_%s = null' % out[n] for n in sorted(out)]
     return '\n'.join(lines), out
+
+
+CALL_UNMEASURED = frozenset(('GetTriggeringTrigger', 'GetEnumPlayer', 'GetEnumItem', 'GetEnumDestructable',
+                             'GetFilterUnit', 'GetFilterPlayer', 'GetFilterItem', 'GetFilterDestructable',
+                             'GetExpiredTimer'))
+EDITOR_FUNCTIONS = re.compile(r'^(?:main|config|InitGlobals|InitCustomTriggers|RunInitializationTriggers|'
+                              r'InitCustomPlayerSlots|InitCustomTeams|InitAllyPriorities|InitSounds|InitUpgrades\w*|'
+                              r'InitTechTree\w*|InitRandomGroups|Create\w+|Trig_\w+|InitTrig_\w+)$')
+
+
+REGISTERS_ONLY = re.compile(r'^(?:(?:Blz)?TriggerRegister\w+|TriggerAddAction|TriggerAddCondition|Condition|Filter)$')
+
+
+def init_runs(tree, opaque=None):
+    fs = dict((f.name, f) for f in tree.functions)
+    stored, holds = _stored(tree)
+    seen = set()
+    work = [n for n in fs if n in ('InitGlobals', ICT_NAME) or n.startswith('InitTrig_')]
+    first = set(work)
+    while work:
+        n = work.pop()
+        for c in _calls(fs[n]):
+            if n in first and REGISTERS_ONLY.match(c.name):
+                continue
+            for t in _targets(c, fs, stored, holds, opaque)[0]:
+                if t not in seen and t not in first:
+                    seen.add(t)
+                    work.append(t)
+    return seen
+
+
+def call_triggers(text, skip=()):
+    if 'call' not in text:
+        return text, {}, {}
+    try:
+        tree, masked, opaque = tolerant(text)
+    except Exception:
+        return text, {}, {}
+    fs = dict((f.name, f) for f in tree.functions)
+    if ICT_NAME not in fs:
+        return text, {}, {}
+    if opaque is not None and re.search(r'\bExecuteFunc\s*\(\s*(?!"\w+"\s*\))', opaque.text):
+        return text, {}, {}
+    sites = collections.defaultdict(list)
+    for f in tree.functions:
+        for n in jass_ast.walk(f):
+            if type(n) is jass_ast.Call and n.name == 'ExecuteFunc' and not (
+                    len(n.args) == 1 and type(n.args[0]) is jass_ast.Literal and n.args[0].kind == 'string'):
+                return text, {}, {}
+            if type(n) is jass_ast.CallStmt and n.call.name in fs and not n.call.args:
+                sites[n.call.name].append((f.name, n.line))
+    if not sites:
+        return text, {}, {}
+    edges, unresolved = graph(tree, opaque)
+    globals_ = set(g.name for g in tree.globals) | (opaque.names if opaque is not None else set())
+    code = _code_of(text)
+    strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
+    known = game_names()
+    early = init_runs(tree, opaque)
+    out, where_of = {}, {}
+    for name, where in sorted(sites.items()):
+        f = fs[name]
+        if f.params or f.return_type != 'nothing' or EDITOR_FUNCTIONS.match(name) or name.endswith('_') or \
+                name in known or strings[name] or 'Trig_%s_Actions' % name in skip:
+            continue
+        if any(w in early for w, _k in where):
+            continue
+        if any(not w.startswith('Trig_') or w.startswith('InitTrig_') or RX_CONDITION_FUNCTION.search(w) or
+               fs[w].return_type != 'nothing' for w, _k in where):
+            continue
+        if any(n in fs or n in globals_ for n in ('InitTrig_' + name, 'Trig_%s_Actions' % name, 'gg_trg_' + name)):
+            continue
+        if len(re.findall(r'\b%s\b' % re.escape(name), code)) != len(where) + 1:
+            continue
+        if opaque is not None and (opaque.runs(name) or name in opaque.names):
+            continue
+        reach, stack = {name}, [name]
+        while stack:
+            for y in edges.get(stack.pop(), ()):
+                if y not in reach:
+                    reach.add(y)
+                    stack.append(y)
+        if reach & unresolved or any(c.name in WAITS or c.name in CALL_UNMEASURED
+                                     for n in reach if n in fs for c in _calls(fs[n])):
+            continue
+        out[name] = name
+        where_of[name] = where
+    if not out:
+        return text, {}, {}
+    lines = text.split('\n')
+    for name in out:
+        for _w, k in where_of[name]:
+            lines[k - 1] = re.sub(
+                r'^(\s*)call\s+%s\s*\(\s*\)' % re.escape(name),
+                lambda m: m.group(1) + 'call TriggerExecute( gg_trg_%s )' % out[name],
+                lines[k - 1],
+                1,
+            )
+    spans = dict((f.name, (f.line, f.end_line)) for f in tree.functions)
+    for name in sorted(out, key=lambda n: -spans[n][0]):
+        start, end = spans[name]
+        ident = out[name]
+        lines[start - 1] = re.sub(r'\bfunction\s+%s\b' % re.escape(name), 'function Trig_%s_Actions' % ident,
+                                  lines[start - 1], 1)
+        lines[end:end] = ['', '//===========================================================================',
+                          'function InitTrig_%s takes nothing returns nothing' % ident,
+                          '    set gg_trg_%s = CreateTrigger(  )' % ident,
+                          '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
+                          'endfunction']
+    new = '\n'.join(lines)
+    ict = next(f for f in (jass_ast.parse(new) if opaque is None else tolerant(new)[0]).functions
+               if f.name == ICT_NAME)
+    lines = new.split('\n')
+    lines[ict.end_line - 1:ict.end_line - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
+    new = '\n'.join(lines)
+    eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None) \
+        if opaque is None else _first_endglobals(new, masked_text(new)[0])
+    if eg is None:
+        return text, {}, {}
+    lines[eg:eg] = ['    trigger gg_trg_%s = null' % out[n] for n in sorted(out)]
+    return '\n'.join(lines), out, dict((n, sorted(w for w, _k in where_of[n])) for n in out)
 
 
 _BJ_SETS = []
