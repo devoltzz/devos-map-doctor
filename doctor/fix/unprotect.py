@@ -25,6 +25,7 @@ from doctor.triggers import wtg_triggers
 from doctor.mpq import ntfs_undo
 from doctor.data import slk_patch
 from doctor.mpq import kk_came
+from doctor.mpq import kk_ehta
 from doctor.mpq import kk_japiw
 from doctor.mpq import w3xe
 from doctor.fix import platform_seal
@@ -43,7 +44,7 @@ EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables',
                    'script_kkwe', 'script_j2b')
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
 LUA_ROUTE_ONLY = ('ydwe_qimp',)
-LIMIT_ONLY = ('jrp1',)
+LIMIT_ONLY = ('jrp1', 'came_kept')
 ONLY_ART = ('xor_art',)
 EDITOR_SCRIPTS = ('jass', 'lua', 'kkwe', 'j2b')
 TEXTS_NOT_BACK = ('the texts the platform DLL fills in at startup did not come back into the script, so the '
@@ -88,6 +89,11 @@ def steps(diag):
                     'reason': reason if (locked or not applies) else None, 'default_on': bool(default_on and applies)})
 
     place('fix', 'mpq', mpq, reason=None if mpq else 'no_protection')
+    came = 'kk_came' in code_part
+    place('fix', 'jrp_open', came, reason=None if came else 'no_came')
+    place('fix', 'keep_platform_data', came, reason=None if came else 'no_came', default_on=False)
+    ehta = 'ehta' in code_part
+    place('fix', 'ehta_lua', ehta, reason=None if ehta else 'no_ehta')
     place('fix', 'platform', platform, reason=None if platform else 'without_seal')
     xa = 'xor_art' in code_part
     place('fix', 'xor_art', xa, reason=None if xa else 'no_xor')
@@ -698,6 +704,15 @@ def _fix_xor_package(file_path, output, p, res):
 THIRD_PARTY_SEALS = ((b'Map deprotected by WC3MapRepacker', 'WC3MapRepacker'),)
 
 
+def count_script(script):
+    if not script:
+        return None
+    if isinstance(script, str):
+        script = script.encode('utf-8', 'surrogateescape')
+    return {'bytes': len(script), 'creates': script.count(b'CreateTrigger('),
+            'init_trigs': script.count(b'function InitTrig_')}
+
+
 def repacker_seal(script):
     if not script:
         return None
@@ -723,21 +738,30 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         r['protections'].append(info)
 
     p('read_map')
-    with open(file_path, 'rb') as f:
-        d = f.read()
+    d = mpqread.bytes_of_map(file_path)
     if _ntfs and ntfs_undo.detect_ntfs(d) is not None:
-        rn = _diagnose_ntfs_copy(file_path, d, progress, depth, extra_ids)
+        rn = _diagnose_ntfs_copy(file_path, bytes(d), progress, depth, extra_ids)
         if rn is not None:
             return rn
     r['fname'] = map_name(d)
     came = None
     try:
-        if kk_came.is_came(d):
-            came = kk_came.info(d) or {'err': 'CAME container without a readable header'}
+        if kk_came.is_came(d) and not kk_came.kept_container(d):
+            came = kk_came.info(bytes(d)) or {'err': 'CAME container without a readable header'}
+        elif kk_came.is_came(d):
+            r['came_kept'] = True
     except Exception as e:
         came = {'err': _error(e)}
     if came is not None:
         prot('kk_came', **came)
+        ehta = None
+        if not came.get('err'):
+            try:
+                ehta = kk_ehta.probe_scan(d, progress=p)
+            except Exception:
+                ehta = None
+        if ehta:
+            prot('ehta', **ehta)
         r['script'] = 'kk_encrypted'
         r['fixable'] = 'impossible' if came.get('err') else 'yes'
         r['editor'] = {'w3i': 'ok', 'missing_items': list(EDITOR_FILES), 'imp': False,
@@ -746,6 +770,7 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     with quiet():
         hdr, decoys = mpqdoctor.scan_header(d, file_path)
     if hdr is None:
+        d = bytes(d)
         rw = _diagnose_w3xe(file_path, d, progress, depth, extra_ids, doodads_version)
         if rw is not None:
             return rw
@@ -833,7 +858,11 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
             loader = kkwe.is_loader(kkwe.bytecode(_read(a, jc_name)))[0]
         except Exception:
             loader = False
-        if loader:
+        if loader and r.get('came_kept'):
+            outside, _t = mpqdoctor.outside_tables(a, r['byte_size'])
+            prot('came_kept', outside=outside)
+            r['script'] = 'kk_encrypted'
+        elif loader:
             outside, _t = mpqdoctor.outside_tables(a, r['byte_size'])
             prot('kk_encrypted', outside=outside)
             r['script'] = 'kk_encrypted'
@@ -851,6 +880,10 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
                     )
                     r['kk_virtual_mpq'] = dict({'file_set': len(_hs), 'first_pos': _lay.stream},
                                                **({'map_path': True} if _map_mod else {}))
+                    if _map_mod:
+                        for _p in r['protections']:
+                            if _p['code'] == 'kk_encrypted':
+                                _p['map_path'] = True
             except Exception:
                 pass
         else:
@@ -872,6 +905,8 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     r['repacker'] = repacker_seal(
         j if r['script'] == 'jass' else _read(a, 'war3map.lua') if r['script'] == 'lua' else None
     )
+    r['script_counts'] = count_script(j if r['script'] == 'jass' else
+                                      _read(a, 'war3map.lua') if r['script'] == 'lua' else None)
     if not virtual and r['script'] != 'kk_encrypted':
         x = mpqdoctor.analyze_tables(a)
         if x['free_slots'] == 0 and x['deleted'] == 0 and a.hash_n_read:
@@ -1037,6 +1072,8 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         r['fixable'] = 'nothing'
     if 'kk_encrypted' in codes:
         ed['status'] = 'needs_work' if pack_map else 'impossible'
+    elif 'came_kept' in codes:
+        ed['status'] = 'came_kept'
     elif 'unreadable_tables' in codes:
         ed['status'] = 'needs_work' if carvable else 'unreadable'
     elif r.get('kind') == 'campaign_info':
@@ -1221,7 +1258,7 @@ def map_names(a):
     if not hash_key:
         return _map_names(a)
     from doctor.data import memo
-    return memo.once('names', hash_key, lambda: _map_names(a), lambda v: isinstance(v, list))
+    return memo.once('names2', hash_key, lambda: _map_names(a), lambda v: isinstance(v, list))
 
 
 def _unnamed_left(a, name_list):
@@ -1286,6 +1323,13 @@ def _map_names(a):
                 for n in _running_names(a):
                     if n.upper() not in name_list and _valid_for_game(a, n) is not None:
                         name_list[n.upper()] = n
+    except Exception:
+        pass
+    try:
+        if _unnamed_left(a, name_list.values()):
+            with quiet(), job_progress.stage('index_names', 'Finding names in the shared name list'):
+                for n in sorted(mpqnames.index_names_for_nameless(a, list(name_list.values()))):
+                    name_list.setdefault(n.upper(), n)
     except Exception:
         pass
     return sorted((n.replace('/', '\\') for n in name_list.values() if n.lower() not in SPECIAL_FILES),
@@ -1473,11 +1517,45 @@ def _remove_quietly(file_path):
         pass
 
 
-def _unprotect_came(file_path, output, p, diag, res, all_items=True):
+def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, keep=False, ehta=True):
     part = _part(output)
+    tmp_ehta = None
     try:
+        extras = []
+        ehta_info = next((x for x in (diag.get('protections') or []) if x.get('code') == 'ehta'), None)
+        if ehta and ehta_info:
+            if ehta_info.get('known_engine') is False:
+                res['steps']['ehta'] = {'err': 'the Lua engine of the map is a build this program does not read yet '
+                                               '(%s)' % (ehta_info.get('engine') or '')[:12]}
+            else:
+                p('ehta')
+                tmp_ehta = tempfile.mkdtemp(prefix='devos_ehta_')
+                try:
+                    re = kk_ehta.map_own(file_path, do_decompile=True, progress=p)
+                    for fname, m in re['lua_modules'].items():
+                        if 'body_text' not in m:
+                            continue
+                        details = kk_ehta._safe_name(fname)
+                        file_ = os.path.join(tmp_ehta, *details.split('/'))
+                        os.makedirs(os.path.dirname(file_), exist_ok=True)
+                        with open(file_, 'w', encoding='utf-8', newline='\n') as fh:
+                            fh.write(m['body_text'])
+                        extras.append(('ehta\\' + details.replace('/', '\\'), file_))
+                    res['steps']['ehta'] = {
+                        'lua_modules': len(re['lua_modules']),
+                        'written': len(extras),
+                        'instructions': re['instructions'],
+                        'functions': re['functions'],
+                        'structured_count': re['structured_count'],
+                        'listed_parts': re['listed_parts'],
+                        'error_list': re['error_list'],
+                    }
+                except kk_ehta.NoEhta:
+                    pass
+                except (Exception, SystemExit) as e:
+                    res['steps']['ehta'] = {'err': _error(e)}
         p('name_list')
-        r = kk_came.to_map(file_path, part, progress=p, all_items=all_items)
+        r = kk_came.to_map(file_path, part, progress=p, all_items=all_items, jrp=jrp, keep_platform=keep, extras=extras)
         res['steps']['came'] = {
             'record_count': r['record_count'],
             'named': r['named'],
@@ -1485,6 +1563,8 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True):
             'hash_key': r['hash_key'],
             'files_in_map': r['files_in_map'],
             'all_items': r['all_items'],
+            'jrp': r.get('jrp'),
+            'platform': r.get('platform'),
         }
         if r['error_list']:
             raise RuntimeError('check: %d output file(s) not read back the same (%s)'
@@ -1502,6 +1582,9 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True):
         res['status'] = 'failed'
         res['err'] = _error(e)
         _remove_quietly(part)
+    finally:
+        if tmp_ehta:
+            shutil.rmtree(tmp_ehta, ignore_errors=True)
     return res
 
 
@@ -1679,7 +1762,10 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         if not step_on(options, 'mpq'):
             res['status'] = 'nothing_selected'
             return res
-        return _unprotect_came(file_path, output, p, diag, res, all_items=step_on(options, 'came_todos'))
+        return _unprotect_came(file_path, output, p, diag, res, all_items=step_on(options, 'came_todos'),
+                               jrp=step_on(options, 'jrp_open'),
+                               keep=bool(options and options.get('keep_platform_data') is True),
+                               ehta=step_on(options, 'ehta_lua'))
     if 'kk_virtual_mpq' in codes and (diag.get('kk_virtual_mpq') or {}).get('map_path'):
         if not step_on(options, 'mpq'):
             res['status'] = 'nothing_selected'
@@ -2097,7 +2183,7 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
                 if any(x['code'] == 'kk_came' or (x['code'] == 'kk_virtual_mpq' and x.get('map_path'))
                        for x in diag['protections']) and \
                         (options is None or 'came_todos' not in options):
-                    options_d = dict(options or {}, came_todos=False)
+                    options_d = dict(options or {}, came_todos=False, keep_platform_data=False)
                 aberto.clear()
                 r1 = unprotect(file_path, t, p, diag, options_d)
             res['unprotection'] = r1
