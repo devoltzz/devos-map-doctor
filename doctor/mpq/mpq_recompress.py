@@ -17,6 +17,7 @@ try:
 except ImportError:
     _libdeflate = None
 
+HDR = '<4sIIHHIIII'
 SLICE = 128
 CODIFICADORES = ('auto', 'zopfli', 'libdeflate', 'zlib9', 'zlib6')
 
@@ -30,6 +31,14 @@ encrypt = _ML.encrypt_bytes
 
 
 SPECIAL_FILES = ('(listfile)', '(attributes)', '(signature)')
+
+
+def header_text(b, fname=None):
+    from doctor.mpq import mpqlib
+    h, _skipped = mpqlib.find_header(b, fname=fname)
+    if h is None:
+        raise SystemExit('MPQ signature not found (mpqlib.find_header)')
+    return h.offset, struct.unpack_from(HDR, b, h.offset)
 
 
 _NATIVE_SOUND = [None]
