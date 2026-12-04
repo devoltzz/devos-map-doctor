@@ -228,6 +228,7 @@ class Engine(object):
         self.name = name
         total = threads or max(1, min(8, os.cpu_count() or 1))
         inter = max(1, min(PARALLEL, total // 2))
+        self.threads, self.inter = total, inter
         self.translator = ctranslate2.Translator(d, device='cpu', compute_type='int8', inter_threads=inter,
                                                  intra_threads=max(1, total // inter))
         self.src = sentencepiece.SentencePieceProcessor(model_file=os.path.join(d, 'source.spm'))
@@ -249,7 +250,8 @@ class Engine(object):
             for i, r in zip(ids, res):
                 hyps = [self.tgt.decode([x for x in h if x != '</s>']) for h in r.result().hypotheses]
                 out[i] = hyps if n > 1 else hyps[0]
-            p(min(len(order), start + batch), len(order))
+            nxt = start + batch
+            p(min(len(order), nxt), len(order), texts[order[nxt]] if nxt < len(order) else texts[ids[-1]])
         return out
 
     def close(self):
@@ -614,11 +616,13 @@ def start_llm(threads=0, progress=None, server_class=None):
         p('Downloading the translation model')
         llm_download_model(p)
     tried = []
+    why_cpu = []
     if vulkan_loader():
         try:
             if not llama_installed('vulkan'):
                 llama_download('vulkan', p)
-            if gpu_devices(llama_exe('vulkan')):
+            cards = gpu_devices(llama_exe('vulkan'))
+            if cards:
                 p('Starting the translator on the graphics card')
                 s = server_class(llama_exe('vulkan'), llm_model_path(), True, threads).start()
                 try:
@@ -627,16 +631,22 @@ def start_llm(threads=0, progress=None, server_class=None):
                     s.stop()
                     raise
                 if ok:
+                    s.cards = cards
                     return s
                 s.stop()
                 tried.append('the graphics card gave no answer')
+            else:
+                why_cpu.append('Vulkan lists no graphics card it can use')
         except Exception as e:
             tried.append(translation_io._error(e))
+    else:
+        why_cpu.append('no Vulkan driver on this computer')
     if not llama_installed('cpu'):
         llama_download('cpu', p)
     p('Starting the translator on the processor')
     s = server_class(llama_exe('cpu'), llm_model_path(), False, threads).start()
     s.fallback = tried
+    s.why_cpu = why_cpu + ['the graphics card failed: %s' % t for t in tried]
     return s
 
 
@@ -709,6 +719,7 @@ class LlmEngine(object):
         try:
             futs = dict((ex.submit(self.one, texts[i], 0.0 if n == 1 else 0.7, k + 1), (i, k)) for i, k in jobs)
             done, last = 0, 0
+            answered, waiting = set(), 0
             for f in concurrent.futures.as_completed(futs):
                 i, k = futs[f]
                 if n == 1:
@@ -716,9 +727,12 @@ class LlmEngine(object):
                 else:
                     out[i][k] = f.result()
                 done += 1
+                answered.add(i * n + k)
+                while waiting in answered:
+                    waiting += 1
                 if done - last >= 8 or done == len(jobs):
                     last = done
-                    p(done // n, len(texts))
+                    p(done // n, len(texts), texts[jobs[min(waiting, len(jobs) - 1)][0]])
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
         return out
@@ -1378,7 +1392,7 @@ def entry_translation(e, lang, tr):
     return {'comma': ',', 'quoted': '","'}.get(join, '').join(parts)
 
 
-def translate_entries(entries, lang, engine, progress=None, language=''):
+def translate_entries(entries, lang, engine, progress=None, language='', meter=None):
     p = progress or _nothing
     plans = {}
     wanted = collections.OrderedDict()
@@ -1393,11 +1407,17 @@ def translate_entries(entries, lang, engine, progress=None, language=''):
     sources = list(wanted)
     t0 = time.time()
 
-    def step(done, total):
+    def step(done, total, text=None):
         el = time.time() - t0
         left = el / done * (total - done) if done else 0
         p('Translating: %d of %d pieces, about %d s left' % (done, total, left))
+        if meter is not None:
+            meter.step(done, total, text)
+    if meter is not None:
+        meter.begin(t0)
     tr, n_inputs = translate_sources(sources, lang, engine, step)
+    if meter is not None:
+        meter.sources_done(time.time())
     result, rejected = {}, collections.Counter()
     for e in entries:
         if e['id'] not in plans:
@@ -1432,7 +1452,8 @@ def official_entries(entries, language=''):
 
 
 def translate_map(path, out_file, progress=None, only=None, quality='best', lang=None, threads=0, images=False,
-                  keep=None):
+                  keep=None, log=None):
+    t_job = time.time()
     p = progress or _nothing
     rep = {'state': None, 'error': None, 'file': None, 'entries': 0, 'language': '', 'model': None, 'translated': 0,
            'left': 0, 'rejected': {}, 'pieces': 0, 'seconds': 0, 'images': None, 'kept': 0, 'official': 0}
@@ -1467,6 +1488,7 @@ def translate_map(path, out_file, progress=None, only=None, quality='best', lang
         return rep
     name = LLM_NAME if quality == LARGE else model_for(lang, quality)
     rep['model'] = name
+    t_load = time.time()
     try:
         if quality == LARGE:
             engine = LlmEngine(lang, start_llm(threads, p))
@@ -1479,18 +1501,19 @@ def translate_map(path, out_file, progress=None, only=None, quality='best', lang
     except Exception as e:
         rep.update(state='failed', error='cannot get the translation model %s (%s)' % (name, translation_io._error(e)))
         return rep
+    meter = TranslationLog(engine, quality, lang, log, t_job, t_load, os.path.basename(path))
     try:
-        return _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images)
+        return meter.finish(_translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images, meter))
     except OSError as e:
         if quality != LARGE:
             raise
         rep.update(state='failed', error='cannot get the translation model %s (%s)' % (name, translation_io._error(e)))
-        return rep
+        return meter.finish(rep)
     finally:
         engine.close()
 
 
-def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images):
+def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, images, meter=None):
     if images:
         n, _lang, err = translation_io.add_images(mt, path, p)
         rep['images'] = {'entries': n, 'error': err}
@@ -1510,7 +1533,7 @@ def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, imag
     official = official_entries([e for e in mt.entries if e['id'] not in kept], lang) if lang == 'zh' else {}
     rep['official'] = len(official)
     result, info = translate_entries([e for e in mt.entries if e['id'] not in kept and e['id'] not in official],
-                                     lang, engine, p)
+                                     lang, engine, p, meter=meter)
     rep.update(info)
     result.update(official)
     result.update(kept)
@@ -1542,3 +1565,285 @@ def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, imag
         return rep
     rep.update(state='done', file=out_file)
     return rep
+
+
+LOG_EVERY = 0.5
+LOG_WINDOW = 10.0
+LOG_TEXT = 60
+NPU_CLASS_GUID = 'f01a9d53-3ff6-48d2-9f97-c8a7004be10c'
+TIER_NAMES = {'best': 'Best', 'fast': 'Fast', LARGE: 'Large'}
+_HARDWARE = {}
+
+
+def cpu_name():
+    if 'cpu' not in _HARDWARE:
+        found = ''
+        try:
+            if os.name == 'nt':
+                import winreg
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                    'HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0') as k:
+                    found = winreg.QueryValueEx(k, 'ProcessorNameString')[0]
+            else:
+                with open('/proc/cpuinfo', encoding='utf-8', errors='replace') as f:
+                    for line in f:
+                        if line.lower().startswith('model name') and ':' in line:
+                            found = line.split(':', 1)[1]
+                            break
+        except (OSError, ImportError):
+            found = ''
+        _HARDWARE['cpu'] = ' '.join(str(found or '').split())
+    return _HARDWARE['cpu']
+
+
+def present_devices(guid):
+    if os.name != 'nt':
+        return []
+    import ctypes
+    import uuid
+    from ctypes import wintypes
+
+    class _Guid(ctypes.Structure):
+        _fields_ = [('b', ctypes.c_ubyte * 16)]
+
+    class _DevInfo(ctypes.Structure):
+        _fields_ = [('cbSize', wintypes.DWORD), ('ClassGuid', _Guid), ('DevInst', wintypes.DWORD),
+                    ('Reserved', ctypes.c_void_p)]
+    try:
+        sa = ctypes.WinDLL('setupapi', use_last_error=True)
+    except OSError:
+        return []
+    sa.SetupDiGetClassDevsW.restype = ctypes.c_void_p
+    sa.SetupDiGetClassDevsW.argtypes = (ctypes.POINTER(_Guid), wintypes.LPCWSTR, wintypes.HWND, wintypes.DWORD)
+    sa.SetupDiEnumDeviceInfo.argtypes = (ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_DevInfo))
+    sa.SetupDiGetDeviceRegistryPropertyW.argtypes = (ctypes.c_void_p, ctypes.POINTER(_DevInfo), wintypes.DWORD,
+                                                     ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p, wintypes.DWORD,
+                                                     ctypes.POINTER(wintypes.DWORD))
+    sa.SetupDiDestroyDeviceInfoList.argtypes = (ctypes.c_void_p,)
+    g = _Guid()
+    g.b[:] = list(uuid.UUID(guid).bytes_le)
+    h = sa.SetupDiGetClassDevsW(ctypes.byref(g), None, None, 0x2)
+    if not h or h == ctypes.c_void_p(-1).value:
+        return []
+    names = []
+    try:
+        for i in range(32):
+            d = _DevInfo()
+            d.cbSize = ctypes.sizeof(d)
+            if not sa.SetupDiEnumDeviceInfo(h, i, ctypes.byref(d)):
+                break
+            buf = ctypes.create_unicode_buffer(512)
+            for prop in (0xC, 0x0):
+                if sa.SetupDiGetDeviceRegistryPropertyW(h, ctypes.byref(d), prop, None, buf, ctypes.sizeof(buf), None) \
+                        and buf.value.strip():
+                    names.append(' '.join(buf.value.split()))
+                    break
+    finally:
+        sa.SetupDiDestroyDeviceInfoList(h)
+    return names
+
+
+def npu_names():
+    if 'npu' not in _HARDWARE:
+        found = []
+        try:
+            if os.name == 'nt':
+                found = present_devices(NPU_CLASS_GUID)
+            elif os.path.isdir('/sys/class/accel'):
+                for n in sorted(os.listdir('/sys/class/accel')):
+                    drv = os.path.join('/sys/class/accel', n, 'device', 'driver')
+                    found.append('%s (%s)' % (n, os.path.basename(os.path.realpath(drv))) if os.path.exists(drv) else n)
+        except Exception:
+            found = []
+        _HARDWARE['npu'] = found
+    return list(_HARDWARE['npu'])
+
+
+def _card_name(d):
+    m = re.match(r'^(.*?)\s*\((\d+)\s*MiB\b', d)
+    return '%s, %s MiB' % (m.group(1), m.group(2)) if m else d
+
+
+def device_of(engine):
+    info = {'backend': '', 'device': '', 'threads': 0, 'why_cpu': [], 'npu': npu_names()}
+    cpu = cpu_name()
+    server = getattr(engine, 'server', None)
+    if server is not None:
+        gpu = bool(getattr(server, 'gpu', False))
+        info['threads'] = int(getattr(server, 'threads', 0) or 0)
+        info['backend'] = 'llama.cpp %s, %s build, %d parallel slots' % (
+            LLAMA_TAG, 'Vulkan' if gpu else 'CPU', int(getattr(server, 'slots', LLM_SLOTS) or LLM_SLOTS))
+        if gpu:
+            cards = [_card_name(c) for c in getattr(server, 'cards', None) or []]
+            info['device'] = 'GPU (Vulkan): ' + (' + '.join(cards) if cards else 'the graphics card') + \
+                ', the whole model on the card'
+        else:
+            info['device'] = 'CPU' + (': ' + cpu if cpu else '')
+            info['why_cpu'] = list(getattr(server, 'why_cpu', None) or [])
+        return info
+    threads = int(getattr(engine, 'threads', 0) or 0)
+    inter = int(getattr(engine, 'inter', 0) or 0)
+    info['threads'] = threads
+    try:
+        import ctranslate2
+        version = ' ' + ctranslate2.__version__
+    except Exception:
+        version = ''
+    info['backend'] = 'CTranslate2%s, int8' % version + (
+        ', %d batches at once x %d threads' % (inter, max(1, threads // inter)) if inter and threads else '')
+    info['device'] = 'CPU' + (': ' + cpu if cpu else '')
+    return info
+
+
+def _short(text):
+    t = ' '.join(str(text or '').split())
+    return t if len(t) <= LOG_TEXT else t[:LOG_TEXT - 3] + '...'
+
+
+def duration(s):
+    s = max(0.0, float(s or 0))
+    if s < 60:
+        return '%.1f s' % s
+    s = int(round(s))
+    if s < 3600:
+        return '%d min %02d s' % (s // 60, s % 60)
+    return '%d h %02d min' % (s // 3600, s % 3600 // 60)
+
+
+class TranslationLog(object):
+    def __init__(self, engine, quality, lang, emit=None, t_job=None, t_load=None, map_name='', clock=time.time):
+        self.clock = clock
+        now = clock()
+        self.emit = emit
+        try:
+            hw = device_of(engine)
+        except Exception as e:
+            hw = {'backend': '', 'device': 'unknown (%s)' % translation_io._error(e), 'threads': 0, 'why_cpu': [],
+                  'npu': []}
+        self.info = dict(hw, engine=getattr(engine, 'name', ''), tier=quality, language=lang, map=map_name)
+        self.t_job = t_job or now
+        self.t_load = t_load or now
+        self.loaded = now
+        self.t0 = self.t_pass = self.t_sources = None
+        self.samples = collections.deque()
+        self.done = self.total = 0
+        self.last = 0.0
+        self.text = ''
+
+    def begin(self, t0):
+        self.t0 = t0
+
+    def step(self, done, total, text=None):
+        now = self.clock()
+        if self.t0 is None:
+            self.t0 = now
+        if self.t_pass is not None and done == self.done and total == self.total:
+            return None
+        self.done, self.total = int(done), int(total)
+        if text:
+            self.text = _short(text)
+        self.samples.append((now, self.done))
+        while len(self.samples) > 2 and now - self.samples[0][0] > LOG_WINDOW:
+            self.samples.popleft()
+        if self.done >= self.total and self.t_pass is None:
+            self.t_pass = now
+        if self.done < self.total and now - self.last < LOG_EVERY:
+            return None
+        self.last = now
+        ev = self.event(now)
+        if self.emit is not None:
+            try:
+                self.emit(ev)
+            except Exception:
+                pass
+        return ev
+
+    def speeds(self, now):
+        el = max(1e-6, (self.t_pass or now) - (self.t0 or now))
+        avg = self.done / el if self.done else 0.0
+        t1, d1 = self.samples[0] if self.samples else (now, 0)
+        cur = (self.done - d1) / (now - t1) if now - t1 >= 1.0 and self.done > d1 else avg
+        left = (self.total - self.done) / avg if avg > 0 else None
+        return cur, avg, left
+
+    def event(self, now=None):
+        now = self.clock() if now is None else now
+        cur, avg, left = self.speeds(now)
+        ev = {'type': 'mt_log', 'done': self.done, 'total': self.total, 'rate': round(cur, 2), 'avg': round(avg, 2),
+              'elapsed': round(now - (self.t0 or now), 1), 'eta': None if left is None else round(left, 1),
+              'text': self.text}
+        ev.update(self.info)
+        return ev
+
+    def sources_done(self, t):
+        self.t_sources = t
+
+    def summary(self, rep):
+        now = self.clock()
+        pass_end = self.t_pass or self.t_sources or now
+        model = max(0.0, pass_end - self.t0) if self.t0 is not None else 0.0
+        s = dict(self.info)
+        s.update(state=rep.get('state'), error=rep.get('error'), entries=rep.get('entries') or 0,
+                 translated=rep.get('translated') or 0, official=rep.get('official') or 0, kept=rep.get('kept') or 0,
+                 pieces=self.total or rep.get('pieces') or 0, done=self.done,
+                 load_seconds=round(self.loaded - self.t_load, 1), model_seconds=round(model, 1),
+                 retry_seconds=round(max(0.0, (self.t_sources or pass_end) - pass_end), 1),
+                 total_seconds=round(now - self.t_job, 1),
+                 avg=round(self.done / model, 2) if model and self.done else 0,
+                 started=time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(self.t_job)))
+        return s
+
+    def finish(self, rep):
+        try:
+            rep['log'] = self.summary(rep)
+        except Exception:
+            pass
+        return rep
+
+
+def log_lines(s):
+    out = ['Translation log, %s' % s.get('started', '')]
+    if s.get('map'):
+        out.append('Map: %s' % s['map'])
+    out.append('Engine: %s (%s), %s' % (s.get('engine'), TIER_NAMES.get(s.get('tier'), s.get('tier')),
+                                       s.get('backend') or '?'))
+    out.append('Device: %s' % (s.get('device') or '?') + (', %d threads' % s['threads'] if s.get('threads') else ''))
+    for why in s.get('why_cpu') or []:
+        out.append('  Not on the graphics card: %s' % why)
+    for n in s.get('npu') or []:
+        out.append('NPU: %s, not used (neither translation engine runs on an NPU)' % n)
+    if s.get('language'):
+        out.append('Language: %s to English' % LANGUAGE_NAMES.get(s['language'], s['language']))
+    out.append('Pieces sent to the model: %d of %d (the distinct texts left after the game words and the official '
+               'texts)' % (s.get('done') or 0, s.get('pieces') or 0))
+    out.append('Loading the model: %s' % duration(s.get('load_seconds')))
+    out.append('Model pass: %s, %.1f pieces per second on average' % (duration(s.get('model_seconds')),
+                                                                      s.get('avg') or 0))
+    if s.get('retry_seconds'):
+        out.append('Second tries (pieces that lost a number or a word): %s' % duration(s['retry_seconds']))
+    out.append('Total: %s' % duration(s.get('total_seconds')))
+    res = 'Result: %s, %d of %d texts translated' % (s.get('state') or '?', s.get('translated') or 0,
+                                                       s.get('entries') or 0)
+    if s.get('official'):
+        res += ", %d of them the game's official English" % s['official']
+    if s.get('kept'):
+        res += ', %d kept from a file' % s['kept']
+    out.append(res + ('' if not s.get('error') else ' (%s)' % s['error']))
+    return out
+
+
+def log_path(map_path):
+    return os.path.splitext(os.path.abspath(map_path))[0] + '_translation_log.txt'
+
+
+def write_log(map_path, summary, fallback_dir=None):
+    text = '\n'.join(log_lines(summary)) + '\n\n'
+    for p in [log_path(map_path)] + ([os.path.join(fallback_dir, os.path.basename(log_path(map_path)))]
+                                     if fallback_dir else []):
+        try:
+            with open(p, 'a', encoding='utf-8', newline='\n') as f:
+                f.write(text)
+            return p
+        except OSError:
+            continue
+    return None
