@@ -23,6 +23,7 @@ REF_DIR = os.path.normpath(os.path.join(HERE, '..', 'ref', '3.0'))
 TARGET = {'ref_dir': None, 'editor': None, 'jasshelper': True, 'sound_labels': None}
 LOCALS_AS_GLOBALS = True
 EXECUTE_FUNC_TRIGGERS = True
+CALL_TRIGGERS = True
 NULL_VALUES = True
 JASS, LUA = 'jass', 'lua'
 CATEGORY = 'Restored triggers'
@@ -1371,9 +1372,20 @@ def _init_per_trigger(src, sk, names):
                         (rit, '    call ConditionalTriggerExecute(gg_trg_%s)\n')):
         at = text.index('\n', src.functions[fname].start) + 1
         edits.append((at, at, ''.join(line % n for n, _x in made)))
-    for a, b, rep in sorted(edits, key=lambda e: (e[0], e[1]), reverse=True):
-        text = text[:a] + rep + text[b:]
-    return text, made, ''
+    return _splice(text, sorted(edits, key=lambda e: (e[0], e[1]), reverse=True)), made, ''
+
+
+def _splice(text, edits):
+    pos, parts = 0, []
+    for a, b, rep in reversed(edits):
+        if a < pos or b < a:
+            for a, b, rep in edits:
+                text = text[:a] + rep + text[b:]
+            return text
+        parts += [text[pos:a], rep]
+        pos = b
+    parts.append(text[pos:])
+    return ''.join(parts)
 
 
 def _ownership(src, inits):
@@ -1646,7 +1658,7 @@ def _gui(ctx, d, obfuscated):
     orphans = set(n for n in rendered if n in src.functions and n not in covered and n in ctx.header and
                   ctx.words[n] == 1)
     covered = covered | orphans
-    clash = sorted(set(rendered) & (set(src.functions) - covered))
+    clash = sorted(n for n in set(rendered) if n in src.functions and n not in covered)
     if clash:
         return 'the render defines %s, which the script already has' % clash[0]
     counts = collections.Counter()
@@ -2253,7 +2265,7 @@ RX_NATIVE_LINE = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?native[ \t][^\n]*\n?
 RX_GLOBALS_BLOCK = re.compile(r'(?ms)^[ \t]*globals[ \t]*(?://[^\n]*)?\n(.*?)^[ \t]*endglobals[ \t]*(?://[^\n]*)?\n?')
 
 
-def _expected_jass(mt, td, header_text, texts):
+def _expected_jass(mt, td, header_text, texts, triggers=None):
     prefix, rest = PE.split_comment(header_text)
     globais, funcoes, main, config = PE.split_script(rest)
     globais += ''.join(m.group(1) for m in RX_GLOBALS_BLOCK.finditer(funcoes))
@@ -2263,7 +2275,8 @@ def _expected_jass(mt, td, header_text, texts):
     eg = gui_render.render_globals(mt, td, JASS)
     k = eg.rindex('endglobals')
     return ''.join([prefix, eg[:k], globais, eg[k:], natives, gui_render.render_init_globals(mt, td, JASS), funcoes,
-                    '' if funcoes.endswith('\n') else '\n', _triggers_code(mt, td, texts, JASS),
+                    '' if funcoes.endswith('\n') else '\n',
+                    _triggers_code(mt, td, texts, JASS) if triggers is None else triggers,
                     gui_render.render_init_custom_triggers(mt, JASS, texts=texts),
                     gui_render.render_run_initialization_triggers(mt, JASS),
                     'function main takes nothing returns nothing\n', PE.mark_dovjassinit(main), 'endfunction\n',
@@ -2589,23 +2602,16 @@ def _lua_env_proof(header_text, private, mt, td, texts, generated_src):
     return not bad, detail
 
 
-def _editor_fit(res, src, td, mt, texts, header_text, editor_files):
+def _editor_fit(res, src, td, mt, texts, header_text, editor_files, keep=None):
     from doctor.triggers import editor_render
-    reference = _expected_jass(mt, td, header_text, texts)
-    f = editor_render.fit(
-        header_text,
-        editor_files,
-        td,
-        mt,
-        texts,
-        reference=reference,
-        original=src.text,
-        triggers=_triggers_code(mt, td, texts, JASS),
-        editor=TARGET['editor'] or editor_render.EDITOR_3,
-        ref_dir=TARGET['ref_dir'],
-        jasshelper=TARGET['jasshelper'],
-        sound_labels=TARGET['sound_labels'],
-    )
+    triggers = _triggers_code(mt, td, texts, JASS)
+    reference = _expected_jass(mt, td, header_text, texts, triggers)
+    if keep is not None:
+        keep.append(reference)
+    f = editor_render.fit(header_text, editor_files, td, mt, texts, reference=reference, original=src.text,
+                          triggers=triggers, editor=TARGET['editor'] or editor_render.EDITOR_3,
+                          ref_dir=TARGET['ref_dir'], jasshelper=TARGET['jasshelper'],
+                          sound_labels=TARGET['sound_labels'])
     res.report['editor_save'] = {'ok': f.ok, 'level': f.level, 'globals_to_editor': len(f.dropped),
                                  'functions_to_editor': list(f.replaced), 'objects_named': len(f.objects),
                                  'inject': f.inject, 'lines': list(f.lines), 'reason': f.reason, 'notes': f.notes[:3],
@@ -2616,7 +2622,8 @@ def _editor_fit(res, src, td, mt, texts, header_text, editor_files):
 
 def _assemble(res, src, td, mt, texts, header_text, decisions, editor_files=None):
     lang, proofs, rep = res.lang, res.proofs, res.report
-    fitted = _editor_fit(res, src, td, mt, texts, header_text, editor_files) if (
+    kept = []
+    fitted = _editor_fit(res, src, td, mt, texts, header_text, editor_files, kept) if (
         lang == JASS and editor_files is not None) else None
     if fitted is not None and fitted.objects:
         mt, texts = fitted.triggers, fitted.texts
@@ -2686,7 +2693,8 @@ def _assemble(res, src, td, mt, texts, header_text, decisions, editor_files=None
     conflicts = sorted(n for n in header_names if EDITOR_GENERATED.match(n) and n not in ('main', 'config'))
     rep['editor_name_conflicts'] = conflicts
     if lang == JASS:
-        res.expected_script = _expected_jass(mt, td, header_text, texts)
+        res.expected_script = kept[0] if kept and not (fitted is not None and fitted.objects) else _expected_jass(
+            mt, td, header_text, texts)
         try:
             esrc = _Source(res.expected_script, JASS)
             fns, globs, dup = esrc.texts, esrc.globals, esrc.duplicates
@@ -2767,6 +2775,26 @@ def _execute_triggers(res, text, skip, ref_dir):
     return new
 
 
+def _call_triggers(res, text, skip, ref_dir):
+    from doctor.triggers import jass_locals
+    new, moved, sites = jass_locals.call_triggers(text, skip)
+    if not moved:
+        return text
+    ok, detail = _rewrite_proof(new, text, ref_dir)
+    if not ok:
+        res.report['call_triggers'] = {'refused': detail[:300]}
+        return text
+    res.report['call_triggers'] = moved
+    res.report['call_functions'] = sorted('Trig_%s_Actions' % x for x in moved.values())
+    res.report['call_sites'] = sites
+    res.proofs['call_triggers'] = (True, (
+        '%d map function(s) with no parameter called from the trigger actions as a trigger with no event whose actions '
+        'are the function, the calls as Run Trigger (TriggerExecute: the function at once in a new thread that keeps '
+        'the event responses, measured in the game; nothing it runs waits, asks for the triggering trigger or runs an '
+        'unknown target); pjass: %s' % (len(moved), detail)))
+    return new
+
+
 def _locals_as_globals(res, text, td, ref_dir, skip=()):
     from doctor.triggers import jass_locals
     if td is None:
@@ -2779,7 +2807,9 @@ def _locals_as_globals(res, text, td, ref_dir, skip=()):
     changed = set()
     if EXECUTE_FUNC_TRIGGERS:
         text = _execute_triggers(res, text, skip, ref_dir)
-    bj, count = jass_locals.bj_calls(text, set(td.actions), skip, changed, set(td.calls))
+    if CALL_TRIGGERS:
+        text = _call_triggers(res, text, skip, ref_dir)
+    bj, count =jass_locals.bj_calls(text, set(td.actions), skip, changed, set(td.calls))
     if count:
         ok, detail = _rewrite_proof(bj, text, ref_dir)
         if ok:
@@ -2873,10 +2903,18 @@ def _outside_gui(res, names):
 
 def _executed_not_worth(res):
     moved = res.report.get('execute_triggers')
-    if not isinstance(moved, dict) or 'refused' in moved or res.triggers is None:
+    if not isinstance(moved, dict) or 'refused' in moved:
+        moved = {}
+    sites = dict(res.report.get('execute_sites') or {})
+    calls = res.report.get('call_triggers')
+    if isinstance(calls, dict) and 'refused' not in calls:
+        moved = dict(moved, **calls)
+        where = res.report.get('call_sites') or {}
+        outside = _outside_gui(res, set(w for ws in where.values() for w in ws))
+        sites.update((f, sum(1 for w in ws if w not in outside)) for f, ws in where.items())
+    if not moved or res.triggers is None:
         return set()
     from doctor.triggers import wtg
-    sites = res.report.get('execute_sites') or {}
     by_name = dict((t.name, t) for t in res.triggers.triggers if not t.is_comment)
     out = set()
     for f, ident in moved.items():
@@ -2885,6 +2923,8 @@ def _executed_not_worth(res):
             continue
         custom = sum(1 for x in wtg.iter_functions(t.functions) if x.name == 'CustomScriptCode')
         if custom > sites.get(f, 0):
+            out.add('Trig_%s_Actions' % ident)
+        elif f in (calls or ()) and not sites.get(f):
             out.add('Trig_%s_Actions' % ident)
     return out
 
@@ -2895,8 +2935,9 @@ def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, e
     out = _restore(res, _locals_as_globals(res, text, td, ref_dir), td, init_per_trigger, say, matcher,
                    editor_files, object_names)
     names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ()) | set(
-        out.report.get('execute_functions') or ()) | set(out.report.get('null_functions') or ())
-    skip = _outside_gui(out, names) | _executed_not_worth(out)
+        out.report.get('execute_functions') or ()) | set(out.report.get('null_functions') or ()) | set(
+        out.report.get('call_functions') or ())
+    skip =_outside_gui(out, names) | _executed_not_worth(out)
     if not skip or out.reason:
         return out
     say('the 2.6 rewrites again without %d function(s) left in the header or as text' % len(skip))
