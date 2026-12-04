@@ -3882,5 +3882,10 @@
  "about {0} min left": "faltan unos {0} min",
  "about {0} s left": "faltan unos {0} s",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "dejados fuera del mapa: {0} archivo(s) de los paquetes ({1} MB) que nada del mapa pide ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} de ellos se nombran con un nombre de archivo que arma el script (con el inicio y el final escritos), {1} son retratos de unidades (_portrait); {2} nombre(s) que el script arma sin un inicio escrito: no se puede elegir ningún archivo de los paquetes para ellos"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} de ellos se nombran con un nombre de archivo que arma el script (con el inicio y el final escritos), {1} son retratos de unidades (_portrait); {2} nombre(s) que el script arma sin un inicio escrito: no se puede elegir ningún archivo de los paquetes para ellos",
+ "by hash": "por hash",
+ "no hidden KK record stream in this map": "este mapa no tiene ningún flujo de registros KK oculto",
+ "writing the map: {0} files ({1} unnamed {2})": "escribiendo el mapa: {0} archivos ({1} sin nombre {2})",
+ "{0} (by name)": "{0} (por nombre)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} oculto(s) después del MPQ (MPQ virtual de KK, {1}): ahí está todo el mapa. \"Reparar mapa\" los pasa a un mapa normal."
 }
