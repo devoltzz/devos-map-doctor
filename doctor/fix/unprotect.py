@@ -842,8 +842,15 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
                 _lay = kk_mpqpack.probe_map(a.d)
                 if _lay is not None:
                     _hs = list(kk_mpqpack.records(a.d, _lay, decode=False))
-                    prot('kk_virtual_mpq', file_set=len(_hs), byte_size=sum(h[2] for h in _hs))
-                    r['kk_virtual_mpq'] = {'file_set': len(_hs), 'first_pos': _lay.stream}
+                    _map_mod = kk_mpqpack.holds_map(a.d, _lay)
+                    prot(
+                        'kk_virtual_mpq',
+                        file_set=len(_hs),
+                        byte_size=sum(h[2] for h in _hs),
+                        **({'map_path': True} if _map_mod else {}),
+                    )
+                    r['kk_virtual_mpq'] = dict({'file_set': len(_hs), 'first_pos': _lay.stream},
+                                               **({'map_path': True} if _map_mod else {}))
             except Exception:
                 pass
         else:
@@ -1019,8 +1026,9 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
             pass
     codes = [x['code'] for x in r['protections']]
     carvable = is_carvable(r)
+    pack_map = bool((r.get('kk_virtual_mpq') or {}).get('map_path'))
     if 'kk_encrypted' in codes:
-        r['fixable'] = 'impossible'
+        r['fixable'] = 'yes' if pack_map else 'impossible'
     elif 'unreadable_tables' in codes and not carvable:
         r['fixable'] = 'unreadable'
     elif [c for c in codes if c not in LIMIT_ONLY]:
@@ -1028,7 +1036,7 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
     else:
         r['fixable'] = 'nothing'
     if 'kk_encrypted' in codes:
-        ed['status'] = 'impossible'
+        ed['status'] = 'needs_work' if pack_map else 'impossible'
     elif 'unreadable_tables' in codes:
         ed['status'] = 'needs_work' if carvable else 'unreadable'
     elif r.get('kind') == 'campaign_info':
@@ -1497,6 +1505,34 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True):
     return res
 
 
+def _unprotect_pack(file_path, output, p, res, all_items=True):
+    from doctor.mpq import kk_mpqpack
+    part = _part(output)
+    try:
+        p('name_list')
+        r = kk_mpqpack.pack_to_map(file_path, part, (), True, p, all_items)
+        res['steps']['kk_virtual_mpq'] = {'record_count': r['records'], 'named': r['records'] - r['unnamed'],
+                                          'unnamed': r['unnamed'], 'files_in_map': r['map_file_count'],
+                                          'all_items': all_items}
+        if r['errors']:
+            raise RuntimeError('check: %d output file(s) not read back the same (%s)'
+                               % (len(r['errors']), ', '.join(r['errors'][:5])))
+        p('verify')
+        res['output'] = part
+        res['after_diag'] = diagnose(part)
+        res['content'] = {'identical': r['map_file_count'], 'different': [], 'missing_items': [], 'empty_files': [],
+                          'unnamed': r['unnamed']}
+        os.replace(part, output)
+        res['output'] = res['after_diag']['file_name'] = os.path.abspath(output)
+        res['status'] = 'done' if (all_items or not r['unnamed']) else 'partial'
+        res['left_out'] = [] if all_items else (['came_unnamed'] if r['unnamed'] else [])
+    except (Exception, SystemExit) as e:
+        res['status'] = 'failed'
+        res['err'] = _error(e)
+        _remove_quietly(part)
+    return res
+
+
 def _unprotect_japiw(file_path, output, p, res, options):
     part = _part(output)
     try:
@@ -1644,6 +1680,11 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             res['status'] = 'nothing_selected'
             return res
         return _unprotect_came(file_path, output, p, diag, res, all_items=step_on(options, 'came_todos'))
+    if 'kk_virtual_mpq' in codes and (diag.get('kk_virtual_mpq') or {}).get('map_path'):
+        if not step_on(options, 'mpq'):
+            res['status'] = 'nothing_selected'
+            return res
+        return _unprotect_pack(file_path, output, p, res, all_items=step_on(options, 'came_todos'))
     if 'kk_japiw' in codes and step_on(options, 'mpq'):
         return _unprotect_japiw(file_path, output, p, res, options)
     if 'ntfs_copy' in codes:
@@ -2042,7 +2083,8 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
         src = file_path
         name_list = None
         if set(x['code'] for x in diag['protections']):
-            if unprotection is not None and ((unprotection.get('steps') or {}).get('came') or {}).get('all_items'):
+            if unprotection is not None and any(((unprotection.get('steps') or {}).get(k) or {}).get('all_items')
+                                                for k in ('came', 'kk_virtual_mpq')):
                 unprotection = None
             if unprotection is not None:
                 r1 = unprotection
@@ -2052,7 +2094,8 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
             else:
                 t = os.path.join(tmp, '1_unprotected.w3x')
                 options_d = options
-                if any(x['code'] == 'kk_came' for x in diag['protections']) and \
+                if any(x['code'] == 'kk_came' or (x['code'] == 'kk_virtual_mpq' and x.get('map_path'))
+                       for x in diag['protections']) and \
                         (options is None or 'came_todos' not in options):
                     options_d = dict(options or {}, came_todos=False)
                 aberto.clear()
