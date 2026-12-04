@@ -3881,5 +3881,10 @@
  "about {0} min left": "zbývá asi {0} min",
  "about {0} s left": "zbývá asi {0} s",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "vynecháno z mapy: souborů z balíčků: {0} ({1} MB), které mapa nijak nevyžaduje ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} z nich je pojmenováno názvem souboru, který skript sestavuje (začátek a konec jsou v něm napsané), {1} jsou portréty jednotek (_portrait); {2} názvů skript sestavuje bez napsaného začátku: pro ně nelze vybrat žádný soubor z balíčků"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} z nich je pojmenováno názvem souboru, který skript sestavuje (začátek a konec jsou v něm napsané), {1} jsou portréty jednotek (_portrait); {2} názvů skript sestavuje bez napsaného začátku: pro ně nelze vybrat žádný soubor z balíčků",
+ "by hash": "podle hashe",
+ "no hidden KK record stream in this map": "V této mapě není žádný skrytý datový proud záznamů KK",
+ "writing the map: {0} files ({1} unnamed {2})": "Zápis mapy: {0} souborů ({1} nepojmenovaných {2})",
+ "{0} (by name)": "{0} (podle názvu)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "Skryto za MPQ: {0} (virtuální MPQ KK, {1}): je tam celá mapa. \"Opravit mapu\" je vloží do normální mapy."
 }
