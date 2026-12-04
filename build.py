@@ -16,11 +16,14 @@ GI_MODULES = ('Gtk', 'Gdk', 'GLib', 'GObject', 'Gio', 'WebKit2', 'WebKit', 'Soup
               'Pango', 'cairo', 'Atk', 'HarfBuzz', 'freetype2', 'GModule', 'xlib', 'GioUnix', 'GLibUnix',
               'Gst', 'GstBase', 'GstVideo', 'GstAudio', 'GstController', 'GstPbutils', 'GstApp')
 EXCLUDE = ('cv2', 'matplotlib', 'pytest', 'setuptools', 'pip', 'unittest', 'pydoc_data', 'tkinter',
+           'unicorn',
            'lupa.lua51', 'lupa.lua52', 'lupa.lua55', 'lupa.luajit20', 'lupa.luajit21')
 LUA = ('lupa.lua53', 'lupa.lua54')
 PACKAGES = ('numpy', 'pillow', 'pywebview', 'pythonnet', 'clr_loader', 'bottle', 'proxy_tools', 'cffi',
             'pycparser', 'typing_extensions', 'PyGObject', 'pycairo', 'zopfli', 'lupa', 'ctranslate2', 'sentencepiece',
-            'onnxruntime', 'pycryptodome')
+            'onnxruntime', 'pycryptodome', 'pefile', 'capstone',
+            'py7zr', 'pycryptodomex', 'pybcj', 'pyppmd', 'inflate64', 'brotli', 'multivolumefile', 'texttable',
+            'psutil')
 
 VERSION_FILE = """VSVersionInfo(
   ffi=FixedFileInfo(filevers=({v}), prodvers=({v}), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,
@@ -339,6 +342,14 @@ def main():
         'Crypto.Util._raw_api',
     ):
         args += ['--hidden-import', extra]
+    for extra in ('pefile', 'capstone'):
+        args += ['--hidden-import', extra]
+    args += ['--collect-binaries', 'capstone']
+    for extra in ('py7zr', 'py7zr.compressor', 'Cryptodome', 'Cryptodome.Cipher', 'Cryptodome.Cipher.AES',
+                  'pybcj', 'pyppmd', 'inflate64', 'brotli', 'multivolumefile', 'texttable'):
+        args += ['--hidden-import', extra]
+    for package in ('pybcj', 'pyppmd', 'inflate64'):
+        args += ['--collect-binaries', package]
     if not LINUX:
         import importlib.util
         for package in ('zopfli',):
