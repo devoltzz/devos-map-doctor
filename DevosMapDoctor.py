@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.11'
+VERSION = '3.0.12'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -216,6 +216,9 @@ def describe(p):
     if c == 'sprotect':
         return 'SProtect: %s of the %s file entries are scrambled.' % (num(p['marked']), num(p['used_entries']))
     if c == 'kk_encrypted':
+        if p.get('map_path'):
+            return ('KK platform loader: the MPQ archive holds only the loader of the platform; the map itself (%s) '
+                    'is stored after it.' % mb(p.get('outside', 0)))
         return ('Encrypted by the KK platform: %s of the map is stored outside the MPQ archive.'
                 % mb(p.get('outside', 0)))
     if c == 'xm_package':
@@ -236,21 +239,41 @@ def describe(p):
         sdk = p.get('sdk') or {}
         return (
             'CAME container (KK platform): %s in %s, AES-256-GCM + zstd; the SDK is %s%s. "Fix map" decrypts them '
-            'into a normal map.'
+            'into a normal map%s.'
             % (
                 pluralize(p.get('record_count', 0), 'file', 'files'),
                 mb(p.get('bytes', 0)),
                 sdk.get('fname') or 'unknown',
                 (' (%s)' % (sdk.get('sha256') or '')[:12]) if sdk.get('sha256') else '',
+                ', and opens the models and textures the platform wraps (JRP1) with the key its SDK carries'
+                if p.get('jrp_key')
+                else '',
             )
         )
     if c == 'kk_japiw':
         return ('JAPIW appendix (KK platform): %s (%s) stored after the MPQ archive, where only the platform plugin '
                 'reads them. "Fix map" puts them into the map.'
                 % (pluralize(p.get('record_count', 0), 'file', 'files'), mb(p.get('bytes', 0))))
+    if c == 'came_kept':
+        return ('Not a protection: a fixed copy that keeps the KK platform data. The game reads the normal map in '
+                'front; the platform loader and its encrypted container (%s) stay behind it, so the copy still starts '
+                'on the KK platform. For the World Editor or Port, use a copy fixed without "Keep the platform data".'
+                % mb(p.get('outside', 0)))
+    if c == 'ehta':
+        if p.get('known_engine') is False:
+            return ('Lua game of the map in an EHTA package inside the KK platform container: %s, but the engine of '
+                    'the plugin is a build this program does not read yet (%s). "Fix map" still fixes the container '
+                    'and says the Lua package was left as it is. The same source appears as a folder with "extract '
+                    '--source" when the engine is one this reads.'
+                    % (pluralize(p.get('lua_modules', 0), 'Lua module', 'Lua modules'), (p.get('engine') or '')[:12]))
+        return ('Lua game of the map in an EHTA package inside the KK platform container: %s, Lua 5.3 bytecode. The '
+                'key is in the engine of the platform plugin that the container also carries, so the game can be read '
+                'here: "Fix map" writes the modules as readable .lua files under ehta\\ in the map, and "extract '
+                '--source" writes them as a folder. The engine\'s opcode numbering is restored before decompiling.'
+                % pluralize(p.get('lua_modules', 0), 'Lua module', 'Lua modules'))
     if c == 'jrp1':
         return (
-            'Files of the map wrapped by the resource protection of the platform (JRP1): %s (models and textures), AES-256-GCM with a key that comes from the platform session and is not in the map. The game reads them only through the platform client: Fix map and Port cannot open them. The map Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in the map. Ask the author for a copy without the platform protection.'
+            'Files of the map wrapped by the resource protection of the platform (JRP1): %s (models and textures), AES-256-GCM. The key is in the platform SDK of the original CAME container, which this copy no longer carries, so the game cannot read them here. Run "Fix map" on the original map from the platform: it opens them into normal models and textures.'
             % pluralize(p.get('file_set', 0), 'file', 'files')
         )
     if c == 'kk_virtual_mpq':
@@ -624,6 +647,8 @@ def editor_reason(status):
         'script_cut_off': 'the map script is cut off (the map file is incomplete).',
         'script_kk_encrypted': 'the real map is encrypted outside this file (KK platform).',
         'impossible': 'the real map is encrypted outside this file (KK platform).',
+        'came_kept': 'this copy keeps the KK platform loader as its script: open a copy fixed without "Keep the '
+                     'platform data".',
         'unreadable': 'the file tables are scrambled and no name resolves.',
         'is_pack': 'this is an art package, not a map.',
         'w3i_unreadable': 'war3map.w3i is in a format the Doctor cannot read.',
@@ -664,6 +689,28 @@ def _fixes_done(details, steps, before):
             extra = ', %s still unnamed (not in the new map)' % num(cv['unnamed']) if cv.get('unnamed') else ''
         out.append('Decrypted the CAME container (KK platform): %s written%s.'
                    % (pluralize(cv.get('files_in_map') or 0, 'file', 'files'), extra))
+        jv = cv.get('jrp') or {}
+        if jv.get('envelopes'):
+            out.append(
+                'Opened %s of %s protected by the platform (JRP1)%s.'
+                % (
+                    num(jv.get('opened') or 0),
+                    pluralize(jv['envelopes'], 'model or texture', 'models and textures'),
+                    ('; %s could not be opened and stay as they were' % num(jv['not_opened']))
+                    if jv.get('not_opened')
+                    else '',
+                )
+            )
+        if cv.get('platform'):
+            out.append('Kept the platform data: its loader files and the encrypted container after the map '
+                       '(the copy still starts on the KK platform; the game reads the normal map in front).')
+        is_at = steps.get('ehta') or {}
+        if is_at.get('err'):
+            out.append('The Lua game of the platform package (EHTA) did not open: %s.' % is_at['err'])
+        elif is_at.get('lua_modules'):
+            out.append('Opened the Lua game of the platform package (EHTA): %s written as readable Lua under ehta\\%s.'
+                       % (pluralize(is_at.get('written') or 0, 'module', 'modules'),
+                          ('; %d could not be opened' % len(is_at['error_list'])) if is_at.get('error_list') else ''))
     if steps.get('japiw'):
         out.append('Moved the JAPIW appendix (KK platform) into the map: %s.'
                    % pluralize(steps['japiw'].get('file_set') or 0, 'file', 'files'))
@@ -1140,6 +1187,12 @@ def editor_text(r):
     if details.get('script_at_root'):
         out.append(('info', '  - The map script moved from the scripts folder to war3map.j, the only place the World '
                             'Editor reads it.'))
+    if (details.get('global_texts') or {}).get('readings'):
+        tg = details['global_texts']
+        out.append(('info', '  - Put the text of %s back where the script uses it (%s); the names had been '
+                            'shortened by an optimizer and the values never change.'
+                    % (pluralize(tg['globals_block'], 'string variable', 'string variables'),
+                       pluralize(tg['readings'], 'place', 'places'))))
     if details.get('no_slot'):
         outside = list(details['no_slot'])
         essential = [n for n in outside if n in ('war3map.wtg', 'war3map.wct', 'war3map.imp')]
