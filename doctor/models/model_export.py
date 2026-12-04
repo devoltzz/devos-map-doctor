@@ -491,6 +491,11 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
                 rec['notes'].append('%d material layer(s) and %d geoset(s) of an older layout written in the 1200 one '
                                     '(the version %d did not tell the layout)' % (info.get('layers_rebuilt', 0),
                                                                                   info.get('lods_added', 0), v))
+            if info.get('split_geosets'):
+                rec['fixes'].append('geoset_split')
+                rec['notes'].append('%d geoset(s) of more than %d bones split into %d (the version 1200 holds %d per '
+                                    'geoset; the same triangles)' % (info['split_geosets'], mdx_1200.MAX_BONES,
+                                                                     info['split_parts'], mdx_1200.MAX_BONES))
         except (Exception, SystemExit) as e:
             to_1200_error = _error(e)
     if v is not None and mdx_version(data) > ceiling:
@@ -519,6 +524,17 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
         except (Exception, SystemExit) as e:
             rec.update(state='failed', reason='cannot write version %d as 800: %s' % (v, _error(e)))
             return out
+    left = 'model problem left: matrix_groups'
+    if left in rec['warnings'] and mdx_version(data) != v:
+        try:
+            from doctor.models import model_check
+            from doctor.models import mdx_800
+            if not any(p['code'] == 'matrix_groups' for p in model_check.check_model(data)):
+                rec['warnings'].remove(left)
+                rec['notes'].append('the original has a geoset of more than %d matrix groups; the version %d written '
+                                    'has none' % (mdx_800.MAX_GROUPS, mdx_version(data)))
+        except Exception as e:
+            rec['notes'].append('crash check of the result could not run: %s' % _error(e))
     rec['version_out'] = mdx_version(data)
     swap, used = {}, {}
     for _off, kind, ref in path_fields(data):
