@@ -30,7 +30,7 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
        [--strip-indent]
        (the icons and the textures are on, as in the window: --no-icons, --no-textures)
        [--remove-game-files] [--lossy] [--classic-effects] [--start-on-loading-screen] [--keep-b0]
-       [--editor-copy]
+       [--editor-copy] [--no-tmo] [--tmo-save=local|server]
                                   Port to Reforged (KK and M16 maps): saves <map>_reforged.w3x and the report;
                                   --to=<version>: to another version of the classic game instead (1.24a to
                                   1.29.2; newer or older than the map, a Reforged map included; no platform, no
@@ -50,7 +50,12 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
                                   (Reforged shows their HD variant, another effect for many spells);
                                   --editor-copy: the ported map also goes through Open in World Editor in the
                                   same job: saves <map>_reforged_editor.w3x too (the one to open in the World
-                                  Editor; the ported map is the one to play)
+                                  Editor; the ported map is the one to play);
+                                  a map that talks to the Korean TMO launcher gets it emulated: login and server
+                                  time answered, and the save as the map's script calls for (its own save file
+                                  when it has one and a switch to the server, else the server save kept on this
+                                  PC); a map that already runs on Reforged gets only that. --no-tmo leaves the
+                                  launcher calls as they are; --tmo-save=local|server picks the save instead
   check <map> [--game=<version>]  Runs on Reforged? (what crashes or misses on 3.0, and the threads of a JASS script's
                                   start that do more work than the game lets one thread do, the script lines that
                                   change the game for one player only); --game=1.27 (or
@@ -88,6 +93,9 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
   extract <map> --models [--to=<folder>]
                                   every model with the textures and emitter models it needs, at the paths the
                                   models cite (a viewer opens them); what only the game has is listed
+  extract <map> --source [--to=<folder>]
+                                  an xmload map (a luahelper.tga DLL) as readable text: its compiled Lua modules
+                                  decompiled, its JASS, its loader, and what its DLL holds
   script <map> [--to=<file>]      the map script (printed, or saved)
   script <map> --lua              the JASS script converted to Lua: saves <map>_lua.w3x (the game 1.31 or later);
                                   lists what only the game decides: test the map in game
@@ -134,6 +142,11 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
 Steps of fix / editor (none given: the defaults the window ticks for this map; --no-<step> drops one):
   --unprotect --fake-files --listfile --ids --data --script-back --editor-files --counts --doodads
   --gui-triggers --script-objects --safe-units
+  --jrp-open (KK CAME container: open the JRP1 models and textures; on by default)
+  --keep-platform-data (KK CAME container: also keep the platform loader and the encrypted container, so the copy
+                        still starts on the KK platform; off by default, adds to the default steps; about twice as big)
+  --ehta-lua (KK CAME container: open the Lua game of the EHTA package into readable .lua files under ehta\\; on by
+              default)
 Extras of fix / editor (fix turns on by itself the ones the window ticks when its check finds them: --models
   --model-names --data-pointers --kk-textures --green-icons --console-sides --fix-attributes --fix-graphics-modes
   --fix-requirements --fix-model-paths --fix-fdf --strip-comment-blocks; --no-<extra> leaves one out; the others are
@@ -181,7 +194,10 @@ STEP_FLAGS = {'mpq': 'unprotect', 'fake_list': 'fake-files', 'fake_list': 'fake-
               'inflated_counts': 'counts', 'inflated_counts': 'counts', 'invalid_doodads': 'doodads',
               'invalid_doodads': 'doodads', 'gui_triggers': 'gui-triggers', 'script_objects': 'script-objects',
               'safe_units': 'safe-units',
-              'readable_names': 'readable-names', 'readable_names': 'readable-names'}
+              'readable_names': 'readable-names', 'readable_names': 'readable-names',
+              'jrp_open': 'jrp-open', 'keep_platform_data': 'keep-platform-data',
+              'ehta_lua': 'ehta-lua'}
+ADDON_STEPS = frozenset(['keep-platform-data'])
 EXTRA_FLAGS = {
     'models': 'models',
     'model-names': 'model_names',
@@ -268,11 +284,14 @@ def step_flag(key):
 def pick_steps(steps, action, opts):
     mine = [s for s in steps if s['action'] == action]
     known = set(step_flag(s['key']) for s in mine)
-    named = [f for f in sorted(known) if opts.get(f) is True]
+    named = [f for f in sorted(known) if opts.get(f) is True and f not in ADDON_STEPS]
+    addons = [f for f in sorted(known) if opts.get(f) is True and f in ADDON_STEPS]
     out = {}
     for s in mine:
         flag = step_flag(s['key'])
         if s['locked']:
+            out[s['key']] = s['applies']
+        elif flag in addons:
             out[s['key']] = s['applies']
         elif named:
             out[s['key']] = s['applies'] and flag in named
@@ -349,6 +368,11 @@ def pick_extras(action, opts):
     return extras
 
 
+def _clock(s):
+    s = int(s or 0)
+    return '%d:%02d' % (s // 60, s % 60)
+
+
 class Out:
     def __init__(self, quiet):
         self.quiet = quiet
@@ -363,6 +387,9 @@ class Out:
                 pass
 
     def event(self, ev):
+        if not self.quiet and ev.get('type') == 'mt_log':
+            self.mt_log(ev)
+            return
         if self.quiet or ev.get('type') != 'progress':
             return
         label = str(ev.get('label') or '').strip()
@@ -379,6 +406,22 @@ class Out:
                 return
             self.err.write(label + '\n')
         self.last = label
+        self.err.flush()
+
+    def mt_log(self, ev):
+        if not getattr(self, 'mt_device', None):
+            self.mt_device = ev.get('device') or '?'
+            self.err.write(('\r\x1b[2K' if self.tty else '') + 'Translating with %s on %s\n' % (
+                ev.get('engine'), self.mt_device))
+            self.shown = ''
+        if not self.tty:
+            return
+        eta = ev.get('eta')
+        line = 'Translating %d/%d  %.1f/s now, %.1f/s average  %s gone%s' % (
+            ev.get('done') or 0, ev.get('total') or 0, ev.get('rate') or 0, ev.get('avg') or 0,
+            _clock(ev.get('elapsed')), '' if eta is None else ', %s left' % _clock(eta))
+        self.shown = self.last = line
+        self.err.write('\r\x1b[2K' + line[:100])
         self.err.flush()
 
     def done(self):
@@ -567,6 +610,13 @@ def show(command, r):
             )
         c = r.get('check') or {}
         print('%d pass the checks' % (c.get('ok') or 0))
+        if r.get('log'):
+            from doctor.translation import machine_translate
+            print('')
+            for line in machine_translate.log_lines(r['log']):
+                print(line)
+            if r.get('log_file'):
+                print('Log: %s' % r['log_file'])
         return
     if command == 'translation check':
         if r.get('error'):
@@ -635,6 +685,8 @@ def show(command, r):
             len(r.get('written') or []), len(r.get('written') or []) + len(r.get('same') or []) +
             len(r.get('exists') or []) + len(r.get('failed') or []), r.get('out_dir'), len(r.get('same') or []),
             len(r.get('exists') or []), len(r.get('failed') or [])))
+        for x in r.get('source') or []:
+            print(x)
         if r.get('kind') in ('models', 'model'):
             print('%d models with %d textures and other files they need.' % (r.get('models') or 0,
                                                                              r.get('textures') or 0))
@@ -745,6 +797,7 @@ def build_job(command, pos, opts, run):
                         'on_load': bool(opts.get('start-on-loading-screen')),
                         'b0': not opts.get('keep-b0'),
                         'editor_copy': opts.get('editor-copy') is True,
+                        'tmo': tmo_choice(opts),
                         'to': opts.get('to') if isinstance(opts.get('to'), str) else ''}
     if command == 'check':
         need(pos, 2, '<map>')
@@ -837,15 +890,17 @@ def build_job(command, pos, opts, run):
         need(pos, 2, '<map>')
         return 'files', {'task': 'files', 'map': pos[1]}
     if command == 'extract':
-        every = opts.get('all') is True or opts.get('models') is True
-        need(pos, 2 if every else 3, '<map>' if every else '<map> <name> (or --all, --models)')
+        source = opts.get('source') is True
+        every = opts.get('all') is True or opts.get('models') is True or source
+        need(pos, 2 if every else 3, '<map>' if every else '<map> <name> (or --all, --models, --source)')
         folder = os.path.abspath(opts['to']) if isinstance(opts.get('to'), str) else \
-            os.path.splitext(os.path.abspath(pos[1]))[0] + ('_models' if opts.get('models') is True else '_files')
+            os.path.splitext(os.path.abspath(pos[1]))[0] + ('_models' if opts.get('models') is True else
+                                                            '_source' if source else '_files')
         if every:
             if len(pos) > 2:
-                raise UsageError('--all and --models take no file names')
+                raise UsageError('--all, --models and --source take no file names')
             return 'extract all', {'task': 'extract_all', 'map': pos[1], 'folder': folder,
-                                   'kind': 'models' if opts.get('models') is True else None}
+                                   'kind': 'models' if opts.get('models') is True else 'source' if source else None}
         return 'extract', {'task': 'extract', 'map': pos[1], 'names': pos[2:], 'folder': folder}
     if command == 'script':
         need(pos, 2, '<map>')
@@ -1039,6 +1094,17 @@ _WRITES = {'outcome': 'string', 'file': 'string|null', 'lines': 'array'}
 _STEP_NAMES = sorted(set(STEP_FLAGS.values()) | {'data', 'identical-textures'})
 
 
+def tmo_choice(opts):
+    if opts.get('tmo') is False:
+        return 'off'
+    save = opts.get('tmo-save')
+    if save is None:
+        return 'auto'
+    if save not in ('local', 'server'):
+        raise UsageError('--tmo-save: local or server')
+    return save
+
+
 def _steps():
     return dict((f, {'kind': 'step'}) for f in _STEP_NAMES)
 
@@ -1121,7 +1187,9 @@ CONTRACT = (
                 'start-on-loading-screen',
                 'keep-b0',
                 'editor-copy',
+                'tmo',
             ),
+            **{'tmo-save': _value('the save of a TMO map', ('local', 'server'))},
             to=_value('a game version: 1.24a to 1.29.2, 2.0.4 (none: Reforged 3.0)'),
             package=_value('art packages, comma separated'),
         ),
@@ -1245,8 +1313,8 @@ CONTRACT = (
     ),
     (
         'extract all',
-        'extract <map> --all|--models [--to=<folder>]',
-        dict(_flags('all', 'models'), to=_value('the folder')),
+        'extract <map> --all|--models|--source [--to=<folder>]',
+        dict(_flags('all', 'models', 'source'), to=_value('the folder')),
         {
             'out_dir': 'string',
             'written': 'array',
@@ -1259,6 +1327,7 @@ CONTRACT = (
             'textures': 'integer',
             'outside': 'array',
             'error': 'string|null',
+            'source': 'array?',
         },
     ),
     (
