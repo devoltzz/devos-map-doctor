@@ -92,17 +92,27 @@ def _combine(pieces):
                               for r in ('raw_data', 'g', 'u') if r in label_set))
 
 
+LOOKUP_BATCH = 50000
+
+
 def existing_ones(a, cands):
+    import itertools
     from doctor.mpq import mpqlib
     pairs = _pairs_of(a)
-    listing = [(''.join(c), g) if isinstance(c, tuple) else (c, g)
-               for c in cands for g in (_combine(c) if isinstance(c, tuple) else _spellings(c))]
-    if not listing:
-        return []
-    bs = [g.replace('/', '\\').encode('utf-8', 'surrogateescape') for _c, g in listing]
-    h1 = mpqlib.hashstr_batch(bs, 1)
-    h2 = mpqlib.hashstr_batch(bs, 2)
-    return [listing[i] for i in range(len(listing)) if (int(h1[i]), int(h2[i])) in pairs]
+    out = []
+    cands = iter(cands)
+    while True:
+        batch = list(itertools.islice(cands, LOOKUP_BATCH))
+        if not batch:
+            return out
+        listing = [(''.join(c), g) if isinstance(c, tuple) else (c, g)
+                   for c in batch for g in (_combine(c) if isinstance(c, tuple) else _spellings(c))]
+        if not listing:
+            continue
+        bs = [g.replace('/', '\\').encode('utf-8', 'surrogateescape') for _c, g in listing]
+        h1 = mpqlib.hashstr_batch(bs, 1)
+        h2 = mpqlib.hashstr_batch(bs, 2)
+        out += [listing[i] for i in range(len(listing)) if (int(h1[i]), int(h2[i])) in pairs]
 
 
 _LABEL_CODE = {'raw_data': 0, 'g': 1, 'u': 2}
@@ -122,7 +132,7 @@ def _native_search():
 def existing_product(a, folders, name_list, exts):
     lookup = _native_search()
     if lookup is None:
-        return existing_ones(a, [(p, n, e) for p in folders for n in name_list for e in exts])
+        return existing_ones(a, ((p, n, e) for p in folders for n in name_list for e in exts))
 
     def item_entries(listing):
         out = []
@@ -136,7 +146,7 @@ def existing_product(a, folders, name_list, exts):
         return out
     matches = lookup(item_entries(folders), item_entries(name_list), item_entries(exts), _pairs_of(a))
     if matches is None:
-        return existing_ones(a, [(p, n, e) for p in folders for n in name_list for e in exts])
+        return existing_ones(a, ((p, n, e) for p in folders for n in name_list for e in exts))
     label_set = dict((v, k) for k, v in _LABEL_CODE.items())
     out = []
     for i, j, k, r in sorted(matches):
@@ -290,6 +300,25 @@ def open_ttp2(block_list, log=None):
     return {}
 
 
+def _may_be_module(a, bi):
+    from doctor.mpq import mpqread
+    try:
+        _off, _cs, fs, fl = a.blocks[bi]
+        if fl & mpqread.FLAG_ENCRYPT:
+            return True
+        v, p = a.validate_light(bi, None)
+    except Exception:
+        return True
+    if v != 'ok' or not p:
+        return True
+    p = bytes(p)
+    if p[:4] == b'\x1bLua' or p[:2] == b'MZ':
+        return True
+    if b'\x00' not in p[:4096] and (len(p) < 300 and len(p) < fs or RX_TEXT.match(p[:300])):
+        return True
+    return not ydwe_aes.start_refuses(p)
+
+
 def collect(a, hash_entries=(), log=None, ttp2=False):
     from doctor.mpq import mpqnames
     log = log or (lambda s: None)
@@ -297,6 +326,8 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
     dll = []
     encrypted_count = {}
     for bi in a.pointed_blocks():
+        if not _may_be_module(a, bi):
+            continue
         d = mpqnames.read_unnamed(a, bi, whole=True)
         if d is None:
             continue
