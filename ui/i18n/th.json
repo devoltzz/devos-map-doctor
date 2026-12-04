@@ -3880,5 +3880,10 @@
  "about {0} min left": "เหลืออีกประมาณ {0} นาที",
  "about {0} s left": "เหลืออีกประมาณ {0} วินาที",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "ไม่ได้ใส่ในแมพ: ไฟล์ของแพ็กเกจ {0} ไฟล์ ({1} MB) ที่แมพไม่ได้เรียกใช้ ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} รายการระบุชื่อด้วยชื่อไฟล์ที่สคริปต์สร้างขึ้น (เขียนส่วนต้นและส่วนท้ายไว้ในนั้น), {1} รายการเป็นภาพบุคคลของยูนิต (_portrait); {2} ชื่อที่สคริปต์สร้างขึ้นโดยไม่มีส่วนต้นที่เขียนไว้: เลือกไฟล์แพ็กเกจให้ไม่ได้"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "{0} รายการระบุชื่อด้วยชื่อไฟล์ที่สคริปต์สร้างขึ้น (เขียนส่วนต้นและส่วนท้ายไว้ในนั้น), {1} รายการเป็นภาพบุคคลของยูนิต (_portrait); {2} ชื่อที่สคริปต์สร้างขึ้นโดยไม่มีส่วนต้นที่เขียนไว้: เลือกไฟล์แพ็กเกจให้ไม่ได้",
+ "by hash": "ตามแฮช",
+ "no hidden KK record stream in this map": "ไม่มีสตรีมเรคคอร์ด KK ที่ซ่อนอยู่ในแมพนี้",
+ "writing the map: {0} files ({1} unnamed {2})": "กำลังเขียนแมพ: {0} ไฟล์ ({1} ไม่มีชื่อ {2})",
+ "{0} (by name)": "{0} (ตามชื่อ)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "{0} ซ่อนอยู่หลัง MPQ (MPQ เสมือนของ KK, {1}): แมพทั้งหมดอยู่ตรงนั้น \"ซ่อมแมพ\" จะนำกลับเข้าไปในแมพปกติ"
 }
