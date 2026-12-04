@@ -3880,5 +3880,10 @@
  "about {0} min left": "yaklaşık {0} dk kaldı",
  "about {0} s left": "yaklaşık {0} sn kaldı",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "haritaya alınmadı: haritanın hiçbir şeyinin istemediği paket dosyaları: {0} dosya ({1} MB) ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "Bunlardan {0} tanesi, scriptin oluşturduğu bir dosya adıyla anılıyor (başı ve sonu içinde yazılı), {1} tanesi birim portresi (_portrait); {2} ad, scriptin yazılı bir başlangıç olmadan oluşturduğu adlar: bunlar için hiçbir paket dosyası seçilemez"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "Bunlardan {0} tanesi, scriptin oluşturduğu bir dosya adıyla anılıyor (başı ve sonu içinde yazılı), {1} tanesi birim portresi (_portrait); {2} ad, scriptin yazılı bir başlangıç olmadan oluşturduğu adlar: bunlar için hiçbir paket dosyası seçilemez",
+ "by hash": "hash ile",
+ "no hidden KK record stream in this map": "bu haritada gizli KK kayıt akışı yok",
+ "writing the map: {0} files ({1} unnamed {2})": "harita yazılıyor: {0} dosya ({1} adsız, {2})",
+ "{0} (by name)": "{0} (ada göre)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "MPQ'nun arkasında {0} gizli (KK sanal MPQ, {1}): haritanın tamamı orada. \"Haritayı onar\" bunları normal bir haritaya koyar."
 }
