@@ -9,6 +9,7 @@
   const picked = new Map();
   const where = new Map();
   const jobs = new Map();
+  const features = new Map();
   let newVersion = false;
   const reads = new Map();
   const lost = new Set();
@@ -62,6 +63,7 @@
         try { e = JSON.parse(m.event); } catch (x) { if (workers[key] === rec) retire(key, null); return; }
         if (e.type === 'output' || (/^index_/.test(e.type) && key !== 'main')) return;
         const job = jobs.get(e.job);
+        if (e.type === 'result' && job && job.task === 'open' && e.data && e.data.memory_features) features.set(job.map, e.data.memory_features);
         if (job && job.silent) {
           if (e.type === 'progress') { if (job.silent.progress) job.silent.progress(e.label); return; }
           finish(key, e);
@@ -206,10 +208,31 @@
     const [[x0, y0], [x1, y1]] = [h[i - 1], h[i]];
     return Math.round(Math.max(y0, y0 + (y1 - y0) * (mb - x0) / (x1 - x0)));
   }
+  const MEMORY_MODEL = {
+    "editor": [792.5901, 1.9601, 0.0, 0.0, 32.0991, 0.6579],
+    "files": [1154.381, 0.0, 0.0, 10.4048, 0.0, 0.0],
+    "fix": [212.6196, 0.0, 0.0, 24.1856, 0.0, 1.1297],
+    "guide": [266.7839, 0.0, 0.0, 6.1595, 12.6785, 0.0],
+    "models_export": [1143.1, 0.0, 0.0, 11.5, 0.0, 0.0],
+    "open": [66.3359, 3.4527, 0.1828, 0.0791, 0.0, 0.0],
+    "port": [198.1251, 1.5669, 0.1502, 47.3258, 0.0, 0.0],
+    "script": [86.25, 1.5354, 0.0, 0.0, 0.0, 0.0]
+  } ;
+  function memoryModel(task, f) {
+    const c = MEMORY_MODEL[task];
+    if (!c || !f) return null;
+    return Math.round(c[0] + c[1] * (f.mib < 200 ? f.mib : 0) + c[2] * f.unpacked_mib + c[3] * f.largest_mib +
+      c[4] * f.script_mib + c[5] * (f.kk ? f.mib : 0));
+  }
+  function memoryOf(task, path) {
+    const f = picked.get(path);
+    const bySize = f ? memoryFor(task, f.size / 1048576) : 0;
+    const m = memoryModel(task, features.get(path));
+    return m !== null && bySize ? Math.min(m, bySize) : bySize;
+  }
   function memoryNeed(task, job) {
-    const sizes = [job.map].concat(Array.isArray(job.maps) ? job.maps : [])
-      .map(p => picked.get(p)).filter(Boolean).map(f => f.size / 1048576);
-    return sizes.length ? memoryFor(task, Math.max(...sizes)) : 0;
+    const paths = [job.map].concat(Array.isArray(job.maps) ? job.maps : []).filter(p => picked.get(p));
+    return paths.length ? Math.max(...paths.map(p => memoryOf(task, p))) : 0;
   }
 
   const MEMORY_SHOWN = [['fix', 'Fix map'], ['editor', 'Open in World Editor'], ['port', 'Port to Reforged']];
@@ -219,7 +242,7 @@
     if (old) old.remove();
     const f = picked.get(path);
     if (!view || !f) return;
-    const needs = MEMORY_SHOWN.map(([t, label]) => [label, memoryFor(t, f.size / 1048576)]);
+    const needs = MEMORY_SHOWN.map(([t, label]) => [label, memoryOf(t, path)]);
     if (!needs.some(([, n]) => n >= MEMORY_BUDGET / 2)) return;
     const over = needs.some(([, n]) => n > MEMORY_BUDGET);
     const line = document.createElement('div');
