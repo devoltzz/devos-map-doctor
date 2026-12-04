@@ -1598,6 +1598,10 @@ def prove_map(bc, ref, common, blizzard, map_text, maximum=5):
             regs = [bc.b2[k] for k in range(begin, end_pos) if bc.op[k] in ALLOCATING and bc.b2[k]]
             labels = [bc.arg[k] for k in range(begin, end_pos) if bc.op[k] in WITH_LABEL]
             c.begin_function[fname] = (regs[0] - 1 if regs else None, min(labels) - 1 if labels else None)
+    else:
+        c.line_breaks = counter_breaks(bc, segments, c.isolate)
+        for fname, r0, l0 in c.line_breaks:
+            c.begin_function.setdefault(fname, (r0, l0))
     for body_text in (common, blizzard):
         c.declare_all(KC.analyze(body_text))
     reg = next((bc.b2[k] for k in where if bc.op[k] in ALLOCATING and bc.b2[k]), None)
@@ -1676,6 +1680,29 @@ def _next_register(r):
     return r % 255 + 1
 
 
+def counter_breaks(bc, segments, isolate=()):
+    out = []
+    last_register = last_label = None
+    for begin, end_pos in segments:
+        fname = bc.fname(bc.arg[begin])
+        if bc.op[begin] == FUNCTION and fname in isolate:
+            continue
+        regs = [bc.b2[k] for k in range(begin, end_pos) if bc.op[k] in ALLOCATING and bc.b2[k] and not stray_i2r(bc, k)]
+        labels = [bc.arg[k] for k in range(begin, end_pos) if bc.op[k] in WITH_LABEL]
+        if bc.op[begin] == FUNCTION:
+            r0 = (
+                regs[0] - 1 if regs and last_register is not None and regs[0] != _next_register(last_register) else None
+            )
+            l0 = min(labels) - 1 if labels and last_label is not None and min(labels) != last_label + 1 else None
+            if r0 is not None or l0 is not None:
+                out.append((fname, r0, l0))
+        if regs:
+            last_register = regs[-1]
+        if labels:
+            last_label = max(labels)
+    return out
+
+
 def fold_register_stall(bc, ins, only_problems):
     n = min(len(ins), len(only_problems))
     j = None
@@ -1691,7 +1718,7 @@ def fold_register_stall(bc, ins, only_problems):
         return ins, None
     k = only_problems[j]
     m = bc.b2[k]
-    if bc.op[k] not in ALLOCATING or not m or ins[j][2] != _next_register(m):
+    if bc.op[k] not in ALLOCATING or not m:
         return ins, None
     before = None
     for i in range(j - 1, -1, -1):
@@ -1700,20 +1727,28 @@ def fold_register_stall(bc, ins, only_problems):
         if bc.op[only_problems[i]] in ALLOCATING and bc.b2[only_problems[i]]:
             before = bc.b2[only_problems[i]]
             break
-    if before != m:
+    if before == m and ins[j][2] == _next_register(m):
+        forma, delta, until = 'stall', 1, len(ins)
+    elif before is not None and m != _next_register(before) and ins[j][2] == _next_register(before):
+        forma, delta = 'jump', (ins[j][2] - m) % 255
+        until = next((i for i in range(j + 1, len(ins)) if ins[i][3] == FUNCTION), len(ins))
+    else:
         return ins, None
+
+    def shift_register(r):
+        return (r - 1 + delta) % 255 + 1
     out = list(ins[:j])
     swapped = 0
     for i in range(j, len(ins)):
         x = ins[i]
-        if i >= len(only_problems) or x[3] != bc.op[only_problems[i]] or x[3] not in _REGS:
+        if i >= until or i >= len(only_problems) or x[3] != bc.op[only_problems[i]] or x[3] not in _REGS:
             out.append(x)
             continue
         kk = only_problems[i]
         orig = (bc.b0[kk], bc.b1[kk], bc.b2[kk])
         new = list(x)
         for c, _l, _e in _REGS[x[3]]:
-            if (orig[c] == 0 and x[c] != 0) or (orig[c] != 0 and x[c] != _next_register(orig[c])):
+            if (orig[c] == 0 and x[c] != 0) or (orig[c] != 0 and x[c] != shift_register(orig[c])):
                 return ins, None
             new[c] = orig[c]
         new = tuple(new)
@@ -1739,7 +1774,8 @@ def fold_register_stall(bc, ins, only_problems):
         for c, _l, writes_reg in _REGS.get(op, ()):
             if writes_reg and fields[c]:
                 written.add(fields[c])
-    return out, {'instruction': k, 'function': KC.function_of(bc, k), 'kv_record': 'r%02x' % m, 'swapped': swapped}
+    return out, {'instruction': k, 'function': KC.function_of(bc, k), 'kv_record': 'r%02x' % m, 'swapped': swapped,
+                 'forma': forma}
 
 
 def _readable_difference(bc, d):
@@ -2615,10 +2651,12 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
         if proof:
             n, total, identical, diffs, real_blocks, _c, grafted = prove_map(bc, ref, common, blizzard, faithful)
             stall = getattr(_c, 'register_stall', None)
+            line_breaks = getattr(_c, 'line_breaks', None) or []
         else:
             n = total = bc.n
             diffs, real_blocks, grafted = [], [], []
             stall = None
+            line_breaks = []
     except (SyntaxError, NameError, ValueError, OverflowError, KeyError, RecursionError) as e:
         raise DecompileError('the restored script does not compile again (%s: %s)' % (type(e).__name__, e))
     if diffs or real_blocks or n != total:
@@ -2677,10 +2715,18 @@ def _decompile(bc, common, blizzard, extra_natives, map_own, header_text, no_cla
                             and g not in bc.constant_comparisons],
               'constant_calls': constant_calls, 'constant_calls_skipped': constants_skipped,
               'removed_conditions': bc.removed_conditions, 'constant_comparisons': bc.constant_comparisons,
-              'register_stall': stall, 'notes': [], 'inferred_natives': inferred}
+              'register_stall': stall, 'counter_breaks': len(line_breaks), 'notes': [], 'inferred_natives': inferred}
     for ln in inferred:
         report['notes'].append('a native in no table, its signature inferred from the bytecode: %s' % ln)
-    if stall:
+    if line_breaks:
+        report['notes'].append("the map's bytecode was edited after compile: the register numbering jumps at %d "
+                               "function(s) (first: `%s`); the restored text compiles with the normal numbering"
+                               % (len(line_breaks), line_breaks[0][0]))
+    if stall and stall.get('forma') == 'jump':
+        report['notes'].append("the map's bytecode was edited after compile: a statement added in `%s` uses another "
+                               "register numbering (%s at instruction %d); the restored text compiles with the normal "
+                               "numbering" % (stall['function'], stall['kv_record'], stall['instruction']))
+    elif stall:
         report['notes'].append("the map's bytecode was patched after compile: one register reused in `%s` (%s at "
                                "instruction %d); the restored text compiles with the normal numbering"
                                % (stall['function'], stall['kv_record'], stall['instruction']))
