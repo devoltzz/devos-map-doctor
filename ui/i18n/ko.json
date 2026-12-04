@@ -3881,5 +3881,10 @@
  "about {0} min left": "약 {0}분 남음",
  "about {0} s left": "약 {0}초 남음",
  "left out of the map: {0} file(s) of the packages ({1} MB) that nothing of the map asks for ({2}){3}": "맵에서 제외됨: 맵이 요청하지 않는 패키지 파일 {0}개({1} MB) ({2}){3}",
- "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "그중 {0}개는 스크립트가 만드는 파일 이름(시작과 끝이 적혀 있음)으로 지정되고, {1}개는 유닛 초상화(_portrait)이며, {2}개 이름은 스크립트가 적힌 시작 부분 없이 만들어 내므로 패키지 파일을 선택할 수 없습니다"
+ "{0} of them are named by a file name the script builds (start and end written in it), {1} are unit portraits (_portrait); {2} name(s) the script builds from no written start: no package file can be chosen for them": "그중 {0}개는 스크립트가 만드는 파일 이름(시작과 끝이 적혀 있음)으로 지정되고, {1}개는 유닛 초상화(_portrait)이며, {2}개 이름은 스크립트가 적힌 시작 부분 없이 만들어 내므로 패키지 파일을 선택할 수 없습니다",
+ "by hash": "해시 기준",
+ "no hidden KK record stream in this map": "이 맵에는 숨겨진 KK 레코드 스트림이 없습니다",
+ "writing the map: {0} files ({1} unnamed {2})": "맵 쓰는 중: 파일 {0}개 (이름 없음 {1}개, {2})",
+ "{0} (by name)": "{0} (이름 기준)",
+ "{0} hidden after the MPQ (KK virtual MPQ, {1}): the whole map is there. \"Fix map\" puts them into a normal map.": "MPQ 뒤에 숨겨진 {0} (KK 가상 MPQ, {1}): 맵 전체가 그곳에 있습니다. \"맵 수정\"을 누르면 일반 맵으로 옮겨집니다."
 }
