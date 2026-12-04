@@ -1051,13 +1051,16 @@ def detect_parts(w3i_bytes=None, script=None, language=None, objects=None, wtg=N
         _bump(st, '1.30+', 'the triggers (war3map.wtg) are in the format of 1.31 and later', '1.31')
     from doctor.data import map_size
     if size and size > map_size.NEW:
-        st['reasons'].append('the map is %.1f MB, above the 128 MB the classic game sends to other players: %s' % (
-            size / 1048576.0, 'the platform client lifts that limit' if platform else
-            'made for single player, or for a client or loader that lifts the limit'))
+        st['reasons'].append('the map is %.1f MB, above the 128 MB the unpatched classic game checks in a game with '
+                             'other players: %s' % (
+                                 size / 1048576.0, 'the platform client lifts that limit' if platform else
+                                 'made for single player, or for a client, patch or loader that lifts the limit'))
     elif size and size > map_size.OLD:
-        st['reasons'].append('the map is %.1f MB, above the 8 MB that 1.24 to 1.27a send to other players: %s' % (
-            size / 1048576.0, 'the platform client lifts that limit' if platform else
-            'made for 1.27b or later, for single player, or for a client or loader that lifts the limit'))
+        st['reasons'].append('the map is %.1f MB, above the 8 MB the unpatched 1.24 to 1.27a check in a game with '
+                             'other players: %s' % (
+                                 size / 1048576.0, 'the platform client lifts that limit' if platform else
+                                 'made for 1.27b or later, for single player, or for a client, patch or loader that '
+                                 'lifts the limit'))
     if not st['reasons']:
         st['reasons'].append('nothing newer than the 1.24 to 1.28 game was found')
     st['version'] = dict(RANGES).get(st['range'])
