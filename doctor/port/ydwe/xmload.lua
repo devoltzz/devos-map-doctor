@@ -849,40 +849,256 @@ local function json_decode(s)
   end
   return value()
 end
+
+
+local json_null = setmetatable({}, { __tostring = function() return 'null' end })
+local function json_str(s)
+  return '"' .. s:gsub('[%c"\\]', function(c)
+    if c == '"' then return '\\"' elseif c == '\\' then return '\\\\' elseif c == '\n' then return '\\n'
+    elseif c == '\r' then return '\\r' elseif c == '\t' then return '\\t' end
+    return string.format('\\u%04x', c:byte())
+  end) .. '"'
+end
 local function json_encode(v)
   local kind = type(v)
+  if v == json_null then return 'null' end
   if kind == 'table' then
     local o = {}
     if #v > 0 or next(v) == nil then
       for i = 1, #v do o[i] = json_encode(v[i]) end
       return '[' .. table.concat(o, ',') .. ']'
     end
-    for k, x in pairs(v) do o[#o + 1] = string.format('%q', tostring(k)) .. ':' .. json_encode(x) end
+    for k, x in pairs(v) do o[#o + 1] = json_str(tostring(k)) .. ':' .. json_encode(x) end
     return '{' .. table.concat(o, ',') .. '}'
-  elseif kind == 'string' then return string.format('%q', v)
-  elseif kind == 'number' or kind == 'boolean' then return tostring(v)
+  elseif kind == 'string' then return json_str(v)
+  elseif kind == 'number' then
+    if v ~= v or v == math.huge or v == -math.huge then return '0' end
+    return tostring(v)
+  elseif kind == 'boolean' then return tostring(v)
   end
   return 'null'
 end
-package.preload['cjson'] = function() return { decode = json_decode, encode = json_encode } end
+package.preload['cjson'] = function() return { decode = json_decode, encode = json_encode, null = json_null } end
 
 
+
+
+
+
+
+
+
+
+do
+local SRV = { routes = {}, json_null = json_null, errors = {}, served = {} }
+__xm_srv = SRV
+function SRV.route(method, path, fn) SRV.routes[method .. ' ' .. path] = fn end
+local B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+local function b64enc(s)
+  local o = {}
+  for i = 1, #s, 3 do
+    local a, b, c = s:byte(i, i + 2)
+    local n = a * 65536 + (b or 0) * 256 + (c or 0)
+    local q = { n // 262144 % 64, n // 4096 % 64, n // 64 % 64, n % 64 }
+    o[#o + 1] = B64:sub(q[1] + 1, q[1] + 1) .. B64:sub(q[2] + 1, q[2] + 1) ..
+      (b and B64:sub(q[3] + 1, q[3] + 1) or '=') .. (c and B64:sub(q[4] + 1, q[4] + 1) or '=')
+  end
+  return table.concat(o)
+end
+local B64I = {}
+for i = 1, 64 do B64I[B64:byte(i)] = i - 1 end
+local function b64dec(s)
+  local o, n, bits = {}, 0, 0
+  for i = 1, #s do
+    local v = B64I[s:byte(i)]
+    if v then
+      n, bits = n * 64 + v, bits + 6
+      if bits >= 8 then
+        bits = bits - 8
+        o[#o + 1] = string.char(n // (1 << bits) % 256)
+        n = n % (1 << bits)
+      end
+    end
+  end
+  return table.concat(o)
+end
+SRV.b64enc, SRV.b64dec = b64enc, b64dec
+SRV.encode, SRV.decode = json_encode, json_decode
+
+local function jfun(name)
+  local env = __JENV
+  local f = type(env) == 'table' and rawget(env, name) or nil
+  if f == nil then f = rawget(_G, name) end
+  if f == nil then pcall(function() f = common[name] end) end
+  return type(f) == 'function' and f or nil
+end
+local function jvar(name)
+  local env = __JENV
+  local v = type(env) == 'table' and rawget(env, name) or nil
+  if v == nil then v = rawget(_G, name) end
+  return v
+end
+local SAVE_KEY, SAVE_PIECE, SAVE_MAX = 'xmsrv', 900, 48000
+local SAVE_EVERY = 200
+local DOC, doc_ok, dirty, saved_n = nil, false, false, 0
+local function me() local ok, p = pcall(common.GetLocalPlayer) return ok and p or nil end
+
+
+local function sv_get() return jfun('DB_get') or jfun('DzAPI_Map_GetServerValue') end
+local function sv_put() return jfun('DB_put') or jfun('DzAPI_Map_SaveServerValue') end
+local function net_ready() return jvar('DB_rede_pronto') ~= false end
+
+
+local function doc_load()
+  if DOC then return DOC end
+  DOC = {}
+  local get, p = sv_get(), me()
+  if get and p and net_ready() then
+    local ok, n = pcall(get, p, SAVE_KEY .. '.n')
+    n = ok and math.tointeger(tonumber(n)) or 0
+    local parts = {}
+    for i = 1, n do
+      local ok2, s = pcall(get, p, SAVE_KEY .. '.' .. i)
+      parts[i] = ok2 and s or ''
+    end
+    if n > 0 then
+      local ok3, d = pcall(json_decode, b64dec(table.concat(parts)))
+      if ok3 and type(d) == 'table' then DOC = d end
+    end
+    saved_n = n
+    doc_ok = true
+  end
+  SRV.loaded = doc_ok
+  DOC.__games = (math.tointeger(DOC.__games) or 0) + 1
+  DOC.__seed = math.tointeger(DOC.__seed) or ((p and (math.tointeger(p) or 0) or 0) * 7919 + 12345)
+  dirty = true
+  return DOC
+end
+
+
+
+
+local function doc_flush()
+  local p = me()
+  local mine = dirty and doc_ok and p ~= nil and net_ready()
+  if mine then
+    local put = sv_put()
+    local ok, text = pcall(json_encode, DOC)
+    local s = ok and b64enc(text) or nil
+    if not put or not s then
+      mine = false
+    elseif #s > SAVE_MAX then
+      SRV.too_big = #s
+      mine = false
+    else
+      local n = (#s + SAVE_PIECE - 1) // SAVE_PIECE
+      for i = 1, n do pcall(put, p, SAVE_KEY .. '.' .. i, s:sub((i - 1) * SAVE_PIECE + 1, i * SAVE_PIECE)) end
+      for i = n + 1, saved_n do pcall(put, p, SAVE_KEY .. '.' .. i, '') end
+      pcall(put, p, SAVE_KEY .. '.n', tostring(n))
+      saved_n = n
+    end
+  end
+  local save = jfun('DB_perfil_salva')
+  if save then
+    local target = mine and p or nil
+    if target == nil then pcall(function() target = common.Player(27) end) end
+    if target ~= nil and (mine or target ~= p) then pcall(save, target) end
+  end
+  if mine then
+    SRV.saves = (SRV.saves or 0) + 1
+    dirty = false
+  end
+end
+SRV.flush = doc_flush
+
+function SRV.rand(n)
+  local d = DOC or doc_load()
+  local s = ((math.tointeger(d.__seed) or 1) * 1103515245 + 12345) & 0x7fffffff
+  d.__seed = s
+  n = math.tointeger(n) or 1
+  if n < 1 then return 1 end
+  return (s >> 8) % n + 1
+end
+function SRV.random() return (SRV.rand(8388608) - 1) / 8388608.0 end
+function SRV.id(prefix)
+  local d = DOC or doc_load()
+  d.__next_id = (math.tointeger(d.__next_id) or 0) + 1
+  return tostring(prefix or '') .. tostring(d.__games) .. '_' .. tostring(d.__next_id)
+end
+local function url_decode(s)
+  return (s:gsub('%+', ' '):gsub('%%(%x%x)', function(h) return string.char(tonumber(h, 16)) end))
+end
+local function answer(x, method, url, body)
+  local path, qs = tostring(url or ''):match('^%a+://[^/]+([^%?]*)%??(.*)$')
+  path = path or tostring(url or ''):match('^([^%?]*)') or ''
+  local fn = SRV.routes[tostring(method or 'GET'):upper() .. ' ' .. path]
+  if not fn then return '{"code":200,"msg":"ok","data":{}}' end
+  local q = {}
+  for k, v in (qs or ''):gmatch('([^&=]+)=?([^&]*)') do q[url_decode(k)] = url_decode(v) end
+  local b
+  if type(body) == 'string' and body ~= '' then
+    local ok, d = pcall(json_decode, body)
+    if ok then b = d end
+  end
+  local d = doc_load()
+  local req = { method = method, path = path, query = q, body = b, headers = x.headers or {}, doc = d,
+    now = 1767225600 + ((math.tointeger(d.__games) or 1) - 1) * 86400 + math.floor(game_time()) }
+  local ok, data, code, msg, extra = pcall(fn, req)
+  local env
+  if ok then
+    env = { code = math.tointeger(code) or 200, msg = msg or 'ok', data = data == nil and {} or data, requestId = SRV.id('r') }
+    if type(extra) == 'table' then for k, v in pairs(extra) do if env[k] == nil then env[k] = v end end end
+  else
+    SRV.errors[#SRV.errors + 1] = path .. ': ' .. tostring(data)
+    env = { code = 500, msg = 'server error', data = {}, requestId = SRV.id('r') }
+  end
+  SRV.served[path] = (SRV.served[path] or 0) + 1
+  dirty = true
+  return json_encode(env)
+end
+SRV.answer, SRV.doc = answer, doc_load
+local queue, pump_timer, started, ticks, waited = {}, nil, false, 0, 0
+local function pump()
+
+
+  if not started then
+    started = true
+    local g = next(SRV.routes) ~= nil and jfun('DB_perfil_garante') or nil
+    if g then pcall(g) end
+  end
+  ticks = ticks + 1
+  if ticks % SAVE_EVERY == 0 and next(SRV.routes) ~= nil then doc_flush() end
+  if #queue == 0 then return end
+
+
+  if DOC == nil and not net_ready() and waited < 1300 then waited = waited + 1 return end
+  local list = queue
+  queue = {}
+  for i = 1, #list do
+    local it = list[i]
+    local x = it.x
+    local ok, text = pcall(answer, x, x.method, x.url, it.body)
+    x.status, x.readyState = 200, 4
+    x.response = ok and text or '{"code":500,"msg":"server error","data":{}}'
+    x.responseText = x.response
+    if x.fn then pcall(x.fn, x) end
+  end
+end
+game_time()
+if common.CreateTimer then
+  pump_timer = common.CreateTimer()
+  common.TimerStart(pump_timer, 0.05, true, pump)
+end
 local XHR = {}
 XHR.__index = XHR
-function XHR.new() return setmetatable({ readyState = 0, status = 0, response = '' }, XHR) end
+function XHR.new() return setmetatable({ readyState = 0, status = 0, response = '', headers = {} }, XHR) end
 function XHR:open(method, url) self.url = url self.method = method end
-function XHR:setRequestHeader() end
+function XHR:setRequestHeader(k, v) self.headers[tostring(k)] = tostring(v) end
 function XHR:registerScriptHandler(f) self.fn = f end
 function XHR:unregisterScriptHandler() self.fn = nil end
-function XHR:send()
-  local t = common.CreateTimer()
-  common.TimerStart(t, 0.05, false, function()
-    common.DestroyTimer(t)
-    self.status, self.readyState, self.response = 200, 4, '{"code":200,"msg":"ok","data":{}}'
-    if self.fn then self.fn(self) end
-  end)
-end
+function XHR:send(body) queue[#queue + 1] = { x = self, body = body } end
 rawset(cc, 'XMLHttpRequest', XHR)
+end
 
 
 local os0 = os or {}
