@@ -837,6 +837,37 @@ def _resolve(a, ref, model_rel, by_base):
     return None
 
 
+def _extract_source(path, out_dir, say, out):
+    from doctor.mpq import kk_ehta
+    try:
+        ehta = kk_ehta.is_map(path)
+    except (Exception, SystemExit):
+        ehta = False
+    if ehta:
+        try:
+            s = kk_ehta.source(path, out_dir, log=say)
+        except (Exception, SystemExit) as e:
+            out['error'] = _error(e)
+            return out
+        out['written'] = [{'name': w.replace(os.sep, '\\'), 'path': w} for w in s['written']]
+        out['total'] = len(out['written'])
+        out['source'] = [x for x in kk_ehta.readme(s).splitlines() if x.strip()]
+        return out
+    from doctor.mpq import xm_source
+    try:
+        s = xm_source.extract(path, out_dir, log=say)
+    except xm_source.SourceError as e:
+        out['error'] = str(e)
+        return out
+    except (Exception, SystemExit) as e:
+        out['error'] = _error(e)
+        return out
+    out['written'] = [{'name': w.replace(os.sep, '\\'), 'path': w} for w in s['written']]
+    out['total'] = len(out['written'])
+    out['source'] = [x for x in xm_source.readme(s).splitlines() if x.strip()]
+    return out
+
+
 def extract_all(path, out_dir, progress=None, kind=None, overwrite=False):
     say = progress or _quiet
     out = _new_report(out_dir)
@@ -845,8 +876,10 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False):
         kind = None
     if kind == 'models':
         kind = 'model'
+    if kind == 'source':
+        return _extract_source(path, out_dir, say, out)
     if kind is not None and kind not in EXTRACT_KINDS:
-        out['error'] = 'unknown kind %r: models, %s' % (kind, ', '.join(EXTRACT_KINDS))
+        out['error'] = 'unknown kind %r: models, source, %s' % (kind, ', '.join(EXTRACT_KINDS))
         return out
     listing = list_files(path, progress)
     if listing.get('error'):
@@ -1123,6 +1156,7 @@ class _Display(object):
         self.objects = object_names or {}
         self.trigger_names = trigger_names
         self.map_strings = map_strings or {}
+        self._layouts = {}
 
     def text(self, key):
         if not key:
@@ -1140,7 +1174,10 @@ class _Display(object):
         if tf is None:
             return '%s(%s)' % (f.name, ', '.join(self.param(p, None) for p in f.params))
         from doctor.triggers import triggerdata
-        layout = triggerdata._fields(tf.meta['Parameters']) if tf.meta.get('Parameters') else []
+        spec = tf.meta.get('Parameters')
+        layout = self._layouts.get(spec) if spec else []
+        if layout is None:
+            layout = self._layouts[spec] = triggerdata._fields(spec)
         if len(layout) > 1 and layout[0] == tf.display_name and not layout[0].startswith('~') and \
                 any(x.startswith('~') for x in layout[1:]):
             layout = layout[1:]
