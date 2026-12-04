@@ -63,7 +63,9 @@ class Reader(object):
         f = {'source': self.string() or parent_source}
         f['line'], f['lastline'] = self.int(), self.int()
         f['params'], f['vararg'], f['stack'] = self.byte(), self.byte(), self.byte()
-        f['code'] = [int.from_bytes(self.raw(self.sinstr), 'little') for _ in range(self.count())]
+        n = self.count()
+        f['code_offset'] = self.i
+        f['code'] = [int.from_bytes(self.raw(self.sinstr), 'little') for _ in range(n)]
         consts = []
         for _ in range(self.count()):
             t = self.byte()
