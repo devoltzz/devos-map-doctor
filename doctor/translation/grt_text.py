@@ -336,6 +336,109 @@ def fold_sum_vectors(body_text, minimum=8):
     return s.encode('latin-1').decode('utf-8', 'surrogateescape'), info, unresolved, joined
 
 
+MIN_GLOBALS = 100
+SHORT_FRACTION = 0.9
+MAX_LINE = 1000
+_RX_GLOBALS_BLOCK = re.compile(r'(?:(?<=[\r\n])|\A)[ \t]*globals\b.*?(?:(?<=[\r\n])[ \t]*endglobals\b|\Z)', re.S)
+_RX_GLOBAL_DECL = re.compile(r'(?:(?<=[\r\n])|\A)[ \t]*(?:constant[ \t]+)?(\w+)[ \t]+(?:(array)[ \t]+)?(\w+)')
+_RX_STRING_GLOBAL = re.compile(r'[ \t]*(?:constant[ \t]+)?string[ \t]+(\w+)[ \t]*=[ \t]*("(?:[^"\\\r\n]|\\[^\r\n])*")'
+                               r'[ \t]*(?://[^\r\n]*)?(?=[\r\n]|\Z)')
+_RX_WRITE = re.compile(r'\bset[ \t]+(\w+)[ \t]*[=\[]')
+_RX_LOCAL_DECL = re.compile(r'\blocal[ \t]+\w+[ \t]+(?:array[ \t]+)?(\w+)')
+_RX_TAKES = re.compile(r'\btakes[ \t]+([^\r\n]*?)[ \t]+returns\b')
+
+
+def _meaningless(fname):
+    from doctor.fix import readable_names
+    return len(fname) <= 4 or readable_names.is_soup(fname)
+
+
+def fold_globals(body_text):
+    from doctor.fix import readable_names
+    info = {'globals_block': 0, 'readings': 0, 'long_lines': 0, 'kept': 0}
+    if 'globals' not in body_text:
+        return body_text, info
+    toks = readable_names.RX_TOKEN.findall(body_text)
+    bitmask = readable_names._mask(toks)
+    block_list = [(m.start(), m.end()) for m in _RX_GLOBALS_BLOCK.finditer(bitmask)]
+    if not block_list:
+        return body_text, info
+    name_list, literais = [], {}
+    for a, b in block_list:
+        for m in _RX_GLOBAL_DECL.finditer(bitmask, a, b):
+            if m.group(1) in ('globals', 'endglobals', 'native', 'type', 'function'):
+                continue
+            name_list.append(m.group(3))
+            if m.group(1) == 'string' and not m.group(2):
+                ls = _RX_STRING_GLOBAL.match(body_text, m.start())
+                if ls and ls.group(1) == m.group(3):
+                    literais[ls.group(1)] = ls.group(2)
+    name_list = [n for n in name_list if not n.startswith('gg_')]
+    if len(name_list) < MIN_GLOBALS or sum(1 for n in name_list if _meaningless(n)) < SHORT_FRACTION * len(name_list):
+        return body_text, info
+    cand = dict((n, v) for n, v in literais.items() if _meaningless(n) and not n.startswith('udg_'))
+    if not cand:
+        return body_text, info
+    outside = []
+    pos = 0
+    for a, b in block_list:
+        outside.append(bitmask[pos:a])
+        pos = b
+    outside.append(bitmask[pos:])
+    outside = '\n'.join(outside)
+    touched_geosets = set(_RX_WRITE.findall(outside)) | set(_RX_LOCAL_DECL.findall(outside))
+    for m in _RX_TAKES.finditer(outside):
+        for p in m.group(1).split(','):
+            p = p.split()
+            if len(p) == 2:
+                touched_geosets.add(p[1])
+    info['kept'] = sum(1 for n in cand if n in touched_geosets)
+    cand = dict((n, v) for n, v in cand.items() if n not in touched_geosets)
+    if not cand:
+        return body_text, info
+    out, ln, extra, off, bi = [], [], 0, 0, 0
+    in_use = set()
+
+    def on_close():
+        if len(''.join(x[0] for x in ln)) + extra > MAX_LINE and extra > 0:
+            info['long_lines'] += sum(1 for x in ln if x[1] is not None)
+            out.extend(x[0] for x in ln)
+        else:
+            for t, n in ln:
+                if n is None:
+                    out.append(t)
+                else:
+                    out.append(cand[n])
+                    info['readings'] += 1
+                    in_use.add(n)
+        del ln[:]
+
+    for t in toks:
+        while bi < len(block_list) and off >= block_list[bi][1]:
+            bi += 1
+        inside = bi < len(block_list) and block_list[bi][0] <= off < block_list[bi][1]
+        n = t if (not inside and t in cand) else None
+        if n is not None:
+            extra += len(cand[n]) - len(n)
+        if '\r' in t or '\n' in t:
+            if t[0] not in '"\'':
+                k = max(t.rfind('\r'), t.rfind('\n')) + 1
+                ln.append((t[:k], None))
+                on_close()
+                extra = 0
+                ln.append((t[k:], None))
+            else:
+                ln.append((t, n))
+        else:
+            ln.append((t, n))
+        off += len(t)
+    on_close()
+    if not info['readings']:
+        return body_text, info
+    info['globals_block'] = len(in_use)
+    return ''.join(out), info
+
+
 def dobra(body_text, tables=None):
     body_text, vectors = fold_arrays(body_text)
     body_text, sum_vectors, unresolved, joined = fold_sum_vectors(body_text)
