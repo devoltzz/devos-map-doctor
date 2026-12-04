@@ -530,7 +530,7 @@ class _Matcher(object):
                 len(e.args) == 1 and gui_render.fourcc_as_number():
             a = _bare(e.args[0])
             if type(a) is lua_ast.Literal and a.kind == 'string' and a.text[:1] in '"\'' and '\\' not in a.text:
-                n = gui_render.fourcc_value(a.value)
+                n = gui_render.fourcc_game_value(a.value)
                 if n is not None:
                     return wtg.Parameter(LITERAL, str(n))
         code = _fourcc(e.args[0]) if len(e.args) == 1 else None
