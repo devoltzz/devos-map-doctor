@@ -197,6 +197,29 @@ def transform(body_text, target_v, map_version):
     return new_text, chg, warnings
 
 
+def list_and_start(part, output, details):
+    from doctor.port import classic_list
+    try:
+        lc = classic_list.prepare(part, details['tgt'], log=lambda s: None)
+        if lc.get('done'):
+            details['listing'] = lc
+    except Exception as e:
+        details.setdefault('warnings', []).append(
+            'the archive could not be written the way %s lists a map (%s): the game may leave it out of its map list. '
+            'Fix map on the original first, then port' % (details['tgt'], str(e)[:160]))
+    nl = classic_list.long_name(output, details['tgt'])
+    if nl:
+        details.setdefault('warnings', []).append(nl)
+    try:
+        from doctor.port import solo_check
+        matches = solo_check.lookup(solo_check.read_script(part))
+    except Exception:
+        matches = []
+    if matches:
+        details['first_pos'] = matches
+        details.setdefault('warnings', []).extend(solo_check.ln(a) for a in matches[:2])
+
+
 def map_port(map_path, tgt, output, stats=None, log=print):
     t0 = time.time()
     details = {
@@ -313,6 +336,9 @@ def map_port(map_path, tgt, output, stats=None, log=print):
     except Exception as e:
         details['result'] = 'failed'
         details['refusal'] = '%s: %s' % (type(e).__name__, e)
+    if part and os.path.exists(part) and details['result'] in ('ported', 'already runs') and \
+            not wc3_versions.is_reforged(details['tgt']):
+        list_and_start(part, output, details)
     if part and os.path.exists(part):
         if details['result'] in ('ported', 'already runs'):
             try:
@@ -472,17 +498,20 @@ def report_text(details):
         L.append('FAILED: %s' % details.get('refusal'))
     else:
         m = details.get('changes') or {}
+        same_map_note = ' The copy is the same map.' if not details.get('listing') else \
+            ' The copy is the same map, in the archive layout the game lists (below).'
         if res == 'already runs' and details.get('inside'):
-            L.append('The map was made for %s, which includes %s: it runs there as it is. The copy is the same map.'
-                     % (o.get('label'), details['tgt']))
+            L.append('The map was made for %s, which includes %s: it runs there as it is.%s'
+                     % (o.get('label'), details['tgt'], same_map_note))
         elif res == 'already runs':
-            L.append(
-                'The map already runs on %s: nothing in it had to change. The copy is the same map.' % details['tgt']
-            )
+            L.append('The map already runs on %s: nothing in it had to change.%s' % (details['tgt'], same_map_note))
         else:
             L.append('Ported: %s' % details.get('output'))
         if details.get('downport'):
             L += downport_lines(details['downport'], details['tgt'])
+        if details.get('listing'):
+            from doctor.port import classic_list
+            L += classic_list.line_list(details['listing'], details['tgt'])
         nm = m.get('name_list') or {}
         if nm.get('renamed_list') or nm.get('removed_ones'):
             L.append(
