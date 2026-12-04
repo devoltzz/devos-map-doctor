@@ -48,6 +48,41 @@ def pack_file(data_bytes, sector_bytes, level, bzip2=False):
     return struct.pack('<%dI' % (n + 1), *offs) + b''.join(pieces), F_EXISTS | F_COMPRESS
 
 
+class _BlockWriter:
+    def __init__(self, output, map_header):
+        self.output, self.tmp = output, output + '.tmp'
+        self.fh = open(self.tmp, 'wb')
+        self.base = len(map_header)
+        self.n = 0
+        self.fh.write(map_header)
+        self.fh.write(bytes(32))
+
+    def place(self, body):
+        pos = 32 + self.n
+        self.fh.write(body)
+        self.n += len(body)
+        return pos
+
+    def on_close(self, sector_shift, hash_vals, block_vals, hm, nblocks):
+        hash_pos = 32 + self.n
+        block_pos = hash_pos + 16 * hm
+        total = block_pos + 16 * nblocks
+        self.fh.write(M.encrypt(hash_vals, M.HASH_TABLE_KEY))
+        self.fh.write(M.encrypt(block_vals, M.BLOCK_TABLE_KEY))
+        self.fh.seek(self.base)
+        self.fh.write(struct.pack('<4sIIHHIIII', b'MPQ\x1a', 32, total, 0, sector_shift, hash_pos, block_pos, hm,
+                                  nblocks))
+        self.fh.close()
+        os.replace(self.tmp, self.output)
+
+    def abandon(self):
+        self.fh.close()
+        try:
+            os.remove(self.tmp)
+        except OSError:
+            pass
+
+
 def rebuild(
     entry,
     output,
@@ -131,30 +166,27 @@ def rebuild(
     missing_items = [n for n in to_remove if not any(known.get((ht[i][0], ht[i][1])) == n for i in live)]
     if missing_items:
         log('warning: names to remove that the map does not have: %s' % missing_items)
-    content = {}
-    with job_progress.stage('read_data'):
-        for n_done_read, (slot, fname) in enumerate(keep.items()):
-            job_progress.avanca(n_done_read, len(keep))
-            if fname is not None and fname in replacements:
-                content[slot] = replacements[fname]
-                continue
-            bi = ht[slot][3] & mpqread.BLOCK_MASK
-            fl = a.blocks[bi][3]
-            hash_key = None
-            if fl & mpqread.FLAG_ENCRYPT and fname is None:
-                hash_key = a.unnamed_key(bi)
-                if hash_key is None:
-                    raise RebuildError(
-                        'slot %d: block %d is ENCRYPTED and has no known name (the key is the hash of the name)'
-                        % (slot, bi)
-                    )
-            try:
-                d = a.read(fname if fname is not None else '__unnamed__', bi=bi, hash_key=hash_key)
-            except (ValueError, struct.error) as e:
-                raise RebuildError('slot %d (%s): block %d did not read (%s)' % (slot, fname, bi, e))
-            if d is None:
-                raise RebuildError('slot %d (%s): block %d could not be read' % (slot, fname, bi))
-            content[slot] = transform(bi, d) if transform else d
+    def content_of(slot, fname):
+        if fname is not None and fname in replacements:
+            return replacements[fname]
+        bi = ht[slot][3] & mpqread.BLOCK_MASK
+        fl = a.blocks[bi][3]
+        hash_key = None
+        if fl & mpqread.FLAG_ENCRYPT and fname is None:
+            hash_key = a.unnamed_key(bi)
+            if hash_key is None:
+                raise RebuildError(
+                    'slot %d: block %d is ENCRYPTED and has no known name (the key is the hash of the name)'
+                    % (slot, bi)
+                )
+        try:
+            d = a.read(fname if fname is not None else '__unnamed__', bi=bi, hash_key=hash_key)
+        except (ValueError, struct.error) as e:
+            raise RebuildError('slot %d (%s): block %d did not read (%s)' % (slot, fname, bi, e))
+        if d is None:
+            raise RebuildError('slot %d (%s): block %d could not be read' % (slot, fname, bi))
+        return transform(bi, d) if transform else d
+
     already_present = sorted(n for n in new_ones if n in keep.values())
     if already_present:
         raise RebuildError('new file(s) that the map already has (use trocar): %s' % already_present)
@@ -214,27 +246,47 @@ def rebuild(
         if slot_lst is None:
             place('(listfile)')
             new_content['(listfile)'] = lst_data
-        else:
-            content[slot_lst] = lst_data
+    else:
+        slot_lst = lst_data = None
     sector_bytes = 512 << sector_shift
     off = a.h.offset
     map_header = a.d[:off]
     block_list = []
-    data_bytes = bytearray()
     order = sorted([(s, ('v', s)) for s in keep] + [(j, ('n', n)) for n, j in new_slots.items()])
     new_bi = {}
-    weight = sum(len(content[c[1]] if c[0] == 'v' else new_content[c[1]]) for _s, c in order) // 1024 or 1
+
+    def size_of_entry(hash_key):
+        if hash_key[0] == 'n':
+            return len(new_content[hash_key[1]])
+        fname = keep[hash_key[1]]
+        if hash_key[1] == slot_lst:
+            return len(lst_data)
+        if fname is not None and fname in replacements:
+            return len(replacements[fname])
+        return a.blocks[ht[hash_key[1]][3] & mpqread.BLOCK_MASK][2]
+    weight = sum(size_of_entry(c) for _s, c in order) // 1024 or 1
     done = 0
-    with job_progress.stage('compress_scope'):
-        for _slot, hash_key in order:
-            d = content[hash_key[1]] if hash_key[0] == 'v' else new_content[hash_key[1]]
-            body, fl = pack_file(d, sector_bytes, level)
-            pos = 32 + len(data_bytes)
-            new_bi[hash_key] = len(block_list)
-            block_list.append((pos, len(body), len(d), fl if body else F_EXISTS))
-            data_bytes += body
-            done += len(d)
-            job_progress.avanca(done // 1024, weight)
+    summary = {}
+    g = _BlockWriter(output, map_header)
+    try:
+        with job_progress.stage('compress_scope'):
+            for _slot, hash_key in order:
+                if hash_key[0] == 'v':
+                    d = content_of(hash_key[1], keep[hash_key[1]])
+                    if hash_key[1] == slot_lst:
+                        d = lst_data
+                else:
+                    d = new_content[hash_key[1]]
+                body, fl = pack_file(d, sector_bytes, level)
+                new_bi[hash_key] = len(block_list)
+                block_list.append((g.place(body), len(body), len(d), fl if body else F_EXISTS))
+                summary[hash_key] = (hashlib.sha256(d).digest(), len(d))
+                done += len(d)
+                del d, body
+                job_progress.avanca(done // 1024, weight)
+    except BaseException:
+        g.abandon()
+        raise
     hash_vals = []
     for t in tab:
         if t == 'free':
@@ -249,18 +301,7 @@ def rebuild(
     block_vals = []
     for b in block_list:
         block_vals += list(b)
-    hash_pos = 32 + len(data_bytes)
-    block_pos = hash_pos + 16 * hm
-    total = block_pos + 16 * len(block_list)
-    header = struct.pack(
-        '<4sIIHHIIII', b'MPQ\x1a', 32, total, 0, sector_shift, hash_pos, block_pos, hm, len(block_list)
-    )
-    with open(output, 'wb') as fh:
-        fh.write(map_header)
-        fh.write(header)
-        fh.write(data_bytes)
-        fh.write(M.encrypt(hash_vals, M.HASH_TABLE_KEY))
-        fh.write(M.encrypt(block_vals, M.BLOCK_TABLE_KEY))
+    g.on_close(sector_shift, hash_vals, block_vals, hm, len(block_list))
     details = {
         'entry': entry,
         'output': output,
@@ -280,16 +321,16 @@ def rebuild(
     with job_progress.stage('reread_scope'):
         for _slot, hash_key in order:
             fname = keep[hash_key[1]] if hash_key[0] == 'v' else hash_key[1]
-            expected_len = content[hash_key[1]] if hash_key[0] == 'v' else new_content[hash_key[1]]
+            expected_len, n_expected = summary[hash_key]
             bi = new_bi[hash_key]
             d = b.read(fname if fname else '__unnamed__', bi=bi)
-            if d is None or hashlib.sha256(d).digest() != hashlib.sha256(expected_len).digest():
+            if d is None or hashlib.sha256(d).digest() != expected_len:
                 error_list.append('%s (%s): differs when read back' % (fname, hash_key))
             if fname:
                 r = b.find(fname)
                 if r is None or r[1] != bi:
                     error_list.append('%s: the probe does not find block %d' % (fname, bi))
-            done += len(expected_len)
+            done += n_expected
             job_progress.avanca(done // 1024, weight)
     for i in range(b.h.hash_n):
         hA, hB, bl, bi = b.ht[i * 4:i * 4 + 4]
@@ -329,21 +370,27 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
                 tab[i] = fname
                 break
     block_list = []
-    data_bytes = bytearray()
     bi = {}
     by_content = {}
-    for fname in sorted(file_set, key=lambda n: (n.lower(), n)):
-        d = file_set[fname]
-        if dedup and d:
-            hash_key = hashlib.sha256(d).digest()
-            if hash_key in by_content:
-                bi[fname] = by_content[hash_key]
-                continue
-            by_content[hash_key] = len(block_list)
-        body, fl = pack_file(d, sector_bytes, level, bzip2=bzip2)
-        bi[fname] = len(block_list)
-        block_list.append((32 + len(data_bytes), len(body), len(d), fl if body else F_EXISTS))
-        data_bytes += body
+    map_header = bytes(map_header)
+    if map_header and len(map_header) % 0x200:
+        map_header += b'\0' * (0x200 - len(map_header) % 0x200)
+    g = _BlockWriter(output, map_header)
+    try:
+        for fname in sorted(file_set, key=lambda n: (n.lower(), n)):
+            d = file_set[fname]
+            if dedup and d:
+                hash_key = hashlib.sha256(d).digest()
+                if hash_key in by_content:
+                    bi[fname] = by_content[hash_key]
+                    continue
+                by_content[hash_key] = len(block_list)
+            body, fl = pack_file(d, sector_bytes, level, bzip2=bzip2)
+            bi[fname] = len(block_list)
+            block_list.append((g.place(body), len(body), len(d), fl if body else F_EXISTS))
+    except BaseException:
+        g.abandon()
+        raise
     hash_vals = []
     for fname in tab:
         if fname is None:
@@ -352,21 +399,7 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
             hA, hB = pair(fname)
             hash_vals += [hA, hB, 0, bi[fname]]
     block_vals = [v for b in block_list for v in b]
-    map_header = bytes(map_header)
-    if map_header and len(map_header) % 0x200:
-        map_header += b'\0' * (0x200 - len(map_header) % 0x200)
-    hash_pos = 32 + len(data_bytes)
-    block_pos = hash_pos + 16 * hm
-    total = block_pos + 16 * len(block_list)
-    header = struct.pack(
-        '<4sIIHHIIII', b'MPQ\x1a', 32, total, 0, sector_shift, hash_pos, block_pos, hm, len(block_list)
-    )
-    with open(output, 'wb') as fh:
-        fh.write(map_header)
-        fh.write(header)
-        fh.write(data_bytes)
-        fh.write(M.encrypt(hash_vals, M.HASH_TABLE_KEY))
-        fh.write(M.encrypt(block_vals, M.BLOCK_TABLE_KEY))
+    g.on_close(sector_shift, hash_vals, block_vals, hm, len(block_list))
     b = mpqread.Archive(output)
     error_list = [n for n, d in file_set.items() if b.read(n) != d]
     return {'file_set': len(file_set), 'bytes': os.path.getsize(output), 'error_list': error_list, 'hash_n': hm,
