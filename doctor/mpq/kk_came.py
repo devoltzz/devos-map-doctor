@@ -83,6 +83,8 @@ def _i32(d, off):
 def layout(d, base=None):
     if base is None:
         base = _find_header(d)
+        if base is None or base < 0:
+            return _layout_without_mark(d)
     if base is None or base < 0 or len(d) < base + 0x20:
         return None
     if bytes(d[base:base + 8]) != CAME:
@@ -99,14 +101,52 @@ def layout(d, base=None):
         return None
     if hash_abs + hn * 16 > len(d) or block_abs + bn * 16 > len(d) or record_count >= len(d):
         return None
+    return {'base': base, 'record_count': record_count, 'hash_abs': hash_abs, 'block_abs': block_abs,
+            'hash_n': hn, 'block_n': bn, 'end_pos': _stream_end(d, record_count)}
+
+
+def _stream_end(d, record_count):
     end_pos = len(d)
     if len(d) >= 0x74 and bytes(d[-0x74:-0x70]) == b'MHAU':
         n_trailer = struct.unpack_from('<I', d, len(d) - 0x74 + 8)[0]
         candidate = len(d) - 0x74 - n_trailer * 4 - 28
         if record_count < candidate <= len(d):
             end_pos = candidate
-    return {'base': base, 'record_count': record_count, 'hash_abs': hash_abs, 'block_abs': block_abs,
-            'hash_n': hn, 'block_n': bn, 'end_pos': end_pos}
+    return end_pos
+
+
+def _layout_without_mark(d):
+    n = min(len(d), SCAN_LIMIT)
+    base = next((o for o in range(0, n - 0x20, 0x200) if bytes(d[o:o + 4]) == b'MPQ\x1a'), None)
+    if base is None:
+        return None
+    hpos, bpos = _i32(d, base + 0x10), _i32(d, base + 0x14)
+    hn, bn = struct.unpack_from('<II', d, base + 0x18)
+    if hpos >= 0 or bpos >= 0 or not (0 < hn <= 0x10000 and 0 < bn <= 0x10000):
+        return None
+    hash_abs, block_abs = base + hpos, base + bpos
+    if hash_abs < KEY_BLOCK or block_abs < 0 or hash_abs + hn * 16 > base or block_abs + bn * 16 > base:
+        return None
+    lay = {'base': base, 'record_count': 0, 'hash_abs': hash_abs, 'block_abs': block_abs, 'hash_n': hn, 'block_n': bn,
+           'end_pos': len(d)}
+    try:
+        blocks_end = max(base + off + csize for off, csize, _usize, _fl in block_list(d, lay))
+    except (struct.error, ValueError):
+        return None
+    first_pos = blocks_end + 16 * (hn + bn)
+    if not 0 < first_pos < len(d) - 12:
+        return None
+    lay['record_count'] = first_pos
+    lay['end_pos'] = _stream_end(d, first_pos)
+    pos, previous, pluralize = first_pos, -1, 0
+    while pos + 12 <= lay['end_pos']:
+        a, _b, size = struct.unpack_from('<3I', d, pos)
+        if size < 0x1C or pos + 12 + size > lay['end_pos'] or a < previous:
+            return None
+        previous = a
+        pos += 12 + size
+        pluralize += 1
+    return lay if pos == lay['end_pos'] and pluralize >= 2 else None
 
 
 def _find_header(d):
