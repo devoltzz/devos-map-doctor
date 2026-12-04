@@ -1100,6 +1100,41 @@ def deep_scan(a, known, nameless, cited=(), log=None, native=True):
     return matches
 
 
+def index_names_for_nameless(a, name_list, index_=None):
+    comment = set()
+    closure = {}
+    for n in list(name_list) + ['(listfile)', '(attributes)', '(signature)']:
+        r = a.find(n)
+        if r:
+            comment.add(r[1])
+            if not n.startswith('('):
+                closure.setdefault(n, r[1])
+    nameless = set(bi for bi in unnamed_blocks(a, comment) if a.blocks[bi][2] and a.validate(bi)[0] == 'ok')
+    if not nameless:
+        return {}
+    if index_ is None:
+        index_ = load_big()
+    if index_ is None:
+        return {}
+    import numpy as np
+    hash_entries = {}
+    ht, n_ht = a.ht, a.hash_n_read
+    for i in range(n_ht):
+        b = ht[4 * i + 3]
+        if b < 0xFFFFFFFE and (b & 0x0FFFFFFF) in nameless:
+            hash_entries.setdefault(b & 0x0FFFFFFF, []).append((ht[4 * i], ht[4 * i + 1]))
+    pairs = sorted((p[0], bi) for bi, p in hash_entries.items() if len(p) == 1)
+    if not pairs:
+        return {}
+    idx = index_.lookup_batch(np.array([p[0][0] for p in pairs], dtype=np.uint32),
+                              np.array([p[0][1] for p in pairs], dtype=np.uint32))
+    cand = [index_.fname(int(i)).replace('/', '\\') for i in idx if i >= 0]
+    if not cand:
+        return {}
+    accepted, _cat = dictionary_leftovers(a, closure, sorted(cand))
+    return dict((n, bi) for n, bi in accepted.items() if bi in nameless)
+
+
 def full_closure(a, seeds=None, log=None, deep=True):
     closure = referenced_closure(a, seeds, log)
     for n, bi in sorted(derived_names(a, closure, log).items()):
