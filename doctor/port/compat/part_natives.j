@@ -4856,7 +4856,7 @@ function DzAbilitySetEnable takes ability whichAbility,boolean enable,boolean hi
     set u=null
 endfunction
 
-hashtable DB_abpos_ht=null
+hashtable DB_abpos_ht=InitHashtable()
 
 function DzSetUnitAbilityButtonPos takes unit whichUnit,integer abilcode,integer x,integer y returns boolean
     local ability a
@@ -4868,9 +4868,6 @@ function DzSetUnitAbilityButtonPos takes unit whichUnit,integer abilcode,integer
     set a=BlzGetUnitAbility(whichUnit,abilcode)
     if a==null then
         return false
-    endif
-    if DB_abpos_ht==null then
-        set DB_abpos_ht=InitHashtable()
     endif
     set h=GetHandleId(a)
     set k=GetHandleId(whichUnit)
