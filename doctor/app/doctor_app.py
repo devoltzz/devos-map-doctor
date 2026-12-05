@@ -344,6 +344,8 @@ REASON_TEXT = {
     'not_obfuscated': 'Not needed: the script names are not obfuscated.',
     'no_came': 'Not needed: no KK CAME container.',
     'no_ehta': 'Not needed: no EHTA Lua package in the container.',
+    'jrp1_sealed': 'Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix '
+                     'map on the original map from the platform.',
 }
 
 
