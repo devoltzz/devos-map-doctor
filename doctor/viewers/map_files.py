@@ -52,6 +52,7 @@ SOUND_MAGIC = ((b'RIFF', '.wav'), (b'ID3', '.mp3'), (b'\xff\xfb', '.mp3'), (b'\x
 _ARCHIVE = []
 _NAMES = {}
 _INDEX = []
+_MHEC = {}
 
 
 def _quiet(*_a, **_k):
@@ -76,6 +77,7 @@ def _key(path):
 def forget():
     del _ARCHIVE[:]
     _NAMES.clear()
+    _MHEC.clear()
     mpqread.clear_cache()
 
 
@@ -153,6 +155,8 @@ def kind_of(name):
 def _sniff(data):
     if not data:
         return 'other', '.bin'
+    if data[:4] == b'MHEC':
+        return 'model', '.mdx'
     from doctor.mpq import carver
     try:
         standard, ext, _what = carver.identify(data[:1 << 20])
@@ -167,6 +171,42 @@ def _sniff(data):
     if standard:
         return kind_of(standard), ext
     return kind_of('x' + ext), ext
+
+
+def _mhec_key(path, data):
+    k = _key(path)
+    if k not in _MHEC:
+        from doctor.models import mhec
+        candidates = []
+        try:
+            own = mhec.key_of_map(path)
+        except BaseException as e:
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            own = None
+        if own is not None:
+            candidates.append(own)
+        try:
+            candidates += mhec.stored_keys()
+        except Exception:
+            pass
+        _MHEC.clear()
+        _MHEC[k] = mhec.key_for([(0, data)], candidates)
+    return _MHEC[k]
+
+
+def _plain_model(path, data, out=None):
+    if data[:4] != b'MHEC':
+        return data
+    from doctor.models import mhec
+    count = out.setdefault('mhec', {'decoded': 0, 'failed': 0}) if out is not None else {'decoded': 0, 'failed': 0}
+    try:
+        plain = mhec.decode_mhec(data, _mhec_key(path, data))
+    except Exception:
+        count['failed'] += 1
+        return data
+    count['decoded'] += 1
+    return plain
 
 
 def _stored(a, bi, name):
@@ -681,6 +721,7 @@ def preview(path, name, max_bytes=PREVIEW_MAX, max_side=MAX_SIDE, image_format='
     try:
         a, _notes = _open(path)
         data, out['block'] = _read(a, name)
+        data = _plain_model(path, data)
     except (Exception, SystemExit) as e:
         out['error'] = _error(e)
         return out
@@ -792,6 +833,7 @@ def extract(path, names, out_dir, progress=None, overwrite=False):
         try:
             data, _bi = _read(a, name)
             ext = _sniff(data)[1] if name.startswith('#') else ''
+            data = _plain_model(path, data, out)
             _write(root, name, safe_path(name, ext), data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -914,6 +956,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False):
             if rel.upper() in done:
                 continue
             done.add(rel.upper())
+            data = _plain_model(path, data, out)
             _write(root, name, rel, data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
