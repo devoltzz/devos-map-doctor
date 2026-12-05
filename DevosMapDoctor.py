@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.12'
+VERSION = '3.0.13'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -465,6 +465,8 @@ def diagnosis_text(d):
         if d['fixable'] == 'impossible':
             out.append(('invalid', "This map cannot be unprotected: the real map is not inside this file."))
             out.append(('info', NO_ENCRYPTION))
+        elif set(p['code'] for p in protections) <= set(D.LIMIT_ONLY):
+            pass
         elif set(p['code'] for p in protections) <= set(D.BUTTON3_ONLY):
             out.append(('ok', 'Can be fixed: click "Open in World Editor".'))
         else:
