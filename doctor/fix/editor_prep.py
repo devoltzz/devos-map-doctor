@@ -634,6 +634,30 @@ def real_literal_return(body_text):
     return ('\n'.join(line_list), n) if n else (body_text, 0)
 
 
+RX_SIGNATURE = r'(?m)^[ \t]*(?:constant[ \t]+)?%s[ \t]+%s[ \t]+takes[ \t]+(.*?)[ \t]+returns[ \t]+(\w+)'
+
+
+def _signature(body_text, kind, fname):
+    m = re.search(RX_SIGNATURE % (kind, re.escape(fname)), body_text)
+    if not m:
+        return None
+    takes = m.group(1).strip()
+    types = () if takes == 'nothing' else tuple(p.split()[0] for p in takes.split(',') if p.split())
+    return types, m.group(2)
+
+
+def clashing_functions(body_text, clashes, game):
+    out = []
+    for fname in clashes:
+        mine = _signature(body_text, 'function', fname)
+        if mine is None:
+            continue
+        theirs = _signature(game, 'native', fname) or _signature(game, 'function', fname)
+        if theirs is not None and theirs != mine:
+            out.append(fname)
+    return out
+
+
 def _pjass_check(body_text, clashes):
     try:
         from doctor.script import pjass
@@ -750,6 +774,11 @@ def decompiled_script(a, kind, classic=False, proof=True):
     if rename_items:
         body_text = rename_skeleton(body_text, rename_items)
         details['renamed'] = list(rename_items)
+    functions = [] if classic else clashing_functions(body_text, details.get('clashes') or [], common + '\n' + blizzard)
+    if functions:
+        body_text = rename_skeleton(body_text, dict((n, 'devo_' + n) for n in functions))
+        details['renamed'] = list(details.get('renamed') or []) + functions
+        details['renamed_functions'] = functions
     from doctor.port import return_fixes
     body_text, info = return_fixes.applies(body_text)
     details['real_returns'] = info['real_blocks']
