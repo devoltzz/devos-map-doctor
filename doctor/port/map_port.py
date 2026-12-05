@@ -144,8 +144,9 @@ def lua_route(a, raw_data, body_text, scripts_dir, log):
             msg = ('the map\'s files are wrapped by the platform\'s resource protection (JRP1): %d files, '
                    'AES-256-GCM with a key that comes from the platform session and is not in the map. The map\'s Lua '
                    'game is not readable either (it sits in a separate encrypted container of its Lua engine, the '
-                   'EHTA block), and neither key is in the map; ask the author for a copy without the platform '
-                   'protection' % jrp['file_set'])
+                   'EHTA block), and neither key is in this copy; run Fix map on the original map from the platform '
+                   '(its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made' %
+                   jrp['file_set'])
         if finding['all_lua']:
             raise Aborts(msg)
         WARNINGS.append(msg + '; the rest of the map (its JASS) runs')
