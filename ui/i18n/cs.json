@@ -3997,5 +3997,7 @@
  "{0} place": "{0} místo",
  "{0} places": "{0} míst",
  "{0} string variable": "{0} textová proměnná",
- "{0} string variables": "{0} textových proměnných"
+ "{0} string variables": "{0} textových proměnných",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Tady to není možné: hra je uvnitř souborů zapečetěných platformou a tato kopie nemá klíč. Spusťte Opravit mapu na původní mapě z platformy.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "soubory mapy jsou zabalené ochranou zdrojů platformy (JRP1): {0} souborů, AES-256-GCM s klíčem, který pochází z relace platformy a v mapě není. Ani hra v Lua v mapě není čitelná (je v samostatném šifrovaném kontejneru jejího enginu Lua, bloku EHTA) a žádný z klíčů v této kopii není; spusťte Opravit mapu na původní mapě z platformy (její kontejner CAME nese oba klíče: Opravit mapu je otevře), ne na kopii vytvořené starší verzí Opravit mapu"
 }
