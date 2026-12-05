@@ -3996,5 +3996,7 @@
  "{0} place": "{0} vị trí",
  "{0} places": "{0} vị trí",
  "{0} string variable": "{0} biến chuỗi",
- "{0} string variables": "{0} biến chuỗi"
+ "{0} string variables": "{0} biến chuỗi",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Không thể thực hiện ở đây: game nằm trong các tệp được nền tảng niêm phong và bản sao này không có khóa. Hãy chạy Sửa bản đồ trên bản đồ gốc từ nền tảng.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "các tệp của bản đồ được bọc bởi bảo vệ tài nguyên của nền tảng (JRP1): {0} tệp, AES-256-GCM với khóa đến từ phiên của nền tảng và không có trong bản đồ. Game Lua của bản đồ cũng không đọc được (nó nằm trong một vùng chứa mã hóa riêng của engine Lua, khối EHTA), và cả hai khóa đều không có trong bản sao này; hãy chạy Sửa bản đồ trên bản đồ gốc từ nền tảng (vùng chứa CAME của nó mang cả hai khóa: Sửa bản đồ sẽ mở chúng), không phải trên bản sao do một bản Sửa bản đồ cũ tạo ra"
 }
