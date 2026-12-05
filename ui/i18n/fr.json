@@ -3997,5 +3997,7 @@
  "{0} place": "{0} endroit",
  "{0} places": "{0} endroits",
  "{0} string variable": "{0} variable de texte",
- "{0} string variables": "{0} variables de texte"
+ "{0} string variables": "{0} variables de texte",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Impossible ici : le jeu est dans les fichiers scellés par la plateforme et cette copie n'a pas la clé. Lancez Réparer la carte sur la carte originale de la plateforme.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "les fichiers de la carte sont enveloppés par la protection des ressources de la plateforme (JRP1) : {0} fichiers, AES-256-GCM avec une clé issue de la session de la plateforme et absente de la carte. Le jeu Lua de la carte n'est pas lisible non plus (il est dans un conteneur chiffré distinct de son moteur Lua, le bloc EHTA), et aucune des deux clés n'est dans cette copie ; lancez Réparer la carte sur la carte originale de la plateforme (son conteneur CAME porte les deux clés : Réparer la carte les ouvre), pas sur une copie faite par un ancien Réparer la carte"
 }
