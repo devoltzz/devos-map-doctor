@@ -3,6 +3,19 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.13 (2026-12-05)
+
+### Fixed
+
+- **Extract and the Files preview, StarWE/MemHack models** (issue #151): maps from that platform store their models in a format only its plugin reads, so "Extract models..." wrote them as unreadable files and counted 0 models. The key is in the plugin the map itself carries, and Extract now uses it: every such model comes out as a normal MDX with the textures it needs, and the Files tab previews it. An unnamed file in that format now counts as a model too. The command line says how many models it converted, and how many it left as they were when no key opens them.
+- **Open in World Editor, KKWE compiled scripts with a function named like a new Reforged native** (issue #152): a map made for the old game can have its own function with the name of a native that only Reforged 3.0 has, like `GetItemTag`. The compiler then checked the map's calls against the game's native and refused the script ("Cannot convert integer to item"). The map's function now gets a new name everywhere it is used, so the calls still go to it, as they did in the old game.
+- **Fix map on a copy of a KK platform map made by an older version** (issue #153): when the platform's sealed files (JRP1) are still in the copy but the container with their key is gone, Fix map no longer fails as a whole. It applies the other fixes and leaves the sealed files as they are. The diagnosis no longer says "click Fix map" there, and the messages now say to run Fix map on the original map from the platform, which opens those files.
+
+### Known limits
+
+- Models encrypted by a DLL that gets its key from an online server after the player logs in (the RCLD format of issue #151) cannot be opened from the map file alone.
+- Nothing in this release was tested in the game.
+
 ## 3.0.12 (2026-12-04)
 
 ### Added
