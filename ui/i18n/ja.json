@@ -3997,5 +3997,7 @@
  "{0} place": "{0}か所",
  "{0} places": "{0}か所",
  "{0} string variable": "文字列変数{0}個",
- "{0} string variables": "文字列変数{0}個"
+ "{0} string variables": "文字列変数{0}個",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "ここでは実行できません: ゲームはプラットフォームが封印したファイルの中にあり、このコピーにはキーがありません。プラットフォームから入手した元のマップに「マップを修正」を実行してください。",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "マップのファイルはプラットフォームのリソース保護(JRP1)で包まれています: {0}個のファイル、AES-256-GCM、キーはプラットフォームのセッションから来るためマップには入っていません。マップのLuaゲームも読み取れません(Luaエンジンの別の暗号化コンテナ、EHTAブロックにあります)。どちらのキーもこのコピーにありません。プラットフォームから入手した元のマップに「マップを修正」を実行してください(そのCAMEコンテナに両方のキーが入っており、「マップを修正」がそれを開きます)。以前の「マップを修正」が作ったコピーには実行しないでください"
 }
