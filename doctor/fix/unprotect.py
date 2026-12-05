@@ -106,7 +106,9 @@ def steps(diag):
     xs = 'xm_loose' in code_part
     place('fix', 'xm_open', xs, reason=None if xs else 'no_package')
     place('fix', 'xm_script', xm or xs, reason=None if xm or xs else 'no_package')
-    place('fix', 'lua_reforged', diag.get('lua_engine'), reason=None if diag.get('lua_engine') else 'no_lua',
+    sealed_copy = 'jrp1' in code_part and 'kk_came' not in code_part
+    place('fix', 'lua_reforged', diag.get('lua_engine') and not sealed_copy,
+          reason='jrp1_sealed' if sealed_copy else (None if diag.get('lua_engine') else 'no_lua'),
           default_on='ydwe_qimp' in code_part)
     place('fix', 'listing', mpq and not has_virtual_tables(diag), reason=None if mpq else 'no_protection')
     place('fix', 'ids', ids and ids.get('fixable'), reason=None if ids else 'no_ids')
@@ -1733,11 +1735,13 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     if _same_file(file_path, output) or _same_file(file_path, _part(output)):
         res['status'], res['err'] = 'failed', 'the output is the input map itself: the original is never written'
         return res
+    sealed_codes = set(x['code'] for x in diag['protections'])
     if (
         options
         and options.get('lua_reforged') is True
         and diag.get('lua_engine')
         and diag['fixable'] in ('yes', 'nothing')
+        and not ('jrp1' in sealed_codes and 'kk_came' not in sealed_codes)
     ):
         r = _rewrite_lua(file_path, output, res)
         if r is not None:
