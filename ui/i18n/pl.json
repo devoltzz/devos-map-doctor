@@ -3997,5 +3997,7 @@
  "{0} place": "{0} miejsce",
  "{0} places": "{0} miejsc",
  "{0} string variable": "{0} zmienna tekstowa",
- "{0} string variables": "{0} zmiennych tekstowych"
+ "{0} string variables": "{0} zmiennych tekstowych",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Niemożliwe tutaj: gra znajduje się w plikach zapieczętowanych przez platformę, a ta kopia nie ma klucza. Uruchom Napraw mapę na oryginalnej mapie z platformy.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "pliki mapy są owinięte ochroną zasobów platformy (JRP1): plików: {0}, AES-256-GCM z kluczem pochodzącym z sesji platformy, którego nie ma w mapie. Gra Lua mapy też jest nieczytelna (znajduje się w osobnym zaszyfrowanym kontenerze jej silnika Lua, bloku EHTA), a żadnego z kluczy nie ma w tej kopii; uruchom Napraw mapę na oryginalnej mapie z platformy (jej kontener CAME zawiera oba klucze: Napraw mapę je otwiera), a nie na kopii zrobionej starszą wersją Napraw mapę"
 }
