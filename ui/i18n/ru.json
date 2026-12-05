@@ -3997,5 +3997,7 @@
  "{0} place": "{0} место",
  "{0} places": "мест: {0}",
  "{0} string variable": "{0} строковой переменной",
- "{0} string variables": "{0} строковых переменных"
+ "{0} string variables": "{0} строковых переменных",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Здесь невозможно: игра находится внутри запечатанных платформой файлов, а в этой копии нет ключа. Запустите «Починить карту» на оригинальной карте с платформы.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "файлы карты завёрнуты в защиту ресурсов платформы (JRP1): файлов {0}, AES-256-GCM с ключом, который приходит из сессии платформы и отсутствует в карте. Lua-код карты тоже нечитаем (он лежит в отдельном зашифрованном контейнере её движка Lua, блок EHTA), и ни одного ключа в этой копии нет; запустите «Починить карту» на оригинальной карте с платформы (её контейнер CAME содержит оба ключа: «Починить карту» открывает их), а не на копии, сделанной более старой версией «Починить карту»"
 }
