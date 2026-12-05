@@ -441,6 +441,15 @@ def print_lines(lines):
             print(text)
 
 
+def _mhec_line(r):
+    m = r.get('mhec') or {}
+    if m.get('decoded'):
+        print('%d models in the StarWE/MemHack format written as normal MDX.' % m['decoded'])
+    if m.get('failed'):
+        print('%d models in the StarWE/MemHack format left as they are: no key opens them (the map that carries '
+              'their plugin has it).' % m['failed'])
+
+
 def print_changes(changes):
     files = (changes or {}).get('files') or []
     if files:
@@ -687,6 +696,7 @@ def show(command, r):
             len(r.get('exists') or []), len(r.get('failed') or [])))
         for x in r.get('source') or []:
             print(x)
+        _mhec_line(r)
         if r.get('kind') in ('models', 'model'):
             print('%d models with %d textures and other files they need.' % (r.get('models') or 0,
                                                                              r.get('textures') or 0))
@@ -710,6 +720,7 @@ def show(command, r):
             print('%s: a different file is already there, left as it was' % f.get('name'))
         if r.get('error'):
             print(r['error'])
+        _mhec_line(r)
         return
     if command == 'card':
         if r.get('ok') is False:
@@ -1309,6 +1320,7 @@ CONTRACT = (
             'exists': 'array',
             'failed': 'array',
             'error': 'string|null',
+            'mhec': 'object?',
         },
     ),
     (
@@ -1328,6 +1340,7 @@ CONTRACT = (
             'outside': 'array',
             'error': 'string|null',
             'source': 'array?',
+            'mhec': 'object?',
         },
     ),
     (
