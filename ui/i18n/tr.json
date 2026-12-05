@@ -3996,5 +3996,7 @@
  "{0} place": "{0} yer",
  "{0} places": "{0} yer",
  "{0} string variable": "{0} metin değişkeni",
- "{0} string variables": "{0} metin değişkeni"
+ "{0} string variables": "{0} metin değişkeni",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Burada mümkün değil: oyun platform tarafından mühürlenmiş dosyaların içinde ve bu kopyada anahtar yok. Haritayı onar düğmesini platformdan gelen orijinal haritada çalıştırın.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "haritanın dosyaları platformun kaynak koruması (JRP1) ile sarılmış: {0} dosya, platform oturumundan gelen ve haritada bulunmayan bir anahtarla AES-256-GCM. Haritanın Lua oyunu da okunamıyor (Lua motorunun ayrı şifreli bir kapsayıcısında, EHTA bloğunda duruyor) ve iki anahtar da bu kopyada yok; Haritayı onar düğmesini platformdan gelen orijinal haritada çalıştırın (CAME kapsayıcısı iki anahtarı da taşır: Haritayı onar onları açar), Haritayı onar'ın eski bir sürümünün yaptığı kopyada değil"
 }
