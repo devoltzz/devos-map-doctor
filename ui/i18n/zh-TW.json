@@ -3996,5 +3996,7 @@
  "{0} place": "{0} 處",
  "{0} places": "{0} 處",
  "{0} string variable": "{0} 個字串變數",
- "{0} string variables": "{0} 個字串變數"
+ "{0} string variables": "{0} 個字串變數",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "此處無法執行：遊戲位於平台封裝的檔案中，而此副本沒有金鑰。請對來自平台的原始地圖執行「修復地圖」。",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "地圖的檔案被平台的資源保護（JRP1）包住：{0} 個檔案，使用 AES-256-GCM，金鑰來自平台工作階段，不在地圖中。地圖的 Lua 遊戲腳本也無法讀取（它位於其 Lua 引擎獨立的加密容器中，即 EHTA 區塊），而且兩把金鑰都不在此副本中；請對來自平台的原始地圖執行「修復地圖」（其 CAME 容器同時帶有兩把金鑰：修復地圖會將其開啟），不要對舊版修復地圖處理過的副本執行"
 }
