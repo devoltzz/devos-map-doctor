@@ -3998,5 +3998,7 @@
  "{0} place": "{0} lugar",
  "{0} places": "{0} lugares",
  "{0} string variable": "{0} variável de texto",
- "{0} string variables": "{0} variáveis de texto"
+ "{0} string variables": "{0} variáveis de texto",
+ "Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix map on the original map from the platform.": "Não é possível aqui: o jogo está dentro dos arquivos selados pela plataforma e esta cópia não tem a chave. Execute Consertar mapa no mapa original da plataforma.",
+ "the map's files are wrapped by the platform's resource protection (JRP1): {0} files, AES-256-GCM with a key that comes from the platform session and is not in the map. The map's Lua game is not readable either (it sits in a separate encrypted container of its Lua engine, the EHTA block), and neither key is in this copy; run Fix map on the original map from the platform (its CAME container carries both keys: Fix map opens them), not on a copy an older Fix map made": "os arquivos do mapa são envolvidos pela proteção de recursos da plataforma (JRP1): {0} arquivos, AES-256-GCM com uma chave que vem da sessão da plataforma e não está no mapa. O jogo Lua do mapa também não é legível (fica em um contêiner criptografado separado do seu motor Lua, o bloco EHTA), e nenhuma das chaves está nesta cópia; execute Consertar mapa no mapa original da plataforma (o contêiner CAME dele traz as duas chaves: Consertar mapa as abre), não em uma cópia feita por um Consertar mapa mais antigo"
 }
