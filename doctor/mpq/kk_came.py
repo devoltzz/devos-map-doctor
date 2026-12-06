@@ -3,7 +3,6 @@ import hashlib
 import json
 import mmap
 import os
-import shutil
 import struct
 import zlib
 
@@ -521,12 +520,52 @@ def jrp_master(d, lay, pe_info=None, search=True, progress_cb=None):
     return kk_jrp1.master_key(pe['pe'], pe['sha256'], search=search, progress_cb=progress_cb)
 
 
-def extract(file_path, folder, name_list=(), index=True, progress=None, jrp=False):
+MEMORY_LIMIT = 256 << 20
+
+
+class _Deposit:
+    def __init__(self, out_limit=None):
+        import tempfile
+        self._f = tempfile.SpooledTemporaryFile(max_size=MEMORY_LIMIT if out_limit is None else out_limit,
+                                                prefix='devos_came_')
+        self._where = []
+        self._stop = 0
+
+    def place(self, data_bytes):
+        self._f.seek(self._stop)
+        self._f.write(data_bytes)
+        self._where.append((self._stop, len(data_bytes)))
+        self._stop += len(data_bytes)
+        return len(self._where) - 1
+
+    def swap(self, i, data_bytes):
+        self._f.seek(self._stop)
+        self._f.write(data_bytes)
+        self._where[i] = (self._stop, len(data_bytes))
+        self._stop += len(data_bytes)
+
+    def read_data(self, i):
+        off, n = self._where[i]
+        self._f.seek(off)
+        return self._f.read(n)
+
+    def head_text(self, i, n=16):
+        off, sz = self._where[i]
+        self._f.seek(off)
+        return self._f.read(min(n, sz))
+
+    def byte_size(self, i):
+        return self._where[i][1]
+
+    def on_close(self):
+        self._f.close()
+
+
+def _decrypt_records(file_path, folder, name_list, index, progress, jrp, deposit):
     _z, _AES = _libs()
     d, f, lay = _pairs_of(file_path)
     try:
         tmp = os.path.join(folder, '_came_raw')
-        os.makedirs(tmp, exist_ok=True)
         ch = hash_key(d, lay, progress)
         pairs = []
         jrp_rel = {'envelopes': 0, 'opened': 0, 'not_opened': 0, 'key': None}
@@ -550,8 +589,7 @@ def extract(file_path, folder, name_list=(), index=True, progress=None, jrp=Fals
                         jrp_rel['opened'] += 1
                     except kk_jrp1.JrpError:
                         jrp_rel['not_opened'] += 1
-            with open(os.path.join(tmp, '%08d' % i), 'wb') as fh:
-                fh.write(plain)
+            deposit.place(plain)
             pairs.append((a, b, len(plain)))
             if progress and i % 500 == 0:
                 progress('decrypt: %d records' % (i + 1))
@@ -560,68 +598,89 @@ def extract(file_path, folder, name_list=(), index=True, progress=None, jrp=Fals
             plain = read_record(d, a, b, size, pos, ch['key'])
             if plain is None:
                 continue
-            with open(os.path.join(tmp, '%08d' % len(pairs)), 'wb') as fh:
-                fh.write(plain)
+            deposit.place(plain)
             pairs.append((a, b, len(plain)))
             outside += 1
-        hash_pairs = [(a, b) for a, b, _s in pairs]
-        named = kk_mpqpack.name_records(hash_pairs, name_list, index)
-        mined = set()
-        for _run_once in range(6):
-            new_ones = set()
-            for i, (a, b, _s) in enumerate(pairs):
-                n = named.get((a, b))
-                if n and (a, b) not in mined and os.path.splitext(n)[1].lower() in kk_mpqpack._MINE_EXT:
-                    mined.add((a, b))
-                    new_ones |= kk_mpqpack._mine(n, open(os.path.join(tmp, '%08d' % i), 'rb').read())
-            new_ones -= mined
-            if not new_ones:
-                break
-            more = kk_mpqpack.name_records([h for h in hash_pairs if h not in named], (), False, new_ones)
-            if not more:
-                break
-            named.update(more)
-        written = set()
-        file_set = []
-        unnamed = 0
-        unres = []
-        for i, (a, b, size) in enumerate(pairs):
-            src = os.path.join(tmp, '%08d' % i)
+    finally:
+        d.close()
+        f.close()
+    hash_pairs = [(a, b) for a, b, _s in pairs]
+    named = kk_mpqpack.name_records(hash_pairs, name_list, index)
+    mined = set()
+    for _run_once in range(6):
+        new_ones = set()
+        for i, (a, b, _s) in enumerate(pairs):
             n = named.get((a, b))
-            if n is None:
-                unnamed += 1
-                n = os.path.join('unknown_files', '%08X_%08X.%s' % (a, b, _ext_from_content(src)))
-                unres.append((a, b, size))
-            dst = kk_mpqpack._destination(folder, tmp, n, written)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            os.replace(src, dst)
-            file_set.append((os.path.relpath(dst, folder).replace(os.sep, '\\'), os.path.getsize(dst)))
+            if n and (a, b) not in mined and os.path.splitext(n)[1].lower() in kk_mpqpack._MINE_EXT:
+                mined.add((a, b))
+                new_ones |= kk_mpqpack._mine(n, deposit.read_data(i))
+        new_ones -= mined
+        if not new_ones:
+            break
+        more = kk_mpqpack.name_records([h for h in hash_pairs if h not in named], (), False, new_ones)
+        if not more:
+            break
+        named.update(more)
+    written = set()
+    file_set = []
+    item_entries = []
+    unnamed = 0
+    unres = []
+    for i, (a, b, size) in enumerate(pairs):
+        n = named.get((a, b))
+        if n is None:
+            unnamed += 1
+            n = os.path.join('unknown_files', '%08X_%08X.%s' % (a, b, _ext_from_content(deposit.head_text(i))))
+            unres.append((a, b, size))
+        dst = kk_mpqpack._destination(folder, tmp, n, written)
+        file_set.append((os.path.relpath(dst, folder).replace(os.sep, '\\'), size))
+        item_entries.append((dst, i))
+    return {
+        'record_count': len(pairs),
+        'named': len(pairs) - unnamed,
+        'bytes': sum(s for _a, _b, s in pairs),
+        'file_set': file_set,
+        'unnamed': unnamed,
+        'pairs': hash_pairs,
+        'hash_key': {'sdk': ch['sdk'], 'origin': ch['origin'], 'kek_rva': ch['kek_rva'], 'blob': ch.get('blob')},
+        'jrp': jrp_rel if jrp else None,
+        'out_of_order': outside,
+        '_record_items': item_entries,
+        '_unresolved_pairs': unres,
+    }
+
+
+def extract(file_path, folder, name_list=(), index=True, progress=None, jrp=False):
+    deposit = _Deposit()
+    try:
+        r = _decrypt_records(file_path, folder, name_list, index, progress, jrp, deposit)
+        folders = set()
+        for dst, i in r.pop('_record_items'):
+            p = os.path.dirname(dst)
+            if p not in folders:
+                os.makedirs(p, exist_ok=True)
+                folders.add(p)
+            with open(dst, 'wb') as fh:
+                fh.write(deposit.read_data(i))
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, '_unresolved.txt'), 'w', encoding='utf-8') as fh:
             fh.write('# records whose names are not stored anywhere in the map\n')
             fh.write('# hashA hashB  (use these to match against a listfile later)\n')
-            for a, b, size in unres:
+            for a, b, size in r.pop('_unresolved_pairs'):
                 fh.write('%08X %08X %d\n' % (a, b, size))
-        return {
-            'record_count': len(pairs),
-            'named': len(pairs) - unnamed,
-            'bytes': sum(s for _a, _b, s in pairs),
-            'file_set': file_set,
-            'unnamed': unnamed,
-            'pairs': [(a, b) for a, b, _s in pairs],
-            'hash_key': {'sdk': ch['sdk'], 'origin': ch['origin'], 'kek_rva': ch['kek_rva'], 'blob': ch.get('blob')},
-            'jrp': jrp_rel if jrp else None,
-            'out_of_order': outside,
-        }
+        return r
     finally:
-        shutil.rmtree(os.path.join(folder, '_came_raw'), ignore_errors=True)
-        d.close()
-        f.close()
+        deposit.on_close()
 
 
 def _ext_from_content(file_path):
-    with open(file_path, 'rb') as fh:
-        h = fh.read(16)
+    if isinstance(file_path, (bytes, bytearray, memoryview)):
+        h = bytes(file_path[:16])
+    else:
+        with open(file_path, 'rb') as fh:
+            h = fh.read(16)
+    if h[:4] == b'RIFF' and h[8:12] == b'WEBP':
+        return 'webp'
     for sig, ext in ((b'MDLX', 'mdx'), (b'BLP1', 'blp'), (b'BLP2', 'blp'), (b'RIFF', 'wav'), (b'PNG', 'png'),
                      (b'\xff\xd8\xff', 'jpg'), (b'ID3', 'mp3'), (b'OggS', 'ogg'), (b'fLaC', 'flac'),
                      (b'W3E!', 'w3e'), (b'HM3W', 'w3x'), (b'PK\x03\x04', 'zip'), (b'7z\xbc\xaf', '7z'),
@@ -668,6 +727,15 @@ def platform_files(d, lay):
     return out
 
 
+def _plaintext(source):
+    if isinstance(source, str):
+        with open(source, 'rb') as fh:
+            return fh.read()
+    if callable(source):
+        return source()
+    return bytes(source)
+
+
 def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_items=False, kept=None):
     sector_bytes = 512 << sector_shift
     special_names = ('(listfile)', '(attributes)', '(signature)')
@@ -695,19 +763,19 @@ def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_it
         data_bytes = 0
         blocks_v = []
         hash_entries = []
-        for fname, hashes, file_path in sorted(item_entries, key=lambda x: (x[0].lower(), x[0])):
+        def _plain_items():
+            for name_c, hashes_c, path_c in sorted(item_entries, key=lambda x: (x[0].lower(), x[0])):
+                if name_c == '(listfile)':
+                    yield (name_c, hashes_c), ('\r\n'.join(name_list) + '\r\n').encode('utf-8', 'surrogateescape')
+                else:
+                    yield (name_c, hashes_c), _plaintext(path_c)
+
+        for (fname, hashes), data_f, body, fl in mpq_rebuild.pack_in_order(_plain_items(), sector_bytes, level):
+            raw_bytes = len(data_f)
             if fname == '(listfile)':
-                body_text = ('\r\n'.join(name_list) + '\r\n').encode('utf-8', 'surrogateescape')
-                body, fl = mpq_rebuild.pack_file(body_text, sector_bytes, level)
-                raw_bytes = len(body_text)
                 hashes = (M.hashstr('(listfile)', 1), M.hashstr('(listfile)', 2))
-            else:
-                with open(file_path, 'rb') as fh:
-                    data_f = fh.read()
-                body, fl = mpq_rebuild.pack_file(data_f, sector_bytes, level)
-                raw_bytes = len(data_f)
-                if hashes is None:
-                    hashes = (M.hashstr(fname, 1), M.hashstr(fname, 2))
+            elif hashes is None:
+                hashes = (M.hashstr(fname, 1), M.hashstr(fname, 2))
             blocks_v.append((rel0 + data_bytes, len(body), raw_bytes, fl or mpq_rebuild.F_EXISTS))
             out.write(body)
             data_bytes += len(body)
@@ -774,29 +842,61 @@ def kept_container(d):
     return False
 
 
+def _webp_to_texture(deposit, hash_entries, progress=None):
+    from doctor.models import webp_texture
+    details = {'found': 0, 'converted': 0, 'failed': 0}
+    for fname, i in hash_entries:
+        if fname.lower().startswith('unknown_files\\') or not webp_texture.has_texture_name(fname):
+            continue
+        if not webp_texture.is_webp(deposit.head_text(i, 12)):
+            continue
+        details['found'] += 1
+        try:
+            d = webp_texture.converte(deposit.read_data(i), fname)
+        except Exception:
+            details['failed'] += 1
+            continue
+        deposit.swap(i, d)
+        details['converted'] += 1
+        if progress and details['converted'] % 100 == 0:
+            progress('webp: %d textures' % details['converted'])
+    return details
+
+
 def to_map(file_path, output, name_list=(), index=True, progress=None, all_items=False, jrp=False, keep_platform=False,
-           extras=()):
+           extras=(), webp=False):
+    import functools
     import tempfile
-    tmp = tempfile.mkdtemp(prefix='devos_came_')
+    deposit = _Deposit()
     try:
-        r = extract(file_path, tmp, name_list, index, progress, jrp=jrp)
+        root = os.path.join(tempfile.gettempdir(), 'devos_came_')
+        r = _decrypt_records(file_path, root, name_list, index, progress, jrp, deposit)
+        deposit_positions = [i for _dst, i in r.pop('_record_items')]
+        r.pop('_unresolved_pairs')
+        r['webp'] = _webp_to_texture(deposit, [(n, i) for (n, _t), i in zip(r['file_set'], deposit_positions)],
+                                     progress) if webp else None
         item_entries = []
-        for (fname, _size), (a, b) in zip(r['file_set'], r['pairs']):
+        for (fname, _size), (a, b), i in zip(r['file_set'], r['pairs'], deposit_positions):
             if fname.lower().startswith('unknown_files\\') and not all_items:
                 continue
-            item_entries.append((fname, (a, b), os.path.join(tmp, fname.replace('\\', os.sep))))
+            item_entries.append((fname, (a, b), functools.partial(deposit.read_data, i)))
         if extras:
             existing_ones = set(n.lower() for n, _h, _p in item_entries)
             for fname, extra_path in extras:
                 if fname.lower() in existing_ones:
                     raise CameError('the extra file %r already exists in the map' % fname)
+                if isinstance(extra_path, (bytes, bytearray)):
+                    item_entries.append((fname, None, functools.partial(deposit.read_data, deposit.place(extra_path))))
+                    existing_ones.add(fname.lower())
+                    continue
                 if not os.path.isfile(extra_path):
                     raise CameError('the extra file %r is missing' % fname)
-                item_entries.append((fname, None, extra_path))
+                with open(extra_path, 'rb') as fh:
+                    item_entries.append((fname, None, functools.partial(deposit.read_data, deposit.place(fh.read()))))
                 existing_ones.add(fname.lower())
         kept = None
         if keep_platform:
-            kept, plat = _kept_plan(file_path, tmp, item_entries)
+            kept, plat = _kept_plan(file_path, deposit, item_entries)
             item_entries = plat
         if progress:
             progress('writes the map: %d files (%s)' % (
@@ -806,12 +906,12 @@ def to_map(file_path, output, name_list=(), index=True, progress=None, all_items
         b = mpqread.Archive(output)
         error_list = []
         for fname, _h, p in item_entries:
-            with open(p, 'rb') as fh:
-                plaintext = fh.read()
+            plaintext = _plaintext(p)
             if b.read('', bi=w['index_'][fname]) != plaintext:
                 error_list.append(fname)
             elif not fname.lower().startswith('unknown_files\\') and b.read(fname) != plaintext:
                 error_list.append(fname + ' (by name)')
+        del b
         r.update(
             {
                 'output': os.path.abspath(output),
@@ -827,10 +927,10 @@ def to_map(file_path, output, name_list=(), index=True, progress=None, all_items
                 error_list.append('the kept container does not read back as the original')
         return r
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        deposit.on_close()
 
 
-def _kept_plan(file_path, tmp, item_entries):
+def _kept_plan(file_path, deposit, item_entries):
     d, f, lay = _pairs_of(file_path)
     try:
         if lay['base'] + 0x200 + 8 > SCAN_LIMIT:
@@ -843,19 +943,16 @@ def _kept_plan(file_path, tmp, item_entries):
     finally:
         d.close()
         f.close()
+    import functools
     by_hash = {h: i for i, (_n, h, _p) in enumerate(item_entries)}
     item_entries = list(item_entries)
-    folder = os.path.join(tmp, '_platform')
-    os.makedirs(folder, exist_ok=True)
     added, replaced = [], []
-    for k, (fname, hashes, record_body) in enumerate(plat):
+    for _k, (fname, hashes, record_body) in enumerate(plat):
         if fname in ('(listfile)', 'war3map.j', 'war3map.lua'):
             continue
         if hashes in by_hash and fname not in PLATFORM_FIRST:
             continue
-        p = os.path.join(folder, '%02d' % k)
-        with open(p, 'wb') as fh:
-            fh.write(record_body)
+        p = functools.partial(deposit.read_data, deposit.place(record_body))
         label = fname or 'unknown_files\\platform_%08X_%08X.bin' % hashes
         if hashes in by_hash:
             i = by_hash[hashes]
