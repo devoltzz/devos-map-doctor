@@ -1,4 +1,5 @@
 # Parses JASS into a syntax tree that keeps every literal and comment.
+import collections
 import contextlib
 import gc
 import os
@@ -1513,6 +1514,28 @@ def parse(text, vjass=False):
                 return _VParser(vjass_preprocess(text)).script()
     except RecursionError:
         raise JassSyntaxError(1, 'the script nests deeper than this parser follows')
+
+
+SHARED_MAX = 3
+SHARED_CHARS = 24 << 20
+_SHARED = collections.OrderedDict()
+
+
+def parse_shared(text, vjass=False):
+    if len(text) > SHARED_CHARS:
+        return parse(text, vjass)
+    key = (text, bool(vjass))
+    tree = _SHARED.get(key)
+    if tree is not None:
+        _SHARED.move_to_end(key)
+        return tree
+    tree = parse(text, vjass)
+    _SHARED[key] = tree
+    total = sum(len(k[0]) for k in _SHARED)
+    while len(_SHARED) > 1 and (len(_SHARED) > SHARED_MAX or total > SHARED_CHARS):
+        old, _t = _SHARED.popitem(last=False)
+        total -= len(old[0])
+    return tree
 
 
 def vjass_summary(tree):
