@@ -1224,6 +1224,8 @@ def _run_job(job, emit, G, D, task, path, progress):
         return _translation_override(job, progress, emit)
     if task == 'translation_machine':
         return _translation_machine(job, progress, emit)
+    if task == 'report_upload':
+        return _report_upload(job)
     tool = TOOLS.get(task)
     if tool is None:
         raise ValueError('unknown task %r' % task)
@@ -1400,7 +1402,7 @@ def _extract(job, progress):
 
 def _extract_all(job, progress):
     from doctor.viewers import map_files
-    return map_files.extract_all(job['map'], job['folder'], progress, kind=job.get('kind'))
+    return map_files.extract_all(job['map'], job['folder'], progress, kind=job.get('kind'), game_dir=job.get('game'))
 
 
 def _script(job, progress):
@@ -1579,6 +1581,122 @@ def _translation_update(job, progress):
 def _compare(job, progress):
     from doctor.viewers import map_compare
     return map_compare.compare(job['map'], job['other'], progress)
+
+
+REPORT_MAP_URL = 'https://doctor.devoltz.party/api/report-map'
+REPORT_MAP_MAX = 1 << 30
+REPORT_MAP_PIECE = 48 << 20
+REPORT_MAP_HEAD = 1 << 20
+REPORT_MAP_TYPES = ('.w3x', '.w3m', '.w3n', '.mix', '.asi', '.dll', '.mpq', '.w3mod')
+REPORT_MAP_LABEL = 'Sending the map to the author...'
+
+
+class ReportMapError(Exception):
+    pass
+
+
+def report_map_send(url, path, progress=None, piece=None, timeout=60):
+    import http.client
+    from doctor.mpq import mpqlib
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != 'https' and not (parts.scheme == 'http' and parts.hostname in ('127.0.0.1', 'localhost')):
+        raise ReportMapError('the address of the receiver is not https')
+    total = os.path.getsize(path)
+    if total > REPORT_MAP_MAX:
+        raise ReportMapError('the map is larger than %d MB' % (REPORT_MAP_MAX >> 20))
+    kind = os.path.splitext(path)[1].lower()
+    kind = kind if kind in REPORT_MAP_TYPES else ''
+    with open(path, 'rb') as f:
+        head = f.read(REPORT_MAP_HEAD)
+        found = None
+        if total >= 32:
+            try:
+                found, _skipped = mpqlib.find_header(head, 'map' + kind if kind else None, total)
+            except Exception:
+                found = None
+        if found is None:
+            raise ReportMapError('this file is not a map the Doctor can open')
+        piece = max(int(piece or REPORT_MAP_PIECE), REPORT_MAP_HEAD)
+        sent, ident, key = 0, None, None
+        while ident is None or sent < total:
+            count = min(piece, total - sent)
+            headers = {'Content-Type': 'application/octet-stream', 'Content-Length': str(count)}
+            target = parts.path or '/'
+            if ident is None:
+                headers['X-Map-Size'] = str(total)
+                if kind:
+                    headers['X-Map-Extension'] = kind
+            else:
+                target = target.rstrip('/') + '/' + ident
+                headers['X-Upload-Key'] = key
+                headers['X-Offset'] = str(sent)
+            link = (http.client.HTTPSConnection if parts.scheme == 'https' else http.client.HTTPConnection)(
+                parts.hostname, parts.port, timeout=timeout)
+            try:
+                try:
+                    link.putrequest('POST', target, skip_accept_encoding=True)
+                    for k, v in headers.items():
+                        link.putheader(k, v)
+                    link.endheaders()
+                except OSError as e:
+                    raise ReportMapError('the receiver could not be reached (%s)' % (e.strerror or type(e).__name__))
+                f.seek(sent)
+                gone = 0
+                broken = None
+                try:
+                    while gone < count:
+                        b = f.read(min(1 << 20, count - gone))
+                        if not b:
+                            raise ReportMapError('the map changed while it was being sent')
+                        link.send(b)
+                        gone += len(b)
+                        if progress:
+                            progress(sent + gone, total)
+                except OSError as e:
+                    broken = e
+                try:
+                    answer = link.getresponse()
+                    raw = answer.read(65536)
+                except (OSError, http.client.HTTPException) as e:
+                    raise ReportMapError('the connection to the receiver broke (%s)'
+                                         % ((broken or e).strerror if isinstance(broken or e, OSError) and
+                                            (broken or e).strerror else type(broken or e).__name__))
+            finally:
+                link.close()
+            try:
+                data = json.loads(raw.decode('utf-8')) if raw else {}
+            except ValueError:
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            if answer.status != 200:
+                raise ReportMapError(str(data.get('error') or 'the receiver answered %d' % answer.status)[:200])
+            got = data.get('received')
+            if not isinstance(got, int) or not sent < got <= total or (ident and data.get('id') != ident):
+                raise ReportMapError('the receiver gave an answer that does not fit')
+            if ident is None:
+                ident, key = str(data.get('id') or ''), str(data.get('key') or '')
+                if not ident or not key:
+                    raise ReportMapError('the receiver gave an answer that does not fit')
+            sent = got
+    return ident
+
+
+def _report_upload(job):
+    from doctor.app import job_progress
+    path = job.get('map')
+    job_progress.topo('report_upload', REPORT_MAP_LABEL)
+    mb = lambda n: (n + (1 << 20) - 1) >> 20
+    try:
+        if not path or not os.path.isfile(path):
+            raise ReportMapError('there is no map to send')
+        ident = report_map_send(REPORT_MAP_URL, path, lambda a, b: job_progress.avanca(mb(a), max(1, mb(b))))
+    except ReportMapError as e:
+        return {'outcome': 'failed', 'error': str(e), 'lines': [['bad', 'The map was not sent: %s' % e]]}
+    except OSError as e:
+        return {'outcome': 'failed', 'error': e.strerror or type(e).__name__,
+                'lines': [['bad', 'The map was not sent: %s' % (e.strerror or type(e).__name__)]]}
+    return {'outcome': 'ok', 'id': ident, 'lines': [['good', 'The map was sent to the author: %s' % ident]]}
 
 
 def _downgrade_w3i(job, progress, emit=lambda event: None):
