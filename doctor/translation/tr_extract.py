@@ -93,7 +93,7 @@ def line_break(body_text, jass=False, multiline=None):
         else:
             method, sep = ('crlf', '\r\n') if crlf and crlf >= body_text.count('\n') - crlf else ('lf', '\n')
         return split_outside_quotes(body_text, method), sep
-    sep = '\r\n' if crlf else '\n'
+    sep = '\r\n' if crlf and crlf >= body_text.count('\n') - crlf else '\n'
     return body_text.split(sep), sep
 
 
