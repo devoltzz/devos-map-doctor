@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.14'
+VERSION = '3.0.15'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -41,6 +41,7 @@ STAGES = {
     'ids': 'Restoring the object IDs...',
     'data_bytes': 'Fixing the data tables for Reforged 3.0...',
     'xor': 'Decoding the models and textures of the platform plugin...',
+    'webp': 'Converting the textures stored as WebP images...',
     'script': 'Turning the script back into JASS...',
     'editor': 'Preparing the map for the World Editor...',
     'download': 'Downloading the game files of the old versions (4 MB, once)...',
@@ -294,6 +295,10 @@ def describe(p):
                 'the MemHackLoader.dll plugin (%s) that reads it and closes the game when the map was changed. '
                 '"Fix map" turns the plugin off, so the check cannot run.'
                 % (pluralize(p.get('seal', 0), 'byte', 'bytes'), mb(plugin.get('byte_size', 0))))
+    if c == 'webp_art':
+        return ('%s of the map are WebP images under a .blp or .tga name: only the map\'s own plugin draws them, so '
+                'the game without it and the model viewers show the models without them. "Fix map" converts them '
+                'to real BLP/TGA.' % pluralize(p.get('textures', 0), 'texture', 'textures'))
     if c == 'xor_art':
         return ('%s and %s of the map are encrypted (a 16-byte XOR) for the platform plugin: only the plugin reads '
                 'them, so without it (in Reforged, or after "Fix map" turned the plugin off) they do not load. '
@@ -392,6 +397,12 @@ def package_text(d):
     if pk.get('err'):
         out.append(('warning', 'The file list could not be read: %s.' % pk['err']))
     out.append(('', ''))
+    if pk.get('bitmask') is not None:
+        out.append(('warning', 'The MPQ archive of this package is hidden under a one-byte XOR (0x%02X): only the '
+                               "package's own loader reads it, no MPQ tool opens it." % pk['bitmask']))
+        out.append(('ok', 'Can be fixed: click "Fix map". It saves a copy of the package with the MPQ archive in the '
+                          'clear; the Files tab already reads this one as it is.'))
+        return out
     if pk.get('mhec'):
         out += package_mhec_text(pk)
         return out
@@ -820,6 +831,14 @@ def unprotection_text(r):
         out.append(('info', '  - Put this copy in place of the original package (same file name) in the Warcraft III '
                             'folder, so a map fixed by "Fix map" shows its models.'))
         return out
+    if r['steps'].get('bitmask'):
+        m = r['steps']['bitmask']
+        out.append(('ok', 'Package opened.'))
+        out.append(('file_path', 'Saved as: %s' % r['output']))
+        out.append(('', ''))
+        out.append(('info', '  - Removed the one-byte XOR (0x%02X) from the MPQ archive (%s): any MPQ tool opens '
+                            'this copy.' % (m.get('byte') or 0, mb(m.get('mpq') or 0))))
+        return out
     if r['steps'].get('xor'):
         m = r['steps']['xor']
         out.append(('ok', 'Models and images decoded.'))
@@ -834,7 +853,7 @@ def unprotection_text(r):
         )
         out.append(('info', '  - The files only the plugin draws (glTF, WEBP, PNG with a header) stay as they are.'))
         return out
-    data_only = [k for k in r['steps'] if k not in ('data_bytes', 'xor_art')] == []
+    data_only = [k for k in r['steps'] if k not in ('data_bytes', 'xor_art', 'webp_art')] == []
     if data_only:
         out.append(('ok', 'Fixed for Reforged 3.0.' if r['status'] == 'done' else
                     'Fixed for Reforged 3.0, with leftovers (see below).'))
@@ -869,6 +888,15 @@ def unprotection_text(r):
             out.append(('warning', '  - %s of the models found no room in the file index and keep only the '
                                    "plugin's name: the models show without them."
                         % pluralize(x['requested_names'] - x['name_list'], 'texture', 'textures')))
+    if (r['steps'].get('webp_art') or {}).get('found'):
+        w = r['steps']['webp_art']
+        if w.get('converted'):
+            out.append(('info', '  - Converted %s stored as WebP images (which only the map\'s own plugin draws) to '
+                                'real BLP/TGA: the game and the model viewers read them.'
+                        % pluralize(w['converted'], 'texture', 'textures')))
+        if w.get('failed'):
+            out.append(('warning', '  - %s stored as WebP images did not decode and stay as they are.'
+                        % pluralize(w['failed'], 'texture', 'textures')))
     c = r.get('content') or {}
     if c.get('identical'):
         on_purpose = []
