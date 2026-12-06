@@ -68,6 +68,13 @@
         <div class="drop" id="drop">
           <div class="code">$ doctor open <span class="cursor"></span></div>
           <h2>Drop a Warcraft III map here</h2>
+          <ul class="welcome-goals">
+            <li>Open a protected map in the World Editor, triggers back as GUI</li>
+            <li>Make a map run on Reforged, KK and M16 maps too</li>
+            <li>Fix a map that does not open</li>
+            <li>Translate a map's texts</li>
+            <li>Take the models out, free to use in your own map</li>
+          </ul>
           <p>Or open one: .w3x, .w3m and .w3n. The map is checked as soon as it opens.</p>
           <p class="faint">Art packages (.mix, .asi, .dll, .mpq, .w3mod) open too: their files can be seen and extracted.</p>
           <button class="btn primary" id="btnOpen2">Open map...</button>
@@ -86,6 +93,8 @@
             <details class="diag" id="diagBox"><summary>Diagnosis</summary><div class="report" id="diagLines"></div></details>
           </div>
         </div>
+
+        <div class="card goals hidden" id="goals"></div>
 
         <div class="card hidden" id="jobCard">
           <div class="job"><div class="spinner"></div><div class="label" id="jobLabel"></div>
