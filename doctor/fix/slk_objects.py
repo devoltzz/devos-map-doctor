@@ -316,15 +316,39 @@ def _prepare_base(base_tab, cols):
     return {k: {c: _norm(v) for c, v in row.items() if _norm(v) != ''} for k, row in base_tab.items()}
 
 
-def infer_parent(row, base_norm, candidates=None):
+def parent_index(base_norm):
+    inv = {}
+    order = sorted(base_norm)
+    for k in order:
+        for cv in base_norm[k].items():
+            ids = inv.get(cv)
+            if ids is None:
+                inv[cv] = [k]
+            else:
+                ids.append(k)
+    return inv, order
+
+
+def infer_parent(row, base_norm, candidates=None, index=None):
     mine = {c: _norm(v) for c, v in row.items() if _norm(v) != '' and not c.endswith('_lv')}
-    best = (None, -1, 0)
-    for k in (candidates if candidates is not None else sorted(base_norm)):
-        b = base_norm[k]
-        eq = sum(1 for c, v in mine.items() if b.get(c) == v)
-        if eq > best[1]:
-            best = (k, eq, len(mine))
-    return best
+    if candidates is not None or not base_norm:
+        best = (None, -1, 0)
+        for k in (candidates if candidates is not None else sorted(base_norm)):
+            b = base_norm[k]
+            eq = sum(1 for c, v in mine.items() if b.get(c) == v)
+            if eq > best[1]:
+                best = (k, eq, len(mine))
+        return best
+    inv, order = index if index is not None else parent_index(base_norm)
+    count = {}
+    get = count.get
+    for cv in mine.items():
+        for k in inv.get(cv, ()):
+            count[k] = get(k, 0) + 1
+    if not count:
+        return (order[0], 0, len(mine))
+    top = max(count.values())
+    return (min(k for k, n in count.items() if n == top), top, len(mine))
 
 
 def convert(read, names, species, base, w3i=None, progress=None, complete=False, parents=None):
@@ -345,6 +369,7 @@ def convert(read, names, species, base, w3i=None, progress=None, complete=False,
     base_tab = base.table(species)
     base_cru = base.raw_data(species)
     base_norm = _prepare_base(base_tab, cols)
+    parents_index = None
     rep['rows'] = len(tab)
     objs = []
     for k, rid in enumerate(sorted(tab)):
@@ -370,7 +395,9 @@ def convert(read, names, species, base, w3i=None, progress=None, complete=False,
                 parent = code
                 rep['parent_code'] += 1
             else:
-                parent, eq, total = infer_parent(tab[rid], base_norm)
+                if parents_index is None:
+                    parents_index = parent_index(base_norm)
+                parent, eq, total = infer_parent(tab[rid], base_norm, index=parents_index)
                 rep['parent_inferred'] += 1
                 rep['parent_equal_columns'] += max(eq, 0)
                 rep['parent_columns'] += total
