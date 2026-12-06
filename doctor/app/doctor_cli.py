@@ -93,9 +93,11 @@ a .w3mod): a package is read as data, never run; diag, files and extract work on
   extract <map> --models [--to=<folder>]
                                   every model with the textures and emitter models it needs, at the paths the
                                   models cite (a viewer opens them); what only the game has is listed
-  extract <map> --source [--to=<folder>]
+  extract <map> --source [--to=<folder>] [--game=<folder>]
                                   an xmload map (a luahelper.tga DLL) as readable text: its compiled Lua modules
-                                  decompiled, its JASS, its loader, and what its DLL holds
+                                  decompiled, its JASS, its loader, and what its DLL holds; --game=<a Warcraft III
+                                  1.27a folder, with game.dll and Storm.dll> also writes the natives the DLL
+                                  registers (dll/natives_map.txt)
   script <map> [--to=<file>]      the map script (printed, or saved)
   script <map> --lua              the JASS script converted to Lua: saves <map>_lua.w3x (the game 1.31 or later);
                                   lists what only the game decides: test the map in game
@@ -910,8 +912,13 @@ def build_job(command, pos, opts, run):
         if every:
             if len(pos) > 2:
                 raise UsageError('--all, --models and --source take no file names')
-            return 'extract all', {'task': 'extract_all', 'map': pos[1], 'folder': folder,
-                                   'kind': 'models' if opts.get('models') is True else 'source' if source else None}
+            if 'game' in opts and not (source and isinstance(opts['game'], str)):
+                raise UsageError('--game=<a Warcraft III 1.27a folder> goes with --source')
+            job = {'task': 'extract_all', 'map': pos[1], 'folder': folder,
+                   'kind': 'models' if opts.get('models') is True else 'source' if source else None}
+            if source and 'game' in opts:
+                job['game'] = os.path.abspath(opts['game'])
+            return 'extract all', job
         return 'extract', {'task': 'extract', 'map': pos[1], 'names': pos[2:], 'folder': folder}
     if command == 'script':
         need(pos, 2, '<map>')
@@ -1325,8 +1332,12 @@ CONTRACT = (
     ),
     (
         'extract all',
-        'extract <map> --all|--models|--source [--to=<folder>]',
-        dict(_flags('all', 'models', 'source'), to=_value('the folder')),
+        'extract <map> --all|--models|--source [--to=<folder>] [--game=<folder>]',
+        dict(
+            _flags('all', 'models', 'source'),
+            to=_value('the folder'),
+            game=_value('a Warcraft III 1.27a folder (game.dll and Storm.dll): --source also writes the DLL natives'),
+        ),
         {
             'out_dir': 'string',
             'written': 'array',
