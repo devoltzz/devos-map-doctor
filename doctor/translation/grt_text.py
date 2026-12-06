@@ -52,33 +52,22 @@ def _constant_tables(body_text, tables=None):
 
 
 def _join_literals(body_text):
-    toks = [m.group(0) for m in RX_TOKEN.finditer(body_text)]
-    out, n, i = [], 0, 0
-    while i < len(toks):
-        t = toks[i]
-        if t.startswith('"'):
-            current = t
-            j = i + 1
-            while True:
-                k = j
-                while k < len(toks) and toks[k].isspace() and '\n' not in toks[k]:
-                    k += 1
-                if k < len(toks) and toks[k] == '+':
-                    k2 = k + 1
-                    while k2 < len(toks) and toks[k2].isspace() and '\n' not in toks[k2]:
-                        k2 += 1
-                    if k2 < len(toks) and toks[k2].startswith('"'):
-                        current = current[:-1] + toks[k2][1:]
-                        n += 1
-                        j = k2 + 1
-                        continue
-                break
-            out.append(current)
-            i = j
-            continue
-        out.append(t)
-        i += 1
-    return ''.join(out), n
+    if re.search(r'"[^\S\n]*\+[^\S\n]*"', body_text) is None:
+        return body_text, 0
+    n = []
+    out = re.sub(r'''//[^\r\n]*|'(?:[^'\\]|\\.){1,4}'|((?>"(?:[^"\\]|\\.)*"|")(?:[^\S\n]*+\+[^\S\n]*+'''
+                 r'''(?>"(?:[^"\\]|\\.)*"|"))++)|"(?:[^"\\]|\\.)*"''',
+                 lambda m: m.group(0) if m.group(1) is None else _join_chain(m.group(1), n), body_text, flags=re.S)
+    return out, len(n)
+
+
+def _join_chain(chain, n):
+    toks = re.findall(r'(?>"(?:[^"\\]|\\.)*"|")', chain, flags=re.S)
+    current = toks[0]
+    for t in toks[1:]:
+        current = current[:-1] + t[1:]
+        n.append(t)
+    return current
 
 
 _NUM_V = r"(?:\$[0-9A-Fa-f]+|0x[0-9A-Fa-f]+|0[0-7]*|[1-9][0-9]*|'[^']')"
