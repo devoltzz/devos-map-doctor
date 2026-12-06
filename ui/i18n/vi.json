@@ -4032,5 +4032,20 @@
  "the connection to the receiver broke ({0})": "kết nối tới bên nhận bị đứt ({0})",
  "the map is larger than {0} MB": "bản đồ lớn hơn {0} MB",
  "the receiver answered {0}": "bên nhận trả lời {0}",
- "the receiver could not be reached ({0})": "không thể liên lạc với bên nhận ({0})"
+ "the receiver could not be reached ({0})": "không thể liên lạc với bên nhận ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "Có thể sửa: nhấn \"Fix map\". Tool sẽ lưu một bản sao của gói với kho MPQ ở dạng không bị che; tab Tệp đã đọc được bản này như hiện tại.",
+ "Convert the textures stored as WebP images": "Chuyển đổi các texture được lưu dưới dạng ảnh WebP",
+ "Converting the textures stored as WebP images...": "Đang chuyển đổi các texture được lưu dưới dạng ảnh WebP...",
+ "Not needed: no texture stored as a WebP image.": "Không cần: không có texture nào được lưu dưới dạng ảnh WebP.",
+ "Package opened.": "Đã mở gói.",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "Các texture .blp và .tga là ảnh WebP mà chỉ plugin riêng của bản đồ mới hiển thị được sẽ trở thành BLP/TGA thật.",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "Kho MPQ của gói này bị che bằng XOR một byte mà chỉ trình nạp riêng của nó mới gỡ được. Fix map lưu một bản sao của gói mà công cụ MPQ nào cũng mở được.",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "Bản đồ này nằm trong một container nền tảng KK (CAME): các tệp của nó được mã hóa bên ngoài kho MPQ nên không được liệt kê ở đây. Hãy chạy \"Fix map\" rồi mở bản đồ đã sửa để xem và trích xuất chúng.",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "Đã chuyển đổi {0} được lưu dưới dạng ảnh WebP (chỉ plugin riêng của bản đồ mới hiển thị được) sang BLP/TGA thật: game và các trình xem model đều đọc được.",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "Đã gỡ XOR một byte (0x{0}) khỏi kho MPQ ({1}): công cụ MPQ nào cũng mở được bản sao này.",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "Kho MPQ của gói này bị che bằng XOR một byte (0x{0}): chỉ trình nạp riêng của gói đọc được, không công cụ MPQ nào mở được.",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Trong bản đồ có: {0} là ảnh WebP mang tên .blp hoặc .tga: chỉ plugin riêng của bản đồ mới hiển thị được, nên game không có nó và các trình xem model sẽ hiện model thiếu chúng. \"Fix map\" chuyển chúng sang BLP/TGA thật.",
+ "{0} stored as WebP images did not decode and stay as they are.": "Không giải mã được: {0} được lưu dưới dạng ảnh WebP, giữ nguyên như cũ.",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "{0} texture của bản đồ là ảnh WebP mang tên .blp hoặc .tga, chỉ plugin riêng của bản đồ mới hiển thị được: trong Reforged các model sẽ hiện thiếu chúng. Fix map chuyển chúng sang BLP/TGA thật.",
+ "{0}: a code or data blob": "{0}: một khối mã hoặc dữ liệu"
 }
