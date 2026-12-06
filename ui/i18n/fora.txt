@@ -216,3 +216,4 @@ X-Map-Size
 X-Offset
 X-Upload-Key
 Map sent to the author: {0}
+{0}:plain
