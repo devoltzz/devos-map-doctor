@@ -4,6 +4,7 @@ import math
 import os
 import re
 import struct
+import sys
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -236,6 +237,67 @@ def _measured(casc):
     return (seen if isinstance(seen, dict) else {}), key, []
 
 
+def _code_identity():
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        from doctor.data import casc_wc3
+        from doctor.fix import mdx_struct
+        for mod in (sys.modules[__name__], mdx_struct, casc_wc3):
+            with open(mod.__file__, 'rb') as f:
+                h.update(f.read())
+        return h.hexdigest()
+    except Exception:
+        try:
+            st = os.stat(sys.executable)
+            return repr((sys.executable, st.st_size, st.st_mtime_ns))
+        except OSError:
+            return None
+
+
+def _fix_cache(casc):
+    try:
+        jogo = getattr(casc, 'game', None)
+        build = getattr(casc, 'build_key', None)
+        if not jogo or not build:
+            return None, {}
+        st = os.stat(os.path.join(jogo, '.build.info'))
+        code = _code_identity()
+        if code is None:
+            return None, {}
+        from doctor.data import memo
+        folder = memo.folder() or memo.default_folder()
+        os.makedirs(folder, exist_ok=True)
+        key = memo.key('pickfix', os.path.abspath(jogo).lower(), build, getattr(casc, 'version_num', ''), st.st_size,
+                       st.st_mtime_ns, code)
+        store = os.path.join(folder, '%spickfix_%s.pickle' % (memo.PREFIX, key))
+    except Exception:
+        return None, {}
+    try:
+        import pickle
+        with open(store, 'rb') as f:
+            seen = pickle.load(f)
+        if isinstance(seen, dict):
+            return store, seen
+    except Exception:
+        pass
+    return store, {}
+
+
+def _fix_cache_save(store, seen):
+    import pickle
+    tmp = '%s.new%d' % (store, os.getpid())
+    try:
+        with open(tmp, 'wb') as f:
+            pickle.dump(seen, f, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, store)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def scan(path, progress=None, casc=None):
     from doctor.fix import unprotect
     from doctor.fix import game_paths
@@ -350,12 +412,31 @@ def fix(read, has_in_map, casc=None, log=_nothing):
             rel.update(state='skipped', reason='the game files cannot be read (%s)' % casc)
         return rel
     copies = {}
+    store, seen = _fix_cache(casc)
+    new = False
     for k in wanted:
-        m = measure(casc, k)
-        if affected(k, lost(m)):
-            copies[k] = m['sd_bytes']
-        elif m is None and affected(k, table().get(k)):
+        sd = None
+        if k in seen:
+            got, layers = seen[k]
+            if got and affected(k, layers):
+                try:
+                    sd = casc.read_data(SD + norm(k))
+                except Exception:
+                    got = None
+        else:
+            got = None
+        if got is None:
+            m = measure(casc, k)
+            got, layers = m is not None, (lost(m) if m is not None else None)
+            sd = m['sd_bytes'] if m is not None else None
+            seen[k] = (got, layers)
+            new = True
+        if got and affected(k, layers):
+            copies[k] = sd
+        elif not got and affected(k, table().get(k)):
             log('pick: %s is in the list but the game file does not read' % k)
+    if new and store:
+        _fix_cache_save(store, seen)
     if not copies:
         return rel
     spelled = {}
