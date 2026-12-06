@@ -16,14 +16,14 @@ GI_MODULES = ('Gtk', 'Gdk', 'GLib', 'GObject', 'Gio', 'WebKit2', 'WebKit', 'Soup
               'Pango', 'cairo', 'Atk', 'HarfBuzz', 'freetype2', 'GModule', 'xlib', 'GioUnix', 'GLibUnix',
               'Gst', 'GstBase', 'GstVideo', 'GstAudio', 'GstController', 'GstPbutils', 'GstApp')
 EXCLUDE = ('cv2', 'matplotlib', 'pytest', 'setuptools', 'pip', 'unittest', 'pydoc_data', 'tkinter',
-           'unicorn',
            'lupa.lua51', 'lupa.lua52', 'lupa.lua55', 'lupa.luajit20', 'lupa.luajit21')
 LUA = ('lupa.lua53', 'lupa.lua54')
 PACKAGES = ('numpy', 'pillow', 'pywebview', 'pythonnet', 'clr_loader', 'bottle', 'proxy_tools', 'cffi',
             'pycparser', 'typing_extensions', 'PyGObject', 'pycairo', 'zopfli', 'lupa', 'ctranslate2', 'sentencepiece',
             'onnxruntime', 'pycryptodome', 'pefile', 'capstone',
             'py7zr', 'pycryptodomex', 'pybcj', 'pyppmd', 'inflate64', 'brotli', 'multivolumefile', 'texttable',
-            'psutil')
+            'psutil',
+            'unicorn')
 
 VERSION_FILE = """VSVersionInfo(
   ffi=FixedFileInfo(filevers=({v}), prodvers=({v}), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,
@@ -47,6 +47,25 @@ def app_version():
     return re.search(r"^VERSION = '([^']+)'", text, re.M).group(1)
 
 
+def no_guard_cf(exe):
+    import struct
+    with open(exe, 'r+b') as f:
+        f.seek(0x3C)
+        pe = struct.unpack('<I', f.read(4))[0]
+        f.seek(pe)
+        if f.read(4) != b'PE\0\0':
+            raise SystemExit('%s: no PE header' % exe)
+        f.seek(pe + 24)
+        if struct.unpack('<H', f.read(2))[0] != 0x20B:
+            raise SystemExit('%s: not a 64-bit program' % exe)
+        where = pe + 24 + 70
+        f.seek(where)
+        flags = struct.unpack('<H', f.read(2))[0]
+        f.seek(where)
+        f.write(struct.pack('<H', flags & ~0x4000))
+    return flags
+
+
 def notices():
     from importlib import metadata
     text = open(os.path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), encoding='utf-8').read()
@@ -66,6 +85,9 @@ def notices():
         files = [f for f in dist.files or [] if re.search(r'(LICEN[CS]E|COPYING|NOTICE)', f.name, re.I)]
         licenses = '\n\n'.join(f.read_text(encoding='utf-8') or '' for f in files)
         declared = dist.metadata.get('License-Expression') or dist.metadata.get('License') or ''
+        if name == 'unicorn':
+            licenses = 'The Unicorn Engine in this package is licensed under the GNU General Public License, ' \
+                'version 2:\n\n' + open(os.path.join(ROOT, 'GPL-2.0.txt'), encoding='utf-8').read()
         parts.append('\n## %s %s\n\n' % (dist.metadata['Name'], dist.version) + (licenses or declared) + '\n')
     if LINUX:
         parts.append(ZLIB_NG_LICENSE)
@@ -345,6 +367,12 @@ def main():
     for extra in ('pefile', 'capstone'):
         args += ['--hidden-import', extra]
     args += ['--collect-binaries', 'capstone']
+    args += ['--hidden-import', 'unicorn', '--collect-submodules', 'unicorn', '--collect-binaries', 'unicorn']
+    import importlib.util
+    unicorn_lib = os.path.join(os.path.dirname(importlib.util.find_spec('unicorn').origin), 'lib')
+    for extra in sorted(os.listdir(unicorn_lib)):
+        if '.so.' in extra:
+            args += ['--add-binary', os.path.join(unicorn_lib, extra) + os.pathsep + os.path.join('unicorn', 'lib')]
     for extra in ('py7zr', 'py7zr.compressor', 'Cryptodome', 'Cryptodome.Cipher', 'Cryptodome.Cipher.AES',
                   'pybcj', 'pyppmd', 'inflate64', 'brotli', 'multivolumefile', 'texttable'):
         args += ['--hidden-import', extra]
@@ -372,6 +400,7 @@ def main():
                                   '--distpath', os.path.join(ROOT, 'dist')])
     else:
         PyInstaller.__main__.run(args)
+        no_guard_cf(os.path.join(ROOT, 'dist', NAME + '.exe'))
         if doctor:
             shutil.copyfile(doctor, os.path.join(ROOT, 'dist', 'doctor.exe'))
         else:
