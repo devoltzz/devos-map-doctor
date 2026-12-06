@@ -67,8 +67,13 @@ def _nothing(*_a, **_k):
     pass
 
 
+DETECT_SHARE = 0.08
+RX_LATIN = re.compile('[A-Za-z]')
+
+
 def detect_language(texts):
     count = collections.Counter()
+    latin = 0
     for t in texts:
         if re.search('[' + KANA + ']', t):
             count['ja'] += 1
@@ -82,9 +87,13 @@ def detect_language(texts):
             count['th'] += 1
         elif SCRIPT_OF['vi'].search(t):
             count['vi'] += 1
+        elif RX_LATIN.search(t):
+            latin += 1
     if not count:
         return ''
     lang, n = count.most_common(1)[0]
+    if n < DETECT_SHARE * (sum(count.values()) + latin):
+        return ''
     if lang == 'zh' and count['ja'] * 4 >= n:
         lang = 'ja'
     return lang
@@ -760,16 +769,12 @@ MULT_ZH = {'\u767e': 100, '\u5343': 1000, '\u4e07': 10000, '\u4ebf': 100000000, 
 RX_MULT_W = re.compile(r'(\d+(?:\.\d+)?)[ \t]*([wW])(?![A-Za-z])')
 
 
+ASCII_PUNCT = dict((c, chr(c - 0xfee0)) for c in range(0xff01, 0xff5f))
+ASCII_PUNCT.update((ord(c), v) for c, v in PUNCT.items())
+
+
 def _ascii_punct(s):
-    out = []
-    for c in s:
-        if c in PUNCT:
-            out.append(PUNCT[c])
-        elif '\uff01' <= c <= '\uff5e':
-            out.append(chr(ord(c) - 0xfee0))
-        else:
-            out.append(c)
-    return ''.join(out)
+    return s.translate(ASCII_PUNCT)
 
 
 def _expand_mult(m):
@@ -1462,8 +1467,7 @@ def translate_map(path, out_file, progress=None, only=None, quality='best', lang
         return rep
     try:
         p('reading map')
-        a = translation_io._open(path)
-        mt = translation_io.collect(a, p)
+        mt = translation_io.map_text(path, p)
     except (Exception, SystemExit) as e:
         rep.update(state='failed', error='cannot read the map (%s)' % translation_io._error(e))
         return rep
