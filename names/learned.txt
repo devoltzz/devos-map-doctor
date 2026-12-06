@@ -8535,6 +8535,7 @@ Ioc\unit_change.blp
 Ioc\unit_move.blp
 Ioc\unit_random.blp
 Ioc\unit_skill1.blp
+Items\Models\Sabre.mdx
 item\item09.mdx
 jb02.mdx
 JBgetianxian.mdx
