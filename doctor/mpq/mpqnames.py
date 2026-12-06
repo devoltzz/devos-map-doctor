@@ -715,8 +715,7 @@ def crossed_folders(name_list):
 
 def crossed_bases(name_list):
     visited = {}
-    for n in name_list:
-        b = n.replace('/', '\\').rsplit('\\', 1)[-1].strip()
+    for b in sorted(n.replace('/', '\\').rsplit('\\', 1)[-1].strip() for n in name_list):
         if b and RX_HAS_EXT.search(b):
             visited.setdefault(b.upper(), b)
     return [visited[k] for k in sorted(visited)]
