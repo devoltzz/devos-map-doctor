@@ -20,4 +20,7 @@ doctor/mpq/mpqcrypt.exp
 doctor/script/jass_checks.dll
 doctor/script/jass_checks.so
 native/jass_checks/Cargo.lock
+doctor/mpq/mpq_blocks.dll
+doctor/mpq/mpq_blocks.so
+native/mpq_blocks/Cargo.lock
 doctor/script/pjass
