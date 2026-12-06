@@ -174,6 +174,17 @@ def _slk_or_empty(U, fn):
     return slk.parse_slk(p)
 
 
+def ability_ids(ext, legacy_key=False):
+    U = objects.no_box(ext, 'units')
+    p = objects.no_box(U, 'abilitydata.slk')
+    if not os.path.isfile(p):
+        return None
+    _hdr, rows = slk.parse_slk(p)
+    if not rows:
+        return None
+    return set(rows) | set(parse_w3x_objects(os.path.join(ext, 'war3map.w3a'), legacy_key=legacy_key))
+
+
 def build_tables(ext, legacy_key=False, allowed=None):
     unit_fields = allowed['unit'] if allowed else UNIT_FIELDS
     ability_fields = allowed['ability'] if allowed else ABILITY_FIELDS
