@@ -57,14 +57,87 @@ def inspect(data):
 
 
 def _jpeg_size(data, info, i):
-    from PIL import Image
     h0 = HEADER + 4
     jpg = data[h0:h0 + info['jpeg_header']] + data[info['offsets'][i]:info['offsets'][i] + info['sizes'][i]]
+    size = _sof_size(jpg)
+    if size is not None:
+        return size
+    from PIL import Image
     try:
         with Image.open(io.BytesIO(jpg)) as im:
             return im.size
     except Exception:
         return None
+
+
+_SKIP_SEGMENT = frozenset([0xFFC4, 0xFFCC, 0xFFDC, 0xFFDD, 0xFFDF, 0xFFFE] + list(range(0xFFE0, 0xFFF0)))
+_SOF = frozenset((0xFFC0, 0xFFC1, 0xFFC2, 0xFFC3, 0xFFC5, 0xFFC6, 0xFFC7, 0xFFC9, 0xFFCA, 0xFFCB, 0xFFCD, 0xFFCE,
+                  0xFFCF, 0xFFDE))
+_NO_SEGMENT = frozenset([0xFFC8, 0xFFD8, 0xFFD9] + list(range(0xFFD0, 0xFFD8)) + list(range(0xFFF0, 0xFFFE)))
+_PIL_LOOKS_INSIDE = frozenset((0xFFE1, 0xFFE2, 0xFFED))
+
+
+def _sof_size(b):
+    n = len(b)
+    if n < 4 or b[0] != 0xFF or b[1] != 0xD8 or b[2] != 0xFF:
+        return None
+    pos, cur = 3, 0xFF
+    size = None
+    while True:
+        if cur != 0xFF:
+            if pos >= n:
+                return None
+            cur = b[pos]
+            pos += 1
+            continue
+        if pos >= n:
+            return None
+        marker = 0xFF00 | b[pos]
+        pos += 1
+        if marker in _NO_SEGMENT:
+            pass
+        elif marker in _SOF or marker in _SKIP_SEGMENT or marker == 0xFFDA or marker == 0xFFDB:
+            if marker in _PIL_LOOKS_INSIDE or pos + 2 > n:
+                return None
+            ln = ((b[pos] << 8) | b[pos + 1]) - 2
+            pos += 2
+            if ln < 0 or pos + ln > n:
+                return None
+            seg = b[pos:pos + ln]
+            pos += ln
+            if marker in _SOF:
+                if ln < 6 or (ln - 6) % 3 or seg[0] != 8 or seg[5] not in (1, 3, 4):
+                    return None
+                size = ((seg[3] << 8) | seg[4], (seg[1] << 8) | seg[2])
+            elif marker == 0xFFDB:
+                k = 0
+                while k < ln:
+                    q = 1 + (64 if seg[k] < 16 else 128)
+                    if ln - k < q:
+                        return None
+                    k += q
+            elif marker in (0xFFE0, 0xFFEE) and (seg.startswith(b'JFIF') or seg.startswith(b'Adobe')) and ln < 7:
+                return None
+            elif marker == 0xFFDA:
+                break
+        elif marker == 0xFFFF:
+            cur = 0xFF
+            continue
+        elif marker == 0xFF00:
+            pass
+        else:
+            return None
+        if pos >= n:
+            return None
+        cur = b[pos]
+        pos += 1
+    if size is None or size[0] <= 0 or size[1] <= 0:
+        return None
+    from PIL import Image
+    top = Image.MAX_IMAGE_PIXELS
+    if top is not None and size[0] * size[1] > top:
+        return None
+    return size
 
 
 def _jpeg_decodes(data, info, i):
