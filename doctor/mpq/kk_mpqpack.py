@@ -360,7 +360,8 @@ def _outer_names(path):
 def name_records(pairs, names=(), index=True, mined=()):
     want = set(pairs)
     out = {}
-    for n in list(STANDARD_NAMES) + list(names) + list(mined):
+    for n in list(STANDARD_NAMES) + [x for src in (names, mined)
+                                     for x in (sorted(src) if isinstance(src, (set, frozenset)) else src)]:
         for cand, bar in ((n, False), (n, True)) if '/' in n else ((n, False),):
             h = (M.hashstr(cand, 1, bar), M.hashstr(cand, 2, bar))
             if h in want and h not in out:
