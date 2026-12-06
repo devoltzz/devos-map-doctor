@@ -4032,5 +4032,20 @@
  "the connection to the receiver broke ({0})": "alıcıyla bağlantı koptu ({0})",
  "the map is larger than {0} MB": "harita {0} MB'tan büyük",
  "the receiver answered {0}": "alıcı {0} yanıtını verdi",
- "the receiver could not be reached ({0})": "alıcıya ulaşılamadı ({0})"
+ "the receiver could not be reached ({0})": "alıcıya ulaşılamadı ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "Düzeltilebilir: \"Haritayı onar\"a tıklayın. Paketin, MPQ arşivi açık hâlde olan bir kopyasını kaydeder; Dosyalar sekmesi bunu olduğu gibi okuyabilir.",
+ "Convert the textures stored as WebP images": "WebP görüntüsü olarak saklanan dokuları dönüştür",
+ "Converting the textures stored as WebP images...": "WebP görüntüsü olarak saklanan dokular dönüştürülüyor...",
+ "Not needed: no texture stored as a WebP image.": "Gerekmiyor: WebP görüntüsü olarak saklanan doku yok.",
+ "Package opened.": "Paket açıldı.",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "Yalnızca haritanın kendi eklentisinin çizebildiği, WebP görüntüsü olan .blp ve .tga dokuları gerçek BLP/TGA olur.",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "Bu paketin MPQ arşivi, yalnızca kendi yükleyicisinin geri aldığı tek baytlık bir XOR ile gizlenmiş. Haritayı onar, paketin herhangi bir MPQ aracının açabildiği bir kopyasını kaydeder.",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "Bu harita bir KK platformu kapsayıcısının (CAME) içinde: dosyaları MPQ arşivinin dışında şifreli olduğundan burada listelenmez. \"Haritayı onar\"ı çalıştırın ve onarılan haritayı açıp dosyaları görün ve çıkarın.",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "Yalnızca haritanın kendi eklentisinin çizebildiği, WebP görüntüsü olarak saklanan {0} gerçek BLP/TGA'ya dönüştürüldü: oyun ve model görüntüleyiciler bunları okur.",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "MPQ arşivinden ({1}) tek baytlık XOR (0x{0}) kaldırıldı: herhangi bir MPQ aracı bu kopyayı açar.",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "Bu paketin MPQ arşivi tek baytlık bir XOR (0x{0}) ile gizlenmiş: yalnızca paketin kendi yükleyicisi okur, hiçbir MPQ aracı açamaz.",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Haritanın {0} kadarı .blp veya .tga adı altında WebP görüntüsüdür: yalnızca haritanın kendi eklentisi bunları çizer, bu yüzden eklentisiz oyun ve model görüntüleyiciler modelleri bunlar olmadan gösterir. \"Haritayı onar\" bunları gerçek BLP/TGA'ya dönüştürür.",
+ "{0} stored as WebP images did not decode and stay as they are.": "WebP görüntüsü olarak saklanan {0} çözülemedi ve olduğu gibi kaldı.",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Haritanın {0} doku .blp veya .tga adı altında WebP görüntüsüdür ve yalnızca haritanın kendi eklentisi bunları çizer: Reforged'da modeller bunlar olmadan görünür. Haritayı onar bunları gerçek BLP/TGA'ya dönüştürür.",
+ "{0}: a code or data blob": "{0}: bir kod veya veri bloğu"
 }
