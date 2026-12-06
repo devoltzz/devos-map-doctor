@@ -196,6 +196,15 @@ LENV._G = LENV
 LENV._VERSION = "Lua 5.3"
 LENV.print = function(...) end
 LENV.collectgarbage = function(op) if op == "count" then return 0, 0 end return 0 end
+
+
+do
+  local tonumber0 = tonumber
+  LENV.tonumber = function(v, base)
+    if base == nil then return tonumber0(v) end
+    return tonumber0(v, base)
+  end
+end
 __LENV = LENV
 
 local function lload(chunk, nome, modo, ...)
@@ -731,6 +740,10 @@ local ai = tabela_de_funcoes(function(n) return rawget(G, n) end, "ai")
 __ydwe_plataforma = __ydwe_plataforma or {}
 
 local function nativa_comum(n)
+
+
+
+  if __hook and __orig and __hook[n] ~= nil and __orig[n] ~= nil then return __orig[n] end
   local v = i32_conv[n] or rawget(G, n)
   if v == nil and __ydwe_plataforma[n] and __JENV then v = rawget(__JENV, n) end
   return v
@@ -1401,7 +1414,9 @@ local function nulo(nome)
 end
 
 local function memoria()
-  return setmetatable({}, { __index = function() return 0 end, __newindex = function() end })
+
+  return setmetatable({}, { __index = function() return 0 end, __newindex = function() end,
+                            __call = function() return 0 end })
 end
 local ffi = { cdef = function() end, C = inerte("ffi.C"), load = function(n) return inerte("ffi." .. tostring(n)) end,
               new = function() return memoria() end, cast = function() return memoria() end,
@@ -1557,6 +1572,9 @@ if rawget(LENV, "error_handle") == nil then
 end
 package.loaded["jass.dll"] = inerte("jass.dll")
 package.loaded["yasio"] = nulo("yasio")
+
+
+package.loaded["jass.aegis"] = nulo("jass.aegis")
 package.loaded["ffi"] = ffi
 package.loaded["io"] = LENV.io
 package.loaded["string"] = string
@@ -1630,6 +1648,55 @@ do
     if o and ORIGIN_FRAME_PORTRAIT then return o(ORIGIN_FRAME_PORTRAIT, 0) end
     return 0
   end
+
+
+
+
+
+
+
+
+  do
+    local partes, n_parte = {}, 0
+    local function parte(tipo, chave, texto)
+      if chave == nil then return 0 end
+      local k = tipo .. ":" .. tostring(chave)
+      local f = partes[k]
+      if f ~= nil then return f end
+      local por_tipo = __JENV and rawget(__JENV, "DzCreateFrameByTagName")
+      local do_fdf = __JENV and rawget(__JENV, "DzCreateFrame")
+      local ui = __JENV and rawget(__JENV, "DzGetGameUI")
+      if not ui or not (por_tipo or do_fdf) then return 0 end
+      n_parte = n_parte + 1
+      f = do_fdf and do_fdf("DevosModeloMoldura", ui(), 9000 + n_parte) or 0
+      if (not f or f == 0) and por_tipo then f = por_tipo("FRAME", "ydwe_parte_" .. n_parte, ui(), "", 0) end
+      if texto and f and f ~= 0 and por_tipo then
+
+        local t = por_tipo("TEXT", "ydwe_parte_t" .. n_parte, f, "", 0)
+        if t and t ~= 0 then
+          local h = fh(t)
+          if h then BlzFrameSetEnable(h, false) end
+          f = t
+        end
+      end
+      f = f or 0
+      if f ~= 0 then partes[k] = f end
+      return f
+    end
+    X.FrameGetButtonSimpleFrame = function(b) if not b or b == 0 then return 0 end return parte("quadro", b) end
+    X.FrameGetButtonSimpleString = function(b) if not b or b == 0 then return 0 end return parte("texto", b, true) end
+    X.FrameGetButtonCooldownModel = function(b) if not b or b == 0 then return 0 end return parte("recarga", b) end
+    X.FrameGetInfoSelectButton = function(i) return parte("selecao", i) end
+  end
+
+  X.GetRealSelectItem = function() return 0 end
+
+
+  X.SetUnitPressUIVisible = function() end
+  X.UnlockFPS = function() end
+  X.ReleaseAllModel = function() end
+
+  X.GetUsedMemory2 = function() return math.floor(collectgarbage("count") * 1024) end
   X.FrameSetModelScale = function(f, a, b, c) local h = fh(f) if h then BlzFrameSetScale(h, a or 1.0) end end
   X.FrameSetModelSize = function(f, s) local h = fh(f) if h then BlzFrameSetScale(h, s or 1.0) end end
 
@@ -2064,6 +2131,34 @@ do
     local ok, n = pcall(GetPlayerName, p or GetLocalPlayer())
     return ok and n or ""
   end
+
+
+  X.EXGetPlayerRealName = X.DzAPI_Map_GetPlayerUserName
+
+
+  X.GetUserIdEx2 = function(p)
+    local ok, nome = pcall(GetPlayerName, p or GetLocalPlayer())
+    local h = (ok and type(nome) == "string") and StringHash(nome) or 0
+    return tostring(10000000 + ((h & 0x3FFFFFFF) % 89999999))
+  end
+
+
+  local cronometros, n_cronometros = {}, 0
+  X.timer_start = function()
+    n_cronometros = n_cronometros + 1
+    cronometros[n_cronometros] = os.clock()
+    return n_cronometros
+  end
+  X.timer_end = function(id) return os.clock() - (cronometros[id] or os.clock()) end
+  X.timer_destroy = function(id) cronometros[id] = nil end
+
+  X.NetGetGameSpeed = function() return 1 end
+
+
+  X.GetKeyState = function() return false end
+
+  X.set_copy_str = function() end
+  X.UnBindEffect = function() end
 
 
 
@@ -2867,7 +2962,16 @@ function __ydwe_exec(nome)
   nome = sgsub(nome, '^(["\'])(.*)%1$', "%2")
   __ydwe_execs[#__ydwe_execs + 1] = nome
   local ok, e = xpcall(require, errh, nome)
-  if not ok then __logerr("exec-lua " .. nome .. ": " .. tostring(e)) end
+  if not ok then
+
+
+
+    if type(e) == "string" and string.find(e, "module '" .. nome .. "' not found", 1, true) then
+      ausente("exec-lua", nome)
+    else
+      __logerr("exec-lua " .. nome .. ": " .. tostring(e))
+    end
+  end
 end
 local function gancho_exec(nome_nativa)
   local f = rawget(G, nome_nativa)
