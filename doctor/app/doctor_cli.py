@@ -452,6 +452,14 @@ def _mhec_line(r):
               'their plugin has it).' % m['failed'])
 
 
+def _webp_line(r):
+    w = r.get('webp') or {}
+    if w.get('converted'):
+        print('%d textures stored as WebP images written as real BLP/TGA.' % w['converted'])
+    if w.get('failed'):
+        print('%d textures stored as WebP images left as they are: they do not decode.' % w['failed'])
+
+
 def print_changes(changes):
     files = (changes or {}).get('files') or []
     if files:
@@ -566,6 +574,8 @@ def show(command, r):
             print('%10d  %-8s  %s' % (f.get('size') or 0, 'hidden', f.get('name')))
         print('%d files' % (r.get('total') or 0) + (', %d hidden (KK virtual MPQ): extract --all writes them under '
                                                       'hidden\\' % len(hidden) if hidden else ''))
+        for note in r.get('notes') or []:
+            print(note)
         return
     if command == 'rawcodes':
         if r.get('error'):
@@ -699,6 +709,7 @@ def show(command, r):
         for x in r.get('source') or []:
             print(x)
         _mhec_line(r)
+        _webp_line(r)
         if r.get('kind') in ('models', 'model'):
             print('%d models with %d textures and other files they need.' % (r.get('models') or 0,
                                                                              r.get('textures') or 0))
@@ -716,6 +727,7 @@ def show(command, r):
             print('%s -> %s' % (w.get('name'), os.path.join(r.get('out_dir') or '', w.get('path') or '')))
         for w in r.get('same') or []:
             print('%s: already there, the same' % w.get('name'))
+        _webp_line(r)
         for f in r.get('failed') or []:
             print('not written: %s (%s)' % (f.get('name'), f.get('reason')))
         for f in r.get('exists') or []:
