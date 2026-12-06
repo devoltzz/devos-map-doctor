@@ -4032,5 +4032,20 @@
  "the connection to the receiver broke ({0})": "การเชื่อมต่อกับผู้รับขาดหาย ({0})",
  "the map is larger than {0} MB": "แมพมีขนาดใหญ่กว่า {0} MB",
  "the receiver answered {0}": "ผู้รับตอบกลับว่า {0}",
- "the receiver could not be reached ({0})": "ติดต่อผู้รับไม่ได้ ({0})"
+ "the receiver could not be reached ({0})": "ติดต่อผู้รับไม่ได้ ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "แก้ไขได้: คลิก \"Fix map\" ระบบจะบันทึกสำเนาของแพ็กเกจที่ไม่ได้ซ่อนอาร์ไคฟ์ MPQ ไว้ ซึ่งแท็บไฟล์อ่านได้ตามปกติ",
+ "Convert the textures stored as WebP images": "แปลงเทกซ์เจอร์ที่เก็บเป็นภาพ WebP",
+ "Converting the textures stored as WebP images...": "กำลังแปลงเทกซ์เจอร์ที่เก็บเป็นภาพ WebP...",
+ "Not needed: no texture stored as a WebP image.": "ไม่จำเป็น: ไม่มีเทกซ์เจอร์ที่เก็บเป็นภาพ WebP",
+ "Package opened.": "เปิดแพ็กเกจแล้ว",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "เทกซ์เจอร์ .blp และ .tga ที่เป็นภาพ WebP ซึ่งมีเพียงปลั๊กอินของแมพเองที่วาดได้ จะกลายเป็น BLP/TGA จริง",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "อาร์ไคฟ์ MPQ ของแพ็กเกจนี้ถูกซ่อนไว้ด้วย XOR หนึ่งไบต์ ซึ่งมีเพียงตัวโหลดของมันเองที่ถอดได้ Fix map จะบันทึกสำเนาของแพ็กเกจที่เครื่องมือ MPQ ใดก็เปิดได้",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "แมพนี้อยู่ในคอนเทนเนอร์แพลตฟอร์ม KK (CAME): ไฟล์ถูกเข้ารหัสอยู่นอกอาร์ไคฟ์ MPQ จึงไม่แสดงในรายการนี้ ให้เรียกใช้ \"Fix map\" แล้วเปิดแมพที่แก้ไขแล้วเพื่อดูและแตกไฟล์",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "แปลงรายการต่อไปนี้ที่เก็บเป็นภาพ WebP (ซึ่งมีเพียงปลั๊กอินของแมพเองที่วาดได้) เป็น BLP/TGA จริงแล้ว: {0} เกมและตัวดูโมเดลอ่านได้",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "ถอด XOR หนึ่งไบต์ (0x{0}) ออกจากอาร์ไคฟ์ MPQ ({1}) แล้ว: เครื่องมือ MPQ ใดก็เปิดสำเนานี้ได้",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "อาร์ไคฟ์ MPQ ของแพ็กเกจนี้ถูกซ่อนไว้ด้วย XOR หนึ่งไบต์ (0x{0}): มีเพียงตัวโหลดของแพ็กเกจเองที่อ่านได้ เครื่องมือ MPQ เปิดไม่ได้",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "ในแมพมีรายการต่อไปนี้เป็นภาพ WebP ที่ใช้ชื่อ .blp หรือ .tga: {0} มีเพียงปลั๊กอินของแมพเองที่วาดได้ เกมที่ไม่มีปลั๊กอินและตัวดูโมเดลจึงแสดงโมเดลโดยไม่มีเทกซ์เจอร์เหล่านั้น \"Fix map\" จะแปลงเป็น BLP/TGA จริง",
+ "{0} stored as WebP images did not decode and stay as they are.": "ถอดรหัสรายการที่เก็บเป็นภาพ WebP ไม่สำเร็จ และคงไว้ตามเดิม: {0}",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "{0} ของแมพเป็นภาพ WebP ที่ใช้ชื่อ .blp หรือ .tga ซึ่งมีเพียงปลั๊กอินของแมพเองที่วาดได้: ใน Reforged โมเดลจะแสดงโดยไม่มีเทกซ์เจอร์เหล่านั้น Fix map จะแปลงเป็น BLP/TGA จริง",
+ "{0}: a code or data blob": "{0}: บล็อกโค้ดหรือข้อมูล"
 }
