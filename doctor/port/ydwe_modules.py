@@ -16,6 +16,8 @@ RX_CITED_FILE = re.compile(r'[\\/][^\\/]*\.[A-Za-z]\w{1,11}$')
 EXT_MEDIA = ('.mdx', '.mdl', '.blp', '.tga', '.dds', '.png', '.jpg', '.mp3', '.wav', '.ogg', '.flac', '.mpq', '.w3x',
              '.w3m', '.dll', '.exe', '.ttf', '.lua')
 DATA_CAP = 4 << 20
+EHTA_FOLDER = 'ehta\\'
+EHTA_TEMPLATE = EHTA_FOLDER + '?.lua'
 
 
 def _decode_name(b):
@@ -319,6 +321,27 @@ def _may_be_module(a, bi):
     return not ydwe_aes.start_refuses(p)
 
 
+def _ehta_folder_modules(a, block_list):
+    try:
+        lf = a.read('(listfile)') or b''
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        return {}
+    out = {}
+    for ln in lf.decode('utf-8', 'replace').splitlines():
+        n = ln.strip().replace('/', '\\')
+        if not n.lower().startswith(EHTA_FOLDER) or not n.lower().endswith('.lua'):
+            continue
+        try:
+            r = a.find(n)
+        except Exception:
+            r = None
+        if r is not None and r[1] in block_list:
+            out.setdefault(r[1], n)
+    return out
+
+
 def collect(a, hash_entries=(), log=None, ttp2=False):
     from doctor.mpq import mpqnames
     log = log or (lambda s: None)
@@ -334,7 +357,7 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
         if d[:1] != b'\x1b' and ydwe_aes.looks_ciphered(d):
             encrypted_count[bi] = d
             continue
-        if not d:
+        if not d.strip():
             block_list[bi] = ('body_text', b'')
             continue
         forma = _classify(d)
@@ -356,6 +379,9 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
     cited = set(hash_entries)
     paths = set()
     templates = list(ENGINE_TEMPLATES)
+    from_ehta = _ehta_folder_modules(a, block_list)
+    if from_ehta:
+        templates.append(EHTA_TEMPLATE)
     for bi, (forma, d) in sorted(block_list.items()):
         if forma == 'bytecode':
             try:
@@ -399,6 +425,9 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
             name_list[bi] = g
             origin[bi] = 'debug+hash'
     from_block = dict((b, n) for b, n in name_list.items())
+    for bi, n in from_ehta.items():
+        from_block[bi] = n
+        origin[bi] = 'hash'
 
     def try_batch(cands, matches=None):
         achou = 0
@@ -538,6 +567,20 @@ def _cited_folders(paths, templates):
     return sorted(out)
 
 
+def _from_folder(a, folder, ext):
+    try:
+        lf = a.read('(listfile)') or b''
+    except BaseException:
+        return []
+    folder = folder.lower()
+    out = []
+    for n in lf.decode('utf-8', 'surrogateescape').splitlines():
+        n = n.strip()
+        if n.lower().startswith(folder) and n.lower().endswith(ext):
+            out.append(n)
+    return out
+
+
 def _storm_data(a, cited, block_list, paths=(), templates=ENGINE_TEMPLATES):
     out = {}
     seen = set()
@@ -578,6 +621,13 @@ def _storm_data(a, cited, block_list, paths=(), templates=ENGINE_TEMPLATES):
                     ln = ln.strip().replace('/', '\\').strip('\\')
                     if ln:
                         subfolders.append(p + ln + '\\')
+            ext = '.xml' if g.lower().endswith('.xmlconfig') else '.ini' if g.lower().endswith('.iniconfig') else None
+            if ext and g in out:
+                for ln in out[g].decode('utf-8', 'surrogateescape').splitlines():
+                    ln = ln.strip().replace('/', '\\').strip('\\')
+                    for folder in (ln, ln.split('\\', 1)[1] if '\\' in ln else ''):
+                        if folder:
+                            take_batch(_from_folder(a, folder + '\\', ext))
     folders = _cited_folders([c for c in paths if '$' in c], templates)
     name_list = set(c for c in cited if len(c) <= 24 and '.' not in c) | set([''])
     work_queue = list(folders) + subfolders
