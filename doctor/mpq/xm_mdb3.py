@@ -275,7 +275,25 @@ COMPACT = {b'MODL': sec_modl, b'SEQS': sec_seqs, b'GLBS': sec_glbs, b'TEXS': sec
 PER_ITEM = {b'BONE': one_bone, b'HELP': one_help, b'GEOA': one_geoa, b'TXAN': one_txan, b'GEOS': one_geos}
 
 
-def convert(b):
+_NATIVO = []
+
+
+def _nativo():
+    if not _NATIVO:
+        try:
+            from doctor.script import jass_native
+            _NATIVO.append(jass_native.load_mdb3())
+        except Exception:
+            _NATIVO.append(None)
+    return _NATIVO[0]
+
+
+def convert(b, nativo=True):
+    f = _nativo() if nativo else None
+    if f is not None:
+        r = f(b)
+        if r is not None:
+            return r
     if b[:4] != b'MDB3':
         raise Mdb3Error('not MDB3: %r' % b[:4])
     r = Reader(b, 4)
