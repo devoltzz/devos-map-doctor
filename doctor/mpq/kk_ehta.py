@@ -8,6 +8,7 @@ import os
 import shutil
 import struct
 import tempfile
+import time
 
 
 SIGNATURE = b'EHTA'
@@ -203,6 +204,14 @@ def _extract_7z(arch, archive_password, name_list):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+AAD_PREFIX = b'WHLC-RSA-PRIVATE-AES-V1'
+RSA_MAGIC = b'RSA2\x00\x0c\x00\x00'
+RECORD_SIZE = 1242
+_EXECUTABLE = 0x20000000
+_WRITABLE = 0x80000000
+_NO_PROFILE = {}
+
+
 def _sections(pe):
     if len(pe) < 0x40 or pe[:2] != b'MZ':
         raise EhtaError('the engine is not a PE file')
@@ -220,17 +229,43 @@ def _sections(pe):
         raise EhtaError('the engine is a PE with an unknown magic 0x%x' % magic)
     out = []
     for i in range(nsec):
-        _name, vsize, rva, rawsize, raw = struct.unpack_from('<8sIIII', pe, off + 24 + opt + 40 * i)
-        out.append((rva, min(vsize or rawsize, rawsize), raw))
+        fname, vsize, rva, rawsize, raw = struct.unpack_from('<8sIIII', pe, off + 24 + opt + 40 * i)
+        chars = struct.unpack_from('<I', pe, off + 24 + opt + 40 * i + 36)[0]
+        out.append({'fname': fname.rstrip(b'\x00').decode('latin-1'), 'va_reg': base + rva,
+                    'sz': min(vsize or rawsize, rawsize), 'raw': raw, 'chars': chars})
     return base, out
 
 
-def _at_va(pe, base, sections, current_val, n):
-    for rva, size, raw in sections:
-        if base + rva <= current_val and current_val + n <= base + rva + size:
-            begin = raw + current_val - base - rva
-            return pe[begin:begin + n]
-    raise EhtaError('the engine address 0x%x+%d is not file-backed' % (current_val, n))
+def _offset_of(sections, va_reg):
+    for s in sections:
+        if s['va_reg'] <= va_reg < s['va_reg'] + s['sz']:
+            return s['raw'] + va_reg - s['va_reg']
+    return None
+
+
+def _va_of(sections, off):
+    for s in sections:
+        if s['raw'] <= off < s['raw'] + s['sz']:
+            return s['va_reg'] + off - s['raw']
+    return None
+
+
+def _route_data(sections, va_reg):
+    for s in sections:
+        if s['va_reg'] <= va_reg < s['va_reg'] + s['sz']:
+            return not (s['chars'] & _EXECUTABLE)
+    return False
+
+
+def _bytes_at(pe, sections, va_reg, n):
+    begin = _offset_of(sections, va_reg)
+    if begin is None or _offset_of(sections, va_reg + n - 1) != begin + n - 1:
+        raise EhtaError('the engine address 0x%x+%d is not file-backed' % (va_reg, n))
+    return pe[begin:begin + n]
+
+
+def _at_va(pe, base, sections, va_reg, n):
+    return _bytes_at(pe, sections, va_reg, n)
 
 
 def _unmix_key(src):
@@ -252,6 +287,223 @@ def _unmix_key(src):
     return bytes(out)
 
 
+def _record_at(pe, sections, va_reg):
+    o = _offset_of(sections, va_reg)
+    if o is None or o + RECORD_SIZE > len(pe) or _offset_of(sections, va_reg + RECORD_SIZE - 1) != o + RECORD_SIZE - 1:
+        return None
+    if pe[o:o + 3] != b'\x01\x00\x01':
+        return None
+    module = int.from_bytes(pe[o + 3:o + 387], 'big')
+    if not (module & 1) or module.bit_length() != 3072:
+        return None
+    return {
+        'va_reg': va_reg,
+        'e': va_reg,
+        'n': va_reg + 3,
+        'blob': va_reg + 387,
+        'nonce': va_reg + 1182,
+        'tag': va_reg + 1194,
+        'static_part': va_reg + 1210,
+        'module': module,
+    }
+
+
+def _record_by_literal(pe, sections):
+    literais = []
+    for s in sections:
+        if (s['chars'] & _EXECUTABLE) or not s['sz']:
+            continue
+        i = pe.find(AAD_PREFIX, s['raw'], s['raw'] + s['sz'])
+        while i >= 0:
+            literais.append(_va_of(sections, i))
+            i = pe.find(AAD_PREFIX, i + 1, s['raw'] + s['sz'])
+    for s in sections:
+        if not (s['chars'] & _EXECUTABLE) or not s['sz']:
+            continue
+        body_text = pe[s['raw']:s['raw'] + s['sz']]
+        for vp in literais:
+            tgt = struct.pack('<I', vp)
+            i = body_text.find(tgt)
+            while i >= 0:
+                begin, end_pos = max(0, i - 0x180), min(len(body_text), i + 0x180)
+                window = set()
+                for p in range(begin, end_pos - 3):
+                    v = struct.unpack_from('<I', body_text, p)[0]
+                    if _route_data(sections, v):
+                        window.add(v)
+                for a in sorted(window):
+                    for x in (a, a - 3):
+                        rec = _record_at(pe, sections, x)
+                        if rec:
+                            return rec, {'found_by': 'the AAD literal and the pointers the routine around it '
+                                                    'loads', 'literal_va': vp,
+                                         'xref_va': s['va_reg'] + i, 'pointers': len(window)}
+                i = body_text.find(tgt, i + 1)
+    return None, None
+
+
+def _referenced(pe, sections):
+    import numpy as np
+    data_bytes = [s for s in sections if not (s['chars'] & _EXECUTABLE) and s['sz']]
+    refs = set()
+    for s in sections:
+        if not (s['chars'] & _EXECUTABLE) or not s['sz']:
+            continue
+        a = np.frombuffer(pe[s['raw']:s['raw'] + s['sz']], dtype=np.uint8)
+        if len(a) < 4:
+            continue
+        w = np.lib.stride_tricks.sliding_window_view(a, 4).astype(np.uint32)
+        v = w[:, 0] | (w[:, 1] << 8) | (w[:, 2] << 16) | (w[:, 3] << 24)
+        for d in data_bytes:
+            m = (v >= d['va_reg']) & (v < d['va_reg'] + d['sz'])
+            refs.update(int(x) for x in v[m])
+    return refs
+
+
+def _structural_record(pe, sections, referenced):
+    out = []
+    for s in sections:
+        if (s['chars'] & _EXECUTABLE) or not s['sz']:
+            continue
+        i = pe.find(b'\x01\x00\x01', s['raw'], s['raw'] + s['sz'])
+        while i >= 0:
+            va_reg = _va_of(sections, i)
+            rec = _record_at(pe, sections, va_reg) if va_reg is not None else None
+            if rec and (rec['va_reg'] in referenced or rec['n'] in referenced):
+                out.append(rec)
+            i = pe.find(b'\x01\x00\x01', i + 1, s['raw'] + s['sz'])
+    return out
+
+
+def _decode_many(data_bytes, n):
+    import numpy as np
+    a = np.frombuffer(data_bytes, dtype=np.uint8).astype(np.int32)
+    previous = np.zeros(n, dtype=np.int32)
+    out = np.empty((n, 32), dtype=np.uint8)
+    for i in range(32):
+        j = i % 30
+        k = a[j:j + n]
+        c = a[30 + i:30 + i + n]
+        odd = ((j * k) & 1).astype(bool)
+        sum_expr = np.where(odd, (c - previous) & 0xFF, (c + previous) & 0xFF)
+        v = np.where(odd, (-(sum_expr ^ k)) & 0xFF, (~(sum_expr ^ k)) & 0xFF) ^ k
+        out[:, i] = v
+        previous = v
+    return out
+
+
+def _blob_valid(blob, e, n):
+    if len(blob) < 24:
+        return False
+    magic, bits, elen, nlen, plen, qlen = struct.unpack_from('<6I', blob)
+    if magic != 0x32415352 or bits != 3072 or len(blob) != 24 + elen + nlen + plen + qlen:
+        return False
+    off, vals = 24, []
+    for size in (elen, nlen, plen, qlen):
+        vals.append(int.from_bytes(blob[off:off + size], 'big'))
+        off += size
+    exp, mod, p, q = vals
+    if exp != int.from_bytes(e, 'big') or mod.bit_length() > 8 * len(n) or mod.to_bytes(len(n), 'big') != n:
+        return False
+    return p * q == mod
+
+
+def _find_share(pe, sections, rec):
+    from Crypto.Cipher import AES
+    import numpy as np
+    static_part = np.frombuffer(_bytes_at(pe, sections, rec['static_part'], 32), dtype=np.uint8)
+    blob = _bytes_at(pe, sections, rec['blob'], 795)
+    nonce = _bytes_at(pe, sections, rec['nonce'], 12)
+    tag = _bytes_at(pe, sections, rec['tag'], 16)
+    e = _bytes_at(pe, sections, rec['e'], 3)
+    n = _bytes_at(pe, sections, rec['n'], 384)
+    aad = AAD_PREFIX + struct.pack('<I', 2) + e + n
+    counter_key = nonce + b'\x00\x00\x00\x02'
+    order = [s for s in sections if not (s['chars'] & _EXECUTABLE) and s['sz'] and (s['chars'] & _WRITABLE)]
+    order += [s for s in sections if not (s['chars'] & _EXECUTABLE) and s['sz'] and not (s['chars'] & _WRITABLE)]
+    attempts = 0
+    for s in order:
+        data_bytes = pe[s['raw']:s['raw'] + s['sz']]
+        total = len(data_bytes) - 61
+        begin = 0
+        while begin < total:
+            n_windows = min(total - begin, 1 << 20)
+            keys = _decode_many(data_bytes[begin:begin + n_windows + 61], n_windows)
+            keys ^= static_part
+            raw_data = keys.tobytes()
+            for i in range(n_windows):
+                attempts += 1
+                hash_key = raw_data[32 * i:32 * i + 32]
+                script_flow = AES.new(hash_key, AES.MODE_ECB).encrypt(counter_key)
+                if bytes(a ^ b for a, b in zip(blob[:8], script_flow[:8])) != RSA_MAGIC:
+                    continue
+                c = AES.new(hash_key, AES.MODE_GCM, nonce=nonce)
+                c.update(aad)
+                try:
+                    plain = c.decrypt_and_verify(blob, tag)
+                except ValueError:
+                    continue
+                if _blob_valid(plain, e, n):
+                    return s['va_reg'] + begin + i, s['fname'], attempts, plain
+            begin += n_windows
+    return None, None, attempts, None
+
+
+def engine_profile(engine, resource=None):
+    t0 = time.time()
+    if len(engine) < 0x1000 or engine[:2] != b'MZ':
+        raise EhtaError('the engine is not a PE file')
+    base, sections = _sections(engine)
+    rec, how = _record_by_literal(engine, sections)
+    va_reg = secao = None
+    attempts = 0
+    plain = None
+    if rec is not None:
+        va_reg, secao, attempts, plain = _find_share(engine, sections, rec)
+    if rec is None or va_reg is None:
+        referenced = _referenced(engine, sections)
+        cands = _structural_record(engine, sections, referenced)
+        if not cands:
+            raise EhtaError('no WHLC v3 private-key record in the engine (%d data address(es) pointed at by the '
+                            'code)' % len(referenced))
+        rec = None
+        for c in cands:
+            va_reg, secao, t, p = _find_share(engine, sections, c)
+            attempts += t
+            if va_reg is not None:
+                rec, plain = c, p
+                how = {'found_by': 'the %d record-shaped candidate(s) the code points at, whose key share '
+                                   'authenticates' % len(cands)}
+                break
+        if rec is None:
+            raise EhtaError('%d record-shaped candidate(s) in the engine, no key share authenticates any'
+                            % len(cands))
+    editor_profile = {
+        'fname': 'jass_engine.dll (the platform plugin resource%s)' % ('' if resource is None else ' %d' % resource),
+        'share': va_reg,
+        'share_n': 62,
+        'static_part': rec['static_part'],
+        'static_n': 32,
+        'aad_a': (rec['e'], 3),
+        'aad_b': (rec['n'], 384),
+        'nonce': rec['nonce'],
+        'nonce_n': 12,
+        'blob': rec['blob'],
+        'blob_n': 795,
+        'tag': rec['tag'],
+        'tag_n': 16,
+    }
+    if plain is None:
+        plain = b''
+    receipt = {'derived': True, 'profile': editor_profile, 'found_by': how.get('found_by'),
+               'record_va': rec['va_reg'], 'share_va': va_reg, 'share_section': secao, 'keys_tried': attempts,
+               'prefix_va': how.get('prefix_va'), 'aad_literal_va': how.get('literal_va'),
+               'aad_xref_va': how.get('xref_va'), 'private_blob_size': len(plain),
+               'private_blob_sha256': hashlib.sha256(plain).hexdigest(), 'rsa_bits': 3072,
+               'engine_sha256': hashlib.sha256(engine).hexdigest(), 'seconds': round(time.time() - t0, 1)}
+    return editor_profile, receipt
+
+
 _NATIVE_KEYS = {}
 
 
@@ -259,14 +511,26 @@ def private_key(engine, sha=None, editor_profile=None):
     sha = sha or hashlib.sha256(engine).hexdigest()
     if sha in _NATIVE_KEYS:
         return _NATIVE_KEYS[sha]
-    editor_profile = editor_profile or ENGINES.get(sha)
-    if not editor_profile:
-        raise EhtaError('the Lua engine of this map is not one this reads (sha256 %s)' % sha[:16])
+    origin = None
+    if editor_profile is None:
+        if sha in _NO_PROFILE:
+            raise EhtaError('the Lua engine of this map is not one this reads (sha256 %s); the profile search '
+                            'failed: %s' % (sha[:16], _NO_PROFILE[sha]))
+        editor_profile = ENGINES.get(sha)
+        if editor_profile is not None:
+            origin = {'derived': False, 'found_by': 'the hand profile for this build (MOTORES)'}
+        else:
+            try:
+                editor_profile, origin = engine_profile(engine)
+            except EhtaError as e:
+                _NO_PROFILE[sha] = str(e)
+                raise EhtaError('the Lua engine of this map is not one this reads (sha256 %s); the profile search '
+                                'failed: %s' % (sha[:16], e))
     base, sections = _sections(engine)
     share = _unmix_key(_at_va(engine, base, sections, editor_profile['share'], editor_profile['share_n']))
     static_part = _at_va(engine, base, sections, editor_profile['static_part'], editor_profile['static_n'])
     hash_key = bytes(a ^ b for a, b in zip(share, static_part))
-    aad = (b'WHLC-RSA-PRIVATE-AES-V1' + struct.pack('<I', 2) +
+    aad = (AAD_PREFIX + struct.pack('<I', 2) +
            _at_va(engine, base, sections, editor_profile['aad_a'][0], editor_profile['aad_a'][1]) +
            _at_va(engine, base, sections, editor_profile['aad_b'][0], editor_profile['aad_b'][1]))
     try:
@@ -302,6 +566,8 @@ def private_key(engine, sha=None, editor_profile=None):
     rec = {'sha256': sha, 'private_blob_authenticated': True, 'private_blob_size': len(blob),
            'private_blob_sha256': hashlib.sha256(blob).hexdigest(), 'rsa_bits': rsa.size_in_bits(),
            'rsa_exponent': e, 'rsa_factors_match': True}
+    if origin is not None:
+        rec['profile'] = origin
     _NATIVE_KEYS[sha] = (rsa, rec)
     return rsa, rec
 
@@ -377,6 +643,71 @@ def mix(bytecode):
     return bytes(out)
 
 
+def _engines(engine):
+    if engine is None:
+        return []
+    if isinstance(engine, (bytes, bytearray)):
+        return [{'bytes': bytes(engine), 'resource': None}]
+    out = []
+    for m in engine:
+        out.append(dict(m) if isinstance(m, dict) else {'bytes': m, 'resource': None})
+    return out
+
+
+def _engine_key(engines):
+    err = None
+    for m in engines:
+        try:
+            rsa, rec = private_key(m['bytes'])
+            rec = dict(rec)
+            rec['resource'] = m.get('resource')
+            return rsa, rec
+        except EhtaError as e:
+            err = e
+    raise EhtaError(str(err) if err is not None else 'the map carries no engine to read the WHLC packets with')
+
+
+def _is_source(raw_data):
+    if not raw_data or raw_data[:1] == b'\x1b':
+        return False
+    try:
+        body_text = raw_data.decode('utf-8-sig' if raw_data.startswith(b'\xef\xbb\xbf') else 'utf-8')
+    except UnicodeDecodeError:
+        return False
+    return all(c in '\t\r\n' or ord(c) >= 0x20 for c in body_text[:2048])
+
+
+def _source_text(raw_data):
+    return raw_data.decode('utf-8-sig' if raw_data.startswith(b'\xef\xbb\xbf') else 'utf-8')
+
+
+def _verify_source(fname, body_text, m, res):
+    from doctor.script import lua53_decompile
+    from doctor.script import lua_bytecode
+    code, err = lua53_decompile.compile_text(body_text.encode('utf-8', 'surrogateescape'))
+    m['compiled_ok'] = bool(code)
+    if code is None:
+        m['reason'] = err
+        return
+    main, _integer_of = lua_bytecode.load(code)
+    ninst = n_functions = 0
+    for g in lua_bytecode.walk(main):
+        ninst += len(g['code'])
+        n_functions += 1
+    text2, st = lua53_decompile.decompile(code, fname)
+    v = lua53_decompile.verify(code, text2)
+    m.update(instructions=ninst, functions=n_functions, same_count=v['same'], reason=v['error'])
+    res['instructions'] += ninst
+    res['functions'] += n_functions
+    res['structured_count'] += st['structured']
+    res['listed_parts'] += st['failed']
+    if res['same_count'] is None:
+        res['same_count'] = 0
+        res['compiled_count'] = 0
+    res['same_count'] += v['same']
+    res['compiled_count'] += 1 if v['compiled'] else 0
+
+
 def opens(data, engine, do_decompile=True, do_verify=False, progress=None, log=None):
     from doctor.script import lua53_decompile
     p = progress or (lambda *_a, **_k: None)
@@ -387,35 +718,54 @@ def opens(data, engine, do_decompile=True, do_verify=False, progress=None, log=N
     log('EHTA: %d module(s), 7z %d bytes' % (len(name_list), len(file_)))
     members = _extract_7z(file_, idx['data2'], name_list)
     log('EHTA: 7z opened, %d member(s)' % len(members))
-    rsa, engine_receipt = private_key(engine)
+    engines = _engines(engine)
+    rsa = None
     res = {'index': idx, 'lua_modules': {}, 'instructions': 0, 'functions': 0, 'structured_count': 0, 'listed_parts': 0,
-           'same_count': None, 'compiled_count': None, 'engine': engine_receipt,
+           'same_count': None, 'compiled_count': None, 'sources': 0, 'engine': None,
            '7z': {'sha256': hashlib.sha256(file_).hexdigest(), 'members': len(members)}, 'error_list': []}
     for k, fname in enumerate(name_list, 1):
         try:
             raw_data = members.pop(_safe_name(fname))
-            raw_bytes, proof = whlc(raw_data, rsa)
-            normal, ninst = unmix(raw_bytes)
-            del raw_bytes
-            m = {'bytecode': normal, 'sha256': hashlib.sha256(normal).hexdigest(), 'instructions': ninst,
-                 'whlc': proof['sha256']}
-            if do_decompile:
-                body_text, st = lua53_decompile.decompile(normal, fname)
-                m.update(body_text=body_text, functions=st['functions'], structured_count=st['structured'],
-                         listed_parts=st['failed'])
-                res['functions'] += st['functions']
-                res['structured_count'] += st['structured']
-                res['listed_parts'] += st['failed']
+            if raw_data[:len(MAGIC_WHLC)] == MAGIC_WHLC:
+                if rsa is None:
+                    rsa, engine_receipt = _engine_key(engines)
+                    res['engine'] = engine_receipt
+                raw_bytes, proof = whlc(raw_data, rsa)
+                normal, ninst = unmix(raw_bytes)
+                del raw_bytes
+                m = {'bytecode': normal, 'sha256': hashlib.sha256(normal).hexdigest(), 'instructions': ninst,
+                     'whlc': proof['sha256']}
+                if do_decompile:
+                    body_text, st = lua53_decompile.decompile(normal, fname)
+                    m.update(body_text=body_text, functions=st['functions'], structured_count=st['structured'],
+                             listed_parts=st['failed'])
+                    res['functions'] += st['functions']
+                    res['structured_count'] += st['structured']
+                    res['listed_parts'] += st['failed']
+                    if do_verify:
+                        v = lua53_decompile.verify(normal, body_text)
+                        m.update(compiled_ok=bool(v['compiled']), same_count=v['same'], reason=v['error'])
+                        if res['same_count'] is None:
+                            res['same_count'] = 0
+                            res['compiled_count'] = 0
+                        res['same_count'] += v['same']
+                        res['compiled_count'] += 1 if v['compiled'] else 0
+                res['lua_modules'][fname] = m
+                res['instructions'] += ninst
+            elif _is_source(raw_data):
+                body_text = _source_text(raw_data)
+                m = {
+                    'body_text': body_text,
+                    'sha256': hashlib.sha256(body_text.encode('utf-8', 'surrogateescape')).hexdigest(),
+                    'bytes': len(raw_data),
+                    'source': True,
+                }
                 if do_verify:
-                    v = lua53_decompile.verify(normal, body_text)
-                    m.update(compiled_ok=bool(v['compiled']), same_count=v['same'], reason=v['error'])
-                    if res['same_count'] is None:
-                        res['same_count'] = 0
-                        res['compiled_count'] = 0
-                    res['same_count'] += v['same']
-                    res['compiled_count'] += 1 if v['compiled'] else 0
-            res['lua_modules'][fname] = m
-            res['instructions'] += ninst
+                    _verify_source(fname, body_text, m, res)
+                res['lua_modules'][fname] = m
+                res['sources'] += 1
+            else:
+                raise EhtaError('the EHTA member is neither a WHLC v3 packet nor Lua source')
         except Exception as e:
             res['error_list'].append({'fname': fname, 'err': '%s: %s' % (type(e).__name__, e)})
         if k % 25 == 0 or k == len(name_list):
@@ -464,9 +814,14 @@ def probe_scan(d, progress=None, minimum=MIN_BLOCK):
         _b, plugin, info = _find(d, lay, progress, minimum)
         if info and plugin:
             try:
-                eng = plugin_engine(plugin[0])
-                info['engine'] = hashlib.sha256(eng).hexdigest()
-                info['known_engine'] = info['engine'] in ENGINES
+                engines = plugin_engines(plugin[0])
+                chosen = next((m for m in engines if m['sha256'] in ENGINES), engines[0] if engines else None)
+                if chosen:
+                    info['engine'] = chosen['sha256']
+                    info['known_engine'] = chosen['sha256'] in ENGINES
+                    info['motor_resource'] = chosen['resource']
+                    info['engines'] = [{'resource': m['resource'], 'sha256': m['sha256'], 'byte_size': m['byte_size'],
+                                        'known': m['sha256'] in ENGINES} for m in engines]
             except EhtaError:
                 pass
         return info
@@ -474,7 +829,7 @@ def probe_scan(d, progress=None, minimum=MIN_BLOCK):
         return None
 
 
-def plugin_engine(plugin):
+def plugin_engines(plugin):
     try:
         import pefile
     except ImportError:
@@ -494,14 +849,15 @@ def plugin_engine(plugin):
                     dd = e.data.struct
                     off = pe.get_offset_from_rva(dd.OffsetToData)
                     body = plugin[off:off + dd.Size]
-                    if len(body) >= 2 and body[:2] == b'MZ' and (109 in path or getattr(e, 'id', None) == 109):
-                        found.append(body)
+                    if len(body) >= 2 and body[:2] == b'MZ':
+                        resource = next((x for x in path if isinstance(x, int) and x != 2052), None)
+                        found.append({'resource': resource, 'bytes': body, 'byte_size': len(body),
+                                      'sha256': hashlib.sha256(body).hexdigest()})
         walk(pe.DIRECTORY_ENTRY_RESOURCE.entries, [])
     except Exception as e:
         raise EhtaError('the plugin resources do not read: %s' % e)
-    if not found:
-        raise EhtaError('the plugin has no engine resource (109)')
-    return max(found, key=len)
+    found.sort(key=lambda m: -m['byte_size'])
+    return found
 
 
 def is_map(file_path):
@@ -541,16 +897,14 @@ def map_own(file_path, do_decompile=True, do_verify=False, progress=None, log=No
             block_entry, plugin, info = _find(d, lay, progress, minimum)
             if block_entry is None:
                 raise NoEhta('no EHTA block in this container')
-            if plugin is None:
-                raise EhtaError('the EHTA block is there, but the plugin PE that carries the engine is not')
-            engine = plugin_engine(plugin[0])
+            engines = plugin_engines(plugin[0]) if plugin is not None else []
             del plugin
         finally:
             d.close()
     finally:
         f.close()
-    res = opens(block_entry[0], engine, do_decompile=do_decompile, do_verify=do_verify, progress=progress, log=log)
-    del block_entry, engine
+    res = opens(block_entry[0], engines, do_decompile=do_decompile, do_verify=do_verify, progress=progress, log=log)
+    del block_entry, engines
     res['origin'] = info
     return res
 
@@ -564,13 +918,23 @@ def _writes(file_path, data_bytes):
 
 def source(file_path, folder, do_verify=False, progress=None, log=print):
     r = map_own(file_path, do_decompile=True, do_verify=do_verify, progress=progress, log=log)
-    s = {'map': file_path, 'out': folder, 'written': [], 'modules': len(r['lua_modules']),
-         'functions': r['functions'], 'structured': r['structured_count'], 'listing': r['listed_parts'],
-         'instructions': r['instructions'], 'identical': r['same_count'], 'compiled': r['compiled_count'],
-         'errors': r['error_list']}
+    s = {
+        'map': file_path,
+        'out': folder,
+        'written': [],
+        'modules': len(r['lua_modules']),
+        'sources': r.get('sources', 0),
+        'functions': r['functions'],
+        'structured': r['structured_count'],
+        'listing': r['listed_parts'],
+        'instructions': r['instructions'],
+        'identical': r['same_count'],
+        'compiled': r['compiled_count'],
+        'errors': r['error_list'],
+    }
     base = os.path.join(folder, 'ehta')
     idx = {'index': r['index'], 'engine': r['engine'], 'archive': r['7z'],
-           'modules': len(r['lua_modules']), 'instructions': r['instructions'],
+           'modules': len(r['lua_modules']), 'sources': r.get('sources', 0), 'instructions': r['instructions'],
            'functions': r['functions'], 'structured': r['structured_count'], 'listing': r['listed_parts']}
     p = os.path.join(base, 'index.json')
     _writes(p, json.dumps(idx, ensure_ascii=False, indent=2))
@@ -578,27 +942,42 @@ def source(file_path, folder, do_verify=False, progress=None, log=print):
     receipts = []
     for k, (fname, m) in enumerate(r['lua_modules'].items(), 1):
         details = _safe_name(fname)
-        b = os.path.join(base, 'bytecode', details[:-4] + '.luac')
-        _writes(b, m['bytecode'])
-        s['written'].append(os.path.relpath(b, folder))
-        if 'body_text' in m:
+        if m.get('source'):
             p = os.path.join(base, 'lua', details)
-            source_header = (
-                '-- %s: decompiled from the Lua 5.3 bytecode of the EHTA package of the KK platform map\n'
-                '-- (the engine opcode numbering is restored; the operands are the standard ones)\n' % details
-            )
-            _writes(p, source_header + m['body_text'])
+            _writes(p, m['body_text'])
             s['written'].append(os.path.relpath(p, folder))
-        rec = {'name': fname, 'sha256': m['sha256'], 'instructions': m['instructions'], 'functions': m.get('functions'),
-               'structured': m.get('structured_count'), 'listing': m.get('listed_parts')}
-        if 'compiled_ok' in m:
-            rec.update(compiled=m['compiled_ok'], same=m['same_count'], verify_error=m.get('reason'))
-        receipts.append(rec)
+            rec = {'name': fname, 'sha256': m['sha256'], 'source': True, 'bytes': m.get('bytes')}
+            if 'compiled_ok' in m:
+                rec.update(compiled=m['compiled_ok'], same=m['same_count'], verify_error=m.get('reason'))
+            receipts.append(rec)
+        else:
+            b = os.path.join(base, 'bytecode', details[:-4] + '.luac')
+            _writes(b, m['bytecode'])
+            s['written'].append(os.path.relpath(b, folder))
+            if 'body_text' in m:
+                p = os.path.join(base, 'lua', details)
+                source_header = (
+                    '-- %s: decompiled from the Lua 5.3 bytecode of the EHTA package of the KK platform map\n'
+                    '-- (the engine opcode numbering is restored; the operands are the standard ones)\n' % details
+                )
+                _writes(p, source_header + m['body_text'])
+                s['written'].append(os.path.relpath(p, folder))
+            rec = {
+                'name': fname,
+                'sha256': m['sha256'],
+                'instructions': m['instructions'],
+                'functions': m.get('functions'),
+                'structured': m.get('structured_count'),
+                'listing': m.get('listed_parts'),
+            }
+            if 'compiled_ok' in m:
+                rec.update(compiled=m['compiled_ok'], same=m['same_count'], verify_error=m.get('reason'))
+            receipts.append(rec)
         if progress and k % 50 == 0:
             progress('fonte: %d/%d' % (k, len(r['lua_modules'])))
-    rec = {'modules': len(receipts), 'instructions': r['instructions'], 'functions': r['functions'],
-           'structured': r['structured_count'], 'listing': r['listed_parts'], 'source_executed': False,
-           'engine': r['engine'], 'archive': r['7z'], 'records': receipts}
+    rec = {'modules': len(receipts), 'sources': r.get('sources', 0), 'instructions': r['instructions'],
+           'functions': r['functions'], 'structured': r['structured_count'], 'listing': r['listed_parts'],
+           'source_executed': False, 'engine': r['engine'], 'archive': r['7z'], 'records': receipts}
     if do_verify:
         rec.update(identical=r['same_count'], compiled=r['compiled_count'])
     p = os.path.join(base, 'receipt.json')
@@ -618,6 +997,9 @@ def readme(s):
              % (s['modules'], s['functions'], s['structured'], s['listing']))
     L.append('  ehta/bytecode/  the same modules as standard Lua 5.3 bytecode (the engine opcode numbering restored)')
     L.append('  ehta/index.json  the index of the package and the counts; ehta/receipt.json the per module proof')
+    if s.get('sources'):
+        L.append('  %d of the %d module(s) come as plain Lua source in the package (the older EHTA format): written '
+                 'as they came, copies carry no ehta/bytecode/ for them' % (s['sources'], s['modules']))
     if s.get('identical') is not None:
         L.append('  compiled again by Lua 5.3: %d of %d functions give the same instructions and constants as the map '
                  '(%d of %d modules compile)' % (s['identical'], s['functions'], s['compiled'], s['modules']))
