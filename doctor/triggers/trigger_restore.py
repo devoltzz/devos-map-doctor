@@ -115,35 +115,17 @@ def _line_span(starts, text, first, last):
 RX_VJASS_ABRE = re.compile(r'^[ \t]*(?:private[ \t]+|public[ \t]+)?(scope|library|library_once|struct|module|interface)'
                            r'\b')
 RX_VJASS_FECHA = re.compile(r'^[ \t]*end(scope|library|struct|module|interface)\b')
+RX_MASCARA_BLOCO = re.compile(r'"(?:[^"\\\n]|\\[\s\S]?)*+[\s\S]?|//[^\n]*|(/\*(?:[\s\S]*?\*/|[\s\S]*))')
+RX_NAO_QUEBRA = re.compile(r'[^\r\n]')
 
 
 def mascara_vjass(text, faixas=None):
-    out = list(text)
-    n = len(text)
     blocos = 0
-    i = 0
-    while i < n:
-        c = text[i]
-        if c == '"':
-            j = i + 1
-            while j < n and text[j] != '"' and text[j] != '\n':
-                j += 2 if text[j] == '\\' else 1
-            i = j + 1
-            continue
-        if c == '/' and text.startswith('//', i):
-            j = text.find('\n', i)
-            i = n if j < 0 else j
-            continue
-        if c == '/' and text.startswith('/*', i):
-            j = text.find('*/', i + 2)
-            fim = n if j < 0 else j + 2
-            for k in range(i, fim):
-                if out[k] not in '\r\n':
-                    out[k] = ' '
-            i = fim
-            continue
-        i += 1
-    mascarado = ''.join(out)
+    if '/*' not in text:
+        mascarado = text
+    else:
+        mascarado = RX_MASCARA_BLOCO.sub(
+            lambda m: m.group(0) if m.group(1) is None else RX_NAO_QUEBRA.sub(' ', m.group(1)), text)
     linhas = mascarado.split('\n')
     pilha = []
     ini = None
@@ -181,12 +163,12 @@ class _Source(object):
             self.vjass = 0
             self.vjass_blocks = []
             try:
-                self.tree = jass_ast.parse(text)
+                self.tree = jass_ast.parse_shared(text)
             except jass_ast.JassSyntaxError:
                 mascarado, self.vjass = mascara_vjass(text, self.vjass_blocks)
                 if not self.vjass and mascarado == text:
                     raise
-                self.tree = jass_ast.parse(mascarado)
+                self.tree = jass_ast.parse_shared(mascarado)
             self._jass()
         self.texts = dict((n, f.text) for n, f in self.functions.items())
         self._names = frozenset(self.functions)
@@ -283,7 +265,6 @@ class _Source(object):
 RX_JASS_NOISE = re.compile(r'//[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', re.S)
 RX_LUA_NOISE = re.compile(r'--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'',
                           re.S)
-
 
 def _multiline_literals(raw, text, lang):
     rest = raw.replace('\r\n', '')
@@ -2075,7 +2056,7 @@ def categorize(mt, td, texts=None, lang=JASS):
     return collections.OrderedDict((names[i], where.count(i)) for i in used), pairs
 
 
-def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, object_names=None):
+def _decide(res, text, td, init_per_trigger, say, matcher, object_names=None):
     lang = res.lang
     rep = res.report
     t0 = time.time()
@@ -2086,18 +2067,18 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
         except FileNotFoundError as e:
             why = str(e)[:240]
             res.reason = why if 'the game files cannot be read' in why else 'the game files cannot be read: ' + why
-            return res
+            return None
     try:
         src = _Source(text, lang)
     except (jass_ast.JassSyntaxError, lua_ast.LuaSyntaxError) as e:
         res.reason = 'the script does not parse: %s' % e
-        return res
+        return None
     sk = skeleton(src, lang, object_names)
     rep['skeleton'] = dict((k, sk.get(k)) for k in ('by', 'init_custom_triggers', 'run_initialization_triggers',
                                                    'init_globals', 'main', 'config'))
     if sk['reason']:
         res.reason = sk['reason']
-        return res
+        return None
     if sk.get('late_created'):
         res.proofs['created_in_main'] = _late_created_proof(sk['late_created'])
         rep['late_created'] = len(sk['late_created']['moved'])
@@ -2139,7 +2120,7 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     rit_idents = _rit_idents(src, sk['run_initialization_triggers'])
     if rit_idents is None:
         res.reason = 'RunInitializationTriggers does more than run triggers'
-        return res
+        return None
     idents = [i[len('InitTrig_'):] for i in inits]
     disabled = []
     if sk['by'] == 'name':
@@ -2154,7 +2135,7 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     missing = [x for x in rit_idents if x not in idents and x not in sem_init]
     if missing:
         res.reason = 'RunInitializationTriggers runs gg_trg_%s, which InitCustomTriggers does not create' % missing[0]
-        return res
+        return None
     for x in sem_init:
         if x not in order:
             order.append(x)
@@ -2184,7 +2165,7 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     own, header, problems = _ownership(src, inits)
     if problems:
         res.reason = 'the custom script cannot be separated from the triggers: %s' % problems[0]
-        return res
+        return None
     mt_vars = wtg.MapTriggers(categories=[wtg.Category(0, CATEGORY, 0)], variables=wtg_vars)
     rep['optimized'] = bool(obfuscated or (rep.get('rebuilt') or {}).get('host') == 'main' or
                             (rep.get('optimizer') or {}).get('copies'))
@@ -2231,6 +2212,21 @@ def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, o
     removed_globals = set('udg_' + v.name for v in wtg_vars) | set('gg_trg_' + x for x in order)
     header_text = _header_text(src, removed, removed_globals)
     rep['timing_decide'] = round(time.time() - t0, 3)
+    return src, td, mt, texts, header_text, decisions, order, wtg_vars
+
+
+def _restore(res, text, td, init_per_trigger, say, matcher, editor_files=None, object_names=None, memo_key=None):
+    t0 = time.time()
+    state = _memo_decided(res, memo_key and memo_key + ':plain', td, say, object_names,
+                          lambda say, names: _decide(res, text, td, init_per_trigger, say, matcher, names))
+    if state is None:
+        return res
+    return _assembled(res, state, editor_files, t0)
+
+
+def _assembled(res, state, editor_files, t0):
+    src, td, mt, texts, header_text, decisions, order, wtg_vars = state
+    rep = res.report
     with job_progress.stage('assemble'):
         _assemble(res, src, td, mt, texts, header_text, decisions, editor_files)
     rep['gui'] = sum(1 for d in decisions.values() if d.kind == 'gui')
@@ -2392,14 +2388,14 @@ def _pjass_proof(expected, original, ref_dir=None, raw_vjass=0):
         return True, 'skipped: no 3.0 common.j/Blizzard.j to compile against'
     tmp = tempfile.mkdtemp(prefix='trigger_restore_')
     try:
-        out = {}
+        lotes = []
         for tag, code in (('expected', expected), ('original', original)):
             path = os.path.join(tmp, tag + '.j')
             with open(path, 'wb') as f:
                 f.write(code.encode('utf-8', 'surrogateescape'))
-            out[tag] = pjass.run_action([(os.path.join(ref, 'common.j'), 'common.j'),
-                                         (os.path.join(ref, 'blizzard.j'), 'Blizzard.j'),
-                                         (path, 'war3map.j')], tmp=os.path.join(tmp, tag))
+            lotes.append(([(os.path.join(ref, 'common.j'), 'common.j'), (os.path.join(ref, 'blizzard.j'), 'Blizzard.j'),
+                           (path, 'war3map.j')], os.path.join(tmp, tag)))
+        out = dict(zip(('expected', 'original'), pjass.run_many(lotes)))
     except TimeoutError as e:
         return False, str(e)
     except OSError as e:
@@ -2929,11 +2925,104 @@ def _executed_not_worth(res):
     return out
 
 
-def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names):
+RESTORE_MEMO = [None]
+RESTORE_MEMO_VERSION = 1
+
+
+def _stable(x):
+    if isinstance(x, dict):
+        return '{%s}' % ','.join(sorted('%s:%s' % (_stable(k), _stable(v)) for k, v in x.items()))
+    if isinstance(x, (set, frozenset)):
+        return 'set(%s)' % ','.join(sorted(_stable(v) for v in x))
+    if isinstance(x, (list, tuple)):
+        return '[%s]' % ','.join(_stable(v) for v in x)
+    return repr(x)
+
+
+def _memo_base(res, text, td, init_per_trigger, object_names):
+    if RESTORE_MEMO[0] is None:
+        return None, td
+    import hashlib
+    if td is None:
+        from doctor.triggers import triggerdata
+        try:
+            td = triggerdata.load()
+        except Exception:
+            return None, None
+    h = hashlib.sha1()
+    for part in (RESTORE_MEMO_VERSION, res.lang, text, _stable(res.report), _stable(res.proofs), init_per_trigger,
+                 _stable(dict(TARGET)), LOCALS_AS_GLOBALS, EXECUTE_FUNC_TRIGGERS, CALL_TRIGGERS, NULL_VALUES,
+                 getattr(td, 'md5', None) or getattr(td, 'source', None),
+                 None if object_names is None or callable(object_names) else _stable(object_names)):
+        h.update(str(part).encode('utf-8', 'surrogateescape'))
+        h.update(b'\0')
+    return h.hexdigest(), td
+
+
+def _same_names(used, object_names):
+    for kind, value in used:
+        try:
+            now = ('value', object_names())
+        except Exception:
+            now = ('error', None)
+        if now != (kind, value):
+            return False
+    return True
+
+
+def _memo_decided(res, key, td, say, object_names, make):
+    import pickle
+    hook = RESTORE_MEMO[0]
+    if hook is None or key is None:
+        return make(say, object_names)
+    load, save = hook
+    try:
+        kept = load(key)
+        kept = pickle.loads(kept) if isinstance(kept, bytes) else None
+    except Exception:
+        kept = None
+    if (isinstance(kept, dict) and kept.get('version') == RESTORE_MEMO_VERSION and
+            (not kept['names'] or callable(object_names) and _same_names(kept['names'], object_names))):
+        for args in kept['say']:
+            say(*args)
+        res.__dict__.update(kept['res'])
+        if kept['state'] is None:
+            return None
+        if td is None:
+            from doctor.triggers import triggerdata
+            td = triggerdata.load()
+        return (_Source(kept['text'], res.lang), td) + tuple(kept['state'])
+    said, used = [], []
+
+    def say_kept(*args):
+        said.append(args)
+        say(*args)
+    names = object_names
+    if callable(object_names):
+        def names():
+            try:
+                value = object_names()
+            except Exception:
+                used.append(('error', None))
+                raise
+            used.append(('value', value))
+            return value
+    state = make(say_kept, names)
+    try:
+        save(key, pickle.dumps({'version': RESTORE_MEMO_VERSION, 'say': said, 'names': used, 'res': dict(res.__dict__),
+                                'text': None if state is None else state[0].text,
+                                'state': None if state is None else state[2:]}, protocol=pickle.HIGHEST_PROTOCOL))
+    except Exception:
+        pass
+    return state
+
+
+def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names,
+                       memo_key=None):
     import copy
     before = copy.deepcopy(res)
-    out = _restore(res, _locals_as_globals(res, text, td, ref_dir), td, init_per_trigger, say, matcher,
-                   editor_files, object_names)
+    out = _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names,
+                           memo_key and memo_key + ':r1', ())
     names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ()) | set(
         out.report.get('execute_functions') or ()) | set(out.report.get('null_functions') or ()) | set(
         out.report.get('call_functions') or ())
@@ -2941,17 +3030,30 @@ def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, e
     if not skip or out.reason:
         return out
     say('the 2.6 rewrites again without %d function(s) left in the header or as text' % len(skip))
-    again = _restore(before, _locals_as_globals(before, text, td, ref_dir, skip), td, init_per_trigger, say,
-                     matcher, editor_files, object_names)
+    again = _rewritten_round(before, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names,
+                             memo_key and memo_key + ':r2:' + _stable(sorted(skip)), skip)
     again.report['rewrites_skipped'] = len(skip)
     return again if again.ok or not out.ok and not again.reason else out
+
+
+def _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names, key, skip):
+    t0 = [time.time()]
+
+    def make(say, names):
+        new = _locals_as_globals(res, text, td, ref_dir, skip)
+        t0[0] = time.time()
+        return _decide(res, new, td, init_per_trigger, say, matcher, names)
+    state = _memo_decided(res, key, td, say, object_names, make)
+    if state is None:
+        return res
+    return _assembled(res, state, editor_files, t0[0])
 
 
 def jasshelper_unshadow(text):
     if 'l__' not in text:
         return text, []
     try:
-        tree = jass_ast.parse(text)
+        tree = jass_ast.parse_shared(text)
     except Exception:
         return text, []
     globals_ = set(g.name for g in tree.globals)
@@ -3011,9 +3113,13 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
                             'pjass: %s' % (len(unshadowed), detail)))
             if editor is None and matcher is None and (LOCALS_AS_GLOBALS if locals_as_globals is None
                                                        else locals_as_globals):
+                key, td = _memo_base(res, text, td, init_per_trigger, object_names)
                 return _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files,
-                                          object_names)
-        return _restore(res, text, td, init_per_trigger, say, matcher, editor_files, object_names)
+                                          object_names, key)
+        key = None
+        if matcher is None:
+            key, td = _memo_base(res, text, td, init_per_trigger, object_names)
+        return _restore(res, text, td, init_per_trigger, say, matcher, editor_files, object_names, key)
     except Exception as e:
         import traceback
         res.ok = False
