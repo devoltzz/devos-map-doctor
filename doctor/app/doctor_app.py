@@ -231,6 +231,40 @@ def tab_memo(job, task, make):
     return r
 
 
+RESTORE_MEMO_TASKS = ('triggers', 'editor')
+RESTORE_MEMO_BYTES = 256 << 20
+
+
+def _restore_memo_on(task):
+    from doctor.data import memo
+    if not (TAB_MEMO and task in RESTORE_MEMO_TASKS and memo.folder()):
+        return None
+    from doctor.triggers import trigger_restore
+    game = None
+    try:
+        from doctor.data import casc_wc3
+        game = (_stamp(os.path.join(casc_wc3.DEFAULT_GAME, '.build.info')),
+                _stamp(os.path.join(casc_wc3.DEFAULT_GAME, casc_wc3.PACK_MANIFEST)))
+    except Exception:
+        pass
+    engine = _engine_identity()
+
+    def key_of(k):
+        return memo.key('restore', k, engine, game)
+
+    def load(k):
+        return memo.load('restore', key_of(k))
+
+    def save(k, data):
+        if len(data) <= RESTORE_MEMO_BYTES:
+            memo.save('restore', key_of(k), data)
+    trigger_restore.RESTORE_MEMO[0] = (load, save)
+
+    def off():
+        trigger_restore.RESTORE_MEMO[0] = None
+    return off
+
+
 def _jsonable(x):
     if isinstance(x, dict):
         return dict((str(k), _jsonable(v)) for k, v in x.items())
@@ -264,6 +298,10 @@ STEP_TEXT = {
         'Decode the art of the platform plugin',
         'The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names '
         'the models use.',
+    ),
+    'webp_art': (
+        'Convert the textures stored as WebP images',
+        "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.",
     ),
     'fake_list': ('Remove the fake files', 'Junk the protector added.'),
     'listing': ('Write a real file list', 'A (listfile) with every real name.'),
@@ -343,6 +381,7 @@ REASON_TEXT = {
     'no_identical': 'Not needed: no imported texture is a copy of another.',
     'not_obfuscated': 'Not needed: the script names are not obfuscated.',
     'no_came': 'Not needed: no KK CAME container.',
+    'no_webp': 'Not needed: no texture stored as a WebP image.',
     'no_ehta': 'Not needed: no EHTA Lua package in the container.',
     'jrp1_sealed': 'Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix '
                      'map on the original map from the platform.',
@@ -378,12 +417,26 @@ NOTICE_CODES = ('ntfs_copy', 'came_kept')
 NO_MAP = ('not_a_map', 'incomplete', 'cannot_read')
 
 
-def editor_version_guess(path, d=None):
+def editor_version_guess(path, d=None, probes=None):
     out = {'guess': None, 'why': '', 'available': [], 'jassnative': bool((d or {}).get('jassnative'))}
     try:
         from doctor.fix import editor_version
         out['available'] = list(EDITOR_VERSIONS) if getattr(sys, 'frozen', False) else \
             [v for v in EDITOR_VERSIONS if editor_version.available(v)]
+    except Exception as e:
+        out['why'] = '%s: %s' % (type(e).__name__, e)
+        return out
+    found = (probes or {}).get('editor')
+    if found is None:
+        found = _editor_version_of_map(path)
+    out.update(found)
+    return out
+
+
+def _editor_version_of_map(path):
+    out = {}
+    try:
+        from doctor.fix import editor_version
         from doctor.mpq import mpqread
         a = mpqread.Archive(path)
         w3i_b = a.read('war3map.w3i') if a.find('war3map.w3i') else None
@@ -392,6 +445,32 @@ def editor_version_guess(path, d=None):
     except Exception as e:
         out['why'] = '%s: %s' % (type(e).__name__, e)
     return out
+
+
+def open_probes(path, d):
+    p = None
+    try:
+        p = _cache_file(path)[:-len('.pickle')] + '.open.pickle'
+        with open(p, 'rb') as f:
+            kept = pickle.load(f)
+        if isinstance(kept, dict) and set(kept) == {'editor', 'b0', 'tmo'}:
+            return kept
+    except Exception:
+        pass
+    probes = {'editor': _editor_version_of_map(path), 'b0': page_b0(d.get('file_name')),
+              'tmo': page_tmo(d.get('file_name'))}
+    if p:
+        tmp = '%s.%d.new' % (p, os.getpid())
+        try:
+            with open(tmp, 'wb') as f:
+                pickle.dump(probes, f)
+            os.replace(tmp, p)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    return probes
 
 
 def page_b0(path):
@@ -422,7 +501,9 @@ def page_tmo(path):
             'switches': list(d.get('switches') or [])}
 
 
-def page_summary(D, d):
+def page_summary(D, d, probes=None):
+    if probes is None:
+        probes = {'b0': page_b0(d.get('file_name')), 'tmo': page_tmo(d.get('file_name'))}
     codes = sorted(set(p['code'] for p in d.get('protections') or []))
     data = [c for c in codes if c in D.DATA_ONLY]
     return {
@@ -442,8 +523,8 @@ def page_summary(D, d):
         'package': d.get('kind') == 'is_pack',
         'package_info': page_package(d.get('is_pack')),
         'no_edit': bool(d.get('no_edit')),
-        'b0': page_b0(d.get('file_name')),
-        'tmo': page_tmo(d.get('file_name')),
+        'b0': probes['b0'],
+        'tmo': probes['tmo'],
         'no_map': d.get('fixable') in NO_MAP and not d.get('no_edit'),
     }
 
@@ -455,7 +536,8 @@ def page_package(pk):
             'named': pk.get('named') or 0, 'models': pk.get('models') or 0, 'images': pk.get('images') or 0,
             'sounds': pk.get('sounds') or 0,
             'mhec': pk.get('mhec') or 0, 'mhec_key': bool(pk.get('mhec_has_key')),
-            'xor': (pk.get('xor_mdx') or 0) + (pk.get('xor_blp') or 0)}
+            'xor': (pk.get('xor_mdx') or 0) + (pk.get('xor_blp') or 0),
+            'masked': pk.get('bitmask') is not None}
 
 
 PACKAGE_ONLY = ('This is an art package, not a map: only its files can be seen and extracted (the Files tab, '
@@ -1172,6 +1254,7 @@ def run_job(job, emit, G):
             named.append(ev.get('path'))
         emit(ev)
 
+    keep_restore = _restore_memo_on(task)
     try:
         result = _run_job(job, emit_named, G, D, task, path, progress)
         if MARK and named:
@@ -1181,14 +1264,17 @@ def run_job(job, emit, G):
         job_progress.unbind()
         for p in named:
             D.release_reserved(p)
+        if keep_restore:
+            keep_restore()
 
 
 def _run_job(job, emit, G, D, task, path, progress):
     if task == 'open':
         d = cached_diagnosis(D, path, progress)
+        probes = open_probes(path, d)
         return {'map': os.path.abspath(path), 'name': os.path.basename(path), 'size': os.path.getsize(path),
                 'lines': page_lines(G.diagnosis_text(d)), 'steps': page_steps(D, d),
-                'summary': page_summary(D, d), 'editor_version': editor_version_guess(path, d),
+                'summary': page_summary(D, d, probes), 'editor_version': editor_version_guess(path, d, probes),
                 'state': d.get('fixable')}
     refused = no_edit_refusal(job)
     if refused:
@@ -1520,8 +1606,21 @@ def _script_lua(job, progress, emit=lambda event: None):
             'state': r.get('state'), 'game_cases': [{'text': t, 'count': n} for t, n in r.get('game_cases') or []]}
 
 
-def _translation_export(job, progress):
+def _translation_memo_key(path):
+    from doctor.data import memo
+    if not (TAB_MEMO and memo.folder()):
+        return None
+    return _tab_memo_key({'map': path}, 'translation_text')
+
+
+def _translation_io():
     from doctor.translation import translation_io
+    translation_io.collect_memo = _translation_memo_key
+    return translation_io
+
+
+def _translation_export(job, progress):
+    translation_io = _translation_io()
     only = job.get('only')
     if job['file'].lower().endswith(('.html', '.htm')):
         return translation_io.export_html(job['map'], job['file'], progress, only)
@@ -1529,18 +1628,18 @@ def _translation_export(job, progress):
 
 
 def _translation_groups(job, progress):
-    from doctor.translation import translation_io
+    translation_io = _translation_io()
     return translation_io.groups(job['map'], progress)
 
 
 def _translation_check(job, progress):
-    from doctor.translation import translation_io
+    translation_io = _translation_io()
     return translation_io.check(job['map'], job['file'], progress)
 
 
 def _translation_machine(job, progress, emit=lambda event: None):
     from doctor.translation import machine_translate
-    from doctor.translation import translation_io
+    translation_io = _translation_io()
     r = machine_translate.translate_map(job['map'], job['file'], progress, job.get('only'),
                                         job.get('quality') or 'best', images=bool(job.get('images')),
                                         keep=job.get('keep'), log=emit)
@@ -1553,7 +1652,7 @@ def _translation_machine(job, progress, emit=lambda event: None):
 
 def _translation_override(job, progress, emit=lambda event: None):
     from doctor.fix import unprotect as D
-    from doctor.translation import translation_io
+    translation_io = _translation_io()
     out = D.free_output(job['map'], '_translation', '.mpq')
     emit({'type': 'output', 'path': out})
     r = translation_io.override(job['map'], job['file'], out, progress)
@@ -1572,7 +1671,7 @@ def _translation_image_preview(job, progress):
 
 
 def _translation_update(job, progress):
-    from doctor.translation import translation_io
+    translation_io = _translation_io()
     r = translation_io.update(job['file'], job.get('changes') or {})
     r['check'] = translation_io.check(job['map'], job['file'], progress)
     return r
