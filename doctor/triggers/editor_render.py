@@ -1644,7 +1644,7 @@ class _Header(object):
         from doctor.script import jass_ast
         self.text = text
         self.masked = text = mask_vjass(text)
-        tree = jass_ast.parse(text)
+        tree = jass_ast.parse_shared(text)
         starts = [0] + [m.end() for m in re.finditer('\n', text)]
 
         def span(first, last):
@@ -2047,14 +2047,16 @@ def pjass_run(scripts, ref_dir=None):
     tmp = tempfile.mkdtemp(prefix='editor_render_')
     out = {}
     try:
+        lotes = []
         for tag, code in scripts.items():
             path = os.path.join(tmp, tag + '.j')
             with open(path, 'wb') as f:
                 f.write(code.encode('utf-8', 'surrogateescape'))
             ref = pjass.game_scripts_dir(ref_dir or REF_DIR) or ref_dir or REF_DIR
-            r = pjass.run_action([(os.path.join(ref, 'common.j'), 'common.j'),
-                                  (os.path.join(ref, 'blizzard.j'), 'Blizzard.j'), (path, 'war3map.j')],
-                                 tmp=os.path.join(tmp, tag))
+            lotes.append(([(os.path.join(ref, 'common.j'), 'common.j'),
+                           (os.path.join(ref, 'blizzard.j'), 'Blizzard.j'), (path, 'war3map.j')],
+                          os.path.join(tmp, tag)))
+        for tag, r in zip(list(scripts), pjass.run_many(lotes)):
             out[tag] = (r['rc'], collections.Counter(RX_PJASS_WHERE.sub('', x) for x in r['line_list']
                                                      if RX_PJASS_WHERE.match(x)))
     except TimeoutError:
