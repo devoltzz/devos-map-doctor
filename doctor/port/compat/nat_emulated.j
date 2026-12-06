@@ -181,3 +181,240 @@ endfunction
 function DzUnitGetLevel takes unit whichUnit returns integer
     return GetUnitLevel(whichUnit)
 endfunction
+
+function KKN_txt takes string s returns string
+    if s==null then
+        return ""
+    endif
+    return s
+endfunction
+
+function KKN_txt_caixa takes string s,boolean caseSensitive returns string
+    if s==null then
+        return ""
+    endif
+    if caseSensitive then
+        return s
+    endif
+    return StringCase(s,false)
+endfunction
+
+function KKN_txt_acha takes string s,string w,integer off returns integer
+    local integer n=StringLength(s)
+    local integer m=StringLength(w)
+    local integer i=off
+    if off<0 or off>n then
+        return -1
+    endif
+    loop
+        exitwhen i+m>n
+        if SubString(s,i,i+m)==w then
+            return i
+        endif
+        set i=i+1
+    endloop
+    return -1
+endfunction
+
+function KKN_txt_no_conjunto takes string c,string w returns boolean
+    local integer m=StringLength(w)
+    local integer j=0
+    loop
+        exitwhen j>=m
+        if SubString(w,j,j+1)==c then
+            return true
+        endif
+        set j=j+1
+    endloop
+    return false
+endfunction
+
+function KKN_txt_primeiro takes string s,string w,integer off,boolean dentro returns integer
+    local integer n=StringLength(s)
+    local integer i=off
+    if off<0 then
+        return -1
+    endif
+    loop
+        exitwhen i>=n
+        if KKN_txt_no_conjunto(SubString(s,i,i+1),w)==dentro then
+            return i
+        endif
+        set i=i+1
+    endloop
+    return -1
+endfunction
+
+function KKN_txt_ultimo takes string s,string w,integer off,boolean dentro returns integer
+    local integer i=StringLength(s)-1
+    if off>=0 and off<i then
+        set i=off
+    endif
+    loop
+        exitwhen i<0
+        if KKN_txt_no_conjunto(SubString(s,i,i+1),w)==dentro then
+            return i
+        endif
+        set i=i-1
+    endloop
+    return -1
+endfunction
+
+function KKN_txt_branco takes string c returns boolean
+    return c==" " or c=="\t" or c=="\n" or c=="\r"
+endfunction
+
+function DzStringContains takes string s,string whichString,boolean caseSensitive returns boolean
+    if s==null or whichString==null then
+        return false
+    endif
+    return KKN_txt_acha(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),0)>=0
+endfunction
+
+function DzStringFind takes string s,string whichString,integer off,boolean caseSensitive returns integer
+    return KKN_txt_acha(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),off)
+endfunction
+
+function DzStringFindFirstOf takes string s,string whichString,integer off,boolean caseSensitive returns integer
+    return KKN_txt_primeiro(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),off,true)
+endfunction
+
+function DzStringFindFirstNotOf takes string s,string whichString,integer off,boolean caseSensitive returns integer
+    return KKN_txt_primeiro(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),off,false)
+endfunction
+
+function DzStringFindLastOf takes string s,string whichString,integer off,boolean caseSensitive returns integer
+    return KKN_txt_ultimo(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),off,true)
+endfunction
+
+function DzStringFindLastNotOf takes string s,string whichString,integer off,boolean caseSensitive returns integer
+    return KKN_txt_ultimo(KKN_txt_caixa(s,caseSensitive),KKN_txt_caixa(whichString,caseSensitive),off,false)
+endfunction
+
+function DzStringTrimLeft takes string s returns string
+    local integer n
+    local integer i=0
+    set s=KKN_txt(s)
+    set n=StringLength(s)
+    loop
+        exitwhen i>=n or not KKN_txt_branco(SubString(s,i,i+1))
+        set i=i+1
+    endloop
+    return SubString(s,i,n)
+endfunction
+
+function DzStringTrimRight takes string s returns string
+    local integer n
+    set s=KKN_txt(s)
+    set n=StringLength(s)
+    loop
+        exitwhen n<=0 or not KKN_txt_branco(SubString(s,n-1,n))
+        set n=n-1
+    endloop
+    return SubString(s,0,n)
+endfunction
+
+function DzStringTrim takes string s returns string
+    return DzStringTrimRight(DzStringTrimLeft(s))
+endfunction
+
+function DzStringReverse takes string s returns string
+    local string r=""
+    local integer i
+    set s=KKN_txt(s)
+    set i=StringLength(s)
+    loop
+        exitwhen i<=0
+        set r=r+SubString(s,i-1,i)
+        set i=i-1
+    endloop
+    return r
+endfunction
+
+function DzStringReplace takes string s,string whichString,string replaceWith,boolean caseSensitive returns string
+    local string a
+    local string w
+    local string r=""
+    local integer m
+    local integer i=0
+    local integer k
+    set s=KKN_txt(s)
+    set replaceWith=KKN_txt(replaceWith)
+    set a=KKN_txt_caixa(s,caseSensitive)
+    set w=KKN_txt_caixa(whichString,caseSensitive)
+    set m=StringLength(w)
+    if m==0 then
+        return s
+    endif
+    loop
+        set k=KKN_txt_acha(a,w,i)
+        exitwhen k<0
+        set r=r+SubString(s,i,k)+replaceWith
+        set i=k+m
+    endloop
+    return r+SubString(s,i,StringLength(s))
+endfunction
+
+function DzStringInsert takes string s,integer whichPosition,string whichString returns string
+    local integer n
+    set s=KKN_txt(s)
+    set n=StringLength(s)
+    if whichPosition<0 then
+        set whichPosition=0
+    elseif whichPosition>n then
+        set whichPosition=n
+    endif
+    return SubString(s,0,whichPosition)+KKN_txt(whichString)+SubString(s,whichPosition,n)
+endfunction
+
+function DzBitXor takes integer a,integer b returns integer
+    return DB_bit_op(a,b,3)
+endfunction
+
+function DzBitNot takes integer i returns integer
+    return -1-i
+endfunction
+
+function BitNot takes integer x returns integer
+    return -1-x
+endfunction
+
+function DzBitShiftRight takes integer i,integer bitsToShift returns integer
+    local integer r=ModuloInteger(bitsToShift,32)
+    local integer k=0
+    local boolean neg=i<0
+    if r==0 then
+        return i
+    endif
+    if neg then
+        set i=i+2147483647+1
+    endif
+    loop
+        exitwhen k>=r
+        set i=i/2
+        set k=k+1
+    endloop
+    if neg then
+        set i=i+DzBitShiftLeft(1,31-r)
+    endif
+    return i
+endfunction
+
+function DzBitGetByte takes integer i,integer byteIndex returns integer
+    return ModuloInteger(DzBitShiftRight(i,ModuloInteger(byteIndex*8,32)),256)
+endfunction
+
+function DzBitSetByte takes integer i,integer byteIndex,integer byteValue returns integer
+    local integer d=ModuloInteger(byteIndex*8,32)
+    set i=i-DzBitShiftLeft(DzBitGetByte(i,byteIndex),d)
+    return DB_bit_op(i,DzBitShiftLeft(byteValue,d),2)
+endfunction
+
+function DzBitToInt takes integer b1,integer b2,integer b3,integer b4 returns integer
+    local integer h=ModuloInteger(b4,256)
+    local integer baixo=ModuloInteger(b1,256)+ModuloInteger(b2,256)*256+ModuloInteger(b3,256)*65536
+    if h>=128 then
+        set h=h-256
+    endif
+    return baixo+h*16777216
+endfunction
