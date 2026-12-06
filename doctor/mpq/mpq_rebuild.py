@@ -3,6 +3,7 @@ import bz2
 import hashlib
 import os
 import struct
+import sys
 import zlib
 
 from doctor.mpq import mpqlib as M
@@ -32,20 +33,88 @@ def pair(fname):
 def pack_file(data_bytes, sector_bytes, level, bzip2=False):
     if not data_bytes:
         return b'', 0
+    return _join_sectors(_pack_sectors(data_bytes, 0, len(data_bytes), sector_bytes, level, bzip2))
+
+
+def _pack_sectors(data_bytes, begin, end_pos, sector_bytes, level, bzip2=False):
     pieces = []
-    for i in range(0, len(data_bytes), sector_bytes):
-        s = data_bytes[i:i + sector_bytes]
+    for i in range(begin, end_pos, sector_bytes):
+        s = data_bytes[i:min(i + sector_bytes, end_pos)]
         z = b'\x02' + zlib.compress(s, level)
         if bzip2:
             b = b'\x10' + bz2.compress(s, 9)
             if len(b) < len(z):
                 z = b
         pieces.append(z if len(z) < len(s) else s)
+    return pieces
+
+
+def _join_sectors(pieces):
     n = len(pieces)
     offs = [4 * (n + 1)]
     for p in pieces:
         offs.append(offs[-1] + len(p))
     return struct.pack('<%dI' % (n + 1), *offs) + b''.join(pieces), F_EXISTS | F_COMPRESS
+
+
+THREADS = None
+THREADS_MAX = 8
+IN_FLIGHT_BYTES = 64 << 20
+IN_FLIGHT_FILES = 256
+CHUNK_BYTES = 1 << 20
+
+
+def _threads():
+    if THREADS is not None:
+        return max(0, int(THREADS))
+    if sys.platform == 'emscripten':
+        return 0
+    try:
+        import concurrent.futures
+    except ImportError:
+        return 0
+    return max(0, min(THREADS_MAX, (os.cpu_count() or 1) - 1))
+
+
+def pack_in_order(item_entries, sector_bytes, level, bzip2=False):
+    n = _threads()
+    if n < 2:
+        for hash_key, d in item_entries:
+            body, fl = pack_file(d, sector_bytes, level, bzip2)
+            yield hash_key, d, body, fl
+        return
+    import collections
+    from concurrent.futures import ThreadPoolExecutor
+    step_size = max(1, CHUNK_BYTES // sector_bytes) * sector_bytes
+    work_queue = collections.deque()
+    in_flight = [0]
+
+    def out_path():
+        hash_key, d, pieces = work_queue.popleft()
+        in_flight[0] -= len(d)
+        if not d:
+            return hash_key, d, b'', 0
+        all_entries = []
+        for f in pieces:
+            all_entries.extend(f.result())
+        body, fl = _join_sectors(all_entries)
+        return hash_key, d, body, fl
+    pool = ThreadPoolExecutor(max_workers=n, thread_name_prefix='pack_file')
+    try:
+        for hash_key, d in item_entries:
+            pieces = [pool.submit(_pack_sectors, d, i, min(i + step_size, len(d)), sector_bytes, level, bzip2)
+                      for i in range(0, len(d), step_size)] if d else []
+            work_queue.append((hash_key, d, pieces))
+            in_flight[0] += len(d)
+            while work_queue and (in_flight[0] > IN_FLIGHT_BYTES or len(work_queue) > IN_FLIGHT_FILES):
+                yield out_path()
+        while work_queue:
+            yield out_path()
+    finally:
+        for _c, _d, pieces in work_queue:
+            for f in pieces:
+                f.cancel()
+        pool.shutdown(wait=True)
 
 
 class _BlockWriter:
@@ -268,16 +337,19 @@ def rebuild(
     done = 0
     summary = {}
     g = _BlockWriter(output, map_header)
+
+    def read_count():
+        for _slot, hash_key in order:
+            if hash_key[0] == 'v':
+                d = content_of(hash_key[1], keep[hash_key[1]])
+                if hash_key[1] == slot_lst:
+                    d = lst_data
+            else:
+                d = new_content[hash_key[1]]
+            yield hash_key, d
     try:
         with job_progress.stage('compress_scope'):
-            for _slot, hash_key in order:
-                if hash_key[0] == 'v':
-                    d = content_of(hash_key[1], keep[hash_key[1]])
-                    if hash_key[1] == slot_lst:
-                        d = lst_data
-                else:
-                    d = new_content[hash_key[1]]
-                body, fl = pack_file(d, sector_bytes, level)
+            for hash_key, d, body, fl in pack_in_order(read_count(), sector_bytes, level):
                 new_bi[hash_key] = len(block_list)
                 block_list.append((g.place(body), len(body), len(d), fl if body else F_EXISTS))
                 summary[hash_key] = (hashlib.sha256(d).digest(), len(d))
@@ -376,7 +448,9 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
     if map_header and len(map_header) % 0x200:
         map_header += b'\0' * (0x200 - len(map_header) % 0x200)
     g = _BlockWriter(output, map_header)
-    try:
+
+    def to_write():
+        nb = 0
         for fname in sorted(file_set, key=lambda n: (n.lower(), n)):
             d = file_set[fname]
             if dedup and d:
@@ -384,9 +458,12 @@ def write_mpq(output, file_set, map_header=b'', sector_shift=3, level=6, listfil
                 if hash_key in by_content:
                     bi[fname] = by_content[hash_key]
                     continue
-                by_content[hash_key] = len(block_list)
-            body, fl = pack_file(d, sector_bytes, level, bzip2=bzip2)
-            bi[fname] = len(block_list)
+                by_content[hash_key] = nb
+            bi[fname] = nb
+            nb += 1
+            yield fname, d
+    try:
+        for _name, d, body, fl in pack_in_order(to_write(), sector_bytes, level, bzip2):
             block_list.append((g.place(body), len(body), len(d), fl if body else F_EXISTS))
     except BaseException:
         g.abandon()
