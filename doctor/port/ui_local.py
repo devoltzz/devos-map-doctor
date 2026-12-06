@@ -25,6 +25,9 @@ RX_DEF = re.compile(r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes[ \t]+([^\r\n]*?)
 RX_END = re.compile(r'(?m)^[ \t]*endfunction\b')
 RX_GLOBALS = re.compile(r'(?ms)^[ \t]*globals[ \t]*\r?$(.*?)^[ \t]*endglobals\b')
 RX_CODE_GLOBAL = re.compile(r'(?m)^[ \t]*code[ \t]+(\w+)[ \t]*(?:=[ \t]*null[ \t]*)?\r?$')
+RX_DEF_NOTHING = re.compile(r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes[ \t]+nothing\b')
+RX_DEF_WRAP = re.compile(r'(?m)^[ \t]*function (\w+) takes nothing returns (nothing|boolean)[ \t]*\r?\n')
+RX_END_LINE = re.compile(r'(?m)^[ \t]*endfunction[ \t]*(\r?\n)')
 
 
 def global_codes(body_text, record_count, internal_ones=()):
@@ -300,44 +303,7 @@ def applies(
         replacements.append((m.start(), m.end(), 'DB_quadro_registra(function %s, %d)' % (fname, keys[fname])))
         info['quadro'] += 1
     body_text = apply_replacements(body_text, replacements)
-    for fname in name_list:
-        rx = re.compile(r'(?m)^[ \t]*function %s takes nothing returns nothing[ \t]*\r?\n' % re.escape(fname))
-        matches = list(rx.finditer(body_text))
-        booleano = False
-        if not matches:
-            rx = re.compile(r'(?m)^[ \t]*function %s takes nothing returns boolean[ \t]*\r?\n' % re.escape(fname))
-            matches = list(rx.finditer(body_text))
-            booleano = bool(matches)
-        if len(matches) != 1:
-            failures.append('function %s: %d definition(s), expected 1' % (fname, len(matches)))
-            continue
-        end_pos = re.compile(r'(?m)^[ \t]*endfunction[ \t]*(\r?\n)').search(body_text, matches[0].end())
-        if not end_pos:
-            failures.append('function %s without endfunction' % fname)
-            continue
-        nl = end_pos.group(1)
-        if booleano:
-            body = nl.join([
-                mark,
-                'function %s%s takes nothing returns boolean' % (PREFIX, fname),
-                '\tif GetTriggerPlayer()==GetLocalPlayer() then',
-                '\t\treturn %s()' % fname,
-                '\tendif',
-                '\treturn false',
-                'endfunction',
-            ]) + nl
-        else:
-            body = nl.join([
-                mark,
-                'function %s%s takes nothing returns nothing' % (PREFIX, fname),
-                '\tif GetTriggerPlayer()==GetLocalPlayer() then',
-                '\t\tcall %s()' % fname,
-                '\tendif',
-                'endfunction',
-            ]) + nl
-        body_text = body_text[:end_pos.end()] + body + body_text[end_pos.end():]
-        info['functions'] += 1
-        info['wrapped'].append(fname)
+    body_text = _wrappers(body_text, name_list, mark, failures, info)
     matches = list(RX_INITCT.finditer(body_text)) if boot_info else []
     if (
         matches
@@ -407,9 +373,92 @@ def applies(
     return body_text, info
 
 
+def _wrapper_body(fname, booleano, nl, mark):
+    if booleano:
+        return nl.join([
+            mark,
+            'function %s%s takes nothing returns boolean' % (PREFIX, fname),
+            '\tif GetTriggerPlayer()==GetLocalPlayer() then',
+            '\t\treturn %s()' % fname,
+            '\tendif',
+            '\treturn false',
+            'endfunction',
+        ]) + nl
+    return nl.join([
+        mark,
+        'function %s%s takes nothing returns nothing' % (PREFIX, fname),
+        '\tif GetTriggerPlayer()==GetLocalPlayer() then',
+        '\t\tcall %s()' % fname,
+        '\tendif',
+        'endfunction',
+    ]) + nl
+
+
+def _wrappers_one_by_one(body_text, name_list, mark, failures, info):
+    for fname in name_list:
+        rx = re.compile(r'(?m)^[ \t]*function %s takes nothing returns nothing[ \t]*\r?\n' % re.escape(fname))
+        matches = list(rx.finditer(body_text))
+        booleano = False
+        if not matches:
+            rx = re.compile(r'(?m)^[ \t]*function %s takes nothing returns boolean[ \t]*\r?\n' % re.escape(fname))
+            matches = list(rx.finditer(body_text))
+            booleano = bool(matches)
+        if len(matches) != 1:
+            failures.append('function %s: %d definition(s), expected 1' % (fname, len(matches)))
+            continue
+        end_pos = RX_END_LINE.search(body_text, matches[0].end())
+        if not end_pos:
+            failures.append('function %s without endfunction' % fname)
+            continue
+        body_text = (
+            body_text[: end_pos.end()]
+            + _wrapper_body(fname, booleano, end_pos.group(1), mark)
+            + body_text[end_pos.end() :]
+        )
+        info['functions'] += 1
+        info['wrapped'].append(fname)
+    return body_text
+
+
+def _wrappers(body_text, name_list, mark, failures, info):
+    if 'function' in mark or any(n.startswith(PREFIX) for n in name_list):
+        return _wrappers_one_by_one(body_text, name_list, mark, failures, info)
+    defs = {}
+    for d in RX_DEF_WRAP.finditer(body_text):
+        defs.setdefault((d.group(1), d.group(2)), []).append(d)
+    insertions = []
+    for k, fname in enumerate(name_list):
+        matches = defs.get((fname, 'nothing'), [])
+        booleano = False
+        if not matches:
+            matches = defs.get((fname, 'boolean'), [])
+            booleano = bool(matches)
+        if len(matches) != 1:
+            failures.append('function %s: %d definition(s), expected 1' % (fname, len(matches)))
+            continue
+        end_pos = RX_END_LINE.search(body_text, matches[0].end())
+        if not end_pos:
+            failures.append('function %s without endfunction' % fname)
+            continue
+        insertions.append((end_pos.end(), -k, _wrapper_body(fname, booleano, end_pos.group(1), mark)))
+        info['functions'] += 1
+        info['wrapped'].append(fname)
+    if not insertions:
+        return body_text
+    insertions.sort()
+    pieces, pos = [], 0
+    for p, _k, body in insertions:
+        pieces.append(body_text[pos:p])
+        pieces.append(body)
+        pos = p
+    pieces.append(body_text[pos:])
+    return ''.join(pieces)
+
+
 def by_name(body_text, info):
     replacements = []
     trampolines = []
+    defs_nothing = None
     for m in RX_BY_NAME.finditer(body_text):
         start_line = body_text.rfind('\n', 0, m.start()) + 1
         ln = body_text[start_line:m.start()]
@@ -428,28 +477,40 @@ def by_name(body_text, info):
         if reg != 'DzFrameSetScript' and not arg_name.startswith('"'):
             continue
         fname = RX_LITERAL_NAME.match(arg_name) if len(args) == n_args else None
-        defs = list(re.finditer(r'(?m)^[ \t]*function[ \t]+%s[ \t]+takes[ \t]+nothing\b' % re.escape(fname.group(1)),
-                                body_text)) if fname else []
+        if fname and defs_nothing is None:
+            defs_nothing = {}
+            for d in RX_DEF_NOTHING.finditer(body_text):
+                defs_nothing.setdefault(d.group(1), []).append(d.start())
+        defs = defs_nothing.get(fname.group(1), []) if fname else []
         if len(defs) != 1:
             info['by_name_outside'].append(core_part[:120])
             continue
         tgt = fname.group(1)
-        if defs[0].start() > m.start():
+        if defs[0] > m.start():
             if tgt not in trampolines:
                 trampolines.append(tgt)
             tgt = 'KK_nome_' + tgt
         a0, a1 = args[i_name]
         replacements.append((m.start(), opens + 1 + a0, opens + 1 + a1, tgt, reg))
-    for begin, a0, a1, tgt, reg in reversed(replacements):
-        body_text = (
-            body_text[:begin]
-            + reg
-            + 'ByCode('
-            + body_text[body_text.index('(', begin) + 1 : a0]
-            + ' function '
-            + tgt
-            + body_text[a1:]
-        )
+    if any(replacements[i][2] > replacements[i + 1][0] for i in range(len(replacements) - 1)):
+        for begin, a0, a1, tgt, reg in reversed(replacements):
+            body_text = (
+                body_text[:begin]
+                + reg
+                + 'ByCode('
+                + body_text[body_text.index('(', begin) + 1 : a0]
+                + ' function '
+                + tgt
+                + body_text[a1:]
+            )
+    elif replacements:
+        pieces, pos = [], 0
+        for begin, a0, a1, tgt, reg in replacements:
+            pieces.append(body_text[pos:begin])
+            pieces.append(reg + 'ByCode(' + body_text[body_text.index('(', begin) + 1:a0] + ' function ' + tgt)
+            pos = a1
+        pieces.append(body_text[pos:])
+        body_text = ''.join(pieces)
     if trampolines:
         prim = re.search(r'(?m)^[ \t]*function[ \t]+\w+[ \t]+takes\b', body_text)
         nl = '\r\n' if '\r\n' in body_text[:4096] else '\n'
