@@ -64,6 +64,28 @@ def _cut(s, lo, hi):
     return min(starts) if starts else hi
 
 
+RX_PROGRAM_EXT = re.compile(r'\.(?:dll|exe|asi)', re.I)
+RX_NAME_CHAR = re.compile(r'[\w.\-]')
+
+
+def program_names(text):
+    out = []
+    done = -1
+    n = len(text)
+    for e in RX_PROGRAM_EXT.finditer(text):
+        if e.start() < done:
+            continue
+        a = e.start()
+        while a > 0 and RX_NAME_CHAR.match(text, a - 1):
+            a -= 1
+        b = e.end()
+        while b < n and RX_NAME_CHAR.match(text, b):
+            b += 1
+        out.extend(m.group(0) for m in RX_PROGRAM_NAME.finditer(text[a:b]))
+        done = b
+    return out
+
+
 def _same_place(text, a, b):
     if b is None:
         return False
@@ -145,7 +167,7 @@ def scan(path, text=None, progress=None, names=None):
     names = set(names if names is not None else model_check._names(a))
     calls = sorted(set(m.group(1).replace('\\\\', '\\') for m in RX_AI_CALL.finditer(text)))
     names.update(calls)
-    names.update(m.group(0) for m in RX_PROGRAM_NAME.finditer(text))
+    names.update(program_names(text))
     p('Reading the scripts the map starts')
     from doctor.port import map_ai_exploit
     spelled = spelled_names(text)
