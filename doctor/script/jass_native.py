@@ -44,6 +44,14 @@ def _dll():
                     dll.mpq_name_search.restype = ctypes.c_int
                 except AttributeError:
                     pass
+                try:
+                    dll.mpq_search_threads.argtypes = [ctypes.c_size_t]
+                    dll.mpq_search_threads.restype = ctypes.c_size_t
+                    search_threads = os.environ.get('JASS_NATIVE_THREADS', '')
+                    if search_threads.isdigit():
+                        dll.mpq_search_threads(int(search_threads))
+                except AttributeError:
+                    pass
                 _LOADED_DLL[0] = dll
                 break
     return _LOADED_DLL[0]
@@ -87,6 +95,27 @@ def load_names():
         vals = struct.unpack('<%dI' % (4 * n.value), raw)
         return [tuple(vals[i:i + 4]) for i in range(0, len(vals), 4)]
     return lookup
+
+
+def load_xxtea():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'xxtea_words'):
+        return None
+    if dll.xxtea_words.argtypes is None:
+        dll.xxtea_words.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_int]
+        dll.xxtea_words.restype = ctypes.c_int
+
+    def xxtea(data_bytes, hash_key, decrypt, _f=dll.xxtea_words):
+        n = len(data_bytes)
+        if n % 4 or n < 8 or len(hash_key) < 16:
+            raise ValueError('xxtea: %d bytes, key of %d' % (n, len(hash_key)))
+        buf = (ctypes.c_char * n).from_buffer_copy(data_bytes)
+        if _f(ctypes.addressof(buf), n, bytes(hash_key[:16]), 1 if decrypt else 0) != 0:
+            raise ValueError('xxtea: the native call refused the buffer')
+        return buf.raw
+    return xxtea
 
 
 def load_canonical():
@@ -194,6 +223,54 @@ def load_data():
     return run_checks
 
 
+def load_mdb3():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'mdb3_convert'):
+        return None
+    if dll.mdb3_convert.argtypes is None:
+        dll.mdb3_convert.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p),
+                                     ctypes.POINTER(ctypes.c_size_t)]
+        dll.mdb3_convert.restype = ctypes.c_int
+
+    def converte(data_bytes, _f=dll.mdb3_convert, _free=dll.jass_free):
+        b = bytes(data_bytes)
+        p, n = ctypes.c_void_p(), ctypes.c_size_t()
+        if _f(b, len(b), ctypes.byref(p), ctypes.byref(n)) != 0:
+            return None
+        try:
+            return ctypes.string_at(p.value, n.value)
+        finally:
+            _free(p, n.value)
+    return converte
+
+
+def load_extended():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'jass_checks_ext'):
+        return None
+    if dll.jass_checks_ext.argtypes is None:
+        dll.jass_checks_ext.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint32),
+                                        ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p),
+                                        ctypes.POINTER(ctypes.c_size_t)]
+        dll.jass_checks_ext.restype = ctypes.c_int
+
+    def run_checks_ext(body_text, line_list, _f=dll.jass_checks_ext, _free=dll.jass_free):
+        b = body_text.encode('utf-8', 'surrogatepass') if isinstance(body_text, str) else bytes(body_text)
+        arr = (ctypes.c_uint32 * len(line_list))(*line_list)
+        p, n = ctypes.c_void_p(), ctypes.c_size_t()
+        if _f(b, len(b), arr, len(line_list), ctypes.byref(p), ctypes.byref(n)) != 0:
+            return None
+        try:
+            return json.loads(ctypes.string_at(p.value, n.value).decode('utf-8'))
+        finally:
+            _free(p, n.value)
+    return run_checks_ext
+
+
 def load_lexer():
     if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
         return None
@@ -281,35 +358,57 @@ def _scripts(paths):
             yield c
 
 
-def verify(paths):
+def verify_text(body_text, label='script', output=print):
     import time
-    from doctor.script import jass_ast
     from doctor.script import script_checks
-    run_checks = load_data()
-    if run_checks is None:
+    run_checks, run_checks_ext = load_data(), load_extended()
+    if run_checks is None or run_checks_ext is None:
         raise SystemExit('jass_native: no library (build it first)')
-    bad_ones, python_time, tn = 0, 0.0, 0.0
-    for p in _scripts(paths):
-        body_text = jass_ast.read_script(p) if p.lower().endswith('.j') else open(p, encoding='utf-8').read()
+    bad_ones, python_time, tn, native_ran = 0, 0.0, 0.0, True
+    for ext in (False, True):
         t = time.perf_counter()
-        python_result = script_checks.check_text(body_text, native=False)
+        python_result = script_checks.check_text(body_text, native=False, extended=ext)
         python_time += time.perf_counter() - t
         t = time.perf_counter()
-        native_result = run_checks(body_text)
+        native_result = script_checks.check_text(body_text, native=True, extended=ext)
         tn += time.perf_counter() - t
-        python_result.pop('lines', None)
-        python_result.pop('language', None)
-        if native_result is None and 'error' in python_result:
+        if 'error' in python_result:
             continue
+        if (run_checks_ext(body_text, []) if ext else run_checks(body_text)) is None:
+            native_ran = False
         if native_result != python_result:
             bad_ones += 1
-            print('DIFFERS %s' % p)
-            for k in sorted(set(python_result) | set(native_result or {})):
-                if (native_result or {}).get(k) != python_result.get(k):
-                    print('  %s: python %s\n  %s  rust   %s' % (k, json.dumps(python_result.get(k))[:300], ' ' * len(k),
-                                                                 json.dumps((native_result or {}).get(k))[:300]))
+            output('DIFFERS %s (extended=%s)' % (label, ext))
+            for k in sorted(set(python_result) | set(native_result)):
+                if native_result.get(k) != python_result.get(k):
+                    output(
+                        '  %s: python %s\n  %s  rust   %s'
+                        % (
+                            k,
+                            json.dumps(python_result.get(k))[:300],
+                            ' ' * len(k),
+                            json.dumps(native_result.get(k))[:300],
+                        )
+                    )
+    return bad_ones, python_time, tn, native_ran
+
+
+def verify(paths):
+    from doctor.script import jass_ast
+    bad_ones, python_time, tn, n = 0, 0.0, 0.0, 0
+    for p in _scripts(paths):
+        body_text = jass_ast.read_script(p) if p.lower().endswith('.j') else open(p, encoding='utf-8').read()
+        r, a, b, native_ran = verify_text(body_text, p)
+        if not native_ran:
+            print('NATIVE DID NOT FINISH %s' % p)
+            r += 1
+        bad_ones += r
+        python_time += a
+        tn += b
+        n += 1
     print(
-        'Python %.2f s, Rust %.2f s (%.0fx); differences %d' % (python_time, tn, python_time / max(tn, 1e-9), bad_ones)
+        '%d scripts; Python %.2f s, native %.2f s (%.0fx); divergences %d'
+        % (n, python_time, tn, python_time / max(tn, 1e-9), bad_ones)
     )
     return bad_ones
 
