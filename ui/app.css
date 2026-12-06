@@ -62,6 +62,8 @@ main { flex: 1; overflow: auto; padding: 22px 28px 40px; }
   .maphead { flex-wrap: wrap; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .item { flex-wrap: wrap; }
+  .step.goal { flex-wrap: wrap; }
+  .step.goal .btn { min-width: 0; }
 }
 #toasts { left: 18px; align-items: flex-end; pointer-events: none; }
 #toasts .toast { pointer-events: auto; max-width: min(420px, 100%); }
@@ -94,6 +96,10 @@ main { flex: 1; overflow: auto; padding: 22px 28px 40px; }
 .drop.over { border-color: var(--accent); background: #121b27; }
 .drop h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.1; }
 .drop p { color: var(--muted); margin: 6px 0 20px; }
+.welcome-goals { display: inline-block; list-style: none; margin: 4px 0 14px; padding: 0; text-align: left;
+  color: var(--text); }
+.welcome-goals li { margin: 3px 0; }
+.welcome-goals li::before { content: "> "; font-family: var(--mono); color: var(--accent); }
 .recent { margin-top: 22px; text-align: left; }
 .recent li { margin: 4px 0; }
 .recent a { cursor: pointer; text-decoration: none; }
@@ -144,6 +150,9 @@ select.field { width: auto; padding: 4px 8px; font-size: 13px; }
 .step.locked .t::after { content: "required"; margin-left: 8px; font-size: 11px; color: var(--warn);
   border: 1px solid #5c4420; border-radius: 999px; padding: 0 7px; font: 500 10.5px var(--mono); }
 .step.na { opacity: .5; }
+.card.goals { margin-top: 14px; }
+.step.goal { align-items: center; }
+.step.goal .btn { flex: none; min-width: 250px; text-align: left; }
 .step.na .t { font-weight: 500; }
 .action .foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 
