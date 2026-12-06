@@ -49,7 +49,7 @@ def _target(s):
 class _Script(object):
     def __init__(self, text):
         self.text = text
-        self.tree = existing.parse(text)
+        self.tree = existing.parse_shared(text)
         self.functions = collections.OrderedDict((f.name, f) for f in self.tree.functions)
         self.globals = dict((g.name, g) for g in self.tree.globals)
         self.lines = text.split('\n')
