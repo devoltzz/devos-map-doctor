@@ -5,16 +5,15 @@ import io
 import json
 import math
 import os
-import shutil
 import struct
-import tempfile
 import time
 
 
 SIGNATURE = b'EHTA'
 INDEX_KEY = b'e2abbc5893e096a1'
 MAGIC_7Z = b'7z\xbc\xaf\x27\x1c'
-MAGIC_WHLC = b'\x1bWHLC\r\n\x1a'
+_GROUP_7Z = 'folder'
+MAGIC_WHLC =b'\x1bWHLC\r\n\x1a'
 MIN_BLOCK = 1 << 20
 ENGINES = {
     '2c24fcd1c552493dd89b3ef199ad264cb5debceece301017cbd0c0b87598cf34': {
@@ -47,9 +46,31 @@ MASK = 0xFFFFFFFF
 DELTA = 0x9E3779B9
 
 
-def _xxtea(data, key, decipher=True):
+_NATIVE_SOUND = []
+
+
+def _xxtea_native():
+    if not _NATIVE_SOUND:
+        try:
+            from doctor.script import jass_native
+            _NATIVE_SOUND.append(jass_native.load_xxtea())
+        except Exception:
+            _NATIVE_SOUND.append(None)
+    return _NATIVE_SOUND[0]
+
+
+def _xxtea(data, key, decipher=True, native=True):
     if len(key) < 16 or len(data) % 4 or len(data) < 8:
         raise EhtaError('XXTEA needs 16 key bytes and a multiple of 4 (got %d and %d)' % (len(key), len(data)))
+    rounds = _xxtea_native() if native else None
+    if rounds is not None:
+        out = rounds(data, key, decipher)
+        if not decipher:
+            return out
+        end_pos = struct.unpack_from('<I', out, len(out) - 4)[0]
+        if not len(data) - 7 <= end_pos <= len(data) - 4:
+            raise EhtaError('the XXTEA length word is not plausible (%d of %d)' % (end_pos, len(data)))
+        return out[:end_pos]
     v = list(struct.unpack('<%dI' % (len(data) // 4), data))
     n = len(v)
     k = struct.unpack('<4I', key[:16])
@@ -157,12 +178,48 @@ def _extract_7z(arch, archive_password, name_list):
     try:
         import py7zr
         import py7zr.compressor as compressors
+        import py7zr.io as py7zr_io
     except ImportError:
         raise EhtaError('py7zr is not installed: the EHTA 7z needs it')
     expected_names = [_safe_name(n) for n in name_list]
     if len(set(n.casefold() for n in expected_names)) != len(expected_names):
         raise EhtaError('the EHTA index repeats a member name (or only its case)')
-    tmp = tempfile.mkdtemp(prefix='devos_ehta_')
+
+    class _Memory7z(py7zr_io.WriterFactory):
+        def __init__(self, groups_7z):
+            self.products_7z = {}
+            self.groups_7z = groups_7z
+            self.previous = None
+
+        def create(self, filename):
+            group_7z = self.groups_7z.get(filename.replace('\\', '/').lstrip('/')) if self.groups_7z else None
+            if group_7z is not None and group_7z is not self.previous:
+                if self.previous is not None:
+                    self.previous.decompressor = None
+                self.previous = group_7z
+            m = _Member7z()
+            self.products_7z[filename] = m
+            return m
+
+    class _Member7z(py7zr_io.Py7zIO):
+        def __init__(self):
+            self.buf = io.BytesIO()
+
+        def write(self, s):
+            return self.buf.write(s)
+
+        def read(self, size=None):
+            return self.buf.read(size)
+
+        def seek(self, offset, whence=0):
+            return self.buf.seek(offset, whence)
+
+        def flush(self):
+            return None
+
+        def size(self):
+            return self.buf.getbuffer().nbytes
+
     original = compressors.calculate_key
     keys = {}
 
@@ -173,6 +230,7 @@ def _extract_7z(arch, archive_password, name_list):
         return keys[k]
 
     compressors.calculate_key = _key_once
+    memory_hacks = None
     try:
         with py7zr.SevenZipFile(io.BytesIO(arch), 'r', password=archive_password) as z:
             inside = [n.replace('\\', '/') for n in z.getnames()]
@@ -181,27 +239,31 @@ def _extract_7z(arch, archive_password, name_list):
                                 % (len(inside), len(expected_names)))
             for n in inside:
                 _safe_name(n)
-            z.extractall(path=tmp)
+            for fi in z.files:
+                if fi.is_symlink or fi.is_junction or fi.is_directory or fi.is_socket:
+                    raise EhtaError('the 7z member %r is not a plain file' % fi.filename)
+            memory_hacks = _Memory7z(
+                {fi.filename.replace('\\', '/').lstrip('/'): getattr(fi, _GROUP_7Z) for fi in z.files}
+                if z.password_protected
+                else None
+            )
+            z.extractall(factory=memory_hacks)
     except EhtaError:
         raise
     except Exception as e:
         raise EhtaError('the 7z does not open (wrong password or changed bytes): %s' % e)
     finally:
         compressors.calculate_key = original
-    try:
-        out = {}
-        root = os.path.realpath(tmp)
-        for n in expected_names:
-            p = os.path.join(tmp, *n.split('/'))
-            if not os.path.isfile(p):
-                raise EhtaError('the 7z did not write %r' % n)
-            if os.path.islink(p) or not os.path.realpath(p).startswith(root + os.sep):
-                raise EhtaError('the 7z member %r points outside the temporary folder' % n)
-            with open(p, 'rb') as fh:
-                out[n] = fh.read()
-        return out
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    by_name = {}
+    for k, m in memory_hacks.products_7z.items():
+        by_name[k.replace('\\', '/').lstrip('/')] = m
+    out = {}
+    for n in expected_names:
+        m = by_name.pop(n, None)
+        if m is None:
+            raise EhtaError('the 7z did not write %r' % n)
+        out[n] = m.buf.getvalue()
+    return out
 
 
 AAD_PREFIX = b'WHLC-RSA-PRIVATE-AES-V1'
@@ -605,42 +667,44 @@ def whlc(data, rsa, max_output=64 << 20):
     return plain, {'authenticated': True, 'sha256': hashlib.sha256(plain).hexdigest(), 'bytes': len(plain)}
 
 
-def unmix(bytecode, check_back=True):
+def _unscramble_loaded(bytecode, check_back=True):
     from doctor.script import lua_bytecode
     main, whole = lua_bytecode.load(bytecode)
     if not whole:
         raise EhtaError('the Lua chunk has bytes after its main function')
     out = bytearray(bytecode)
+    goes_back = bytearray(bytecode) if check_back else None
     n = 0
     for g in lua_bytecode.walk(main):
+        new_ones = []
         for pc, word in enumerate(g['code']):
             enc = word & 0x3F
             std = OPCODES.get(enc)
             if std is None:
                 raise EhtaError('opcode %d is not in the engine table (%s, instruction %d)'
                                 % (enc, g.get('source') or 'chunk', pc))
-            struct.pack_into('<I', out, g['code_offset'] + 4 * pc, (word & ~0x3F) | std)
+            w = (word & ~0x3F) | std
+            struct.pack_into('<I', out, g['code_offset'] + 4 * pc, w)
+            if check_back:
+                back_again = INVERSE.get(std)
+                if back_again is None:
+                    raise EhtaError('standard opcode %d is not in the engine table' % std)
+                struct.pack_into('<I', goes_back, g['code_offset'] + 4 * pc, (w & ~0x3F) | back_again)
+            new_ones.append(w)
             n += 1
+        g['code'] = new_ones
     out = bytes(out)
-    if check_back and mix(out) != bytecode:
+    if check_back and goes_back != bytecode:
         raise EhtaError('the opcode round-trip does not give the original chunk')
-    return out, n
+    return out, n, main
 
 
-def mix(bytecode):
-    from doctor.script import lua_bytecode
-    main, whole = lua_bytecode.load(bytecode)
-    if not whole:
-        raise EhtaError('the Lua chunk has bytes after its main function')
-    out = bytearray(bytecode)
-    for g in lua_bytecode.walk(main):
-        for pc, word in enumerate(g['code']):
-            std = word & 0x3F
-            enc = INVERSE.get(std)
-            if enc is None:
-                raise EhtaError('standard opcode %d is not in the engine table' % std)
-            struct.pack_into('<I', out, g['code_offset'] + 4 * pc, (word & ~0x3F) | enc)
-    return bytes(out)
+def _decompile_loaded(main, fname):
+    from doctor.script import lua53_decompile
+    from doctor.script import lua53_translate
+    if lua53_translate.opcode_table(main) == 'kk_ydwe':
+        lua53_translate.renumber(main, lua53_translate.KK_YDWE_OPCODES)
+    return lua53_decompile.decompile_proto(main, fname)
 
 
 def _engines(engine):
@@ -731,12 +795,12 @@ def opens(data, engine, do_decompile=True, do_verify=False, progress=None, log=N
                     rsa, engine_receipt = _engine_key(engines)
                     res['engine'] = engine_receipt
                 raw_bytes, proof = whlc(raw_data, rsa)
-                normal, ninst = unmix(raw_bytes)
+                normal, ninst, read_value = _unscramble_loaded(raw_bytes)
                 del raw_bytes
                 m = {'bytecode': normal, 'sha256': hashlib.sha256(normal).hexdigest(), 'instructions': ninst,
                      'whlc': proof['sha256']}
                 if do_decompile:
-                    body_text, st = lua53_decompile.decompile(normal, fname)
+                    body_text, st = _decompile_loaded(read_value, fname)
                     m.update(body_text=body_text, functions=st['functions'], structured_count=st['structured'],
                              listed_parts=st['failed'])
                     res['functions'] += st['functions']
