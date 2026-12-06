@@ -4034,5 +4034,20 @@
  "the connection to the receiver broke ({0})": "a conexão com o receptor caiu ({0})",
  "the map is larger than {0} MB": "o mapa é maior que {0} MB",
  "the receiver answered {0}": "o receptor respondeu {0}",
- "the receiver could not be reached ({0})": "não foi possível alcançar o receptor ({0})"
+ "the receiver could not be reached ({0})": "não foi possível alcançar o receptor ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "Pode ser consertado: clique em \"Fix map\". Ele salva uma cópia do pacote com o arquivo MPQ às claras; a aba Arquivos já lê este do jeito que está.",
+ "Convert the textures stored as WebP images": "Converter as texturas armazenadas como imagens WebP",
+ "Converting the textures stored as WebP images...": "Convertendo as texturas armazenadas como imagens WebP...",
+ "Not needed: no texture stored as a WebP image.": "Não é necessário: nenhuma textura armazenada como imagem WebP.",
+ "Package opened.": "Pacote aberto.",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "As texturas .blp e .tga que são imagens WebP, que só o plugin do próprio mapa desenha, viram BLP/TGA de verdade.",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "O arquivo MPQ deste pacote está escondido sob um XOR de um byte que só o carregador do próprio pacote desfaz. \"Fix map\" salva uma cópia do pacote que qualquer ferramenta de MPQ abre.",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "Este mapa está dentro de um contêiner da plataforma KK (CAME): seus arquivos são criptografados fora do arquivo MPQ, por isso não aparecem aqui. Execute \"Fix map\" e abra o mapa consertado para vê-los e extraí-los.",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "Convertidas {0} armazenadas como imagens WebP (que só o plugin do próprio mapa desenha) para BLP/TGA de verdade: o jogo e os visualizadores de modelos as leem.",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "XOR de um byte (0x{0}) removido do arquivo MPQ ({1}): qualquer ferramenta de MPQ abre esta cópia.",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "O arquivo MPQ deste pacote está escondido sob um XOR de um byte (0x{0}): só o carregador do próprio pacote o lê, nenhuma ferramenta de MPQ o abre.",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Do mapa, {0} são imagens WebP com nome .blp ou .tga: só o plugin do próprio mapa as desenha, então o jogo sem ele e os visualizadores de modelos mostram os modelos sem elas. \"Fix map\" as converte para BLP/TGA de verdade.",
+ "{0} stored as WebP images did not decode and stay as they are.": "{0} armazenadas como imagens WebP não foram decodificadas e continuam como estão.",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Do mapa, {0} são imagens WebP com nome .blp ou .tga, que só o plugin do próprio mapa desenha: no Reforged os modelos aparecem sem elas. Fix map as converte para BLP/TGA de verdade.",
+ "{0}: a code or data blob": "{0}: um bloco de código ou de dados"
 }
