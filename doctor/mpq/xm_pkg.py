@@ -272,11 +272,32 @@ def open_item(stream_in, entry, data_key):
     return data
 
 
-def xxtea_decrypt(data, key):
-    k = struct.unpack('<4I', key.ljust(16, b'\0')[:16])
+_NATIVO = []
+
+
+def _xxtea_nativo():
+    if not _NATIVO:
+        try:
+            from doctor.script import jass_native
+            _NATIVO.append(jass_native.load_xxtea())
+        except Exception:
+            _NATIVO.append(None)
+    return _NATIVO[0]
+
+
+def xxtea_decrypt(data, key, nativo=True):
+    k16 = key.ljust(16, b'\0')[:16]
+    k = struct.unpack('<4I', k16)
     n = len(data) // 4
     if n < 2:
         raise PackError('XXTEA: too short')
+    rodadas = _xxtea_nativo() if nativo else None
+    if rodadas is not None:
+        plain = rodadas(data[:n * 4], k16, True)
+        size = struct.unpack_from('<I', plain, n * 4 - 4)[0]
+        if not 0 <= size <= (n - 1) * 4:
+            raise PackError('XXTEA: wrong key')
+        return plain[:size]
     v = list(struct.unpack('<%dI' % n, data[:n * 4]))
     last, mask, delta = n - 1, 0xFFFFFFFF, 0x9E3779B9
     total = ((6 + 52 // n) * delta) & mask
