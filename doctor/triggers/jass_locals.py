@@ -74,6 +74,8 @@ class _Opaque(object):
 def masked_text(text):
     if not RX_VJASS_OPENER.search(text):
         return text, None
+    if _LAST[0] is not None and _LAST[0] == text and not isinstance(_LAST[1], BaseException):
+        return _LAST[1][1], _LAST[1][2]
     try:
         jass_ast.parse(text)
         return text, None
@@ -87,14 +89,91 @@ def masked_text(text):
     return masked, _Opaque(text, blocks)
 
 
+_LAST = [None, None]
+_FACTS = [None, None]
+
+
+def _parse(text):
+    if _LAST[0] is not None and _LAST[0] == text and not isinstance(_LAST[1], BaseException) and \
+            _LAST[1][2] is None:
+        return _LAST[1][0]
+    tree = jass_ast.parse(text)
+    _LAST[:] = [text, (tree, text, None)]
+    return tree
+
+
 def tolerant(text):
+    if _LAST[0] is not None and _LAST[0] == text:
+        if isinstance(_LAST[1], BaseException):
+            raise _LAST[1]
+        return _LAST[1]
     try:
-        return jass_ast.parse(text), text, None
-    except jass_ast.JassSyntaxError:
+        out = jass_ast.parse(text), text, None
+    except jass_ast.JassSyntaxError as e:
         masked, opaque = masked_text(text)
         if opaque is None:
+            _LAST[:] = [text, e]
             raise
-        return jass_ast.parse(masked), masked, opaque
+        try:
+            out = jass_ast.parse(masked), masked, opaque
+        except Exception as e2:
+            _LAST[:] = [text, e2]
+            raise
+    _LAST[:] = [text, out]
+    return out
+
+
+def forget():
+    _LAST[:] = [None, None]
+    _FACTS[:] = [None, None]
+
+
+class _Facts(object):
+    def __init__(self, tree):
+        self.calls, self.refs, self.stmts = {}, {}, {}
+        sets = []
+        for f in tree.functions:
+            calls, refs, stmts = [], [], []
+            for n in jass_ast.walk(f):
+                t = type(n)
+                if t is jass_ast.Call:
+                    calls.append(n)
+                    refs.append(n)
+                elif t is jass_ast.FuncRef:
+                    refs.append(n)
+                elif t is jass_ast.CallStmt:
+                    stmts.append(n)
+                elif t is jass_ast.SetStmt:
+                    sets.append(n)
+            self.calls[id(f)], self.refs[id(f)], self.stmts[id(f)] = calls, refs, stmts
+        stored = collections.defaultdict(set)
+        for f in tree.functions:
+            for n in self.calls[id(f)]:
+                if n.name in ('TriggerAddAction', 'TriggerAddCondition') and len(n.args) == 2:
+                    t, a = n.args
+                    t = t.base if type(t) is jass_ast.Index else t
+                    if type(a) is jass_ast.Call and a.name in ('Condition', 'Filter') and a.args:
+                        a = a.args[0]
+                    if type(t) is jass_ast.Name and type(a) is jass_ast.FuncRef:
+                        stored[t.name].add(a.name)
+        holds = collections.defaultdict(set)
+        for n in sets:
+            if type(n.value) is jass_ast.Name and n.value.name in stored:
+                t = n.target.base if type(n.target) is jass_ast.Index else n.target
+                if type(t) is jass_ast.Name:
+                    holds[t.name].add(n.value.name)
+        self.stored, self.holds = stored, holds
+        self.graphs, self.early = [], []
+
+
+def _facts(tree):
+    if _FACTS[0] is not tree:
+        _FACTS[:] = [tree, _Facts(tree)]
+    return _FACTS[1]
+
+
+def _fcalls(tree, f):
+    return _facts(tree).calls[id(f)]
 
 
 def _first_endglobals(text, masked=None):
@@ -130,24 +209,8 @@ def _calls(node):
 
 
 def _stored(tree):
-    stored = collections.defaultdict(set)
-    for f in tree.functions:
-        for n in _calls(f):
-            if n.name in ('TriggerAddAction', 'TriggerAddCondition') and len(n.args) == 2:
-                t, a = n.args
-                t = t.base if type(t) is jass_ast.Index else t
-                if type(a) is jass_ast.Call and a.name in ('Condition', 'Filter') and a.args:
-                    a = a.args[0]
-                if type(t) is jass_ast.Name and type(a) is jass_ast.FuncRef:
-                    stored[t.name].add(a.name)
-    holds = collections.defaultdict(set)
-    for f in tree.functions:
-        for n in jass_ast.walk(f):
-            if type(n) is jass_ast.SetStmt and type(n.value) is jass_ast.Name and n.value.name in stored:
-                t = n.target.base if type(n.target) is jass_ast.Index else n.target
-                if type(t) is jass_ast.Name:
-                    holds[t.name].add(n.value.name)
-    return stored, holds
+    facts = _facts(tree)
+    return facts.stored, facts.holds
 
 
 def _targets(c, fs, stored, holds, opaque=None):
@@ -181,27 +244,33 @@ def _targets(c, fs, stored, holds, opaque=None):
 
 
 def graph(tree, opaque=None):
+    facts = _facts(tree)
+    for o, out in facts.graphs:
+        if o is opaque:
+            return out
     fs = dict((f.name, f) for f in tree.functions)
-    stored, holds = _stored(tree)
+    stored, holds = facts.stored, facts.holds
     edges = collections.defaultdict(set)
     unresolved = set()
     for f in tree.functions:
-        for n in jass_ast.walk(f):
-            if type(n) is jass_ast.FuncRef and n.name in fs:
-                edges[f.name].add(n.name)
-            elif type(n) is jass_ast.FuncRef and opaque is not None:
-                unresolved.add(f.name)
-            if type(n) is not jass_ast.Call:
+        for n in facts.refs[id(f)]:
+            if type(n) is jass_ast.FuncRef:
+                if n.name in fs:
+                    edges[f.name].add(n.name)
+                elif opaque is not None:
+                    unresolved.add(f.name)
                 continue
             tg, unknown = _targets(n, fs, stored, holds, opaque)
             edges[f.name] |= tg
             if unknown:
                 unresolved.add(f.name)
+    facts.graphs.append((opaque, (edges, unresolved)))
     return edges, unresolved
 
 
-def _closure_facts(fs, edges, unresolved):
-    fires = dict((n, set(c.name for c in _calls(f) if c.name in ALL_FIRING or RX_ISSUE.match(c.name)))
+def _closure_facts(fs, edges, unresolved, tree=None):
+    calls_of = _calls if tree is None else (lambda f, _c=_facts(tree).calls: _c[id(f)])
+    fires = dict((n, set(c.name for c in calls_of(f) if c.name in ALL_FIRING or RX_ISSUE.match(c.name)))
                  for n, f in fs.items())
     unres = dict((n, n in unresolved) for n in fs)
     rev = collections.defaultdict(set)
@@ -388,13 +457,13 @@ def plan(text, types=None, skip=()):
     idents = set(n[len('InitTrig_'):] for n in fs if n.startswith('InitTrig_'))
     stored, holds = _stored(tree)
     edges, unresolved = graph(tree, opaque)
-    fires, unres = _closure_facts(fs, edges, unresolved)
+    fires, unres = _closure_facts(fs, edges, unresolved, tree)
     rev = collections.defaultdict(set)
     for x, ys in edges.items():
         for y in ys:
             rev[y].add(x)
     direct_waits = set(n for n, f in fs.items() if any(c.name in WAITS or opaque is not None and
-                                                        opaque.foreign(c.name, fs) for c in _calls(f)))
+                                                        opaque.foreign(c.name, fs) for c in _fcalls(tree, f)))
     can_wait = direct_waits | _reverse_reach(rev, direct_waits)
     owner = dict((n, _trigger_of(n, idents)) for n in fs)
     order = dict((i, k) for k, i in enumerate(sorted(idents)))
@@ -441,7 +510,7 @@ def plan(text, types=None, skip=()):
         back = _reverse_reach(rev, {name}) | {name}
         fire, issue, unknown = set(), False, False
         init = fs.get('InitTrig_' + ident)
-        for c in (_calls(init) if init is not None else ()):
+        for c in (_fcalls(tree, init) if init is not None else ()):
             if not c.name.startswith(('TriggerRegister', 'BlzTriggerRegister')):
                 continue
             x = firing(c.name + ' ' + ' '.join(y.name for y in jass_ast.walk(c) if type(y) is jass_ast.Name))
@@ -728,7 +797,7 @@ def execute_triggers(text, skip=()):
         return text, {}
     sites = collections.defaultdict(list)
     for f in tree.functions:
-        for c in _calls(f):
+        for c in _fcalls(tree, f):
             if c.name != 'ExecuteFunc':
                 continue
             a = c.args[0] if len(c.args) == 1 else None
@@ -738,8 +807,11 @@ def execute_triggers(text, skip=()):
     edges, unresolved = graph(tree, opaque)
     globals_ = set(g.name for g in tree.globals) | (opaque.names if opaque is not None else set())
     code = _code_of(text)
+    words = _Words(code)
     strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
     early = init_runs(tree, opaque)
+    tainted = _Tainted(edges, lambda: set(n for n, f in fs.items() if any(
+        c.name == 'GetTriggeringTrigger' for c in _fcalls(tree, f))) | (unresolved if opaque is not None else set()))
     out = {}
     for name, where in sorted(sites.items()):
         if any(w in early for w in where):
@@ -754,17 +826,9 @@ def execute_triggers(text, skip=()):
             continue
         if any(n in fs or n in globals_ for n in ('InitTrig_' + ident, 'Trig_%s_Actions' % ident, 'gg_trg_' + ident)):
             continue
-        if strings[name] != len(where) or len(re.findall(r'\b%s\b' % re.escape(name), code)) != 1:
+        if strings[name] != len(where) or words.count(name) != 1:
             continue
-        reach, stack = {name}, [name]
-        while stack:
-            for y in edges.get(stack.pop(), ()):
-                if y not in reach:
-                    reach.add(y)
-                    stack.append(y)
-        if any(c.name == 'GetTriggeringTrigger' for n in reach if n in fs for c in _calls(fs[n])):
-            continue
-        if opaque is not None and reach & unresolved:
+        if name in tainted:
             continue
         out[name] = ident
     if not out:
@@ -776,14 +840,9 @@ def execute_triggers(text, skip=()):
         ident = out[name]
         lines[start - 1] = re.sub(r'\bfunction\s+%s\b' % re.escape(name), 'function Trig_%s_Actions' % ident,
                                   lines[start - 1], 1)
-        lines[end:end] = ['', '//===========================================================================',
-                          'function InitTrig_%s takes nothing returns nothing' % ident,
-                          '    set gg_trg_%s = CreateTrigger(  )' % ident,
-                          '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
-                          'endfunction']
-    ict = next(f for f in (jass_ast.parse('\n'.join(lines)) if opaque is None else tolerant('\n'.join(lines))[0]
-                           ).functions if f.name == ICT_NAME)
-    lines[ict.end_line - 1:ict.end_line - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
+        lines[end:end] = _new_trigger(ident)
+    end = _ict_end(tree, spans, out)
+    lines[end - 1:end - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
     new = '\n'.join(lines)
     new = RX_EXECUTE_FUNC.sub(lambda m: 'TriggerExecute( gg_trg_%s )' % out[m.group(1)] if m.group(1) in out
                               else m.group(0), new)
@@ -794,6 +853,50 @@ def execute_triggers(text, skip=()):
     lines = new.split('\n')
     lines[eg:eg] = ['    trigger gg_trg_%s = null' % out[n] for n in sorted(out)]
     return '\n'.join(lines), out
+
+
+RX_WORD_RUN = re.compile(r'\w+')
+RX_WORD_ONLY = re.compile(r'\w+\Z')
+
+
+class _Words(object):
+    def __init__(self, code):
+        self.code, self.counts = code, None
+
+    def count(self, name):
+        if not RX_WORD_ONLY.match(name):
+            return len(re.findall(r'\b%s\b' % re.escape(name), self.code))
+        if self.counts is None:
+            self.counts = collections.Counter(RX_WORD_RUN.findall(self.code))
+        return self.counts[name]
+
+
+class _Tainted(object):
+    def __init__(self, edges, bad):
+        self.edges, self.bad, self.set = edges, bad, None
+
+    def __contains__(self, name):
+        if self.set is None:
+            rev = collections.defaultdict(list)
+            for x, ys in self.edges.items():
+                for y in ys:
+                    rev[y].append(x)
+            bad = set(self.bad())
+            self.set = bad | _reverse_reach(rev, bad)
+        return name in self.set
+
+
+def _new_trigger(ident):
+    return ['', '//===========================================================================',
+            'function InitTrig_%s takes nothing returns nothing' % ident,
+            '    set gg_trg_%s = CreateTrigger(  )' % ident,
+            '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
+            'endfunction']
+
+
+def _ict_end(tree, spans, out):
+    ict = next(f for f in tree.functions if f.name == ICT_NAME)
+    return ict.end_line + len(_new_trigger('')) * sum(1 for n in out if spans[n][0] < ict.line)
 
 
 CALL_UNMEASURED = frozenset(('GetTriggeringTrigger', 'GetEnumPlayer', 'GetEnumItem', 'GetEnumDestructable',
@@ -808,20 +911,25 @@ REGISTERS_ONLY = re.compile(r'^(?:(?:Blz)?TriggerRegister\w+|TriggerAddAction|Tr
 
 
 def init_runs(tree, opaque=None):
+    facts = _facts(tree)
+    for o, out in facts.early:
+        if o is opaque:
+            return out
     fs = dict((f.name, f) for f in tree.functions)
-    stored, holds = _stored(tree)
+    stored, holds = facts.stored, facts.holds
     seen = set()
-    work = [n for n in fs if n in ('InitGlobals', ICT_NAME) or n.startswith('InitTrig_')]
+    work =[n for n in fs if n in ('InitGlobals', ICT_NAME) or n.startswith('InitTrig_')]
     first = set(work)
     while work:
         n = work.pop()
-        for c in _calls(fs[n]):
+        for c in facts.calls[id(fs[n])]:
             if n in first and REGISTERS_ONLY.match(c.name):
                 continue
             for t in _targets(c, fs, stored, holds, opaque)[0]:
                 if t not in seen and t not in first:
                     seen.add(t)
                     work.append(t)
+    facts.early.append((opaque, seen))
     return seen
 
 
@@ -837,22 +945,27 @@ def call_triggers(text, skip=()):
         return text, {}, {}
     if opaque is not None and re.search(r'\bExecuteFunc\s*\(\s*(?!"\w+"\s*\))', opaque.text):
         return text, {}, {}
+    facts = _facts(tree)
     sites = collections.defaultdict(list)
     for f in tree.functions:
-        for n in jass_ast.walk(f):
-            if type(n) is jass_ast.Call and n.name == 'ExecuteFunc' and not (
+        for n in facts.calls[id(f)]:
+            if n.name == 'ExecuteFunc' and not (
                     len(n.args) == 1 and type(n.args[0]) is jass_ast.Literal and n.args[0].kind == 'string'):
                 return text, {}, {}
-            if type(n) is jass_ast.CallStmt and n.call.name in fs and not n.call.args:
+        for n in facts.stmts[id(f)]:
+            if n.call.name in fs and not n.call.args:
                 sites[n.call.name].append((f.name, n.line))
     if not sites:
         return text, {}, {}
     edges, unresolved = graph(tree, opaque)
     globals_ = set(g.name for g in tree.globals) | (opaque.names if opaque is not None else set())
     code = _code_of(text)
+    words = _Words(code)
     strings = collections.Counter(m.group(1) for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', text))
     known = game_names()
     early = init_runs(tree, opaque)
+    tainted = _Tainted(edges, lambda: set(unresolved) | set(n for n, f in fs.items() if any(
+        c.name in WAITS or c.name in CALL_UNMEASURED for c in facts.calls[id(f)])))
     out, where_of = {}, {}
     for name, where in sorted(sites.items()):
         f = fs[name]
@@ -866,18 +979,11 @@ def call_triggers(text, skip=()):
             continue
         if any(n in fs or n in globals_ for n in ('InitTrig_' + name, 'Trig_%s_Actions' % name, 'gg_trg_' + name)):
             continue
-        if len(re.findall(r'\b%s\b' % re.escape(name), code)) != len(where) + 1:
+        if words.count(name) != len(where) + 1:
             continue
         if opaque is not None and (opaque.runs(name) or name in opaque.names):
             continue
-        reach, stack = {name}, [name]
-        while stack:
-            for y in edges.get(stack.pop(), ()):
-                if y not in reach:
-                    reach.add(y)
-                    stack.append(y)
-        if reach & unresolved or any(c.name in WAITS or c.name in CALL_UNMEASURED
-                                     for n in reach if n in fs for c in _calls(fs[n])):
+        if name in tainted:
             continue
         out[name] = name
         where_of[name] = where
@@ -898,16 +1004,9 @@ def call_triggers(text, skip=()):
         ident = out[name]
         lines[start - 1] = re.sub(r'\bfunction\s+%s\b' % re.escape(name), 'function Trig_%s_Actions' % ident,
                                   lines[start - 1], 1)
-        lines[end:end] = ['', '//===========================================================================',
-                          'function InitTrig_%s takes nothing returns nothing' % ident,
-                          '    set gg_trg_%s = CreateTrigger(  )' % ident,
-                          '    call TriggerAddAction( gg_trg_%s, function Trig_%s_Actions )' % (ident, ident),
-                          'endfunction']
-    new = '\n'.join(lines)
-    ict = next(f for f in (jass_ast.parse(new) if opaque is None else tolerant(new)[0]).functions
-               if f.name == ICT_NAME)
-    lines = new.split('\n')
-    lines[ict.end_line - 1:ict.end_line - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
+        lines[end:end] = _new_trigger(ident)
+    end = _ict_end(tree, spans, out)
+    lines[end - 1:end - 1] = ['    call InitTrig_%s(  )' % out[n] for n in sorted(out)]
     new = '\n'.join(lines)
     eg = next((k for k, x in enumerate(lines) if re.match(r'^\s*endglobals\b', x)), None) \
         if opaque is None else _first_endglobals(new, masked_text(new)[0])
@@ -979,6 +1078,9 @@ def _top_args(inner):
     return [x.strip() for x in out] if inner.strip() else []
 
 
+RX_FUNCTION_LINE = re.compile(r'^\s*function\s+(\w+)')
+RX_ENDFUNCTION_LINE = re.compile(r'^\s*endfunction\b')
+RX_SET_LINE = re.compile(r'^\s*set\b')
 RX_BJ_SET = re.compile(r'^(\s*)set\s+(bj_\w+)\s*=\s*(.*?)\s*$')
 _SAVE_LAST = {}
 
@@ -1077,13 +1179,13 @@ def bj_calls(text, actions=None, skip=(), changed=None, calls=None):
         if opaque is not None and k in opaque.lines:
             out.append(line)
             continue
-        m = re.match(r'^\s*function\s+(\w+)', line)
+        m = RX_FUNCTION_LINE.match(line)
         if m:
             fname = m.group(1)
             inside = fname.startswith(('Trig_', 'InitTrig_')) and fname not in skip
             out.append(line)
             continue
-        if re.match(r'^\s*endfunction\b', line):
+        if RX_ENDFUNCTION_LINE.match(line):
             inside = False
             out.append(line)
             continue
@@ -1091,7 +1193,7 @@ def bj_calls(text, actions=None, skip=(), changed=None, calls=None):
         if inside and 'bj_' in line:
             new = bj_call(line, actions)
             new = None if new is None else [new]
-        if inside and new is None and SAVE_LAST and re.match(r'^\s*set\b', line):
+        if inside and new is None and SAVE_LAST and RX_SET_LINE.match(line):
             new = save_last_call(line, actions, calls)
         if new is None:
             out.append(line)
@@ -1138,12 +1240,12 @@ def null_values(text, null_types, skip=(), changed=None, globals_=None, names=No
     for k, line in enumerate(lines):
         if opaque is not None and k in opaque.lines:
             continue
-        m = re.match(r'^\s*function\s+(\w+)', line)
+        m = RX_FUNCTION_LINE.match(line)
         if m:
             fname = m.group(1)
             inside = fname.startswith(('Trig_', 'InitTrig_')) and fname not in skip
             continue
-        if re.match(r'^\s*endfunction\b', line):
+        if RX_ENDFUNCTION_LINE.match(line):
             inside = False
             continue
         if not inside or 'null' not in line or line.lstrip().startswith('//'):
