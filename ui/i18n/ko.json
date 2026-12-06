@@ -4033,5 +4033,20 @@
  "the connection to the receiver broke ({0})": "수신 측과의 연결이 끊김 ({0})",
  "the map is larger than {0} MB": "맵이 {0} MB보다 큼",
  "the receiver answered {0}": "수신 측이 {0}(으)로 응답함",
- "the receiver could not be reached ({0})": "수신 측에 연결할 수 없음 ({0})"
+ "the receiver could not be reached ({0})": "수신 측에 연결할 수 없음 ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "수정 가능: \"맵 수정\"을 클릭하세요. MPQ 아카이브를 평문으로 되돌린 패키지 사본을 저장하며, 파일 탭에서는 이 패키지를 이미 그대로 읽을 수 있습니다.",
+ "Convert the textures stored as WebP images": "WebP 이미지로 저장된 텍스처 변환",
+ "Converting the textures stored as WebP images...": "WebP 이미지로 저장된 텍스처 변환 중...",
+ "Not needed: no texture stored as a WebP image.": "필요 없음: WebP 이미지로 저장된 텍스처가 없습니다.",
+ "Package opened.": "패키지를 열었습니다.",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "맵 자체 플러그인만 표시할 수 있는 WebP 이미지인 .blp 및 .tga 텍스처가 실제 BLP/TGA로 바뀝니다.",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "이 패키지의 MPQ 아카이브는 자체 로더만 해제할 수 있는 1바이트 XOR로 가려져 있습니다. 맵 수정은 모든 MPQ 도구에서 열 수 있는 패키지 사본을 저장합니다.",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "이 맵은 KK 플랫폼 컨테이너(CAME) 안에 있습니다. 파일이 MPQ 아카이브 밖에서 암호화되어 있어 여기에 표시되지 않습니다. \"맵 수정\"을 실행한 뒤 수정된 맵을 열어 확인하고 추출하세요.",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "WebP 이미지로 저장된 {0}(맵 자체 플러그인만 표시 가능)을(를) 실제 BLP/TGA로 변환했습니다. 게임과 모델 뷰어에서 읽을 수 있습니다.",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "MPQ 아카이브({1})에서 1바이트 XOR(0x{0})를 제거했습니다. 이 사본은 모든 MPQ 도구에서 열 수 있습니다.",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "이 패키지의 MPQ 아카이브는 1바이트 XOR(0x{0})로 가려져 있습니다. 패키지 자체 로더만 읽을 수 있고 MPQ 도구로는 열 수 없습니다.",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "맵의 {0}이(가) .blp 또는 .tga 이름의 WebP 이미지입니다. 맵 자체 플러그인만 표시할 수 있어 플러그인이 없는 게임과 모델 뷰어에서는 모델이 텍스처 없이 보입니다. \"맵 수정\"이 이를 실제 BLP/TGA로 변환합니다.",
+ "{0} stored as WebP images did not decode and stay as they are.": "WebP 이미지로 저장된 {0}을(를) 디코딩하지 못해 그대로 둡니다.",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "맵의 텍스처 {0}개가 .blp 또는 .tga 이름의 WebP 이미지이며 맵 자체 플러그인만 표시할 수 있습니다. Reforged에서는 모델이 텍스처 없이 보입니다. 맵 수정이 이를 실제 BLP/TGA로 변환합니다.",
+ "{0}: a code or data blob": "{0}: 코드 또는 데이터 블록"
 }
