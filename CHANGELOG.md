@@ -3,6 +3,39 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.15 (2026-12-06)
+
+### Improved
+
+- **Speed.** I measured every job of the Doctor on real maps and fixed what was slow. The output of each job is the same as before, file by file. Some of the changes, measured on the maps I test with:
+  - **Opening a map and the Files tab:** the reader that checks and opens the blocks of the map archive is now native code (a new library next to the program, `mpq_blocks`). Checking every block of a large map takes about a third of the time, and opening the same map a second time is close to instant.
+  - **Fix map on KK platform maps in the CAME container:** about three times faster on the largest one I have (about 170 s to about 58 s), and its memory use fell from 10.6 GB to 1.1 GB.
+  - **Port to Reforged:** two ports that took 9 and 15 minutes now take about 3 and 5.
+  - **Triggers and Open in World Editor:** rebuilding the triggers of a large script takes less than half the processor time; opening the editor copy right after the Triggers tab reuses the work already done.
+  - **Translation:** the image export of a map with thousands of textures fell from 18 minutes to 21 seconds; the text tabs of a large map answer in about a fifth of the time after the first one.
+  - **Models and textures:** the model export is about a third faster.
+  - **Saving the map:** the files of the new map are packed on several processor cores.
+- **Open in World Editor 1.27 on a map made for a newer game** now says so at once. Before, it unprotected the whole map first and refused only at the end.
+- **A map whose models sit in a `.cpg` package next to it** (issue #157): the Doctor opens the package in the Files tab, and Fix map saves a copy any MPQ tool reads.
+- **Textures stored as WebP images under a `.blp` or `.tga` name** (issue #157): Fix map has a new step that converts them to real BLP or TGA, so the editor and other tools show them. On the map of the issue it converted 578 textures.
+- **Port to Reforged of a KK platform map whose game is written in Lua, from the World Editor copy** (issue #158): the Port finds the Lua modules the copy carries, the game tables its configuration files list, and more of the platform's functions now answer. On the map of the issue the ported game starts and runs in my simulator without errors.
+
+### Fixed
+
+- **A map could crash Warcraft III with "The file data is corrupt" after the Doctor wrote files into it** (issue #160). Some maps carry a checksum table made for a different number of files. The game ignores such a table, so the original map plays. The Doctor rebuilt it at the right size and kept the old checksums of the files it had not touched, and the game then refused those files. Such a table is now left out of the saved map.
+- **`files` and `extract` on a map still inside the CAME container** said nothing and wrote 0 files. They now tell you to run Fix map first (issue #157).
+- **Fix map on a CAME map could come out with a slightly different file list from one run to the next.** When the map cites the same file with different letter case, the spelling written to the list was one or the other, by chance. It is now always the same one. The game reads both the same way.
+- **Translation, the HTML export:** on a map whose object ids hold a line-break character, the export stopped with "did not read back the same". It now writes the file.
+- **Translation:** a very long block of encoded data inside the script (20 million characters on one map) was offered as a text to translate. It is now left out and counted in the report.
+- **Translation:** on a map whose own file list names only a few of its files, the text tabs now take the names the Files tab found.
+
+### Known limits
+
+- Nothing in this release was tested in the game.
+- This release went out without the full test battery; each change was checked on its own, against the output of 3.0.14.
+- Issue #158: the ported game was not seen in Warcraft III. The parts of that map that need its author's own server (the saved progress, the rankings) and the Windows calls its Lua makes have no effect in Reforged.
+- Issue #157: the plugin's own effect files of that map (`CTEX`, `CVFX`) only get their extension; a WebP texture the Doctor could not name stays WebP.
+
 ## 3.0.14 (2026-12-05)
 
 ### Added
