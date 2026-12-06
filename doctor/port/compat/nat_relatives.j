@@ -45,3 +45,21 @@ function EXGetAbilityString takes integer abilcode,integer level,integer data_ty
     endif
     return ""
 endfunction
+
+function DzFrameSetScriptAsync takes integer frame,integer eventId,string funcName returns nothing
+    local trigger t
+    if funcName==null or funcName=="" then
+        call DzFrameSetScriptByCode(frame,eventId,null,false)
+        return
+    endif
+    call DzFrameSetScriptByCode(frame,eventId,function KKN_frame_exec,false)
+    set t=LoadTriggerHandle(DB_ui_ht,frame,100+eventId)
+    if t!=null then
+        call SaveStr(DB_ui_ht,GetHandleId(t),1,funcName)
+    endif
+    set t=null
+endfunction
+
+function DzFrameSetScriptByCodeAsync takes integer frame,integer eventId,code func returns nothing
+    call DzFrameSetScriptByCode(frame,eventId,func,false)
+endfunction
