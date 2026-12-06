@@ -56,11 +56,30 @@ def layer_signatures(folder=None):
 
 def detect(body_text):
     hts = set(RX_HT.findall(body_text))
+    if not hts:
+        return None
     for m in RX_FUNCTION.finditer(body_text):
+        in_use = _wrapper_names(m.group(1), m.group(4))
+        if in_use is None:
+            continue
         for ht in hts:
-            if _is_wrapper(m.group(1), m.group(4), ht):
+            if in_use <= {ht}:
                 return ht
     return None
+
+
+def _wrapper_names(fname, body):
+    if RX_DISPATCH.findall(body) != [fname]:
+        return None
+    in_use = set()
+    for ln in body.splitlines():
+        m = RX_LINE_OK.match(ln)
+        if not m:
+            return None
+        used = m.group(1) or m.group(2)
+        if used:
+            in_use.add(used)
+    return in_use
 
 
 def prepare(body_text, layer=None):
