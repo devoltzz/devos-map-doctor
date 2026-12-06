@@ -213,7 +213,7 @@ def fix_w3i(path_in, path_out, version='1.29.2', progress=None):
     p('Writing the map info')
     try:
         new, plan = downgrade_w3i(data, v)
-        w = map_rewrite.write(path_in, path_out, [('war3map.w3i', new)], p)
+        w = map_rewrite.write(path_in, path_out, [('war3map.w3i', new)], p, raw=True)
     except Refused as e:
         return stop('refused', 'Not taken to Warcraft III %s: %s.' % (v, e))
     except Exception as e:
