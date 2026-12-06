@@ -17,6 +17,7 @@ try:
 except ImportError:
     _libdeflate = None
 
+MPQ_FILE_FIX_KEY = 0x00020000
 HDR = '<4sIIHHIIII'
 SLICE = 128
 CODIFICADORES = ('auto', 'zopfli', 'libdeflate', 'zlib9', 'zlib6')
@@ -31,6 +32,13 @@ encrypt = _ML.encrypt_bytes
 
 
 SPECIAL_FILES = ('(listfile)', '(attributes)', '(signature)')
+
+
+def key_from_name(fname, fpos, fsize, flags):
+    hash_key = hash_string(fname.replace('/', '\\').split('\\')[-1], 3)
+    if flags & MPQ_FILE_FIX_KEY:
+        hash_key = ((hash_key + fpos) ^ fsize) & 0xFFFFFFFF
+    return hash_key
 
 
 def header_text(b, fname=None):
