@@ -51,7 +51,51 @@ _NUM_RE = re.compile(r'(\d+\.\d*|\.\d+|\d+)')
 _WS_RE = re.compile(r'[ \t\r]+')
 
 
+_LEXER = []
+_NATIVE_KINDS = ('NL', 'EOF', 'STR', 'INT', 'REAL', 'ID', 'KW', 'OP')
+_ESCAPES = {'n': '\n', 't': '\t', 'r': '\r', '"': '"', '\\': '\\', "'": "'", 'b': '\b'}
+_ESCAPE_RE = re.compile(r'\\(.)', re.S)
+
+
+def _native_lexer():
+    if not _LEXER:
+        try:
+            try:
+                from doctor.script import jass_native
+            except ImportError:
+                from doctor.script import jass_native
+            _LEXER.append(jass_native.load_lexer())
+        except Exception:
+            _LEXER.append(None)
+    return _LEXER[0]
+
+
+def _unescape_2(m):
+    c = m.group(1)
+    return _ESCAPES.get(c, '\\' + c)
+
+
 def lex(src):
+    nat = _native_lexer()
+    q = nat(src, 2) if nat is not None else None
+    if q is None:
+        return lex_python(src)
+    toks = []
+    ap = toks.append
+    esc, sub = _unescape_2, _ESCAPE_RE.sub
+    for k, a, b, ln, v in zip(q[0::5], q[1::5], q[2::5], q[3::5], q[4::5]):
+        if k >= 4:
+            ap(Tok(_NATIVE_KINDS[k], src[a:b], ln))
+        elif k == 3:
+            ap(Tok('INT', v - 0x100000000 if v >= 0x80000000 else v, ln))
+        elif k == 2:
+            ap(Tok('STR', sub(esc, src[a:b]) if v else src[a:b], ln))
+        else:
+            ap(Tok(_NATIVE_KINDS[k], None, ln))
+    return toks
+
+
+def lex_python(src):
     toks = []
     i = 0
     n = len(src)
