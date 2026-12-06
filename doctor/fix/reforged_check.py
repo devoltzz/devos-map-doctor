@@ -1153,6 +1153,12 @@ def check(path, progress=None, diag=None, version=None):
                 text, fix = text + ' The files are in the archive: the Doctor rebuilds it.', 'doctor'
             items.append(_item(code, sev, text, fix))
     for x in prot:
+        if x['code'] == 'webp_art':
+            items.append(_item('webp_textures', 'warning',
+                               '%d textures of the map are WebP images under a .blp or .tga name, which only the '
+                               "map's own plugin draws: in Reforged the models show without them. Fix map converts "
+                               'them to real BLP/TGA.' % (x.get('textures') or 0), 'doctor',
+                               textures=x.get('textures') or 0))
         if x['code'] == 'xor_art':
             items.append(_item('xor_encrypted_art', 'blocker',
                                '%d models and %d textures of the map are encrypted (a 16-byte XOR) for the platform '
