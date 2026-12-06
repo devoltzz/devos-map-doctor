@@ -33,50 +33,50 @@ def _resize(arr, w, h):
 
 
 def _components(mask):
-    parent = []
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    runs = []
-    prev = []
-    for y in range(mask.shape[0]):
-        row = mask[y]
-        if not row.any():
-            prev = []
-            continue
-        d = np.diff(np.concatenate(([0], row.view(np.int8), [0])))
-        starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1) - 1
-        cur = []
-        j = 0
-        for s, e in zip(starts.tolist(), ends.tolist()):
-            rid = len(parent)
-            parent.append(rid)
-            while j < len(prev) and prev[j][1] < s - 1:
-                j += 1
-            k = j
-            while k < len(prev) and prev[k][0] <= e + 1:
-                a, b = find(prev[k][2]), find(rid)
-                if a != b:
-                    parent[b] = a
-                k += 1
-            cur.append((s, e, rid))
-            runs.append((y, s, e, rid))
-        prev = cur
-    boxes = {}
-    for y, s, e, rid in runs:
-        r = find(rid)
-        b = boxes.get(r)
-        if b is None:
-            boxes[r] = [s, y, e, y]
-        else:
-            b[0] = min(b[0], s)
-            b[1] = min(b[1], y)
-            b[2] = max(b[2], e)
-            b[3] = max(b[3], y)
-    return list(boxes.values())
+    h, w = mask.shape
+    if h == 0 or w == 0:
+        return []
+    wp = w + 2
+    pad = np.zeros((h, wp), np.int8)
+    pad[:, 1:-1] = mask
+    d = np.diff(pad.ravel())
+    on = np.flatnonzero(d == 1) + 1
+    n = len(on)
+    if not n:
+        return []
+    off = np.flatnonzero(d == -1)
+    ys, xs = np.divmod(on, wp)
+    xs -= 1
+    xe = off % wp - 1
+    wide = w + 4
+    ks, ke = ys * wide + xs + 2, ys * wide + xe + 2
+    lo = np.searchsorted(ke, ks - wide - 1, 'left')
+    hi = np.searchsorted(ks, ke - wide + 1, 'right')
+    cnt = np.maximum(hi - lo, 0)
+    tot = int(cnt.sum())
+    lab = np.arange(n)
+    if tot:
+        a_ = np.repeat(np.arange(n), cnt)
+        b_ = np.repeat(lo, cnt) + (np.arange(tot) - np.repeat(np.cumsum(cnt) - cnt, cnt))
+        while True:
+            ra, rb = lab[a_], lab[b_]
+            apart = ra != rb
+            if not apart.any():
+                break
+            ra, rb = ra[apart], rb[apart]
+            np.minimum.at(lab, np.maximum(ra, rb), np.minimum(ra, rb))
+            while True:
+                nxt = lab[lab]
+                if np.array_equal(nxt, lab):
+                    break
+                lab = nxt
+    roots, inv = np.unique(lab, return_inverse=True)
+    order = np.argsort(inv, kind='stable')
+    starts = np.searchsorted(inv[order], np.arange(len(roots)))
+    x0 = np.minimum.reduceat(xs[order], starts)
+    x1 = np.maximum.reduceat(xe[order], starts)
+    y1 = np.maximum.reduceat(ys[order], starts)
+    return np.stack([x0, ys[roots], x1, y1], 1).tolist()
 
 
 class OCR(object):
