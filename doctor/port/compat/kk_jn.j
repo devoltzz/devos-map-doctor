@@ -1554,6 +1554,16 @@ function KKJN_RelogioLe takes nothing returns nothing
     call TimerStart(KKJN_relogio_grava, 60.0, true, function KKJN_RelogioGrava)
 endfunction
 //{{KK_FIMSE:KK_JN_RELOGIO_SALVO}}
+//{{KK_SE:KK_JN_RELOGIO_DIA}}
+function KKJN_RelogioDia takes nothing returns nothing
+    local integer t=KKJN_RelogioAgora()
+    if t<{{KK_JN_RELOGIO_INICIO}} then
+        set t={{KK_JN_RELOGIO_INICIO}}-86400
+    endif
+    set KKJN_relogio_base=(t/86400+1)*86400-R2I(TimerGetElapsed(KKJN_relogio))
+    call KKJN_RelogioGrava()
+endfunction
+//{{KK_FIMSE:KK_JN_RELOGIO_DIA}}
 
 function KKJN_LoadIndex takes string user returns nothing
     local integer ik=KKJN_IKey(user)
@@ -4440,7 +4450,89 @@ function JNGetLocalUnixTime takes nothing returns integer
     return 0
 endfunction
 
+//{{KK_SE:KK_JN_DATA}}
+function KKJN_Dois takes integer n returns string
+    if n<10 then
+        return "0"+I2S(n)
+    endif
+    return I2S(n)
+endfunction
+
+function KKJN_DataFormata takes string fmt, integer t returns string
+    local integer dias=t/86400
+    local integer seg=t-dias*86400
+    local integer z=dias+719468
+    local integer era=z/146097
+    local integer doe=z-era*146097
+    local integer yoe=(doe-doe/1460+doe/36524-doe/146096)/365
+    local integer doy=doe-(365*yoe+yoe/4-yoe/100)
+    local integer mp=(5*doy+2)/153
+    local integer d=doy-(153*mp+2)/5+1
+    local integer m=mp+3
+    local integer y=yoe+era*400
+    local integer h=seg/3600
+    local integer n=StringLength(fmt)
+    local integer i=0
+    local integer j
+    local string c
+    local string s=""
+    local integer v
+    if m>12 then
+        set m=m-12
+        set y=y+1
+    endif
+    loop
+        exitwhen i>=n
+        set c=SubString(fmt, i, i+1)
+        set j=i+1
+        loop
+            exitwhen j>=n or SubString(fmt, j, j+1)!=c
+            set j=j+1
+        endloop
+        set v=-1
+        if c=="y" then
+            if j-i>=4 then
+                set s=s+I2S(y)
+            else
+                set s=s+KKJN_Dois(y-(y/100)*100)
+            endif
+        elseif c=="M" then
+            set v=m
+        elseif c=="d" then
+            set v=d
+        elseif c=="H" then
+            set v=h
+        elseif c=="h" then
+            set v=h-(h/12)*12
+            if v==0 then
+                set v=12
+            endif
+        elseif c=="m" then
+            set v=(seg-h*3600)/60
+        elseif c=="s" then
+            set v=seg-(seg/60)*60
+        else
+            set s=s+SubString(fmt, i, j)
+        endif
+        if v>=0 then
+            if j-i>=2 then
+                set s=s+KKJN_Dois(v)
+            else
+                set s=s+I2S(v)
+            endif
+        endif
+        set i=j
+    endloop
+    return s
+endfunction
+//{{KK_FIMSE:KK_JN_DATA}}
+
 function JNServerTime takes string Format returns string
+    //{{KK_SE:KK_JN_DATA}}
+    if KKJN_relogio_base>0 then
+        return KKJN_DataFormata(Format, KKJN_relogio_base+R2I(TimerGetElapsed(KKJN_relogio)))
+    endif
+    //{{KK_FIMSE:KK_JN_DATA}}
     return ""
 endfunction
 
