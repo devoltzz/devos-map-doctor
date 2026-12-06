@@ -21,7 +21,7 @@ SNIFF_MAX = 5000
 SPECIAL = ('(listfile)', '(attributes)', '(signature)')
 RX_NOT_ASCII = re.compile(r'[^\x00-\x7f]')
 RX_HIGH_BYTE = re.compile(rb'[\x80-\xff]')
-RX_SCRIPT_TEXT = re.compile(rb'"(?:[^"\\\r\n]|\\.)*"|//[^\r\n]*|--[^\r\n]*')
+RX_SCRIPT_TEXT = re.compile(rb'"[^"\\\r\n]*+(?:\\.[^"\\\r\n]*+)*+"|//[^\r\n]*+|--[^\r\n]*+')
 FREQUENT_HANGUL = (
     '이의다지력가스공니용격초레아사시기해마에능을벨치피킬미대를화증리로명데주어과수템하전성형타소적상강신구효재는유고드동합자장한만도보인체트은최모속정게간개입무중라조요위설방회서부영비첩급나제터복률있힘일'
     '배법습원확안추종환군반발우물각오민크착으감거당면여계브쿨티호변파폭내진천량경세임든운령료본그단류불등혼검닛버카클투음할범연프석창저받들특웅됩식작월포건표차생막션갑바술날현패득역번릭래선광며매토후왕되병'
@@ -37,7 +37,7 @@ INCOMPLETE = ('unexpected end of data', 'incomplete multibyte sequence')
 CAMPAIGN_SEEDS = tuple('war3campaign.' + e for e in ('w3f', 'w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q', 'wts',
                                                       'imp')) + ('war3campaignSkin.txt', 'war3campaignMisc.txt')
 
-IMAGE_EXT = tuple(mpqnames.IMAGE_EXT) + ('.png', '.jpg', '.jpeg', '.bmp', '.gif')
+IMAGE_EXT = tuple(mpqnames.IMAGE_EXT) + ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp')
 MODEL_EXT = tuple(mpqnames.MODEL_EXT)
 SOUND_MIME = {'.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac'}
 SCRIPT_EXT = {'.j': 'jass', '.ai': 'jass', '.lua': 'lua'}
@@ -48,11 +48,14 @@ IMAGE_MIME = ((b'\x89PNG', 'image/png'), (b'\xff\xd8\xff', 'image/jpeg'), (b'GIF
               (b'GIF89a', 'image/gif'), (b'BM', 'image/bmp'))
 SOUND_MAGIC = ((b'RIFF', '.wav'), (b'ID3', '.mp3'), (b'\xff\xfb', '.mp3'), (b'\xff\xf3', '.mp3'),
                (b'\xff\xf2', '.mp3'), (b'OggS', '.ogg'), (b'fLaC', '.flac'))
+PLUGIN_MAGIC = ((b'CTEX\x01\x00\x00\x00', '.ctex'), (b'CVFX', '.cvfx'))
 
 _ARCHIVE = []
 _NAMES = {}
 _INDEX = []
 _MHEC = {}
+_BASE = {}
+_SNIFF = []
 
 
 def _quiet(*_a, **_k):
@@ -78,6 +81,8 @@ def forget():
     del _ARCHIVE[:]
     _NAMES.clear()
     _MHEC.clear()
+    _BASE.clear()
+    del _SNIFF[:]
     mpqread.clear_cache()
 
 
@@ -152,11 +157,41 @@ def kind_of(name):
     return 'other'
 
 
+CAME_NOTE = ('This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so '
+             'they are not listed here. Run "Fix map" and open the fixed map to see and extract them.')
+
+
+def _in_container(a):
+    try:
+        from doctor.mpq import kk_came
+        return bool(kk_came.is_came(a.d) and not kk_came.kept_container(a.d))
+    except Exception:
+        return False
+
+
+def _webp(data):
+    return data[:4] == b'RIFF' and data[8:12] == b'WEBP'
+
+
 def _sniff(data):
+    if type(data) is bytes and _SNIFF and _SNIFF[0][0] is data:
+        return _SNIFF[0][1]
+    r = _sniff_content(data)
+    if type(data) is bytes:
+        _SNIFF[:] = [(data, r)]
+    return r
+
+
+def _sniff_content(data):
     if not data:
         return 'other', '.bin'
     if data[:4] == b'MHEC':
         return 'model', '.mdx'
+    if _webp(data):
+        return 'image', '.webp'
+    for magic, e in PLUGIN_MAGIC:
+        if data.startswith(magic):
+            return 'other', e
     from doctor.mpq import carver
     try:
         standard, ext, _what = carver.identify(data[:1 << 20])
@@ -207,6 +242,38 @@ def _plain_model(path, data, out=None):
         return data
     count['decoded'] += 1
     return plain
+
+
+def _plain_texture(name, data, out=None):
+    if not _webp(data) or name.startswith('#'):
+        return data
+    from doctor.models import webp_texture
+    if not webp_texture.has_texture_name(name):
+        return data
+    count = out.setdefault('webp', {'converted': 0, 'failed': 0}) if out is not None else {'converted': 0, 'failed': 0}
+    try:
+        plain = webp_texture.converte(data, name)
+    except Exception:
+        count['failed'] += 1
+        return data
+    count['converted'] += 1
+    return plain
+
+
+def _by_base(files):
+    by_base = {}
+    for f in files or []:
+        by_base.setdefault(f['name'].rsplit('\\', 1)[-1].upper(), []).append(f['name'])
+    return by_base
+
+
+def base_names(path):
+    k = _key(path)
+    if k not in _BASE:
+        listing = list_files(path)
+        if listing.get('error') or k not in _BASE:
+            return _by_base(listing.get('files'))
+    return _BASE[k]
 
 
 def _stored(a, bi, name):
@@ -292,6 +359,8 @@ def list_files(path, progress=None, dictionary=True, classify=False):
         say('Reading the map')
         a, notes = _open(path)
         out['notes'] = list(notes)
+        if _in_container(a):
+            out['notes'].append(CAME_NOTE)
         out['map'] = {'name': unprotect.map_name(a.d), 'size': len(a.d), 'blocks': len(a.blocks),
                       'hash_entries': a.hash_n_read}
         say('Finding the file names')
@@ -352,6 +421,8 @@ def list_files(path, progress=None, dictionary=True, classify=False):
             out['unnamed'].append(item)
         out['files'].sort(key=lambda f: (f['name'].lower(), f['name']))
         out['total'] = len(out['files']) + len(out['unnamed'])
+        if dictionary:
+            _BASE[_key(path)] = _by_base(out['files'])
         out['hidden'] = _hidden(a.d, [f['name'] for f in out['files']])
         if not names:
             out['notes'].append('No name reaches the files of this map (its tables are scrambled or its names are '
@@ -466,10 +537,20 @@ def guess_encoding(data, script=False, prior=None):
     return _guess_encoding(data, script)
 
 
+def _script_text(data, keep=1 << 20, scan=16 << 20):
+    parts, total = [], -1
+    for m in RX_SCRIPT_TEXT.finditer(data, 0, scan):
+        parts.append(m.group())
+        total += len(parts[-1]) + 1
+        if total >= keep:
+            break
+    return b'\n'.join(parts)[:keep]
+
+
 def _guess_encoding(data, script=False):
     sample = data[:1 << 20]
     if script and not sample.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')):
-        text = b'\n'.join(RX_SCRIPT_TEXT.findall(data[:16 << 20]))[:1 << 20]
+        text = _script_text(data)
         if RX_HIGH_BYTE.search(text):
             sample = text
     if sample.startswith(b'\xef\xbb\xbf'):
@@ -588,6 +669,15 @@ def _image(data, ext, max_bytes, max_side, image_format):
                    mips=sum(1 for s in info['sizes'] if s), alpha_bits=info['alpha_bits'])
         out['scaled'] = (out['width'], out['height']) != (info['map_width'], info['map_height'])
         return out
+    if _webp(data):
+        from doctor.models import webp_texture
+        size = webp_texture.byte_size(data)
+        if size and len(data) <= max_bytes:
+            return {'data': _b64(data), 'mime': 'image/webp', 'width': size[0], 'height': size[1],
+                    'source_width': size[0], 'source_height': size[1], 'scaled': False, 'format': 'WEBP'}
+        out = _pixels(webp_texture.webp_image(data), max_side, image_format)
+        out['format'] = 'WEBP'
+        return out
     for magic, mime in IMAGE_MIME:
         if data.startswith(magic):
             im = Image.open(io.BytesIO(data))
@@ -704,7 +794,9 @@ def _content_kind(name, data):
         return _sniff(data)
     ext = os.path.splitext(name)[1].lower()
     kind = kind_of(name)
-    if kind == 'image' and ext in ('.blp', '.png', '.jpg', '.jpeg', '.gif', '.bmp') and \
+    if kind == 'image' and _webp(data):
+        return kind, ext
+    if kind == 'image' and ext in ('.blp', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp') and \
             not data.startswith((b'BLP1', b'BLP2', b'BLX1') + tuple(m for m, _t in IMAGE_MIME)):
         return 'other', ext
     if kind == 'image' and ext == '.dds' and not data.startswith(b'DDS '):
@@ -833,7 +925,7 @@ def extract(path, names, out_dir, progress=None, overwrite=False):
         try:
             data, _bi = _read(a, name)
             ext = _sniff(data)[1] if name.startswith('#') else ''
-            data = _plain_model(path, data, out)
+            data = _plain_texture(name, _plain_model(path, data, out), out)
             _write(root, name, safe_path(name, ext), data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -929,6 +1021,9 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
         return out
     try:
         a, _notes = _open(path)
+        if _in_container(a):
+            out['error'] = CAME_NOTE
+            return out
         root = os.path.abspath(out_dir)
         os.makedirs(root, exist_ok=True)
     except (Exception, SystemExit) as e:
@@ -956,7 +1051,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             if rel.upper() in done:
                 continue
             done.add(rel.upper())
-            data = _plain_model(path, data, out)
+            data = _plain_texture(name, _plain_model(path, data, out), out)
             _write(root, name, rel, data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -982,6 +1077,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             try:
                 ref_data, _bi = _read(a, ref_name)
                 done.add(ref_rel.upper())
+                ref_data = _plain_texture(ref_name, ref_data, out)
                 _write(root, ref_name, ref_rel, ref_data, overwrite, out, folders)
                 out['textures'] += 1
             except (Exception, SystemExit) as e:
