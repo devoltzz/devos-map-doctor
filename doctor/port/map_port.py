@@ -266,6 +266,14 @@ def build_lua_route(r, lua, original, extract, log, details):
     slk_lua = ''
     try:
         _mode_of, u, ab, it = slk_tables.build_auto_tables(extract, units_w3u=extract)
+        if _mode_of == 'slk':
+            only_these = slk_tables.ability_ids(extract)
+            if only_these:
+                outside = [k for k in ab if k not in only_these and 'name' not in ab[k]]
+                for k in outside:
+                    del ab[k]
+                if outside:
+                    log('   jass.slk: %d effect/buff section(s) left out of slk.ability' % len(outside))
         file_path = os.path.join(r.OUT, 'slk_data.lua')
         _muted(slk_tables.write_lua, file_path, u, ab, it)
         slk_lua = open(file_path, 'rb').read().decode('utf-8', 'surrogateescape')
