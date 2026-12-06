@@ -95,15 +95,18 @@ function showAbout() {
       'the replays). The window is in English and 16 other languages.' }),
     el('h3', { text: 'Privacy' }),
     el('ul', {},
-      el('li', { text: 'Everything runs on this computer: your maps are never sent anywhere, and the original map is ' +
-        'never written.' }),
+      el('li', { text: 'Everything runs on this computer: your maps are never sent anywhere unless you tick the box ' +
+        'of "Report a problem" (below), and the original map is never written.' }),
       el('li', { text: 'When it opens, the program asks GitHub whether a new version is out. The file name index and ' +
         'the data of the old game versions are downloaded only when they are needed and you accept.' }),
       el('li', { text: 'When a map has file names the shared name list does not know, the program offers to share ' +
         'them: a GitHub issue opens in your browser with the names of the files only (never the map, its name or ' +
         'its folder), and you decide whether to send it.' }),
       el('li', { text: '"Report a problem" opens a GitHub issue in your browser with the report filled in: you read ' +
-        'it and decide whether to send it.' })),
+        'it and decide whether to send it.' }),
+      el('li', { text: 'In "Report a problem" you can also tick a box to send the open map to the Doctor\'s author ' +
+        '(off by default). It goes only to the author, who uses it to fix the problem, and it is deleted after 30 ' +
+        'days; the issue gets only a short code of it.' })),
     el('h3', { text: 'The command line' }),
     el('p', { text: 'Every action also runs from a terminal: doctor --help lists them. On Windows, doctor.exe appears next to ' +
       'the program the first time you open it; on Linux the program takes the commands itself.' }),
@@ -165,6 +168,7 @@ function mapState() {
     models: { maps: [], list: null, filter: '', mapFilter: -1, hidePortraits: false, page: 1, sel: new Set(),
       pick: null, preview: null, previewSeq: 0, original: false, result: null },
     guide: { sections: GUIDE_SECTIONS.map(x => x[0]), result: null, review: false },
+    goal: null,
   };
 }
 
@@ -681,6 +685,7 @@ async function openMap(path) {
   state.quietJobs.clear();
   Object.assign(state, mapState(), { map: path });
   TABS.forEach(n => setTabState(n, 'wait'));
+  renderGoals();
   $('#welcome').classList.add('hidden');
   $('#mapview').classList.remove('hidden');
   $('#btnOpen').classList.remove('hidden');
@@ -702,6 +707,7 @@ async function openMap(path) {
     remember(path);
     renderHeader();
     renderActions();
+    renderGoals();
     status('Ready.');
     if (r.summary.package) { openPackage(gen); return; }
     if (r.summary.no_edit) { openNoEdit(gen); return; }
@@ -766,6 +772,57 @@ function noMapLines() {
   return bad < 0 ? lines : lines.slice(bad);
 }
 const JN_EDITOR = 'JassNative Editor';
+
+function needsPort(s, reforged) {
+  return !!(reforged && (reforged.items || []).some(it => it.fix === 'port')) || /kk|j2b/.test(s.script || '') ||
+    !!s.b0 || !!s.tmo;
+}
+const REFORGED_LINE = { 'v-no': 'Does not run on Reforged as it is', 'v-probably': 'Probably runs on Reforged',
+  'v-unknown': 'Runs on Reforged? unknown' };
+function mapGoals(open, reforged, reforgedTab) {
+  const s = open && open.summary;
+  if (!s || s.package || s.no_map) return [];
+  if (s.no_edit) return [{ id: 'reforged', title: 'Runs on Reforged?', line: NO_EDIT_NOTE, tab: 'reforged', task: 'reforged' }];
+  const has = action => (open.steps || []).some(x => x.action === action && x.applies);
+  const verdict = reforged ? reforged.verdict_code : null;
+  const port = needsPort(s, reforged);
+  const goals = [];
+  if (has('editor')) goals.push({ id: 'editor', title: 'Open it in the World Editor', line: ACTIONS.editor.lead,
+    tab: 'editor', task: 'editor' });
+  if (port) goals.push({ id: 'reforged', title: 'Make it run on Reforged', line: 'It needs a port, not a fix.',
+    tab: 'port', task: 'port' });
+  else if (verdict !== 'v-yes') goals.push({ id: 'reforged', title: 'Make it run on Reforged', tab: 'reforged',
+    task: 'reforged', line: reforgedTab === 'failed' ? 'Runs on Reforged? could not check' :
+      !verdict ? 'Runs on Reforged? checking...' : REFORGED_LINE[verdict] || REFORGED_LINE['v-unknown'] });
+  goals.push(has('fix') ? { id: 'fix', title: 'Fix a map that does not open', line: ACTIONS.fix.lead, tab: 'fix',
+    task: 'fix' } : { id: 'fix', title: 'Find out why it fails in the game', tab: 'diagnose', task: 'diag_make',
+    line: 'A copy of the map that writes to a log what it does while you play it.' });
+  goals.push({ id: 'translate', title: 'Translate its texts', tab: 'translation', task: 'translation_export',
+    line: 'Export the texts, translate them here or anywhere, load them back.' });
+  goals.push({ id: 'models', title: 'Take the models out', tab: 'models', task: 'models_export',
+    line: 'Every model in one zip, free to use in your own map.' });
+  const fix = has('fix') && (s.protected || verdict === 'v-no');
+  const pick = port ? 'reforged' : fix ? 'fix' : !s.editor_ready && has('editor') ? 'editor' : null;
+  for (const g of goals) g.primary = g.id === pick;
+  return goals;
+}
+function renderGoals() {
+  const box = $('#goals');
+  const goals = state.goal ? [] : mapGoals(state.open, state.reforged, state.tabState.reforged);
+  box.classList.toggle('hidden', !goals.length);
+  box.replaceChildren(...(goals.length ? [el('h2', { text: 'What do you want to do?' }),
+    el('ul', { class: 'steps' }, goals.map(g => el('li', { class: 'step goal' },
+      el('button', { class: 'btn' + (g.primary ? ' primary' : ''), 'data-goal': g.id, text: g.title,
+        onclick: () => pickGoal(g) }),
+      el('div', { class: 'd', text: g.line }))))] : []));
+}
+function pickGoal(g) {
+  if (!ACTIONS[g.tab] && state.tabState[g.tab] === 'wait') { toast('Loading: the tab opens when its data is ready.'); return; }
+  if (g.tab === 'port' && state.portTarget) { state.portTarget = ''; renderPort(); }
+  state.goal = g.id;
+  renderGoals();
+  selectTab(g.tab);
+}
 
 function renderHeader() {
   const o = state.open, s = o.summary;
@@ -918,6 +975,7 @@ async function checkReforgedQuietly(gen) {
       badge.onclick = () => selectTab('reforged'); }
     renderReforged();
     setTabState('reforged', 'ready');
+    renderGoals();
     const sp = r.single_player;
     if (sp && sp.found) { state.extras.singlePlayer = sp; renderActions(); }
     if (r.models && r.models.fixable) { state.extras.models = r.models; renderActions(); }
@@ -943,6 +1001,7 @@ async function checkReforgedQuietly(gen) {
     const badge = $('#reforgedBadge');
     if (badge) badge.textContent = 'Runs on Reforged? could not check';
     tabFailed('reforged', e);
+    renderGoals();
   }
 }
 
@@ -1425,17 +1484,45 @@ async function reportProblem() {
   const body = parts.join('\n');
   const title = 'Problem with ' + (state.open ? state.open.name : 'the Doctor');
   const text = el('textarea', {}, body);
-  const where = state.hello && state.hello.repository ? 'Opens a GitHub issue with this text; the map is ' +
-    'never attached.' : 'Copy this text into your report.';
-  const v = await dialog('Report a problem', el('div', {}, el('p', { class: 'muted', text: where }), text),
-    [['Cancel', null], ['Copy', 'copy'], state.hello && state.hello.repository ? ['Open GitHub issue', 'gh', true] :
-      null].filter(Boolean));
+  const gh = !!(state.hello && state.hello.repository);
+  const sendable = gh && !web() && state.map && state.open && !state.running;
+  const noEdit = !!(sendable && state.open.summary && state.open.summary.no_edit);
+  const sendBox = sendable ? optionItem({ disabled: noEdit, tag: mb(state.open.size),
+    title: 'Also send this map to the Doctor\'s author',
+    detail: noEdit ? 'Not allowed to edit' : 'It goes only to the author, who uses it to fix this problem; it is ' +
+      'deleted after 30 days. The issue gets a short code of it, never the map\'s folder.' }) : null;
+  const where = gh ? (sendable ? 'Opens a GitHub issue with this text; the map goes only if you tick the box ' +
+    'below.' : 'Opens a GitHub issue with this text; the map is never attached.') : 'Copy this text into your report.';
+  const v = await dialog('Report a problem', el('div', {}, el('p', { class: 'muted', text: where }), text,
+    sendBox ? el('ul', { class: 'steps' }, sendBox) : null),
+    [['Cancel', null], ['Copy', 'copy'], gh ? ['Open GitHub issue', 'gh', true] : null].filter(Boolean));
   if (v === 'copy') { await copyText(text.value); toast('The report is in the clipboard.'); }
   if (v === 'gh') {
-    const r = await api().report_problem(title, text.value);
-    if (r && r.cut && await copyText(text.value)) toast('The report was too long for the GitHub address: the issue has ' +
+    const send = !!(sendBox && !noEdit && sendBox.querySelector('input').checked);
+    const report = send ? await reportSendMap(text.value) : text.value;
+    const r = await api().report_problem(title, report);
+    if (r && r.cut && await copyText(report)) toast('The report was too long for the GitHub address: the issue has ' +
       'its beginning, and the whole text is in the clipboard to paste there.', { sticky: true });
   }
+}
+
+async function reportSendMap(report) {
+  let why = null;
+  try {
+    const r = await run('report_upload', {}, { label: 'Sending the map to the author...' });
+    if (r && r.outcome === 'ok' && r.id) {
+      toast('The map was sent to the author.');
+      const lines = report.split('\n');
+      lines.splice(1, 0, 'Map sent to the author: ' + r.id);
+      return lines.join('\n');
+    }
+    why = (r && r.error) || 'no answer';
+  } catch (e) {
+    if (e && e.busy) { toast(e.message); return report; }
+    why = e && e.cancelled ? 'cancelled' : (e && e.message) || String(e);
+  }
+  toast('The map was not sent (' + why + '). The issue opens without it.', { bad: true, sticky: true });
+  return report;
 }
 
 function offerUpdate(release) {
