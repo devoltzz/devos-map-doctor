@@ -1246,6 +1246,14 @@ function renderAction(action) {
       el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: a.title,
         disabled: !!state.running, onclick: () => runAction(action) })));
   }
+  if (state.open.summary.package && action === 'fix' && pk.masked) {
+    return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
+      el('h2', { text: a.title })),
+      el('p', { class: 'lead', text: 'The MPQ archive of this package is hidden under a one-byte XOR that only its own ' +
+        'loader undoes. Fix map saves a copy of the package that any MPQ tool opens.' }),
+      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: a.title,
+        disabled: !!state.running, onclick: () => runAction(action) })));
+  }
   if (state.open.summary.package) {
     return el('div', { class: 'card action', 'data-action': action }, el('div', { class: 'head' },
       el('h2', { text: a.title })), el('p', { class: 'muted', text: 'Nothing to do: this is an art package, not a map.' }),
