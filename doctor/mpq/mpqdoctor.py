@@ -254,7 +254,10 @@ def classify_blocks(a, name_list=(), copies=False):
     from doctor.mpq import mpqnames
     in_use = set(a.ht[i * 4 + 3] for i in range(a.hash_n_read)) - {HASH_FREE, HASH_DELETED}
     status = {}
-    for bi in sorted(b for b in in_use if b < len(a.blocks)):
+    block_list = sorted(b for b in in_use if b < len(a.blocks))
+    if hasattr(a, 'validate_batch'):
+        a.validate_batch([(bi, block_name.get(bi)) for bi in block_list])
+    for bi in block_list:
         v, m = a.validate(bi, block_name.get(bi))
         if v == 'invalid' and bi in block_name and mpqnames.read_by_name(a, bi, block_name[bi]):
             v, m = 'ok', '%s (%s)' % (GAME_ONLY_READS, m)
