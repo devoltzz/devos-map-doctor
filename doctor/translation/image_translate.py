@@ -221,7 +221,7 @@ def split_text(text, widths):
     return [' '.join(x) for x in out]
 
 
-OCR_PARALLEL = 2
+OCR_PARALLEL = 4
 OCR_SIDE = 256
 
 
@@ -240,6 +240,29 @@ def read_image(ocr, pic):
     return out
 
 
+def header_size(name, data):
+    import struct
+    try:
+        if data[:4] == b'BLP1':
+            return struct.unpack_from('<II', data, 12)
+        if data[:4] == b'BLX1':
+            from doctor.models import blpread
+            return struct.unpack_from('<II', blpread.decrypt_blx(data[:1028], whole=False), 12)
+        if data[:4] == b'BLP2':
+            return struct.unpack_from('<II', data, 8)
+        if data[:8] == b'\x89PNG\r\n\x1a\n' and data[12:16] == b'IHDR':
+            return struct.unpack_from('>II', data, 16)
+        if (
+            name.lower().endswith('.tga')
+            and data[1:2] in (b'\x00', b'\x01')
+            and data[2:3] in (b'\x01', b'\x02', b'\x03', b'\x09', b'\x0a', b'\x0b')
+        ):
+            return struct.unpack_from('<HH', data, 12)
+    except Exception:
+        pass
+    return None
+
+
 def scan(read, names, lang, progress=None, min_side=MIN_SIDE, ocr=None):
     from doctor.translation import image_ocr
     p = progress or _nothing
@@ -251,14 +274,17 @@ def scan(read, names, lang, progress=None, min_side=MIN_SIDE, ocr=None):
             b = read(n)
             if not b:
                 continue
-            im = decode(n, b)
+            size = header_size(n, b)
+            if size is None or RX_TILE.match(n):
+                im = decode(n, b)
+                size = im.size
+                del im
         except Exception:
             continue
-        if max(im.size) < min_side:
+        if max(size) < min_side:
             continue
-        images[n] = im.size
+        images[n] = tuple(size)
         datas[n] = b
-        del im
     if not images:
         return []
     par = OCR_PARALLEL if sys.platform != 'emscripten' else 1
@@ -268,22 +294,39 @@ def scan(read, names, lang, progress=None, min_side=MIN_SIDE, ocr=None):
         ocr = image_ocr.OCR(det, rec, threads=max(1, total // par))
     out = []
     sets = tile_sets(images)
+    first, unique, slot = {}, [], []
+    for members in sets:
+        h = hashlib.sha1()
+        for m in members:
+            h.update(datas[m])
+        k = (h.hexdigest(), tuple(os.path.splitext(m)[1].lower() for m in members))
+        if k not in first:
+            first[k] = len(unique)
+            unique.append(members)
+        slot.append(first[k])
 
     def read_set(members):
-        pic = stitch([decode(m, datas[m]) for m in members])
+        try:
+            pic = stitch([decode(m, datas[m]) for m in members])
+        except Exception:
+            return None, []
         return pic.size, [r for r in read_image(ocr, pic) if keep_line(r['text'], lang, r['conf'])]
     if par > 1:
         from concurrent.futures import ThreadPoolExecutor
         pool = ThreadPoolExecutor(par)
-        results = pool.map(read_set, sets)
+        results = pool.map(read_set, unique)
     else:
-        pool, results = None, map(read_set, sets)
+        pool, results = None, map(read_set, unique)
     try:
-        for k, (members, (size, lines)) in enumerate(zip(sets, results)):
-            p('Reading the text in images: %d of %d' % (k + 1, len(sets)))
+        done = []
+        for k, r in enumerate(results):
+            p('Reading the text in images: %d of %d' % (k + 1, len(unique)))
+            done.append(r)
+        for members, i in zip(sets, slot):
+            size, lines = done[i]
             if lines:
                 out.append({'members': members, 'sha': digest([datas[m] for m in members]), 'size': size,
-                            'lines': lines})
+                            'lines': [dict(r) for r in lines]})
     finally:
         if pool is not None:
             pool.shutdown(wait=True, cancel_futures=True)
