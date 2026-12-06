@@ -292,6 +292,32 @@ def _closes(m, opens, a='(', f=')'):
     return len(m)
 
 
+def _constant_of(impure, value_list, table_map):
+    def the_constant(no):
+        if no is None or no[0] not in ('v', 'line') or no in impure:
+            return None
+        vs = set(value_list.get(no, ()))
+        if no[0] == 'v' and len(no) == 3 and no[2] == '*':
+            if not table_map:
+                for x in impure:
+                    if x[0] == 'v' and len(x) == 3:
+                        table_map[x[1]] = None
+                for x, v in value_list.items():
+                    if x[0] == 'v' and len(x) == 3 and table_map.get(x[1], set()) is not None:
+                        table_map.setdefault(x[1], set()).update(v)
+                table_map[None] = None
+            return table_map.get(no[1]) or None
+        if no[0] == 'v' and len(no) == 3:
+            if no[2] == '*w':
+                return None
+            write_site = ('v', no[1], '*w')
+            if write_site in impure:
+                return None
+            vs |= value_list.get(write_site, set())
+        return vs or None
+    return the_constant
+
+
 class ScriptFlow(object):
     def __init__(self, line_list, outside=None):
         self.outside = outside
@@ -446,30 +472,8 @@ class ScriptFlow(object):
                 acquire_range[a] = seen
             return b in acquire_range[a]
 
-        table_map = {}
-
-        def the_constant(no):
-            if no is None or no[0] not in ('v', 'line') or no in impure:
-                return None
-            vs = set(value_list.get(no, ()))
-            if no[0] == 'v' and len(no) == 3 and no[2] == '*':
-                if not table_map:
-                    for x in impure:
-                        if x[0] == 'v' and len(x) == 3:
-                            table_map[x[1]] = None
-                    for x, v in value_list.items():
-                        if x[0] == 'v' and len(x) == 3 and table_map.get(x[1], set()) is not None:
-                            table_map.setdefault(x[1], set()).update(v)
-                    table_map[None] = None
-                return table_map.get(no[1]) or None
-            if no[0] == 'v' and len(no) == 3:
-                if no[2] == '*w':
-                    return None
-                write_site = ('v', no[1], '*w')
-                if write_site in impure:
-                    return None
-                vs |= value_list.get(write_site, set())
-            return vs or None
+        self._constant_of = (impure, value_list, {})
+        the_constant = _constant_of(*self._constant_of)
         externals = set(self._externals(line_list, masks))
         stack = list(externals)
         while stack:
@@ -516,6 +520,15 @@ class ScriptFlow(object):
                     self._mark(added, no, what)
             propagate(added)
         self._temp_memo = {}
+
+    def __getstate__(self):
+        status = dict(self.__dict__)
+        status.pop('_constant', None)
+        return status
+
+    def __setstate__(self, status):
+        self.__dict__.update(status)
+        self._constant = _constant_of(*self._constant_of)
 
     def finds(self, lookup, lit):
         if lookup is EVERYTHING:
