@@ -50,7 +50,22 @@ def wts_truncated(data):
     return None if cut is None else int(cut)
 
 
+_LAST_WTS = {}
+
+
 def _wts_walk(data):
+    kind = type(data)
+    if kind not in (bytes, str):
+        return _wts_walk_once(data)
+    last, walk = _LAST_WTS.get(kind, (None, None))
+    if last is not None and (last is data or last == data):
+        return list(walk[0]), walk[1]
+    walk = _wts_walk_once(data)
+    _LAST_WTS[kind] = (data, (list(walk[0]), walk[1]))
+    return walk
+
+
+def _wts_walk_once(data):
     bts = isinstance(data, (bytes, bytearray))
     rx_string, rx_skip, rx_open, rx_close = (_RX_STRING_B, _RX_SKIP_B, _RX_OPEN_B, _RX_CLOSE_B) if bts else \
         (_RX_STRING_S, _RX_SKIP_S, _RX_OPEN_S, _RX_CLOSE_S)
