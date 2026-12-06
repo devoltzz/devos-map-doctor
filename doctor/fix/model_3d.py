@@ -37,15 +37,13 @@ def payload(path, name, max_side=SIDES[0]):
             return out
         out['drawable'] = True
         out['model'] = map_files._b64(data)
-        listing = map_files.list_files(path)
-        by_base = {}
-        for f in listing.get('files') or []:
-            by_base.setdefault(f['name'].rsplit('\\', 1)[-1].upper(), []).append(f['name'])
         found = []
         for ref in map_files.model_refs(data):
             if ref.lower().endswith(('.mdx', '.mdl')):
                 continue
-            got = map_files._resolve(a, ref, name, by_base)
+            got = map_files._resolve(a, ref, name, {})
+            if got is None:
+                got = map_files._resolve(a, ref, name, map_files.base_names(path))
             if got is None:
                 out['outside'].append(ref)
                 continue
