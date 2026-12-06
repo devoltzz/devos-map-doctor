@@ -210,10 +210,14 @@ def _native():
 
 
 def check_text(text, native=True, extended=False):
-    out = _base(text, native)
-    if extended and 'error' not in out and RX_EXTENDED.search(text):
-        _supplement(out, text)
-        out['lines'] = summary(out)
+    out = None
+    if native and extended and RX_EXTENDED.search(text):
+        out = _base_extended(text)
+    if out is None:
+        out = _base(text, native)
+        if extended and 'error' not in out and RX_EXTENDED.search(text):
+            _supplement(out, text)
+            out['lines'] = summary(out)
     if out.get('start') and _start_done_elsewhere(out, text):
         out['lines'] = summary(out)
     return out
@@ -324,6 +328,32 @@ def _functions_at(tree, text, rx):
         i = bisect.bisect_right(heads, line) - 1
         if i >= 0 and starts[i][0] <= line <= starts[i][1]:
             out.add(starts[i][2])
+    return out
+
+
+_NATIVE_EXT = [None]
+
+
+def _base_extended(text):
+    if _NATIVE_EXT[0] is None:
+        try:
+            from doctor.script import jass_native
+            _NATIVE_EXT[0] = jass_native.load_extended() or False
+        except ImportError:
+            _NATIVE_EXT[0] = False
+    f = _NATIVE_EXT[0]
+    if not f:
+        return None
+    lines = []
+    if RX_NEW_CREATORS.search(text):
+        import bisect
+        breaks = [m.end() for m in jass_ast._LINE_BREAK_RE.finditer(text)]
+        lines = [bisect.bisect_right(breaks, m.start()) + 1 for m in RX_NEW_CREATORS.finditer(text)]
+    r = f(text, lines)
+    if r is None:
+        return None
+    out = dict(language='jass', **r)
+    out['lines'] = summary(out)
     return out
 
 
