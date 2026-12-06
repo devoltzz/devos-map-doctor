@@ -369,6 +369,7 @@ def ui_alpha(body_text):
 RX_FDF_BUTTON = re.compile(
     r'(?<![\w"])Frame\s+"(?:BUTTON|GLUEBUTTON|GLUETEXTBUTTON|SIMPLEBUTTON)"\s+"([^"|\\]+)"', re.I
 )
+RX_DZCREATEFRAME = re.compile(r'\bDzCreateFrame\s*\(\s*"(?=([^"]*)")')
 
 
 def fdf_buttons(extract, body_text):
@@ -380,7 +381,8 @@ def fdf_buttons(extract, body_text):
             if f.lower().endswith('.fdf'):
                 t = open(os.path.join(d, f), 'rb').read().decode('latin-1')
                 name_list.update(m.group(1) for m in RX_FDF_BUTTON.finditer(t))
-    in_use = sorted(n for n in name_list if re.search(r'\bDzCreateFrame\s*\(\s*"%s"' % re.escape(n), body_text))
+    created_here = set(RX_DZCREATEFRAME.findall(body_text)) if name_list else set()
+    in_use = sorted(n for n in name_list if n in created_here)
     if not in_use:
         return None
     return '|%s|' % '|'.join(in_use)
