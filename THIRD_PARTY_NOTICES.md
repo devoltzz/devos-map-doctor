@@ -71,8 +71,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 https://github.com/rust-lang/rust
 
-`doctor/script/jass_checks.dll` (`jass_checks.so` on Linux), built from `native/jass_checks`, links the Rust standard
-library, licensed MIT OR Apache-2.0; under the MIT terms:
+`doctor/script/jass_checks.dll` (`jass_checks.so` on Linux), built from `native/jass_checks`, and
+`doctor/mpq/mpq_blocks.dll` (`mpq_blocks.so`), built from `native/mpq_blocks`, link the Rust standard library,
+licensed MIT OR Apache-2.0; under the MIT terms:
 
 ```
 Copyright (c) The Rust Project Contributors
