@@ -879,7 +879,7 @@ def _resolve(a, ref, model_rel, by_base):
     return None
 
 
-def _extract_source(path, out_dir, say, out):
+def _extract_source(path, out_dir, say, out, game_dir=None):
     from doctor.mpq import kk_ehta
     try:
         ehta = kk_ehta.is_map(path)
@@ -897,7 +897,7 @@ def _extract_source(path, out_dir, say, out):
         return out
     from doctor.mpq import xm_source
     try:
-        s = xm_source.extract(path, out_dir, log=say)
+        s = xm_source.extract(path, out_dir, log=say, game_dir=game_dir)
     except xm_source.SourceError as e:
         out['error'] = str(e)
         return out
@@ -910,7 +910,7 @@ def _extract_source(path, out_dir, say, out):
     return out
 
 
-def extract_all(path, out_dir, progress=None, kind=None, overwrite=False):
+def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_dir=None):
     say = progress or _quiet
     out = _new_report(out_dir)
     out.update(kind=kind, total=0, models=0, textures=0, outside=[])
@@ -919,7 +919,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False):
     if kind == 'models':
         kind = 'model'
     if kind == 'source':
-        return _extract_source(path, out_dir, say, out)
+        return _extract_source(path, out_dir, say, out, game_dir)
     if kind is not None and kind not in EXTRACT_KINDS:
         out['error'] = 'unknown kind %r: models, source, %s' % (kind, ', '.join(EXTRACT_KINDS))
         return out
