@@ -3,6 +3,34 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.14 (2026-12-05)
+
+### Added
+
+- **Start by what you want to do.** Before a map is open, the welcome screen lists the five things the Doctor does. With a map open, a "What do you want to do?" card offers the goals that make sense for that map, and marks the one the diagnosis points to: a port for a platform map, the fix for a protected map, the editor. Picking a goal opens its tab with the job ready; nothing starts by itself. A goal with nothing to do on that map is not offered.
+- **Report a problem can send the map.** The "Report a problem" dialog of the program has a new box, off by default: "Also send this map to the Doctor's author". With it ticked, the open map goes to me together with the report, and the GitHub issue gets a short code of it instead of an attachment (GitHub takes no file above 25 MB, and most maps are bigger). The map goes only to me, is used only to fix that problem, and is deleted after 30 days. Maps up to 1 GB are accepted. The site and the command line never send a map.
+- **`extract --source` on xmload maps now writes the natives of the map's DLL** (`dll/natives_map.txt`: each native with its C function and signature, issue #122). The programs now carry the CPU emulator this needs; up to 3.0.13 that file was left out and the README of the output said why. It needs the `game.dll` and `Storm.dll` of Warcraft III 1.27a: give their folder with the new `--game=<folder>` option (or the `XM_GAME_DIR` variable). Without it the rest of the output is written as before.
+
+### Improved
+
+- **KK platform maps in the CAME container, the Lua game in the EHTA package:** what the reader needs to open the package now comes from the engine file the map itself carries, not from a list kept per engine build, and a package that holds plain Lua source is read too. The map with the second engine build, which 3.0.12 left as a limit, now has all its modules written as .lua files by Fix map and by `extract --source`.
+- **Port to Reforged, KK platform maps:** more of the platform's natives now do their work instead of answering empty:
+  - the text ones (`DzStringContains`, `DzStringFind` and its variants, `DzStringReplace`, `DzStringTrim`, `DzStringInsert`, `DzStringReverse`) and the bit ones (`DzBitXor`, `DzBitNot`, `BitNot`, `DzBitShiftRight`, `DzBitGetByte`, `DzBitSetByte`). Before, `DzStringReplace` gave back an empty text and `DzStringContains` was always false;
+  - the order queue (`DzQueueIssue...OrderById`, the group ones, `DzUnitOrdersCount`, `DzUnitOrdersClear`), the attack missile (`DzSetUnitMissileArc`, `Speed`, `Homing`), `DzSetEffectTeamColor`, `DzRemovePlayerTechResearched`, `DzExecuteFunc`, and frame queries (`DzFrameGetWidth`, `DzFrameGetChild`, `DzSimpleFrameShow`).
+
+### Fixed
+
+- **The same map could come out with a slightly different file from one run to the next.** When two models of a map cite the same texture with different letter case (`Red_Star2.blp` and `Red_star2.blp`), the name written to the map's file list was one spelling or the other, by chance. It is now always the same one. The game reads both the same way, so nothing changed in how such a map plays.
+
+### Known limits
+
+- Nothing in this release was tested in the game.
+- The Windows program is now built without Control Flow Guard, a protection Windows offers to programs: the CPU emulator it carries stops under it. Python itself, which runs the Doctor from the source, never had it on.
+
+### Licenses
+
+- The Windows and Linux programs now include the Unicorn Engine, which is under the GNU General Public License, version 2. Its notice and the license text are in `THIRD_PARTY_NOTICES`, next to the downloads. The source code of this repository stays under the MIT License.
+
 ## 3.0.13 (2026-12-05)
 
 ### Fixed
