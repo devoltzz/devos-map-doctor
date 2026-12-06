@@ -176,32 +176,56 @@ def scan_jass_tree(tree):
     return _result(_findings(calls, reachable, dynamic), 'jass')
 
 
-def _lua_calls(tree):
+_LUA_SKIPPED = frozenset(('line', 'comment', 'leading_comments', 'inner_comments', 'span', 'text'))
+_LUA_TYPES = {}
+_LUA_PUSHED = {}
+
+
+def _lua_type(t):
     from doctor.script import lua_ast
+    if t not in _LUA_TYPES:
+        if issubclass(t, (str, int, float, bool)) or t is type(None) or not hasattr(t, '__slots__'):
+            _LUA_TYPES[t] = None
+        else:
+            _LUA_TYPES[t] = (tuple(slot for cls in t.__mro__ for slot in getattr(cls, '__slots__', ())
+                                   if slot not in _LUA_SKIPPED),
+                             issubclass(t, lua_ast.FunctionStmt), issubclass(t, lua_ast.Call))
+    return _LUA_TYPES[t]
+
+
+def _lua_pushed(t):
+    if t not in _LUA_PUSHED:
+        _LUA_PUSHED[t] = issubclass(t, (list, tuple)) or hasattr(t, '__slots__') and not issubclass(t, str)
+    return _LUA_PUSHED[t]
+
+
+def _lua_calls(tree):
     from doctor.script import lua_desync
     out = []
     stack = [(tree.body, None)]
+    kinds, pushed = _LUA_TYPES, _LUA_PUSHED
     while stack:
         node, fn = stack.pop()
         if isinstance(node, (list, tuple)):
             stack.extend((x, fn) for x in reversed(node))
             continue
-        if isinstance(node, (str, int, float, bool)) or node is None or not hasattr(type(node), '__slots__'):
+        t = type(node)
+        k = kinds[t] if t in kinds else _lua_type(t)
+        if k is None:
             continue
-        if isinstance(node, lua_ast.FunctionStmt):
+        slots, is_function, is_call = k
+        if is_function:
             nm = node.name if isinstance(node.name, str) else getattr(node.name, 'name', None)
             fn = nm or fn
-        if isinstance(node, lua_ast.Call):
+        if is_call:
             name = lua_desync._call_name(node)
             if name in WATCHED:
                 out.append((fn, node.line, name, [_lua_value(a) for a in (node.args or ())]))
-        for cls in type(node).__mro__:
-            for slot in getattr(cls, '__slots__', ()):
-                if slot in ('line', 'comment', 'leading_comments', 'inner_comments', 'span', 'text'):
-                    continue
-                v = getattr(node, slot, None)
-                if isinstance(v, (list, tuple)) or hasattr(type(v), '__slots__') and not isinstance(v, str):
-                    stack.append((v, fn))
+        for slot in slots:
+            v = getattr(node, slot, None)
+            tv = type(v)
+            if pushed[tv] if tv in pushed else _lua_pushed(tv):
+                stack.append((v, fn))
     return out
 
 
