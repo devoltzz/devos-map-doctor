@@ -1526,36 +1526,27 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, k
         extras = []
         ehta_info = next((x for x in (diag.get('protections') or []) if x.get('code') == 'ehta'), None)
         if ehta and ehta_info:
-            if ehta_info.get('known_engine') is False:
-                res['steps']['ehta'] = {'err': 'the Lua engine of the map is a build this program does not read yet '
-                                               '(%s)' % (ehta_info.get('engine') or '')[:12]}
-            else:
-                p('ehta')
-                tmp_ehta = tempfile.mkdtemp(prefix='devos_ehta_')
-                try:
-                    re = kk_ehta.map_own(file_path, do_decompile=True, progress=p)
-                    for fname, m in re['lua_modules'].items():
-                        if 'body_text' not in m:
-                            continue
-                        details = kk_ehta._safe_name(fname)
-                        file_ = os.path.join(tmp_ehta, *details.split('/'))
-                        os.makedirs(os.path.dirname(file_), exist_ok=True)
-                        with open(file_, 'w', encoding='utf-8', newline='\n') as fh:
-                            fh.write(m['body_text'])
-                        extras.append(('ehta\\' + details.replace('/', '\\'), file_))
-                    res['steps']['ehta'] = {
-                        'lua_modules': len(re['lua_modules']),
-                        'written': len(extras),
-                        'instructions': re['instructions'],
-                        'functions': re['functions'],
-                        'structured_count': re['structured_count'],
-                        'listed_parts': re['listed_parts'],
-                        'error_list': re['error_list'],
-                    }
-                except kk_ehta.NoEhta:
-                    pass
-                except (Exception, SystemExit) as e:
-                    res['steps']['ehta'] = {'err': _error(e)}
+            p('ehta')
+            tmp_ehta = tempfile.mkdtemp(prefix='devos_ehta_')
+            try:
+                re = kk_ehta.map_own(file_path, do_decompile=True, progress=p)
+                for fname, m in re['lua_modules'].items():
+                    if 'body_text' not in m:
+                        continue
+                    details = kk_ehta._safe_name(fname)
+                    file_ = os.path.join(tmp_ehta, *details.split('/'))
+                    os.makedirs(os.path.dirname(file_), exist_ok=True)
+                    with open(file_, 'w', encoding='utf-8', newline='\n') as fh:
+                        fh.write(m['body_text'])
+                    extras.append(('ehta\\' + details.replace('/', '\\'), file_))
+                res['steps']['ehta'] = {'lua_modules': len(re['lua_modules']), 'written': len(extras),
+                                        'instructions': re['instructions'], 'functions': re['functions'],
+                                        'structured_count': re['structured_count'], 'listed_parts': re['listed_parts'],
+                                        'error_list': re['error_list']}
+            except kk_ehta.NoEhta:
+                pass
+            except (Exception, SystemExit) as e:
+                res['steps']['ehta'] = {'err': _error(e)}
         p('name_list')
         r = kk_came.to_map(file_path, part, progress=p, all_items=all_items, jrp=jrp, keep_platform=keep, extras=extras)
         res['steps']['came'] = {
