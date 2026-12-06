@@ -4033,5 +4033,20 @@
  "the connection to the receiver broke ({0})": "die Verbindung zum Empfänger ist abgebrochen ({0})",
  "the map is larger than {0} MB": "die Karte ist größer als {0} MB",
  "the receiver answered {0}": "der Empfänger hat mit {0} geantwortet",
- "the receiver could not be reached ({0})": "der Empfänger war nicht erreichbar ({0})"
+ "the receiver could not be reached ({0})": "der Empfänger war nicht erreichbar ({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "Lässt sich beheben: Klicke auf \"Karte reparieren\". Es wird eine Kopie des Pakets mit unverschlüsseltem MPQ-Archiv gespeichert; der Tab \"Dateien\" liest dieses bereits so, wie es ist.",
+ "Convert the textures stored as WebP images": "Als WebP-Bilder gespeicherte Texturen konvertieren",
+ "Converting the textures stored as WebP images...": "Als WebP-Bilder gespeicherte Texturen werden konvertiert...",
+ "Not needed: no texture stored as a WebP image.": "Nicht nötig: Keine Textur ist als WebP-Bild gespeichert.",
+ "Package opened.": "Paket geöffnet.",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "Die .blp- und .tga-Texturen, die WebP-Bilder sind und nur vom eigenen Plugin der Karte dargestellt werden, werden zu echten BLP/TGA.",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "Das MPQ-Archiv dieses Pakets ist unter einem Ein-Byte-XOR versteckt, das nur der eigene Loader auflöst. \"Karte reparieren\" speichert eine Kopie des Pakets, die jedes MPQ-Werkzeug öffnet.",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "Diese Karte steckt in einem Container der KK-Plattform (CAME): Ihre Dateien sind außerhalb des MPQ-Archivs verschlüsselt und werden deshalb hier nicht aufgelistet. Führe \"Karte reparieren\" aus und öffne die reparierte Karte, um sie anzuzeigen und zu extrahieren.",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "{0}, die als WebP-Bilder gespeichert waren (nur vom eigenen Plugin der Karte dargestellt), wurden in echte BLP/TGA konvertiert: Das Spiel und die Modellbetrachter lesen sie.",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "Das Ein-Byte-XOR (0x{0}) wurde aus dem MPQ-Archiv entfernt ({1}): Jedes MPQ-Werkzeug öffnet diese Kopie.",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "Das MPQ-Archiv dieses Pakets ist unter einem Ein-Byte-XOR (0x{0}) versteckt: Nur der eigene Loader des Pakets liest es, kein MPQ-Werkzeug öffnet es.",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "{0} der Karte sind WebP-Bilder unter einem .blp- oder .tga-Namen: Nur das eigene Plugin der Karte stellt sie dar, daher zeigen das Spiel ohne es und die Modellbetrachter die Modelle ohne sie. \"Karte reparieren\" konvertiert sie in echte BLP/TGA.",
+ "{0} stored as WebP images did not decode and stay as they are.": "{0}, die als WebP-Bilder gespeichert waren, ließen sich nicht dekodieren und bleiben unverändert.",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "{0} Texturen der Karte sind WebP-Bilder unter einem .blp- oder .tga-Namen, die nur das eigene Plugin der Karte darstellt: In Reforged werden die Modelle ohne sie angezeigt. \"Karte reparieren\" konvertiert sie in echte BLP/TGA.",
+ "{0}: a code or data blob": "{0}: ein Code- oder Datenblock"
 }
