@@ -355,6 +355,19 @@ WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWIS
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Unicorn Engine (GNU General Public License, version 2)
+
+https://github.com/unicorn-engine/unicorn, by Nguyen Anh Quynh, Dang Hoang Vu and the Unicorn contributors; it is
+based on QEMU (https://www.qemu.org), by Fabrice Bellard and the QEMU contributors.
+
+The Windows and Linux programs bundle the Unicorn Engine, unchanged, as its project publishes it (the `unicorn`
+package). It runs the start-up of an xmload map's DLL under CPU emulation, never natively, to read the table of the
+natives that DLL registers (`extract <map> --source --game=<folder>`, `doctor/mpq/xm_emu.py`). Unicorn is licensed
+under the GNU General Public License, version 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html; the file
+`COPYING` of its repository; the text is in `GPL-2.0.txt` here and in the `THIRD_PARTY_NOTICES` file that goes with
+the programs), and its source code is at the address above. The programs that bundle it are
+distributed under the terms of that license; the source code of this repository stays under the MIT License.
+
 ## Python packages inside the program
 
 The Windows and Linux programs carry, unchanged, CPython (PSF License), numpy (BSD-3-Clause), Pillow (MIT-CMU),
