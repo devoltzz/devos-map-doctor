@@ -45,7 +45,7 @@ EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables',
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
 LUA_ROUTE_ONLY = ('ydwe_qimp',)
 LIMIT_ONLY = ('jrp1', 'came_kept')
-ONLY_ART = ('xor_art',)
+ONLY_ART = ('xor_art', 'webp_art')
 EDITOR_SCRIPTS = ('jass', 'lua', 'kkwe', 'j2b')
 TEXTS_NOT_BACK = ('the texts the platform DLL fills in at startup did not come back into the script, so the '
                   'triggers show the table reads instead')
@@ -97,6 +97,8 @@ def steps(diag):
     place('fix', 'platform', platform, reason=None if platform else 'without_seal')
     xa = 'xor_art' in code_part
     place('fix', 'xor_art', xa, reason=None if xa else 'no_xor')
+    use_webp = 'webp_art' in code_part or came
+    place('fix', 'webp_art', use_webp, reason=None if use_webp else 'no_webp')
     place(
         'fix', 'fake_list', mpq and 'fake_files' in code_part, reason=None if 'fake_files' in code_part else 'no_fakes'
     )
@@ -314,8 +316,9 @@ def left_out_on_purpose(codes, options):
     out = set(SLK_CODE[x] for x in slk_patch.PROBLEMS if not step_on(options, 'data:' + x))
     if not step_on(options, 'mpq'):
         out |= set(codes) - set(BUTTON3_ONLY) - set(DATA_ONLY) - set(ONLY_ART)
-    if not step_on(options, 'xor_art'):
-        out |= set(codes) & set(ONLY_ART)
+    for arte in ONLY_ART:
+        if not step_on(options, arte):
+            out |= set(codes) & set([arte])
     if not step_on(options, 'ids'):
         out.add('scrambled_ids')
     if not step_on(options, 'fake_list'):
@@ -571,7 +574,7 @@ def _is_campaign(file_path):
         return False
 
 
-PACKAGE_EXTENSIONS = ('.mix', '.asi', '.dll', '.mpq', '.w3mod', '.exe')
+PACKAGE_EXTENSIONS = ('.mix', '.asi', '.dll', '.mpq', '.w3mod', '.exe', '.cpg')
 MAP_FILE_NAMES = ('war3map.j', 'scripts\\war3map.j', 'war3map.lua', 'war3map.w3i', 'war3campaign.w3f')
 
 
@@ -626,6 +629,15 @@ def _diagnose_package(r, file_path, format, p):
                     'file_set': lf.get('total') or 0, 'named': len(lf.get('files') or []),
                     'unnamed': len(lf.get('unnamed') or []), 'models': types.get('model', 0),
                     'images': types.get('image', 0), 'sounds': types.get('sound', 0), 'err': lf.get('error')}
+    try:
+        from doctor.mpq import mpq_mask
+        finding = mpq_mask.probe_scan(file_path) if M.file_header(file_path)[0] is None else None
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        finding = None
+    if finding:
+        r['is_pack']['bitmask'] = finding[1]
     p('models')
     n, hash_key = package_mhec(file_path)
     if n:
@@ -682,6 +694,28 @@ def _unprotect_mhec_package(file_path, output, p, res, options):
     res['steps']['mhec'] = dict((k, v) for k, v in r.items() if k != 'failures')
     res['steps']['mhec']['failures'] = len(r['failures'])
     res['status'] = 'partial' if r['failures'] else 'done'
+    res['output'] = output
+    return res
+
+
+def _unprotect_masked_package(file_path, output, p, res):
+    from doctor.mpq import mpq_mask
+    p('models')
+    part = _part(output)
+    try:
+        r = mpq_mask.save(file_path, part)
+        with quiet():
+            before, after_diag = mpqread.Archive(file_path), mpqread.Archive(part)
+        if after_diag.bitmask or after_diag.blocks != before.blocks or after_diag.ht != before.ht:
+            raise RuntimeError('the copy does not read back as the package')
+        del before, after_diag
+        os.replace(part, output)
+    except (Exception, SystemExit) as e:
+        _remove_quietly(part)
+        res['status'], res['err'] = 'failed', str(e)
+        return res
+    res['steps']['bitmask'] = dict(r)
+    res['status'] = 'done'
     res['output'] = output
     return res
 
@@ -776,6 +810,17 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         rw = _diagnose_w3xe(file_path, d, progress, depth, extra_ids, doodads_version)
         if rw is not None:
             return rw
+        try:
+            am = _open(file_path)
+            format = package_of(file_path, am, d[:0x40]) if am.bitmask else None
+            del am
+        except BaseException as e:
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            format = None
+        if format:
+            del d
+            return _diagnose_package(r, file_path, format, p)
         inc = incomplete_file(d, file_path)
         if inc:
             r['fixable'] = 'incomplete'
@@ -1050,6 +1095,16 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         xa = xor_package.probe_scan(a)
         if xa:
             prot('xor_art', mdx=xa['mdx'], blp=xa['blp'])
+    except Exception:
+        pass
+    try:
+        from doctor.models import webp_texture
+        wb = webp_texture.probe_scan(a)
+        if wb:
+            webp_count = len(set(bi for bi in ((a.find(n) or (None, None))[1] for n in map_names(a)
+                                       if webp_texture.has_texture_name(n)) if bi in wb))
+            if webp_count:
+                prot('webp_art', textures=webp_count)
     except Exception:
         pass
     r['lua_engine'] = _lua_engine(a, r)
@@ -1519,26 +1574,56 @@ def _remove_quietly(file_path):
         pass
 
 
-def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, keep=False, ehta=True):
+_LUA_TEXT = re.compile(r'"((?:[^"\\\n]|\\.){3,200})"')
+_BESIDE_THE_MODULE = ('.xml', '.ini', '.txt', '.json', '.csv')
+_LUA_TABLE = re.compile(r'\.(ini|xml)(?:\.([A-Za-z_]\w*)|\[\s*"([^"\n]{1,80})"\s*\])')
+_LUA_CONFIG = re.compile(r'"((?:[^"\\\n]|\\\\)*?(?:\\\\|/))\.(?:ini|xml)Config"')
+
+
+def _ehta_names(lua_modules):
+    name_list = set()
+    tables = set()
+    folders = set()
+    for fname, m in lua_modules.items():
+        body_text = m.get('body_text')
+        if not body_text:
+            continue
+        for ext, field_id, hash_key in _LUA_TABLE.findall(body_text):
+            tables.add((ext, (field_id or hash_key).replace('/', '\\')))
+        for folder in _LUA_CONFIG.findall(body_text):
+            folders.add(folder.replace('\\\\', '\\').replace('/', '\\'))
+        base = fname.replace('/', '\\')
+        if base.lower().endswith('.lua'):
+            base = base[:-4]
+        name_list.update(base + e for e in _BESIDE_THE_MODULE)
+        name_list |= mpqnames.mine_bytes(body_text.replace('\\\\', '\\').encode('utf-8'))
+        for t in _LUA_TEXT.findall(body_text):
+            t = t.replace('\\\\', '\\').replace('/', '\\')
+            name_list.add(t)
+            if t.lower().endswith('.mdl'):
+                name_list.add(t[:-4] + '.mdx')
+    for folder in folders:
+        for ext, table in tables:
+            name_list.add('%s%s\\%s.%s' % (folder, ext, table, ext))
+    return name_list
+
+
+def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, keep=False, ehta=True, webp=True):
     part = _part(output)
-    tmp_ehta = None
     try:
         extras = []
+        ehta_names = ()
         ehta_info = next((x for x in (diag.get('protections') or []) if x.get('code') == 'ehta'), None)
         if ehta and ehta_info:
             p('ehta')
-            tmp_ehta = tempfile.mkdtemp(prefix='devos_ehta_')
             try:
                 re = kk_ehta.map_own(file_path, do_decompile=True, progress=p)
                 for fname, m in re['lua_modules'].items():
                     if 'body_text' not in m:
                         continue
                     details = kk_ehta._safe_name(fname)
-                    file_ = os.path.join(tmp_ehta, *details.split('/'))
-                    os.makedirs(os.path.dirname(file_), exist_ok=True)
-                    with open(file_, 'w', encoding='utf-8', newline='\n') as fh:
-                        fh.write(m['body_text'])
-                    extras.append(('ehta\\' + details.replace('/', '\\'), file_))
+                    extras.append(('ehta\\' + details.replace('/', '\\'), m['body_text'].encode('utf-8')))
+                ehta_names = _ehta_names(re['lua_modules'])
                 res['steps']['ehta'] = {'lua_modules': len(re['lua_modules']), 'written': len(extras),
                                         'instructions': re['instructions'], 'functions': re['functions'],
                                         'structured_count': re['structured_count'], 'listed_parts': re['listed_parts'],
@@ -1548,7 +1633,19 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, k
             except (Exception, SystemExit) as e:
                 res['steps']['ehta'] = {'err': _error(e)}
         p('name_list')
-        r = kk_came.to_map(file_path, part, progress=p, all_items=all_items, jrp=jrp, keep_platform=keep, extras=extras)
+        r = kk_came.to_map(
+            file_path,
+            part,
+            name_list=ehta_names,
+            progress=p,
+            all_items=all_items,
+            jrp=jrp,
+            keep_platform=keep,
+            extras=extras,
+            webp=webp,
+        )
+        if (r.get('webp') or {}).get('found'):
+            res['steps']['webp_art'] = dict(r['webp'])
         res['steps']['came'] = {
             'record_count': r['record_count'],
             'named': r['named'],
@@ -1565,6 +1662,24 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, k
         p('verify')
         res['output'] = part
         res['after_diag'] = diagnose(part)
+        if webp and any(x['code'] == 'webp_art' for x in res['after_diag'].get('protections') or []):
+            from doctor.models import webp_texture
+            p('webp')
+            t = part + '.webp'
+            try:
+                a = _open(part)
+                webp_names = list(listfile_names(a)) + list(map_names(a))
+                del a
+                rw = webp_texture.convert_map(part, t, webp_names, log=_nothing)
+                if rw['converted']:
+                    os.replace(t, part)
+                    w = res['steps'].setdefault('webp_art', {'found': 0, 'converted': 0, 'failed': 0})
+                    w['found'] += rw['hits']
+                    w['converted'] += rw['converted']
+                    w['failed'] += len(rw['failures'])
+                    res['after_diag'] = diagnose(part)
+            finally:
+                _remove_quietly(t)
         res['content'] = {'identical': r['files_in_map'], 'different': [], 'missing_items': [], 'empty_files': [],
                           'unnamed': r['unnamed']}
         os.replace(part, output)
@@ -1575,9 +1690,6 @@ def _unprotect_came(file_path, output, p, diag, res, all_items=True, jrp=True, k
         res['status'] = 'failed'
         res['err'] = _error(e)
         _remove_quietly(part)
-    finally:
-        if tmp_ehta:
-            shutil.rmtree(tmp_ehta, ignore_errors=True)
     return res
 
 
@@ -1737,6 +1849,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         r = _rewrite_lua(file_path, output, res)
         if r is not None:
             return r
+    if diag['fixable'] == 'is_pack' and (diag.get('is_pack') or {}).get('bitmask'):
+        return _unprotect_masked_package(file_path, output, p, res)
     if diag['fixable'] == 'is_pack' and (diag.get('is_pack') or {}).get('mhec'):
         return _unprotect_mhec_package(file_path, output, p, res, options)
     if diag['fixable'] == 'is_pack' and ((diag.get('is_pack') or {}).get('xor_mdx') or
@@ -1760,7 +1874,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_came(file_path, output, p, diag, res, all_items=step_on(options, 'came_todos'),
                                jrp=step_on(options, 'jrp_open'),
                                keep=bool(options and options.get('keep_platform_data') is True),
-                               ehta=step_on(options, 'ehta_lua'))
+                               ehta=step_on(options, 'ehta_lua'), webp=step_on(options, 'webp_art'))
     if 'kk_virtual_mpq' in codes and (diag.get('kk_virtual_mpq') or {}).get('map_path'):
         if not step_on(options, 'mpq'):
             res['status'] = 'nothing_selected'
@@ -1772,7 +1886,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
-    do_xor = bool(codes & set(ONLY_ART)) and step_on(options, 'xor_art')
+    do_xor = 'xor_art' in codes and step_on(options, 'xor_art')
+    do_webp = 'webp_art' in codes and step_on(options, 'webp_art')
     if (
         not codes
         - set(BUTTON3_ONLY)
@@ -1782,6 +1897,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         - set(ONLY_ART)
         and not make_platform
         and not do_xor
+        and not do_webp
     ):
         res['status'] = 'nothing_to_do'
         return res
@@ -1793,7 +1909,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     data_only = [x for x in slk_patch.PROBLEMS if SLK_CODE[x] in codes and step_on(options, 'data:' + x)]
     prot_ids = next((x for x in diag['protections'] if x['code'] == 'scrambled_ids'), None)
     do_ids = bool(prot_ids and prot_ids.get('fixable')) and step_on(options, 'ids')
-    if not (remove_mpq or data_only or do_ids or make_platform or do_xor):
+    if not (remove_mpq or data_only or do_ids or make_platform or do_xor or do_webp):
         res['status'] = 'nothing_selected'
         return res
     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_')
@@ -1905,6 +2021,19 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             del a
             res['steps']['xor_art'] = dict((k, v) for k, v in rx.items() if k not in ('sha256', 'block_list'))
             src = t
+        if do_webp:
+            from doctor.models import webp_texture
+            p('webp')
+            t = os.path.join(tmp, '6_webp.w3x')
+            a = _open(src)
+            webp_names = list(listfile_names(a)) + list(name_list) + list(map_names(a))
+            del a
+            rw = webp_texture.convert_map(src, t, webp_names, log=_nothing)
+            res['steps']['webp_art'] = {'found': rw['hits'], 'converted': rw['converted'],
+                                        'failed': len(rw['failures'])}
+            if rw['converted']:
+                modified += rw['name_list']
+                src = t
         p('save')
         part = _part(output)
         res['output'] = part
@@ -2084,6 +2213,18 @@ def version_block(file_path, version_num, open_archive=None):
     return '; '.join(t for _c, t in c['blocks']) or None
 
 
+NO_EFFECT_ON_VERSION = ('fake_header', 'missing_hm3w', 'read_only', 'sector512', 'full_hash_table', 'declared_size',
+                        'alias', 'fake_files', 'script_decoy', 'inflated_counts', 'invalid_doodad',
+                        'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers', 'platform_signature', 'xor_art',
+                        'webp_art') + DATA_ONLY
+
+
+def _block_before(file_path, version_num, diag, open_archive=None):
+    if any(x['code'] not in NO_EFFECT_ON_VERSION for x in diag.get('protections') or ()):
+        return None
+    return version_block(file_path, version_num, open_archive)
+
+
 def _opener():
     aberto = {}
 
@@ -2159,6 +2300,11 @@ def prepare_for_editor(file_path, output, progress=None, diag=None, safe_units=T
     if status != 'needs_work' and not (status == 'ready' and data_bytes):
         res['status'] = 'nothing_to_do' if status == 'ready' else status
         return res
+    if version_num is not None and status == 'needs_work':
+        block_reason = _block_before(file_path, version_num, diag, open_archive)
+        if block_reason:
+            res['status'], res['err'] = 'wrong_editor_version', block_reason
+            return res
     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_')
     try:
         src = file_path
