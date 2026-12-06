@@ -44,7 +44,43 @@ def gate(old_bytes, new_bytes):
     return single_player._pjass(old_bytes, new_bytes)
 
 
-def write(path_in, path_out, files, progress=None, check=None, grow=None, remove=()):
+def _same_raw(path_in, part, excluded):
+    a = unprotect._open(path_in)
+    b = unprotect._open(part)
+    lf = unprotect._read(b, '(listfile)') or b''
+    names = [l.strip() for l in lf.decode('utf-8', 'surrogateescape').splitlines() if l.strip()]
+    names += list(unprotect.mpqdoctor.PROBES) + list(unprotect.mpqnames.BASE_NAMES)
+
+    def key(n):
+        return n.replace('/', '\\').lower()
+
+    out_ = set(key(x) for x in excluded) | set(key(x) for x in unprotect.SPECIAL_FILES)
+    verdict, count = {}, 0
+    for n in dict.fromkeys(names):
+        k = key(n)
+        if k in out_:
+            continue
+        if k not in verdict:
+            try:
+                r = a.find_locale(n) if a.find(n) else None
+                if r is None:
+                    verdict[k] = 'absent'
+                else:
+                    rb = b.find(n)
+                    verdict[k] = 'same' if rb and a.same_data(b, n, bi=r[1], other_bi=rb[1]) else 'read'
+            except Exception:
+                verdict[k] = 'read'
+        count += verdict[k] == 'same'
+    del a, b
+    if 'read' not in verdict.values():
+        return {'identical': count, 'different': [], 'missing_items': [], 'empty_files': [], 'unreadable_items': 0}
+    same = unprotect.check_content(path_in, part, exclude=list(excluded) + [k for k, v in verdict.items()
+                                                                                 if v != 'read'])
+    same['identical'] += count
+    return same
+
+
+def write(path_in, path_out, files, progress=None, check=None, grow=None, remove=(), raw=False):
     from doctor.mpq import mpqadd
     p = progress or _nothing
     if os.path.normcase(os.path.abspath(path_out)) == os.path.normcase(os.path.abspath(path_in)):
@@ -79,7 +115,10 @@ def write(path_in, path_out, files, progress=None, check=None, grow=None, remove
                 raise RuntimeError('%s is not read back as written' % n)
         del b
         with unprotect.quiet():
-            same = unprotect.check_content(path_in, part, exclude=names + list(remove))
+            if raw:
+                same = _same_raw(path_in, part, names + list(remove))
+            else:
+                same = unprotect.check_content(path_in, part, exclude=names + list(remove))
         if same['different'] or same['missing_items']:
             raise RuntimeError('other files changed: %s' % ', '.join((same['different'] + same['missing_items'])[:5]))
         if check is not None:
