@@ -73,6 +73,7 @@ class MapSource(object):
             raise ValueError(self.listing['error'])
         self.a, notes = map_files._open(to_open)
         self.notes_ += notes
+        self.memo = {}
         self.by_base = {}
         for f in self.listing.get('files') or []:
             self.by_base.setdefault(f['name'].rsplit('\\', 1)[-1].upper(), []).append(f['name'])
@@ -202,6 +203,8 @@ class NotAModel(ValueError):
 
 def _what_it_is(data):
     head = bytes(data[:4])
+    if head == b'RIFF' and bytes(data[8:12]) == b'WEBP':
+        return 'an image'
     if head[:3] == b'ID3' or head[:2] in (b'\xff\xfb', b'\xff\xf3', b'\xff\xf2') or head in (b'RIFF', b'OggS', b'fLaC'):
         return 'a sound'
     if head in (MAGIC_BLP1, b'BLP2', b'DDS ') or head[:3] == b'\xff\xd8\xff' or head == b'\x89PNG':
@@ -334,15 +337,26 @@ def folder_name(name):
     return base[:60]
 
 
-def clean_texture(data, ref, target):
+def _memo(memo, key, data, fn):
+    if memo is None:
+        return fn()
+    k = (key, len(data), hashlib.sha1(data).digest())
+    if k not in memo:
+        memo[k] = fn()
+    return memo[k]
+
+
+def clean_texture(data, ref, target, memo=None):
     done, warns = [], []
     ext = os.path.splitext(ref)[1].lower() or '.blp'
     head = bytes(data[:4])
     if head == MAGIC_BLP1:
         ext = '.blp'
         from doctor.fix import blp_check
+        game = TARGETS[target]['game']
         try:
-            probs = [p for p in blp_check.check(data, TARGETS[target]['game']) if p.get('level') != 'info']
+            probs = [p for p in _memo(memo, ('blp_check', game), data, lambda: blp_check.check(data, game))
+                     if p.get('level') != 'info']
         except Exception:
             probs = []
         if probs:
@@ -372,7 +386,11 @@ def clean_texture(data, ref, target):
     return data, ext, done, warns
 
 
-def texture_problem(data, ext):
+def texture_problem(data, ext, memo=None):
+    return _memo(memo, ('decodes', ext), data, lambda: _texture_problem(data, ext))
+
+
+def _texture_problem(data, ext):
     try:
         if ext == '.blp':
             from doctor.models import blpread
@@ -459,6 +477,12 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     v = mdx_version(data)
     rec['version_in'] = 'MDL %d' % mdl_info['version_mdl'] if mdl_info else v
     original = data
+    parsed = []
+
+    def parsed_original():
+        if not parsed:
+            parsed.append(_parse(original))
+        return parsed[0]
     try:
         from doctor.models import model_check
         new, det = model_check.fix_model(data)
@@ -519,7 +543,7 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
                 rec['warnings'].append('version %d is above %s: written as 800 (HD materials lost)%s'
                                        % (v, TARGETS[target]['label'], ' because it cannot be written as 1200: %s'
                                           % to_1200_error if to_1200_error else ''))
-            elif v >= 1000 and _has_materials(original):
+            elif v >= 1000 and _has_materials(original, parsed_original()):
                 rec['warnings'].append('HD materials lost in the classic version')
         except (Exception, SystemExit) as e:
             rec.update(state='failed', reason='cannot write version %d as 800: %s' % (v, _error(e)))
@@ -568,13 +592,15 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
             tdata, tundone = unprotect_texture(src.read(ref_name), ref_name, src)
             tex['steps'] += tundone
             tfree = tdata
-            tdata, ext, tdone, twarns = clean_texture(tdata, ref, target)
+            memo = getattr(src, 'memo', None)
+            tdata, ext, tdone, twarns = clean_texture(tdata, ref, target, memo)
             tex['steps'] += tdone
             rec['notes'] += twarns
-            bad = texture_problem(tdata, ext)
+            bad = texture_problem(tdata, ext, memo)
             if bad:
                 tex['state'] = 'unreadable'
-                before = texture_problem(tfree, os.path.splitext(ref)[1].lower() or ext) if tfree is not tdata else bad
+                before = texture_problem(tfree, os.path.splitext(ref)[1].lower() or ext, memo) \
+                    if tfree is not tdata else bad
                 (rec['notes'] if before else rec['warnings']).append(
                     'texture %s does not decode%s: %s' % (ref, ' (as in the original)' if before else '', bad))
             fname = _unique(_out_name(ref_name, ext), used, tdata)
@@ -589,8 +615,11 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
         data = rewrite_paths(data, swap)
     except ValueError as e:
         rec['warnings'].append(str(e))
-    after, after_notes = _read_problem(data)
-    before, before_notes = _read_problem(original)
+    before, before_notes = _read_problem(original, parsed_original())
+    if _only_texture_paths_differ(original, data):
+        after, after_notes = before, list(before_notes)
+    else:
+        after, after_notes = _read_problem(data)
     if after and not before:
         rec.update(state='failed', reason='the result does not read: %s' % after)
         return out
@@ -631,20 +660,39 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     return out
 
 
-def _read_problem(data):
+def _parse(data):
     try:
         from doctor.fix import mdx_struct
-        return None, list(mdx_struct.read(data).notes)
+        return mdx_struct.read(data), None
     except Exception as e:
-        return _error(e), []
+        return None, _error(e)
 
 
-def _has_materials(data):
-    try:
-        from doctor.fix import mdx_struct
-        return bool(mdx_struct.read(data).mats)
-    except Exception:
+def _read_problem(data, parsed=None):
+    model, why = parsed or _parse(data)
+    return (why, []) if model is None else (None, list(model.notes))
+
+
+def _has_materials(data, parsed=None):
+    model, _why = parsed or _parse(data)
+    return True if model is None else bool(model.mats)
+
+
+def _only_texture_paths_differ(a, b):
+    if len(a) != len(b):
+        return False
+    if a == b:
         return True
+    try:
+        fields = [off for off, kind, _p in path_fields(a) if kind == 'texture']
+    except Exception:
+        return False
+    if not fields:
+        return False
+    buf = bytearray(a)
+    for off in fields:
+        buf[off:off + PATH_FIELD] = b[off:off + PATH_FIELD]
+    return buf == b
 
 
 def _stops_after_lights(data):
@@ -843,7 +891,7 @@ def export(maps, target, zip_path, selection=None, progress=None):
                         if rel.lower() in written:
                             continue
                         written.add(rel.lower())
-                        z.writestr(rel, b)
+                        z.writestr(rel, b, *_zip_how(b))
                     by_hash[h] = rec
                     rep['models'].append(rec)
             except (Exception, SystemExit) as e:
@@ -870,6 +918,16 @@ def export(maps, target, zip_path, selection=None, progress=None):
         if os.path.exists(part):
             os.remove(part)
     return rep
+
+
+def _zip_how(data):
+    head = bytes(data[:4])
+    if (head == MAGIC_BLP1 and len(data) >= 8 and struct.unpack_from('<I', data, 4)[0] == 0) or \
+            head == b'\x89PNG' or head[:3] == b'\xff\xd8\xff':
+        return zipfile.ZIP_STORED, None
+    if head == b'DDS ':
+        return zipfile.ZIP_DEFLATED, 1
+    return zipfile.ZIP_DEFLATED, None
 
 
 def _portraits_last(names):
