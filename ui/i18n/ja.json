@@ -4033,5 +4033,20 @@
  "the connection to the receiver broke ({0})": "受信側との接続が切れました({0})",
  "the map is larger than {0} MB": "マップが{0} MBを超えています",
  "the receiver answered {0}": "受信側が{0}と応答しました",
- "the receiver could not be reached ({0})": "受信側に接続できませんでした({0})"
+ "the receiver could not be reached ({0})": "受信側に接続できませんでした({0})",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "修正可能: 「マップを修正」をクリックしてください。MPQアーカイブを平文にしたパッケージのコピーを保存します。ファイルタブはこのコピーをそのまま読み取れます。",
+ "Convert the textures stored as WebP images": "WebP画像として保存されたテクスチャを変換",
+ "Converting the textures stored as WebP images...": "WebP画像として保存されたテクスチャを変換中...",
+ "Not needed: no texture stored as a WebP image.": "不要: WebP画像として保存されたテクスチャはありません。",
+ "Package opened.": "パッケージを開きました。",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "マップ独自のプラグインだけが描画できるWebP画像の.blpおよび.tgaテクスチャを、本物のBLP/TGAにします。",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "このパッケージのMPQアーカイブは1バイトXORで隠されており、専用のローダーだけが元に戻せます。「マップを修正」を実行すると、どのMPQツールでも開けるパッケージのコピーを保存します。",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "このマップはKKプラットフォームのコンテナ(CAME)内にあります。ファイルはMPQアーカイブの外で暗号化されているため、ここには表示されません。「マップを修正」を実行し、修正後のマップを開くと表示と抽出ができます。",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "マップ独自のプラグインだけが描画できるWebP画像として保存されていた{0}を本物のBLP/TGAに変換しました。ゲームとモデルビューアで読み込めます。",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "MPQアーカイブ({1})から1バイトXOR(0x{0})を除去しました。このコピーはどのMPQツールでも開けます。",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "このパッケージのMPQアーカイブは1バイトXOR(0x{0})で隠されています。パッケージ専用のローダーだけが読み取れ、MPQツールでは開けません。",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "マップの{0}は.blpまたは.tgaの名前を持つWebP画像です。マップ独自のプラグインだけが描画するため、プラグインのないゲームやモデルビューアではモデルがテクスチャなしで表示されます。「マップを修正」で本物のBLP/TGAに変換します。",
+ "{0} stored as WebP images did not decode and stay as they are.": "WebP画像として保存されていた{0}はデコードできず、そのまま残ります。",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "マップの{0}テクスチャは.blpまたは.tgaの名前を持つWebP画像で、マップ独自のプラグインだけが描画します。Reforgedではモデルがテクスチャなしで表示されます。「マップを修正」で本物のBLP/TGAに変換します。",
+ "{0}: a code or data blob": "{0}: コードまたはデータのブロック"
 }
