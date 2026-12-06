@@ -242,6 +242,8 @@ struct Function {
     params: Vec<String>,
     locals: Vec<LocalDecl>,
     body: Vec<Stmt>,
+    line: usize,
+    end_line: usize,
 }
 
 struct Script {
@@ -467,14 +469,14 @@ impl<'a> P<'a> {
 
     fn native(&mut self) -> R<Function> {
         self.i += 1;
-        let mut f = Function { name: String::new(), params: vec![], locals: vec![], body: vec![] };
+        let mut f = Function { name: String::new(), params: vec![], locals: vec![], body: vec![], line: self.line, end_line: self.line };
         self.signature(&mut f)?;
         Ok(f)
     }
 
     fn function(&mut self) -> R<Function> {
         self.i += 1;
-        let mut f = Function { name: String::new(), params: vec![], locals: vec![], body: vec![] };
+        let mut f = Function { name: String::new(), params: vec![], locals: vec![], body: vec![], line: self.line, end_line: self.line };
         self.signature(&mut f)?;
         let mut pending: Vec<Stmt> = vec![];
         loop {
@@ -496,6 +498,7 @@ impl<'a> P<'a> {
             }
         }
         f.body = self.block(pending, &["endfunction"])?;
+        f.end_line = self.line;
         self.i += 1;
         self.end_of_line()?;
         Ok(f)
@@ -977,11 +980,11 @@ fn unescape(body: &[u8]) -> Vec<u8> {
 }
 
 fn creator(name: &str) -> Option<(&'static str, &'static str)> {
-    const LOC: [&str; 16] = [
+    const LOC: [&str; 17] = [
         "Location", "GetUnitLoc", "GetSpellTargetLoc", "GetOrderPointLoc", "GetRectCenter", "GetRandomLocInRect",
         "PolarProjectionBJ", "OffsetLocation", "GetUnitRallyPoint", "GetPlayerStartLocationLoc",
         "GetCameraTargetPositionLoc", "GetCameraEyePositionLoc", "CameraSetupGetDestPositionLoc", "GetDestructableLoc",
-        "GetItemLoc", "GetLocationOf",
+        "GetItemLoc", "GetLocationOf", "MoveLocation_never",
     ];
     const GRP: [&str; 12] = [
         "CreateGroup", "GetUnitsInRangeOfLocAll", "GetUnitsInRangeOfLocMatching", "GetUnitsInRectAll",
@@ -1009,6 +1012,89 @@ fn creator(name: &str) -> Option<(&'static str, &'static str)> {
 
 fn is_destroyer(name: &str) -> bool {
     matches!(name, "RemoveLocation" | "DestroyGroup" | "DestroyForce" | "DestroyEffect")
+}
+
+fn new_creator(name: &str) -> Option<(&'static str, &'static str)> {
+    match name {
+        "AddLightning" | "AddLightningEx" => Some(("lightning", "DestroyLightning")),
+        "CreateTimer" => Some(("timer", "DestroyTimer")),
+        "CreateTextTag" => Some(("texttag", "DestroyTextTag")),
+        _ => None,
+    }
+}
+
+fn new_destroyer(name: &str) -> bool {
+    matches!(
+        name,
+        "DestroyLightning" | "DestroyTimer" | "DestroyTextTag" | "TimerStart" | "SetTextTagLifespan"
+            | "SetTextTagPermanent" | "DestroyLightningBJ"
+    )
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kinds {
+    Base,
+    All,
+    New,
+}
+
+fn creator_k(name: &str, k: Kinds) -> Option<(&'static str, &'static str)> {
+    match k {
+        Kinds::Base => creator(name),
+        Kinds::All => creator(name).or_else(|| new_creator(name)),
+        Kinds::New => new_creator(name),
+    }
+}
+
+fn destroyer_k(name: &str, k: Kinds) -> bool {
+    match k {
+        Kinds::Base => is_destroyer(name),
+        Kinds::All => is_destroyer(name) || new_destroyer(name),
+        Kinds::New => new_destroyer(name),
+    }
+}
+
+type Aliases = HashMap<String, std::collections::BTreeSet<String>>;
+
+fn code_aliases(s: &Script) -> Aliases {
+    let mut out: Aliases = HashMap::new();
+    for g in &s.globals {
+        if let Some(Expr::FuncRef { name }) = &g.init {
+            out.entry(g.name.clone()).or_default().insert(name.clone());
+        }
+    }
+    for f in &s.functions {
+        walk_function(f, |n| {
+            if let N::S(Stmt::Set { target, value: Expr::FuncRef { name }, .. }) = n {
+                let t: &Expr = match target {
+                    Expr::Index { base, .. } => base,
+                    t => t,
+                };
+                if let Expr::Name { name: v, .. } = t {
+                    out.entry(v.clone()).or_default().insert(name.clone());
+                }
+            }
+        });
+    }
+    out
+}
+
+fn refs_via(e: &Expr, aliases: &Aliases) -> Vec<String> {
+    let mut out = refs(e);
+    let mut base = e;
+    loop {
+        match base {
+            Expr::Index { base: b, .. } => base = b,
+            Expr::Paren { inner } => base = inner,
+            _ => break,
+        }
+    }
+    if let Expr::Name { name, .. } = base {
+        if let Some(fs) = aliases.get(name) {
+            out.extend(fs.iter().cloned());
+        }
+    }
+    out
 }
 
 const SYNC: [&str; 25] = [
@@ -1057,7 +1143,7 @@ fn trigger_key(e: &Expr, fname: &str, own: &HashSet<&str>) -> String {
     text
 }
 
-fn heat_of(s: &Script) -> HashMap<String, &'static str> {
+fn heat_of(s: &Script, aliases: &Aliases) -> HashMap<String, &'static str> {
     let funcs: HashSet<&str> = s.functions.iter().map(|f| f.name.as_str()).collect();
     let mut edges: HashMap<&str, HashSet<String>> = funcs.iter().map(|n| (*n, HashSet::new())).collect();
     let mut hot_roots: HashSet<String> = HashSet::new();
@@ -1090,13 +1176,13 @@ fn heat_of(s: &Script) -> HashMap<String, &'static str> {
                 }
                 if (name == "TriggerAddAction" || name == "TriggerAddCondition") && args.len() == 2 {
                     let k = trigger_key(&args[0], &f.name, &own);
-                    trig_actions.entry(k).or_default().extend(refs(&args[1]));
+                    trig_actions.entry(k).or_default().extend(refs_via(&args[1], aliases));
                 } else if name == "TriggerRegisterTimerEvent" && args.len() == 3 && is_true(&args[2]) {
                     periodic.insert(trigger_key(&args[0], &f.name, &own));
                 } else if name == "TriggerRegisterTimerEventPeriodic" && !args.is_empty() {
                     periodic.insert(trigger_key(&args[0], &f.name, &own));
                 } else if name == "TimerStart" && args.len() == 4 && is_true(&args[2]) {
-                    hot_roots.extend(refs(&args[3]));
+                    hot_roots.extend(refs_via(&args[3], aliases));
                 }
                 if SYNC.contains(&name) {
                     for a in args {
@@ -1108,13 +1194,18 @@ fn heat_of(s: &Script) -> HashMap<String, &'static str> {
                     }
                 } else {
                     for a in args {
+                        let mut a = a;
+                        while let Expr::Paren { inner } = a {
+                            a = inner;
+                        }
                         let take = match a {
                             Expr::FuncRef { .. } => true,
                             Expr::Call { name: an, .. } => an == "Condition" || an == "Filter",
+                            Expr::Name { name: an, .. } => aliases.contains_key(an),
                             _ => false,
                         };
                         if take {
-                            for r in refs(a) {
+                            for r in refs_via(a, aliases) {
                                 if funcs.contains(r.as_str()) {
                                     cb_roots.insert(r);
                                 }
@@ -1183,7 +1274,7 @@ struct Leak {
     heat: &'static str,
 }
 
-fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
+fn leaks_of(f: &Function, map_funcs: &HashSet<String>, k: Kinds) -> Vec<Leak> {
     let mut out: Vec<Leak> = vec![];
     let mut want_destroy = false;
     walk_function(f, |n| {
@@ -1199,7 +1290,7 @@ fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
     let mut escaped: HashSet<String> = HashSet::new();
     walk_function(f, |n| match n {
         N::S(Stmt::Call { call: Expr::Call { name, .. }, line }) => {
-            if creator(name).is_some() {
+            if creator_k(name, k).is_some() {
                 out.push(Leak {
                     rule: "discarded",
                     creator: name.clone(),
@@ -1212,7 +1303,7 @@ fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
         }
         N::L(d) => {
             if let Some(Expr::Call { name, .. }) = &d.init {
-                if creator(name).is_some() {
+                if creator_k(name, k).is_some() {
                     if !created.contains_key(&d.name) {
                         created_order.push(d.name.clone());
                     }
@@ -1223,7 +1314,7 @@ fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
         N::S(Stmt::Set { target, value, line }) => {
             let tgt = ue(target);
             if let Expr::Call { name, .. } = value {
-                if creator(name).is_some() && locals.contains(tgt.as_str()) && !created.contains_key(&tgt) {
+                if creator_k(name, k).is_some() && locals.contains(tgt.as_str()) && !created.contains_key(&tgt) {
                     created_order.push(tgt.clone());
                     created.insert(tgt.clone(), (name.clone(), *line));
                 }
@@ -1244,10 +1335,10 @@ fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
         N::E(Expr::Call { name, args, line }) => {
             for a in args {
                 if let Expr::Call { name: an, line: aline, .. } = a {
-                    if let Some((kind, destroyer)) = creator(an) {
+                    if let Some((kind, destroyer)) = creator_k(an, k) {
                         if matches!(kind, "location" | "group" | "force")
                             && name != destroyer
-                            && creator(name).is_none()
+                            && creator_k(name, k).is_none()
                             && !(kind == "group" && want_destroy)
                         {
                             out.push(Leak {
@@ -1262,7 +1353,7 @@ fn leaks_of(f: &Function, map_funcs: &HashSet<String>) -> Vec<Leak> {
                     }
                 }
             }
-            if is_destroyer(name) || map_funcs.contains(name) || name.starts_with("Save") || name == "ExecuteFunc" {
+            if destroyer_k(name, k) || map_funcs.contains(name) || name.starts_with("Save") || name == "ExecuteFunc" {
                 for a in args {
                     if let Expr::Name { name: an, .. } = a {
                         if locals.contains(an.as_str()) {
@@ -1303,25 +1394,95 @@ fn json_str(s: &str, out: &mut String) {
     out.push('"');
 }
 
-fn check(text: &[u8]) -> Result<String, i32> {
+fn heat_index(h: &str) -> usize {
+    HEATS.iter().position(|x| *x == h).unwrap_or(9)
+}
+
+fn supplement(
+    s: &Script,
+    new_lines: &[u32],
+    heat: &mut HashMap<String, &'static str>,
+    leaks: &mut Vec<Leak>,
+    count: &mut i64,
+    per: &mut [i64; 4],
+) {
+    let aliases = code_aliases(s);
+    let old = heat.clone();
+    let new = if aliases.is_empty() { old.clone() } else { heat_of(s, &aliases) };
+    let changed: HashSet<&str> = new.iter().filter(|(n, h)| old.get(*n) != Some(*h)).map(|(n, _)| n.as_str()).collect();
+    let mut starts: Vec<(usize, usize, &str)> = s.functions.iter().map(|f| (f.line, f.end_line, f.name.as_str())).collect();
+    starts.sort();
+    let mut at: HashSet<&str> = HashSet::new();
+    for &l in new_lines {
+        let line = l as usize;
+        let i = starts.partition_point(|x| x.0 <= line);
+        if i > 0 && starts[i - 1].0 <= line && line <= starts[i - 1].1 {
+            at.insert(starts[i - 1].2);
+        }
+    }
+    let mut by_name: HashMap<&str, &Function> = HashMap::new();
+    for f in &s.functions {
+        by_name.insert(f.name.as_str(), f);
+    }
+    let map_funcs: HashSet<String> = new.keys().cloned().collect();
+    let mut kept: Vec<Leak> = std::mem::take(leaks)
+        .into_iter()
+        .take(200)
+        .filter(|x| !changed.contains(x.function.as_str()))
+        .collect();
+    for name in &changed {
+        let f = by_name[name];
+        for _x in leaks_of(f, &map_funcs, Kinds::Base) {
+            *count -= 1;
+            per[heat_index(old[*name])] -= 1;
+        }
+    }
+    let mut names: Vec<&str> = changed.iter().copied().chain(at.iter().copied().filter(|n| !changed.contains(n))).collect();
+    names.sort();
+    names.dedup();
+    for name in names {
+        let f = by_name[name];
+        let k = if changed.contains(name) { Kinds::All } else { Kinds::New };
+        for mut x in leaks_of(f, &map_funcs, k) {
+            x.function = name.to_string();
+            x.heat = new[name];
+            kept.push(x);
+            *count += 1;
+            per[heat_index(new[name])] += 1;
+        }
+    }
+    kept.sort_by_key(|x| (heat_index(x.heat), x.line));
+    *leaks = kept;
+    *heat = new;
+}
+
+fn check(text: &[u8], ext: Option<&[u32]>) -> Result<String, i32> {
     let toks = tokenize(text);
     let mut p = P { t: text, toks, i: 0, line: 1, depth: 0 };
     let s = match p.script() {
         Ok(s) => s,
         Err(Fail) => return Err(if p.depth > MAX_DEPTH { 2 } else { 1 }),
     };
-    let heat = heat_of(&s);
+    let mut heat = heat_of(&s, &HashMap::new());
     let map_funcs: HashSet<String> = heat.keys().cloned().collect();
     let globals_: HashSet<&str> = s.globals.iter().map(|g| g.name.as_str()).collect();
     let mut leaks: Vec<Leak> = vec![];
     for f in &s.functions {
-        for mut x in leaks_of(f, &map_funcs) {
+        for mut x in leaks_of(f, &map_funcs, Kinds::Base) {
             x.function = f.name.clone();
             x.heat = heat[&f.name];
             leaks.push(x);
         }
     }
-    leaks.sort_by_key(|x| (HEATS.iter().position(|h| *h == x.heat).unwrap_or(9), x.line));
+    leaks.sort_by_key(|x| (heat_index(x.heat), x.line));
+    let mut count = leaks.len() as i64;
+    let mut per = [0i64; 4];
+    for x in &leaks {
+        per[heat_index(x.heat)] += 1;
+    }
+    if let Some(lines) = ext {
+        supplement(&s, lines, &mut heat, &mut leaks, &mut count, &mut per);
+    }
     let mut called: HashSet<String> = HashSet::new();
     let mut note = |n: N| match n {
         N::E(Expr::Call { name, args, .. }) => {
@@ -1440,14 +1601,9 @@ fn check(text: &[u8]) -> Result<String, i32> {
         o.push_str(&format!("\"{}\": {}", h, heat.values().filter(|v| *v == h).count()));
     }
     o.push_str("}, \"counts\": {");
-    o.push_str(&format!(
-        "\"leaks\": {}, \"never_assigned\": {}, \"start\": {}",
-        leaks.len(),
-        never.len(),
-        start.len()
-    ));
-    for h in HEATS {
-        o.push_str(&format!(", \"leaks_{}\": {}", h, leaks.iter().filter(|x| x.heat == h).count()));
+    o.push_str(&format!("\"leaks\": {}, \"never_assigned\": {}, \"start\": {}", count, never.len(), start.len()));
+    for (i, h) in HEATS.iter().enumerate() {
+        o.push_str(&format!(", \"leaks_{}\": {}", h, per[i]));
     }
     o.push_str("}}");
     Ok(o)
@@ -1455,6 +1611,26 @@ fn check(text: &[u8]) -> Result<String, i32> {
 
 #[no_mangle]
 pub extern "C" fn jass_checks(text: *const u8, len: usize, out: *mut *mut u8, out_len: *mut usize) -> i32 {
+    checks_run(text, len, None, out, out_len)
+}
+
+#[no_mangle]
+pub extern "C" fn jass_checks_ext(
+    text: *const u8,
+    len: usize,
+    lines: *const u32,
+    nlines: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    if lines.is_null() && nlines > 0 {
+        return 3;
+    }
+    let l: Vec<u32> = if nlines > 0 { unsafe { std::slice::from_raw_parts(lines, nlines) }.to_vec() } else { vec![] };
+    checks_run(text, len, Some(l), out, out_len)
+}
+
+fn checks_run(text: *const u8, len: usize, ext: Option<Vec<u32>>, out: *mut *mut u8, out_len: *mut usize) -> i32 {
     if text.is_null() || out.is_null() || out_len.is_null() {
         return 3;
     }
@@ -1462,7 +1638,7 @@ pub extern "C" fn jass_checks(text: *const u8, len: usize, out: *mut *mut u8, ou
     let worker = std::thread::Builder::new().stack_size(512 << 20).spawn(move || {
         panic::catch_unwind(|| {
             let t: &[u8] = if data.starts_with(&[0xEF, 0xBB, 0xBF]) { &data[3..] } else { &data[..] };
-            check(t)
+            check(t, ext.as_deref())
         })
     });
     let r = match worker {
@@ -1513,19 +1689,6 @@ fn upper_mpq(c: u8) -> u8 {
     }
 }
 
-#[inline]
-fn hash_more(crypt: &[u32], st: [u32; 4], bytes: &[u8]) -> [u32; 4] {
-    let (mut a1, mut b1, mut a2, mut b2) = (st[0], st[1], st[2], st[3]);
-    for &c0 in bytes {
-        let c = upper_mpq(c0) as u32;
-        a1 = crypt[(0x100 + c) as usize] ^ a1.wrapping_add(b1);
-        b1 = c.wrapping_add(a1).wrapping_add(b1).wrapping_add(b1 << 5).wrapping_add(3);
-        a2 = crypt[(0x200 + c) as usize] ^ a2.wrapping_add(b2);
-        b2 = c.wrapping_add(a2).wrapping_add(b2).wrapping_add(b2 << 5).wrapping_add(3);
-    }
-    [a1, b1, a2, b2]
-}
-
 struct Part {
     ascii: bool,
     var: [Option<Vec<u8>>; 3],
@@ -1564,6 +1727,294 @@ fn spelling(p: &Part, label: usize) -> Option<&Vec<u8>> {
     }
 }
 
+struct PairSet {
+    bits: Vec<u64>,
+    bits_mask: u32,
+    tab: Vec<u64>,
+    tab_mask: usize,
+    shift: u32,
+    zero: bool,
+}
+
+impl PairSet {
+    fn new(pairs: &[u64]) -> PairSet {
+        let mut cap = 16usize;
+        while cap < pairs.len() * 2 {
+            cap <<= 1;
+        }
+        let mut nbits = 1usize << 16;
+        while nbits < pairs.len() * 16 && nbits < (1 << 30) {
+            nbits <<= 1;
+        }
+        let mut s = PairSet {
+            bits: vec![0u64; nbits / 64],
+            bits_mask: (nbits - 1) as u32,
+            tab: vec![0u64; cap],
+            tab_mask: cap - 1,
+            shift: 64 - cap.trailing_zeros(),
+            zero: false,
+        };
+        for &k in pairs {
+            let h1 = (k >> 32) as u32 & s.bits_mask;
+            s.bits[(h1 >> 6) as usize] |= 1u64 << (h1 & 63);
+            if k == 0 {
+                s.zero = true;
+                continue;
+            }
+            let mut i = s.slot(k);
+            loop {
+                if s.tab[i] == k {
+                    break;
+                }
+                if s.tab[i] == 0 {
+                    s.tab[i] = k;
+                    break;
+                }
+                i = (i + 1) & s.tab_mask;
+            }
+        }
+        s
+    }
+
+    #[inline(always)]
+    fn slot(&self, k: u64) -> usize {
+        (k.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> self.shift) as usize & self.tab_mask
+    }
+
+    #[inline(always)]
+    fn maybe_h1(&self, h1: u32) -> bool {
+        let x = h1 & self.bits_mask;
+        self.bits[(x >> 6) as usize] & (1u64 << (x & 63)) != 0
+    }
+
+    #[inline]
+    fn contains(&self, k: u64) -> bool {
+        if k == 0 {
+            return self.zero;
+        }
+        let mut i = self.slot(k);
+        loop {
+            let v = self.tab[i];
+            if v == k {
+                return true;
+            }
+            if v == 0 {
+                return false;
+            }
+            i = (i + 1) & self.tab_mask;
+        }
+    }
+}
+
+struct HalfTab {
+    t: [u32; 256],
+    up: [u32; 256],
+}
+
+impl HalfTab {
+    fn new(crypt: &[u32], base: usize) -> HalfTab {
+        let mut h = HalfTab { t: [0; 256], up: [0; 256] };
+        for c in 0..256usize {
+            let u = upper_mpq(c as u8) as usize;
+            h.t[c] = crypt[base + u];
+            h.up[c] = u as u32;
+        }
+        h
+    }
+
+    #[inline(always)]
+    fn step(&self, a: u32, b: u32, c0: u8) -> (u32, u32) {
+        let a2 = self.t[c0 as usize] ^ a.wrapping_add(b);
+        let b2 = self.up[c0 as usize].wrapping_add(a2).wrapping_add(b).wrapping_add(b << 5).wrapping_add(3);
+        (a2, b2)
+    }
+
+    #[inline(always)]
+    fn one(&self, st: (u32, u32), bytes: &[u8]) -> (u32, u32) {
+        let (mut a, mut b) = st;
+        for &c in bytes {
+            let r = self.step(a, b, c);
+            a = r.0;
+            b = r.1;
+        }
+        (a, b)
+    }
+
+    #[inline(always)]
+    fn four(&self, st: [(u32, u32); 4], s: [&[u8]; 4]) -> [(u32, u32); 4] {
+        let m = s[0].len().min(s[1].len()).min(s[2].len()).min(s[3].len());
+        let (mut a0, mut b0) = st[0];
+        let (mut a1, mut b1) = st[1];
+        let (mut a2, mut b2) = st[2];
+        let (mut a3, mut b3) = st[3];
+        for i in 0..m {
+            let r0 = self.step(a0, b0, s[0][i]);
+            let r1 = self.step(a1, b1, s[1][i]);
+            let r2 = self.step(a2, b2, s[2][i]);
+            let r3 = self.step(a3, b3, s[3][i]);
+            a0 = r0.0;
+            b0 = r0.1;
+            a1 = r1.0;
+            b1 = r1.1;
+            a2 = r2.0;
+            b2 = r2.1;
+            a3 = r3.0;
+            b3 = r3.1;
+        }
+        [
+            self.one((a0, b0), &s[0][m..]),
+            self.one((a1, b1), &s[1][m..]),
+            self.one((a2, b2), &s[2][m..]),
+            self.one((a3, b3), &s[3][m..]),
+        ]
+    }
+}
+
+static SEARCH_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn search_threads() -> usize {
+    match SEARCH_THREADS.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).clamp(1, 8),
+        n => n,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn mpq_search_threads(n: usize) -> usize {
+    SEARCH_THREADS.store(n.min(64), std::sync::atomic::Ordering::Relaxed);
+    search_threads()
+}
+
+fn name_search(crypt: &[u32], folders: &[Part], names: &[Part], exts: &[Part], keys: &PairSet, threads: usize) -> Vec<u32> {
+    const START: (u32, u32) = (0x7FED7FED, 0xEEEEEEEE);
+    const PER: usize = 512;
+    let mut tasks: Vec<Vec<(usize, usize, usize, usize)>> = Vec::new();
+    let mut cur: Vec<(usize, usize, usize, usize)> = Vec::new();
+    let mut work = 0usize;
+    for (i, f) in folders.iter().enumerate() {
+        for label in 0..3usize {
+            if spelling(f, label).is_none() {
+                continue;
+            }
+            let mut j = 0;
+            while j < names.len() {
+                let e = (j + PER).min(names.len());
+                cur.push((i, label, j, e));
+                work += e - j + 1;
+                if work >= PER {
+                    tasks.push(std::mem::take(&mut cur));
+                    work = 0;
+                }
+                j = e;
+            }
+        }
+    }
+    if !cur.is_empty() {
+        tasks.push(cur);
+    }
+    let t1 = HalfTab::new(crypt, 0x100);
+    let t2 = HalfTab::new(crypt, 0x200);
+    let unit = |t: &(usize, usize, usize, usize), out: &mut Vec<u32>| {
+        let (i, label, j0, j1) = *t;
+        let f = &folders[i];
+        let fs = spelling(f, label).unwrap();
+        let f1 = t1.one(START, fs);
+        let f2 = t2.one(START, fs);
+        let ex: Vec<(usize, &[u8])> =
+            exts.iter().enumerate().filter_map(|(k, e)| spelling(e, label).map(|s| (k, &s[..]))).collect();
+        let lanes: Vec<(usize, &[u8])> = names[j0..j1]
+            .iter()
+            .enumerate()
+            .filter(|(_j, n)| !(f.ascii && n.ascii && label > 0))
+            .filter_map(|(j, n)| spelling(n, label).map(|s| (j0 + j, &s[..])))
+            .collect();
+        let check = |ns: &[u8], es: &[u8], h1: u32| -> bool {
+            let s2 = t2.one(f2, ns);
+            let h2 = t2.one(s2, es).0;
+            keys.contains(((h1 as u64) << 32) | h2 as u64)
+        };
+        let mut g = 0;
+        while g + 4 <= lanes.len() {
+            let q = [lanes[g], lanes[g + 1], lanes[g + 2], lanes[g + 3]];
+            let n1 = t1.four([f1; 4], [q[0].1, q[1].1, q[2].1, q[3].1]);
+            let mut found: Vec<(usize, usize)> = Vec::new();
+            for &(k, es) in ex.iter() {
+                let h = t1.four(n1, [es; 4]);
+                for l in 0..4 {
+                    if keys.maybe_h1(h[l].0) && check(q[l].1, es, h[l].0) {
+                        found.push((l, k));
+                    }
+                }
+            }
+            if !found.is_empty() {
+                found.sort_unstable();
+                for (l, k) in found {
+                    out.extend_from_slice(&[i as u32, q[l].0 as u32, k as u32, label as u32]);
+                }
+            }
+            g += 4;
+        }
+        for &(j, ns) in &lanes[g..] {
+            let n1 = t1.one(f1, ns);
+            for &(k, es) in &ex {
+                let h1 = t1.one(n1, es).0;
+                if keys.maybe_h1(h1) && check(ns, es, h1) {
+                    out.extend_from_slice(&[i as u32, j as u32, k as u32, label as u32]);
+                }
+            }
+        }
+    };
+    let run = |t: &Vec<(usize, usize, usize, usize)>, out: &mut Vec<u32>| {
+        for u in t {
+            unit(u, out);
+        }
+    };
+    let product = folders.len().saturating_mul(names.len()).saturating_mul(exts.len().max(1));
+    let threads = if product < 4_000_000 { 1 } else { threads.clamp(1, 64).min(tasks.len().max(1)) };
+    if threads <= 1 {
+        let mut hits = Vec::new();
+        for t in &tasks {
+            run(t, &mut hits);
+        }
+        return hits;
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut parts: Vec<(usize, Vec<u32>)> = Vec::new();
+    std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..threads)
+            .map(|_| {
+                sc.spawn(|| {
+                    let mut mine: Vec<(usize, Vec<u32>)> = Vec::new();
+                    loop {
+                        let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if k >= tasks.len() {
+                            break;
+                        }
+                        let mut out = Vec::new();
+                        run(&tasks[k], &mut out);
+                        if !out.is_empty() {
+                            mine.push((k, out));
+                        }
+                    }
+                    mine
+                })
+            })
+            .collect();
+        for h in hs {
+            match h.join() {
+                Ok(m) => parts.extend(m),
+                Err(e) => panic::resume_unwind(e),
+            }
+        }
+    });
+    parts.sort_unstable_by_key(|p| p.0);
+    let mut hits = Vec::with_capacity(parts.iter().map(|p| p.1.len()).sum());
+    for (_k, v) in parts {
+        hits.extend(v);
+    }
+    hits
+}
+
 #[no_mangle]
 pub extern "C" fn mpq_name_search(
     buf: *const u8,
@@ -1578,45 +2029,13 @@ pub extern "C" fn mpq_name_search(
     }
     let r = panic::catch_unwind(|| {
         let b = unsafe { std::slice::from_raw_parts(buf, len) };
-        let set: std::collections::HashSet<u64> =
-            unsafe { std::slice::from_raw_parts(pairs, npairs) }.iter().copied().collect();
+        let keys = PairSet::new(unsafe { std::slice::from_raw_parts(pairs, npairs) });
         let mut pos = 0usize;
         let folders = read_parts(b, &mut pos)?;
         let names = read_parts(b, &mut pos)?;
         let exts = read_parts(b, &mut pos)?;
         let crypt = crypt_table();
-        let start = [0x7FED7FEDu32, 0xEEEEEEEEu32, 0x7FED7FEDu32, 0xEEEEEEEEu32];
-        let mut hits: Vec<u32> = Vec::new();
-        for (i, f) in folders.iter().enumerate() {
-            for label in 0..3usize {
-                let fs = match spelling(f, label) {
-                    Some(s) => s,
-                    None => continue,
-                };
-                let st_f = hash_more(&crypt, start, fs);
-                for (j, n) in names.iter().enumerate() {
-                    if f.ascii && n.ascii && label > 0 {
-                        continue;
-                    }
-                    let ns = match spelling(n, label) {
-                        Some(s) => s,
-                        None => continue,
-                    };
-                    let st_n = hash_more(&crypt, st_f, ns);
-                    for (k, e) in exts.iter().enumerate() {
-                        let es = match spelling(e, label) {
-                            Some(s) => s,
-                            None => continue,
-                        };
-                        let st = hash_more(&crypt, st_n, es);
-                        if set.contains(&(((st[0] as u64) << 32) | st[2] as u64)) {
-                            hits.extend_from_slice(&[i as u32, j as u32, k as u32, label as u32]);
-                        }
-                    }
-                }
-            }
-        }
-        Some(hits)
+        Some(name_search(&crypt, &folders, &names, &exts, &keys, search_threads()))
     });
     match r {
         Ok(Some(hits)) => {
@@ -1651,3 +2070,7 @@ mod slk_parse;
 mod lex;
 
 mod lua_lex;
+
+mod xxtea;
+
+mod mdb3;
