@@ -4032,5 +4032,20 @@
  "the connection to the receiver broke ({0})": "與接收方的連線中斷了（{0}）",
  "the map is larger than {0} MB": "地圖大於 {0} MB",
  "the receiver answered {0}": "接收方回應了 {0}",
- "the receiver could not be reached ({0})": "無法連線到接收方（{0}）"
+ "the receiver could not be reached ({0})": "無法連線到接收方（{0}）",
+ "Can be fixed: click \"Fix map\". It saves a copy of the package with the MPQ archive in the clear; the Files tab already reads this one as it is.": "可以修復：按一下「Fix map」。它會儲存一份 MPQ 封存檔為明文的資源包複本；「檔案」分頁已可直接讀取此資源包。",
+ "Convert the textures stored as WebP images": "轉換以 WebP 圖片儲存的貼圖",
+ "Converting the textures stored as WebP images...": "正在轉換以 WebP 圖片儲存的貼圖...",
+ "Not needed: no texture stored as a WebP image.": "不需要：沒有以 WebP 圖片儲存的貼圖。",
+ "Package opened.": "資源包已開啟。",
+ "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.": "僅有地圖自帶外掛程式能顯示的 WebP 圖片型 .blp 與 .tga 貼圖，會轉為真正的 BLP/TGA。",
+ "The MPQ archive of this package is hidden under a one-byte XOR that only its own loader undoes. Fix map saves a copy of the package that any MPQ tool opens.": "此資源包的 MPQ 封存檔被單位元組 XOR 隱藏，只有它自己的載入器能還原。Fix map 會儲存一份任何 MPQ 工具都能開啟的資源包複本。",
+ "This map is inside a KK platform container (CAME): its files are encrypted outside the MPQ archive, so they are not listed here. Run \"Fix map\" and open the fixed map to see and extract them.": "此地圖位於 KK 平台容器（CAME）內：其檔案在 MPQ 封存檔之外被加密，因此不會列在這裡。請執行「Fix map」並開啟修復後的地圖，即可檢視並解壓縮這些檔案。",
+ "Converted {0} stored as WebP images (which only the map's own plugin draws) to real BLP/TGA: the game and the model viewers read them.": "已將以 WebP 圖片儲存的 {0}（僅有地圖自帶外掛程式能顯示）轉為真正的 BLP/TGA：遊戲和模型檢視器皆可讀取。",
+ "Removed the one-byte XOR (0x{0}) from the MPQ archive ({1}): any MPQ tool opens this copy.": "已移除 MPQ 封存檔（{1}）的單位元組 XOR（0x{0}）：任何 MPQ 工具都能開啟此複本。",
+ "The MPQ archive of this package is hidden under a one-byte XOR (0x{0}): only the package's own loader reads it, no MPQ tool opens it.": "此資源包的 MPQ 封存檔被單位元組 XOR（0x{0}）隱藏：只有資源包自己的載入器能讀取，任何 MPQ 工具都無法開啟。",
+ "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "地圖的 {0} 是以 .blp 或 .tga 為名的 WebP 圖片：只有地圖自帶外掛程式能顯示，因此沒有它的遊戲和模型檢視器會顯示不帶貼圖的模型。「Fix map」會將它們轉為真正的 BLP/TGA。",
+ "{0} stored as WebP images did not decode and stay as they are.": "以 WebP 圖片儲存的 {0} 無法解碼，維持原樣。",
+ "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "地圖的 {0} 張貼圖是以 .blp 或 .tga 為名的 WebP 圖片，只有地圖自帶外掛程式能顯示：在 Reforged 中模型會顯示不帶貼圖。Fix map 會將它們轉為真正的 BLP/TGA。",
+ "{0}: a code or data blob": "{0}：程式碼或資料區塊"
 }
