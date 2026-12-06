@@ -157,6 +157,31 @@ def native_checks():
               % os.path.basename(lib))
 
 
+def native_blocks():
+    lib = os.path.join(ENGINE, 'mpq', 'mpq_blocks.so' if LINUX else 'mpq_blocks.dll')
+    crate = os.path.join(ROOT, 'native', 'mpq_blocks')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libmpq_blocks.so' if LINUX else 'mpq_blocks.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program reads the MPQ blocks in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
 def launcher(work):
     out = os.path.join(work, 'doctor.exe')
     import subprocess
@@ -305,6 +330,7 @@ def main():
     import PyInstaller.__main__
     native_decryption()
     native_checks()
+    native_blocks()
     version = app_version()
     numbers = (re.findall(r'\d+', version) + ['0'] * 4)[:4]
     work = os.path.join(ROOT, 'build', 'linux' if LINUX else 'windows')
