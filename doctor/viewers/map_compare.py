@@ -300,8 +300,33 @@ def _lua_parts(text):
     chunk = lua_ast.parse(text)
     functions = {}
     for name, node in chunk.functions.items():
-        functions[name] = (lua_ast.canonical(node), lua_ast.unparse(node).splitlines())
+        functions[name] = _LuaPart(node, text)
     return functions, {}
+
+
+class _LuaPart(object):
+    __slots__ = ('node', 'raw', '_canonical', '_lines')
+
+    def __init__(self, node, text):
+        span = getattr(node, 'span', None)
+        self.node, self.raw = node, (text[span[0]:span[1]] if span else None)
+        self._canonical = self._lines = None
+
+    def __getitem__(self, k):
+        if k == 0:
+            if self._canonical is None:
+                self._canonical = lua_ast.canonical(self.node)
+            return self._canonical
+        if self._lines is None:
+            self._lines = lua_ast.unparse(self.node).splitlines()
+        return self._lines
+
+
+def _same_function(pa, pb):
+    raw_a, raw_b = getattr(pa, 'raw', None), getattr(pb, 'raw', None)
+    if raw_a is not None and raw_a == raw_b:
+        return True
+    return pa[0] == pb[0]
 
 
 def _script(a, b, read_a, read_b):
@@ -336,7 +361,7 @@ def _script(a, b, read_a, read_b):
             res['added'].append({'name': name, 'lines': len(fb[name][1])})
         elif name not in fb:
             res['removed'].append({'name': name, 'lines': len(fa[name][1])})
-        elif fa[name][0] != fb[name][0]:
+        elif not _same_function(fa[name], fb[name]):
             res['changed'].append({'name': name, 'lines_a': len(fa[name][1]), 'lines_b': len(fb[name][1]),
                                    'lines_changed': _changed_lines(fa[name][1], fb[name][1])})
     for name in sorted(set(ga) | set(gb)):
