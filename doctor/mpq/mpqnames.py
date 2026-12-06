@@ -153,12 +153,8 @@ def add_levels(name_list, origin=BIG_INDEX, dest=None, log=None):
 class BigIndex(object):
     def __init__(self, file_path=BIG_INDEX):
         import numpy as np
-        z = np.load(file_path)
         self.np = np
-        self.hash_key = z['hash_key']
-        self.h3 = z['h3']
-        self.offs = z['offs']
-        self.blob = z['blob'].tobytes()
+        self.hash_key, self.h3, self.offs, self.blob = _open_index_arrays(file_path)
         self._order3 = None
 
     def __len__(self):
@@ -182,6 +178,82 @@ class BigIndex(object):
         a = np.searchsorted(self._h3_ord, np.uint32(k), side='left')
         b = np.searchsorted(self._h3_ord, np.uint32(k), side='right')
         return [int(i) for i in self._order3[a:b]]
+
+
+OPEN_INDEX_VERSION = 1
+OPEN_INDEX_PREFIX = 'nomes_grande_aberto_'
+_BIG_ARRAYS = ('hash_key', 'h3', 'offs')
+
+
+def _open_index_folder(file_path):
+    if sys.platform == 'emscripten':
+        return None
+    owner = os.path.dirname(os.path.abspath(file_path))
+    if os.path.normcase(owner) == os.path.normcase(os.path.abspath(CACHE)):
+        return owner
+    return os.environ.get('DOCTOR_CACHE') or None
+
+
+def _read_open_index(folder):
+    import mmap
+    import numpy as np
+    if not os.path.isfile(os.path.join(folder, 'ok')):
+        return None
+    arrays = [np.load(os.path.join(folder, n + '.npy'), mmap_mode='r') for n in _BIG_ARRAYS]
+    p = os.path.join(folder, 'blob.bin')
+    if os.path.getsize(p) == 0:
+        blob = b''
+    else:
+        with open(p, 'rb') as f:
+            blob = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    return tuple(arrays) + (blob,)
+
+
+def _open_index_arrays(file_path):
+    import shutil
+    import numpy as np
+    base_folder = _open_index_folder(file_path)
+    final = None
+    if base_folder:
+        try:
+            st = os.stat(file_path)
+            import hashlib
+            k = hashlib.sha1(repr((os.path.abspath(file_path).lower(), st.st_size, st.st_mtime_ns,
+                                   OPEN_INDEX_VERSION)).encode('utf-8', 'surrogateescape')).hexdigest()[:16]
+            final = os.path.join(base_folder, OPEN_INDEX_PREFIX + k)
+            if os.path.isdir(final):
+                r = _read_open_index(final)
+                if r is not None:
+                    return r
+        except (OSError, ValueError):
+            final = None
+    z = np.load(file_path)
+    hash_key, h3, offs, blob = z['hash_key'], z['h3'], z['offs'], z['blob']
+    if final:
+        tmp = '%s.tmp%d' % (final, os.getpid())
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+            os.makedirs(tmp)
+            for n, arr in zip(_BIG_ARRAYS, (hash_key, h3, offs)):
+                np.save(os.path.join(tmp, n + '.npy'), arr)
+            with open(os.path.join(tmp, 'blob.bin'), 'wb') as f:
+                blob.tofile(f)
+            with open(os.path.join(tmp, 'ok'), 'w') as f:
+                f.write(os.path.abspath(file_path))
+            try:
+                os.rename(tmp, final)
+            except OSError:
+                shutil.rmtree(tmp, ignore_errors=True)
+            for n in os.listdir(base_folder):
+                p = os.path.join(base_folder, n)
+                if n.startswith(OPEN_INDEX_PREFIX) and p != final and '.tmp' not in n:
+                    shutil.rmtree(p, ignore_errors=True)
+            r = _read_open_index(final)
+            if r is not None:
+                return r
+        except (OSError, ValueError):
+            shutil.rmtree(tmp, ignore_errors=True)
+    return hash_key, h3, offs, blob.tobytes()
 
 
 def load_big(file_path=BIG_INDEX):
@@ -421,10 +493,71 @@ def _with_hash_entry(a, name_list):
     pairs = _pairs_of_hash(a, ht, n_ht)
     enc = [n.encode('utf-8', 'surrogateescape') for n in name_list]
     h1, h2 = M.hashstr_batch(enc, 1), M.hashstr_batch(enc, 2)
-    return [n for n, x, y in zip(name_list, h1, h2) if (int(x), int(y)) in pairs]
+    h1 = h1.tolist() if hasattr(h1, 'tolist') else [int(x) for x in h1]
+    h2 = h2.tolist() if hasattr(h2, 'tolist') else [int(y) for y in h2]
+    return [n for n, x, y in zip(name_list, h1, h2) if (x, y) in pairs]
+
+
+MEDIA_WITHOUT_CITATIONS = ('.tga', '.dds', '.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp',
+                           '.wav', '.mp3', '.ogg', '.flac', '.aif', '.aiff')
+
+
+def cites_files(fname):
+    return not fname.lower().endswith(MEDIA_WITHOUT_CITATIONS)
+
+
+READ_BATCH_BYTES = 64 << 20
+
+
+def read_in_batches(a, pairs, cap=None):
+    cap = READ_BATCH_BYTES if cap is None else cap
+    batch_of = getattr(a, 'read_batch', None)
+    if batch_of is None:
+        for n, bi in pairs:
+            try:
+                yield n, a.read(n, bi=bi)
+            except Exception as e:
+                yield n, e
+        return
+    i = 0
+    while i < len(pairs):
+        j, sum_expr = i, 0
+        while j < len(pairs) and (j == i or sum_expr + _block_size(a, pairs[j][1]) <= cap):
+            sum_expr += _block_size(a, pairs[j][1])
+            j += 1
+        for (n, _bi), d in zip(pairs[i:j], batch_of(pairs[i:j])):
+            yield n, d
+        i = j
+
+
+def _block_size(a, bi):
+    try:
+        return int(a.blocks[bi][2])
+    except Exception:
+        return 0
+
+
+def _validate_ahead(a, name_list, keys=()):
+    batch = getattr(a, 'validate_batch', None)
+    if batch is None or len(name_list) < 2:
+        return
+    try:
+        pairs = []
+        for c in name_list:
+            if c.upper() in keys:
+                continue
+            r = a.find(c)
+            if r:
+                pairs.append((r[1], c))
+        if len(pairs) >= 2:
+            batch(pairs)
+    except Exception:
+        pass
 
 
 def referenced_closure(a, seeds=None, log=None, mines=None):
+    if mines is None:
+        mines = cites_files
     if seeds is None:
         seeds = list(BASE_NAMES) + ['scripts\\war3map.j', 'war3map.imp', 'war3mapSkin.txt', 'war3mapMisc.txt',
                                     'war3mapPath.tga', 'war3map.w3s', 'war3mapUnits.doo']
@@ -466,12 +599,8 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
         round_num += 1
         current, work_queue[:] = list(work_queue), []
         candidates = set()
-        for n in current:
-            if mines is not None and not mines(n):
-                continue
-            try:
-                d = a.read(n, bi=seen[n])
-            except Exception:
+        for n, d in read_in_batches(a, [(n, seen[n]) for n in current if mines is None or mines(n)]):
+            if isinstance(d, Exception):
                 continue
             if d:
                 candidates |= mine_bytes(d[:16 * 1048576])
@@ -484,7 +613,9 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
         expanded = set()
         for c in candidates:
             expanded |= variants(c)
-        for c in _with_hash_entry(a, [c for c in sorted(expanded) if c not in seen]):
+        new_ones = _with_hash_entry(a, [c for c in sorted(expanded) if c not in seen])
+        _validate_ahead(a, new_ones, keys)
+        for c in new_ones:
             accept(c)
         if log:
             log(
@@ -518,6 +649,10 @@ def looks_random(data_bytes, n=4096):
 
 def content_matches(fname, data_bytes, raw_data=False):
     ext = os.path.splitext(fname)[1].lower()
+    if ext in ('.blp', '.webp') and data_bytes[:4] == b'RIFF' and data_bytes[8:12] == b'WEBP':
+        return True
+    if ext == '.webp':
+        return False
     if ext in SIGNATURES:
         return data_bytes.startswith(SIGNATURES[ext])
     if ext in EXT_TEXT:
@@ -935,7 +1070,7 @@ def extensions_of_content(d):
     if d[:4] == b'DDS ':
         return ('.dds',)
     if d[:4] == b'RIFF':
-        return ('.wav',) if d[8:12] == b'WAVE' else ()
+        return ('.wav',) if d[8:12] == b'WAVE' else (('.webp', '.blp') if d[8:12] == b'WEBP' else ())
     if d[:4] == b'OggS':
         return ('.ogg',)
     if d[:4] == b'fLaC':
@@ -1025,14 +1160,11 @@ def deep_scan(a, known, nameless, cited=(), log=None, native=True):
     if not pairs:
         return {}
     sources = set(n.replace('/', '\\') for n in known) | set(cited)
-    for n, bi in sorted(known.items()):
-        ext = os.path.splitext(n)[1].lower()
-        if ext not in EXT_TO_MINE:
+    for n, d in read_in_batches(a, [(n, bi) for n, bi in sorted(known.items())
+                                    if os.path.splitext(n)[1].lower() in EXT_TO_MINE]):
+        if isinstance(d, Exception):
             continue
-        try:
-            d = (a.read(n, bi=bi) or b'')[:DEEP_MINE_MAX]
-        except Exception:
-            continue
+        d = (d or b'')[:DEEP_MINE_MAX]
         sources |= mine_bytes(d)
         if n.lower().rsplit('\\', 1)[-1] in ('war3map.j', 'war3map.lua'):
             sources |= path_prefixes(d)
