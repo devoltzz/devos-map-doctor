@@ -462,13 +462,28 @@ RX_TOC_LITERAL = re.compile(r'"([^"\r\n]{1,200}?\.toc)"', re.I)
 RX_FDF_INCLUDE = re.compile(r'^\s*IncludeFile\s+"([^"]+\.fdf)"', re.I | re.M)
 
 
+LISTFILE_COVER = 0.9
+
+
 def map_names(a):
     listed = unprotect.listfile_names(a)
     if listed:
-        return listed
+        try:
+            cover = unprotect._listfile_status(a)
+            whole = cover['named'] >= LISTFILE_COVER * cover['file_set']
+        except Exception:
+            whole = True
+        if whole:
+            return listed
     path = getattr(a, 'path', None)
     if not path or not os.path.isfile(path):
-        return []
+        return listed
+    found = _listed_names(path)
+    have = set(found)
+    return found + [n for n in listed if n not in have]
+
+
+def _listed_names(path):
     st = os.stat(path)
     key = hashlib.sha1(('%s|%d|%d|%d' % (os.path.abspath(path).lower(), st.st_size, st.st_mtime_ns,
                                          st.st_ctime_ns)).encode())
@@ -481,7 +496,10 @@ def map_names(a):
     except (OSError, ValueError):
         pass
     from doctor.viewers import map_files
-    names = [x['name'] for x in map_files.list_files(path).get('files') or []]
+    listing = map_files.list_files(path)
+    names = [x['name'] for x in listing.get('files') or []]
+    if not names or listing.get('error'):
+        return names
     try:
         os.makedirs(folder, exist_ok=True)
         with open(cache, 'w', encoding='utf-8') as f:
@@ -930,6 +948,15 @@ def _data_names(mt, src):
     mt.entries = keep
 
 
+BLOB_CHARS = 65536
+BLOB_RUN = 4096
+RX_BLOB_RUN = re.compile(r'[A-Za-z0-9+/=_\-]{%d}' % BLOB_RUN)
+
+
+def blob_like(text):
+    return len(text) > BLOB_CHARS and RX_BLOB_RUN.search(text) is not None
+
+
 def collect(a, progress=None):
     p = progress or _nothing
     mt = MapText()
@@ -964,6 +991,8 @@ def collect(a, progress=None):
     for e in mt.entries:
         if _bad_utf8(e['text']) or _bad_utf8(e['id']):
             mt.skipped['%s: not valid UTF-8' % e['source']] += 1
+        elif blob_like(e['text']):
+            mt.skipped['%s: a code or data blob' % e['source']] += 1
         else:
             good.append(e)
     mt.entries = good
@@ -974,6 +1003,43 @@ def collect(a, progress=None):
 def _open(path):
     with unprotect.quiet():
         return unprotect.mpqread.Archive(path)
+
+
+collect_memo = None
+MAP_TEXT_BYTES = 512 << 20
+
+
+def map_text(path, progress=None):
+    a = _open(path)
+    k = None
+    if collect_memo is not None:
+        try:
+            k = collect_memo(path)
+        except Exception:
+            k = None
+    import pickle
+    if k is not None:
+        from doctor.data import memo
+        data = memo.load('maptext', k)
+        try:
+            mt = pickle.loads(data) if isinstance(data, bytes) else None
+        except Exception:
+            mt = None
+        if isinstance(mt, MapText):
+            mt.archive = a
+            return mt
+    mt = collect(a, progress)
+    if k is not None:
+        mt.archive = None
+        try:
+            data = pickle.dumps(mt, protocol=pickle.HIGHEST_PROTOCOL)
+            if len(data) <= MAP_TEXT_BYTES:
+                memo.save('maptext', k, data)
+        except Exception:
+            pass
+        finally:
+            mt.archive = a
+    return mt
 
 
 def _error(e):
@@ -1045,7 +1111,7 @@ def groups(path, progress=None):
     rep = {'state': None, 'error': None, 'groups': [], 'entries': 0, 'script_note': None}
     try:
         p('reading map')
-        mt = collect(_open(path), p)
+        mt = map_text(path, p)
     except (Exception, SystemExit) as e:
         rep.update(state='failed', error='cannot read the map (%s)' % _error(e))
         return rep
@@ -1104,8 +1170,7 @@ def export(path, out_file, progress=None, only=None, images=False):
         return rep
     try:
         p('reading map')
-        a = _open(path)
-        mt = collect(a, p)
+        mt = map_text(path, p)
     except (Exception, SystemExit) as e:
         rep.update(state='failed', error='cannot read the map (%s)' % _error(e))
         return rep
@@ -1187,7 +1252,8 @@ def export_html(path, out_file, progress=None, only=None):
         text = e['text'].replace('\r\n', '\n')
         rows.append('<tr data-id="%s"%s><td translate="no" class="id">%s</td>'
                     '<td translate="no" class="src">%s</td><td class="t">%s</td></tr>'
-                    % (html.escape(e['id'], True), ' data-crlf="1"' if '\r\n' in e['text'] else '',
+                    % (html.escape(e['id'], True).replace('\r', '&#13;'),
+                       ' data-crlf="1"' if '\r\n' in e['text'] else '',
                        html.escape(e['id']), html.escape(text), _html_text(text)))
     body = (
         '<!doctype html>\n<html lang="%s"><head><meta charset="utf-8"><meta name="format" content="%s;%d">'
@@ -1720,7 +1786,7 @@ def check(path, translation_file, progress=None):
         return rep
     try:
         p('reading map')
-        mt = collect(_open(path), p)
+        mt = map_text(path, p)
     except (Exception, SystemExit) as e:
         rep['error'] = 'cannot read the map (%s)' % _error(e)
         return rep
@@ -1990,7 +2056,7 @@ def override(path_in, translation_file, path_out, progress=None):
         return rep
     try:
         p('reading map')
-        mt = collect(_open(path_in), p)
+        mt = map_text(path_in, p)
     except (Exception, SystemExit) as e:
         rep.update(state='failed', error='cannot read the map (%s)' % _error(e))
         return rep
