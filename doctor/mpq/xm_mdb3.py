@@ -106,6 +106,8 @@ def build_node(fields, tracks):
 def sec_modl(r, length):
     n, m = length & 0xFF, (length >> 16) & 0xFFFF
     name, anim = r.take(n), r.take(m)
+    if len(name) > 80 and name[80:] == anim:
+        name = name[:80]
     return _padded(name, 80) + _padded(anim, 260) + r.take(4 + 12 + 12 + 4)
 
 
