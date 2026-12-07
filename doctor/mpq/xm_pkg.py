@@ -231,22 +231,33 @@ def read_index(head, index_key):
         plain = AES.new(index_key, AES.MODE_GCM, nonce=nonce).decrypt_and_verify(block[:-16], block[-16:])
     except ValueError:
         raise PackError('the index tag does not verify: another salt, another war3map.jx or a game.pem in the map')
+    if len(plain) < 8:
+        raise PackError('the index has no entry count')
     count = struct.unpack_from('<Q', plain, 0)[0]
+    for wide in (False, True):
+        items = _index_rows(plain, count, wide)
+        if items is not None:
+            return items
+    raise PackError('the index (%d B) does not close with its %d entries in either entry layout' % (len(plain), count))
+
+
+def _index_rows(plain, count, wide):
+    fields, size = ('<4Q', 32) if wide else ('<5I', 20)
+    if count > (len(plain) - 8) // (4 + size + 24):
+        return None
     p, items = 8, []
     try:
         for _ in range(count):
             n = struct.unpack_from('<I', plain, p)[0]
             name = plain[p + 4:p + 4 + n]
             p += 4 + n
-            usize, csize, disk, offset, flags = struct.unpack_from('<5I', plain, p)
-            item_nonce = plain[p + 20:p + 44]
-            p += 44
-            items.append((name, usize, csize, disk, offset, flags, item_nonce))
+            row = struct.unpack_from(fields, plain, p)
+            item_nonce = plain[p + size:p + size + 24]
+            p += size + 24
+            items.append((name,) + row[:4] + (1 if wide else row[4], item_nonce))
     except struct.error:
-        raise PackError('the index ends before its %d entries' % count)
-    if p != len(plain):
-        raise PackError('%d B left in the index' % (len(plain) - p))
-    return items
+        return None
+    return items if p == len(plain) else None
 
 
 def open_item(stream_in, entry, data_key):
