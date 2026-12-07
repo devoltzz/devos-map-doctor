@@ -24,7 +24,7 @@ def _objetos():
 INTERNAL_NAME = {('unit', 'units\\unitui.slk'): ('name',)}
 
 
-def map_tables(read, names, species, columns=None):
+def map_tables(read, names, species, columns=None, first=False):
     ob = _objetos()
     cfg = ob.OBJ_KINDS[species]
     tab = {}
@@ -49,7 +49,7 @@ def map_tables(read, names, species, columns=None):
             data = read(lower[low])
             if not data:
                 continue
-            for sid, sec in ob._raw_ini(data).items():
+            for sid, sec in ob._raw_ini(data, first).items():
                 if sid not in ids:
                     continue
                 dst = tab[sid]
@@ -360,7 +360,7 @@ def convert(read, names, species, base, w3i=None, progress=None, complete=False,
            'above_levels': 0}
     p('Reading the %s tables' % species)
     slk_cols = set()
-    tab, cru = map_tables(read, names, species, slk_cols)
+    tab, cru = map_tables(read, names, species, slk_cols, first=not getattr(base, '_has_locales', lambda: True)())
     out = {'file': cfg['map_path'], 'bytes': None, 'objects': [], 'report': rep}
     if not tab:
         return out
