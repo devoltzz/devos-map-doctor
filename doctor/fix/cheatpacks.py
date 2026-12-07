@@ -493,6 +493,9 @@ def _text_record(reg):
     return ''
 
 
+CLASSIC_ARRAY = 8190
+
+
 def _obfuscate_jass(source, out_path, progresso=None):
     from doctor.script import ofusca_jass
     ref = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ref', '3.0'))
@@ -501,7 +504,8 @@ def _obfuscate_jass(source, out_path, progresso=None):
     if not (os.path.isfile(common) and os.path.isfile(blizz)):
         raise RuntimeError('the game scripts are missing: %s' % ref)
     args = ['ofusca_jass.py', '--j=' + source, '--' + 'sai' + 'da=' + out_path, '--output=' + out_path,
-            '--common=' + common, '--blizzard=' + blizz, '--manter=' + MARK_NAME, '--keep_names=' + MARK_NAME]
+            '--common=' + common, '--blizzard=' + blizz, '--manter=' + MARK_NAME, '--keep_names=' + MARK_NAME,
+            '--array-limit=%d' % CLASSIC_ARRAY]
     old = list(sys.argv)
     sys.argv = args
     reg = None
