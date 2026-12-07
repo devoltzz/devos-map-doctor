@@ -3,6 +3,21 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.16 (2026-12-07)
+
+### Fixed
+
+- **Models of some encrypted maps could not be extracted** (issue #164). These maps keep their files in a `game.pkg` package, and this one lists them in a layout the Doctor did not know, so it only showed the 125 models outside the package. It now reads both layouts: on the map of the issue, Fix map unpacks all 7,773 files and 3,624 models can be extracted.
+- **Fix map stopped with "the name table says ... names"** (issue #162). The compiled script (`war3map.bin`) of that map is in a third layout. The Doctor now reads it, so Fix map saves the map and Open in World Editor turns the script back into JASS.
+- **Cheat packs could close the game right after the loading screen** (issue #166). On a map with more than about 8,000 different texts in its script, the pack used a table larger than Warcraft III 1.28 and older can hold. The table is now split into pieces that fit.
+- **Saving the World Editor copy could crash the Jass NewGen editor** with "Not enough storage" and "CustomObjectField". The copy made for a classic game listed object changes that were the same as the game's own values, and the editor ran out of memory while removing them. They are no longer written, and the copy of the map I had now saves.
+
+### Known limits
+
+- This release went out without the test battery.
+- Issue #166: I did not have that version of the map, and I did not test the fix in the game. If you play on 1.29 or newer and the map still closes, please tell me.
+- Issue #162: that map still needs Port to Reforged to run there, and I did not run the Port on it. The layout was worked out from that map alone, so another map may differ.
+
 ## 3.0.15 (2026-12-06)
 
 ### Improved
