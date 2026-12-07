@@ -405,15 +405,109 @@ def is_plain(data):
     return 0 < count < len(data) // 2 and RX_PRIMEIRO_NOME.match(data, 8) is not None
 
 
+FLOAT_TOP = range(0x3F, 0x4D)
+FM_SCALE = struct.unpack('<f', struct.pack('<I', 0x412F2ED2))[0]
+FM_ADD = struct.unpack('<f', struct.pack('<f', 1.512306))[0]
+FM_TWO23 = float(1 << 23)
+
+
+def _state1(seed1, seed2, count):
+    try:
+        import numpy as np
+    except ImportError:
+        out = []
+        for _ in range(count):
+            seed1, seed2 = _step(seed1, seed2)
+            out.append(seed1)
+        return out
+    words = np.array(WORDS, dtype=np.uint32)
+    index = [_byte_indices(np, (seed2 >> (8 * i)) & 0xFF, STEPS[i][0], STEPS[i][1], count) for i in range(4)]
+    value = [words[x] for x in index]
+
+    def rol(a, bits):
+        return (a << np.uint32(bits)) | (a >> np.uint32(32 - bits))
+
+    mixed = rol(value[1], 3) ^ rol(value[2], 2) ^ value[0] ^ rol(value[3], 1)
+    return (np.cumsum(mixed, dtype=np.uint64) + np.uint64(seed1)).astype(np.uint32)
+
+
+def _chop32(x):
+    b = struct.unpack('<I', struct.pack('<f', x))[0]
+    return b - 1 if struct.unpack('<f', struct.pack('<I', b))[0] > x else b
+
+
+def _float_keys(seed1, seed2, count):
+    s1 = _state1(seed1 & MASK, seed2 & MASK, count)
+    try:
+        import numpy as np
+    except ImportError:
+        out = []
+        for v in s1:
+            xb = _chop32((v & 0x7FFFFF) * FM_SCALE)
+            xv = struct.unpack('<f', struct.pack('<I', xb))[0]
+            out.append(_chop32(xv + FM_ADD) if xv < FM_TWO23 else xb)
+        return struct.pack('<%dI' % count, *out)
+
+    def chop(x):
+        y = x.astype(np.float32)
+        return np.where(y.astype(np.float64) > x, np.nextafter(y, np.float32(0)), y)
+
+    x = chop((np.asarray(s1, dtype=np.uint32) & np.uint32(0x7FFFFF)).astype(np.float64) * FM_SCALE)
+    y = chop(x.astype(np.float64) + FM_ADD)
+    return np.where(x < np.float32(FM_TWO23), y, x).astype('<f4').tobytes()
+
+
+def _bunzip_capped(packed, what):
+    try:
+        dec = bz2.BZ2Decompressor()
+        out = dec.decompress(packed, max_length=TETO_BZ2)
+    except (OSError, ValueError) as e:
+        raise J2bError('%s: the bzip2 stream does not decompress (%s)' % (what, e))
+    if not dec.eof:
+        raise J2bError('%s: the bzip2 stream inflates past %d MB or ends early' % (what, TETO_BZ2 >> 20))
+    return out
+
+
+def _mask(body, keys):
+    return (int.from_bytes(body, 'little') ^ int.from_bytes(keys, 'little')).to_bytes(len(body), 'little')
+
+
+def is_float_mask(data):
+    if data[:4] != MAGIC or len(data) < HEADER_3RAW + 8 or (len(data) - HEADER_3RAW) % 4:
+        return False
+    size = struct.unpack_from('<I', data, 12)[0]
+    if not 0 < size < len(data) - HEADER_3RAW:
+        return False
+    w0, w1 = struct.unpack_from('<II', data, HEADER_3RAW)
+    if not any((w0 >> 24) ^ digit in FLOAT_TOP for digit in b'123456789') or (w1 >> 24) ^ ord('&') not in FLOAT_TOP:
+        return False
+    tail = data[HEADER_3RAW + (size + 3) // 4 * 4:]
+    tops = tail[3::4]
+    return not tops or sum(t in FLOAT_TOP for t in tops) * 20 >= len(tops) * 19
+
+
 def decrypt(data):
     if not is_j2b(data):
         raise J2bError('not a j2b file (no "2SAJ" at the start)')
     if is_3raw(data):
         return _decrypt_3raw(data)
+    if is_float_mask(data):
+        return _decrypt_float_mask(data)
     if is_plain(data):
         return data[4:]
     seed1, seed2 = struct.unpack_from('<II', data, 4)
     return _xor(data[HEADER:], seed1, seed2)
+
+
+def _decrypt_float_mask(data):
+    value, size = struct.unpack_from('<QI', data, 4)
+    body = data[HEADER_3RAW:]
+    body = body[:len(body) // 4 * 4]
+    packed = _mask(body, _float_keys(value & MASK, value >> 32, len(body) // 4))[:size]
+    if packed[:3] != b'BZh':
+        raise J2bError('"2SAJ" float mask: the keystream measured on issue 162 does not turn this file into bzip2 '
+                       '(another generator or other constants)')
+    return _bunzip_capped(packed, '"2SAJ" float mask')
 
 
 def encrypt(plain, seed1, seed2):
@@ -455,7 +549,7 @@ def bytecode(data, allow_hidden=False, reference=None, scripts=(), log=None):
         functions = set(f[1] for f in study.functions())
         from doctor.script import j2b_calls
         mapping = {}
-        if is_3raw(data):
+        if is_3raw(data) or is_float_mask(data):
             valor = struct.unpack_from('<Q', data, 4)[0]
             if len(names.split(b'\x00')) == count + 1:
                 alvo = set(struct.unpack_from('<I', code, k + 4)[0] for k in range(0, len(code) - 7, 8)
