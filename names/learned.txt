@@ -19143,6 +19143,7 @@ war3mapImported\420DWA1.mdx
 war3mapImported\420DWA2.mdx
 war3mapImported\427ed5cd73e7969afcde09d76da6e0b9.mdx
 war3mapImported\427ed5cd73e7969afcde09d76da6e0b91.tga
+war3mapImported\43d4acbb535587a1.mdx
 war3mapImported\48ZS1 (1).mdx
 war3mapImported\48ZS1 (2).mdx
 war3mapImported\48ZS1 (3).mdx
@@ -19168,6 +19169,7 @@ war3mapImported\49XB12.mdx
 war3mapImported\49XB2.mdx
 war3mapImported\49XB21.mdx
 war3mapImported\49XB22.mdx
+war3mapImported\514..LSS7YS2_new1.mdx
 war3mapImported\519DWA (1).mdx
 war3mapImported\519DWA (2).mdx
 war3mapImported\519DWA (3).mdx
@@ -19270,6 +19272,8 @@ war3mapImported\9naruto_WHSBGM.mp3
 war3mapImported\9naruto_ZS_02.mp3
 war3mapImported\9naruto_ZS_effet.mp3
 war3mapImported\9narutp_ZS_01.mp3
+war3mapImported\A (107).mdx
+war3mapImported\A (139).mdx
 war3mapImported\a (237)_0.blp
 war3mapImported\a (237)_1.blp
 war3mapImported\a (237)_2.blp
@@ -19278,7 +19282,9 @@ war3mapImported\a (237)_5.blp
 war3mapImported\a (237)_6.blp
 war3mapImported\A (242).mdx
 war3mapImported\A (253).mdx
+war3mapImported\A (311).mdx
 war3mapImported\A (327).mdx
+war3mapImported\A (341).mdx
 war3mapImported\A (512)XQA.mdx
 war3mapImported\A (832).mdx
 war3mapImported\abi_agi_3_002_0.blp
@@ -19313,6 +19319,7 @@ war3mapImported\aigezigaodamx_6.blp
 war3mapImported\aigezigaodamx_7.blp
 war3mapImported\aigezigaodamx_8.blp
 war3mapImported\aigezigaodamx_9.blp
+war3mapImported\aimisi tuanzi.mdx
 war3mapImported\akiha_claw_ori4.mdx
 war3mapImported\Alice_Body.blp
 war3mapImported\Alice_Clothes.blp
@@ -20453,6 +20460,7 @@ war3mapImported\Changli_dummy.mdx
 war3mapImported\Changli_dummy_PORTRAIT.mdx
 war3mapImported\Changli_PORTRAIT.mdx
 war3mapImported\Character BLP Shana_Beauty.blp
+war3mapImported\character model ayaka.mdx
 war3mapimported\CharmingCherries.blp
 war3mapImported\Chenghao1_beigai.blp
 war3mapImported\Chenghao1_beigai.mdx
@@ -20746,6 +20754,7 @@ war3mapImported\DeathCoilSpecialArt_Gold.mdx
 war3mapImported\DeathCoilSpecialArt_NativeGold.mdx
 war3mapImported\DeathCoil_DarkPurpleGlow.blp
 war3mapImported\DeathwingWhip.mp3
+war3mapImported\Decorate Event Winter BagB.mdx
 war3mapImported\Decoration_Potion_Triangular.mdx
 war3mapImported\delake.mdx
 war3mapImported\delake_PORTRAIT.mdx
@@ -20799,6 +20808,7 @@ war3mapImported\DvaMechUnlock.mp3
 war3mapImported\DvaUnlock.mp3
 war3mapImported\dvlamp.fdf
 war3mapImported\dvlamp.toc
+war3mapImported\DW004-1TX.blp
 war3mapImported\DW127D (1).mdx
 war3mapImported\DW127D (2).mdx
 war3mapImported\DW127D (3).mdx
@@ -20865,6 +20875,7 @@ war3mapImported\ErioKimono_Face_2.blp
 war3mapImported\Escanor3.mdx
 war3mapImported\etff_shoulijian1.mdx
 war3mapImported\ETT_buff1.mdx
+war3mapImported\eve_achl.mdx
 war3mapImported\eve_alice.mdx
 war3mapImported\eve_ana.blp
 war3mapimported\Eve_fll.blp
@@ -20872,6 +20883,7 @@ war3mapImported\Eve_fll.mdx
 war3mapimported\Eve_flla.blp
 war3mapimported\Eve_fllb.blp
 war3mapImported\eve_hy.blp
+war3mapImported\eve_jcyn_mnxm_B1.mdx
 war3mapImported\Eve_jmy_hxsjA1.mdx
 war3mapImported\eve_jqdj2.mdx
 war3mapImported\Eve_mtxj11.mdx
@@ -20880,7 +20892,9 @@ war3mapImported\eve_mykn_a.blp
 war3mapImported\eve_mykn_b.blp
 war3mapImported\eve_pqldwzx3.mdx
 war3mapImported\eve_qgmx.mdx
+war3mapImported\eve_Qsxn.mdx
 war3mapImported\Eve_syfly1.mdx
+war3mapImported\Eve_whql_slg.mdx
 war3mapImported\eve_ypyy.blp
 war3mapImported\eve_ypyywq.blp
 war3mapImported\Ew_DrainIn.blp
@@ -20895,6 +20909,7 @@ war3mapImported\Factory_FullLength_NoLogo_NoBase2.mdx
 war3mapImported\Factory_Short_FlatRoof.mdx
 war3mapimported\FantasyCard.blp
 war3mapImported\FAzhen0000 (6).blp
+war3mapImported\feicunjianxinjingzhimx.mdx
 war3mapImported\File00000046-B026D.mdx
 war3mapImported\File00000047-805BD.mdx
 war3mapImported\file00000783.mdx
@@ -21523,6 +21538,47 @@ war3mapImported\GenericCaptain1.mdx
 war3mapImported\GenericFootArcherV11.mdx
 war3mapImported\GenericKnightDismountedV11.mdx
 war3mapImported\Generic_Recado.mdx
+war3mapImported\GF001.blp
+war3mapImported\GF002.blp
+war3mapImported\GF004.blp
+war3mapImported\GF005.blp
+war3mapImported\GF006.blp
+war3mapImported\GF007.blp
+war3mapImported\GF008.blp
+war3mapImported\GF009.blp
+war3mapImported\GF010.blp
+war3mapImported\GF011.blp
+war3mapImported\GF012.blp
+war3mapImported\GF014.blp
+war3mapImported\GF015.blp
+war3mapImported\GF017.blp
+war3mapImported\GF018.blp
+war3mapImported\GF019.blp
+war3mapImported\ggb-zswmx (1).mdx
+war3mapImported\ggb-zswmx (10).mdx
+war3mapImported\ggb-zswmx (11).mdx
+war3mapImported\ggb-zswmx (12).mdx
+war3mapImported\ggb-zswmx (13).mdx
+war3mapImported\ggb-zswmx (14).mdx
+war3mapImported\ggb-zswmx (15).mdx
+war3mapImported\ggb-zswmx (16).mdx
+war3mapImported\ggb-zswmx (17).mdx
+war3mapImported\ggb-zswmx (18).mdx
+war3mapImported\ggb-zswmx (19).mdx
+war3mapImported\ggb-zswmx (2).mdx
+war3mapImported\ggb-zswmx (20).mdx
+war3mapImported\ggb-zswmx (21).mdx
+war3mapImported\ggb-zswmx (22).mdx
+war3mapImported\ggb-zswmx (23).mdx
+war3mapImported\ggb-zswmx (24).mdx
+war3mapImported\ggb-zswmx (25).mdx
+war3mapImported\ggb-zswmx (3).mdx
+war3mapImported\ggb-zswmx (4).mdx
+war3mapImported\ggb-zswmx (5).mdx
+war3mapImported\ggb-zswmx (6).mdx
+war3mapImported\ggb-zswmx (7).mdx
+war3mapImported\ggb-zswmx (8).mdx
+war3mapImported\ggb-zswmx (9).mdx
 war3mapImported\gh02_new.mdx
 war3mapImported\gh_cxzh.mdx
 war3mapImported\GJ_T1PF.blp
@@ -21693,6 +21749,15 @@ war3mapImported\Item_WastelandFruit.mdx
 war3mapImported\Item_WolfSeal.mdx
 war3mapImported\item_yuzhoumofang.mdx
 war3mapImported\JadeGolem.blp
+war3mapImported\JB009.blp
+war3mapImported\JB010.blp
+war3mapImported\JB011.blp
+war3mapImported\JB012.blp
+war3mapImported\JB013.blp
+war3mapImported\JB014.blp
+war3mapImported\JB015.blp
+war3mapImported\JB016.blp
+war3mapImported\JB017.blp
 war3mapimported\JD-79.blp
 war3mapImported\JD-ChengJiSiHan0.mdx
 war3mapImported\JD-ChengJiSiHan1.mdx
@@ -21721,6 +21786,7 @@ war3mapImported\jiujitianshi_03.blp
 war3mapImported\jiujitianshi_03_cheng.blp
 war3mapImported\jiujitianshi_05.blp
 war3mapImported\jiuyoudigong (0).mdx
+war3mapImported\jixiemao.blp
 war3mapImported\jn_192_SMINAD.blp
 war3mapImported\jn_chuansongmen5_SMINAD.blp
 war3mapImported\JN_dituci_lv1.blp
@@ -21752,6 +21818,26 @@ war3mapImported\JuexingTF_tb020.blp
 war3mapImported\JuexingTF_tb021.blp
 war3mapImported\JuexingTF_tb022.blp
 war3mapImported\JuexingTF_tb023.blp
+war3mapImported\JZZ000TX.blp
+war3mapImported\JZZ001TX.blp
+war3mapImported\JZZ002TX.blp
+war3mapImported\JZZ003TX.blp
+war3mapImported\JZZ004TX.blp
+war3mapImported\JZZ005TX.blp
+war3mapImported\JZZ006TX.blp
+war3mapImported\JZZ007TX.blp
+war3mapImported\JZZ008TX.blp
+war3mapImported\JZZ009TX.blp
+war3mapImported\JZZ010TX.blp
+war3mapImported\JZZ011TX.blp
+war3mapImported\JZZ012TX.blp
+war3mapImported\JZZ013TX.blp
+war3mapImported\JZZ014TX.blp
+war3mapImported\JZZ015TX.blp
+war3mapImported\JZZ016TX.blp
+war3mapImported\JZZ017TX.blp
+war3mapImported\JZZ018TX.blp
+war3mapImported\JZZ019TX.blp
 war3mapimported\K2 animated1.blp
 war3mapimported\K2 animated2.blp
 war3mapImported\K2 animated22.mdx
@@ -21761,6 +21847,7 @@ war3mapImported\Kaname_Body.blp
 war3mapImported\Kaname_Effect.blp
 war3mapImported\Kaname_Face.blp
 war3mapImported\Kaname_Weapon.blp
+war3mapImported\Kikyo0.mdx
 war3mapImported\Killer-A-S-Skill02-1.blp
 war3mapImported\Killer-A-S-Skill02-10.blp
 war3mapImported\Killer-A-S-Skill02-11.blp
@@ -21877,6 +21964,8 @@ war3mapImported\kuang7.mdx
 war3mapImported\kuang8.mdx
 war3mapImported\langwangsiyi.blp
 war3mapImported\Lantresor(old).mdx
+war3mapImported\laoda.mdx
+war3mapImported\LAOZHETip.fdf
 war3mapImported\Last_Escanor1.blp
 war3mapImported\Last_Escanor2.blp
 war3mapImported\Last_Escanor3.blp
@@ -21896,6 +21985,7 @@ war3mapImported\LightningShieldTarget21.mdx
 war3mapImported\Lions.MDX
 war3mapimported\LionSoulSeal.blp
 war3mapimported\LionSoulSeal_Halo.blp
+war3mapImported\lishunsheng.mdx
 war3mapImported\ljzuiq.mdx
 war3mapImported\Long3.mdx
 war3mapImported\long_final.mdx
@@ -21940,6 +22030,7 @@ war3mapImported\mcfldlswq8.blp
 war3mapImported\MediterraneanPalm_Atlas.blp
 war3mapImported\MediterraneanPalm_OrangeFruit_Fixed.mdx
 war3mapImported\MegaGatlingUpgrade.mp3
+war3mapImported\mengduo.mdx
 war3mapImported\MG_Lightning9.blp
 war3mapImported\Mika2.mdx
 war3mapImported\misaka-26_0.blp
@@ -21961,7 +22052,11 @@ war3mapImported\ModelItem_Item_Potion_BigPurple.mdx
 war3mapImported\ModelItem_Item_Potion_BigRed.mdx
 war3mapImported\ModelItem_Item_Potion_LargeYellow.mdx
 war3mapImported\ModelItem_Item_Potion_SmallBlue.mdx
+war3mapImported\model_000278.mdx
+war3mapImported\model_000564.mdx
 war3mapImported\model_001991.mdx
+war3mapImported\model_004197.mdx
+war3mapImported\model_005732.mdx
 war3mapImported\Momoshiki By Dennis.mdx
 war3mapImported\monsterwin.mp3
 war3mapImported\Mon_lvbu.mdx
@@ -22340,6 +22435,7 @@ war3mapImported\Shanghai_hair01.blp
 war3mapImported\Shanghai_hair02.blp
 war3mapImported\shark_hunter_02_unlit.blp
 war3mapImported\shengdanniluchongwu.mdx
+war3mapImported\shenshu.blp
 war3mapImported\ShHo_weapon1.blp
 war3mapImported\ShiningFlare_Outer135_Core100.mdx
 war3mapImported\Shio_Amiya_Tx_Yb2.blp
@@ -22409,6 +22505,7 @@ war3mapImported\SludgeMissile6.mdx
 war3mapImported\SniperHeadshot.mp3
 war3mapImported\Sodasniffer.mp3
 war3mapImported\SpawningGrounds22 new2.mdx
+war3mapImported\Spell0136.mdx
 war3mapImported\SQ-BJS.blp
 war3mapImported\StampedeMissileDeath_Z80.mdx
 war3mapImported\star24.mdx
@@ -22454,6 +22551,23 @@ war3mapImported\tex_sd_131_001_body.blp
 war3mapImported\tex_sd_131_001_body.mdx
 war3mapImported\tex_sd_131_001_eye.blp
 war3mapImported\tex_sd_131_001_mouth.blp
+war3mapImported\TF0153.blp
+war3mapImported\TF0194.blp
+war3mapImported\TF0615.blp
+war3mapImported\TF1182BGM.mp3
+war3mapImported\TF1183BGM.mp3
+war3mapImported\TF1184BGM.mp3
+war3mapImported\TF1185BGM.mp3
+war3mapImported\TF1186BGM.mp3
+war3mapImported\TF1187BGM.mp3
+war3mapImported\TF1192BGM.mp3
+war3mapImported\TF1194BGM.mp3
+war3mapImported\TF1198BGM.mp3
+war3mapImported\TF1199BGM.mp3
+war3mapImported\TF1200BGM.mp3
+war3mapImported\TF1206BGM.mp3
+war3mapImported\TF1207BGM.mp3
+war3mapImported\TF1208BGM.mp3
 war3mapImported\TheFalseKaiser.blp
 war3mapImported\thucuoi_bachtho.mdx
 war3mapImported\thucuoi_hackimngocho.mdx
@@ -22605,6 +22719,7 @@ war3mapImported\tx2_RE05jin.mdx
 war3mapImported\tx2_RE07.mdx
 war3mapImported\tx2_RE08.mdx
 war3mapImported\tx2_RE09.mdx
+war3mapImported\TXDW001TX.blp
 war3mapImported\tx[c05].mdx
 war3mapImported\TX_akiha claw sakura.mdx
 war3mapImported\TX_bashenqianmao1.mdx
@@ -22787,6 +22902,7 @@ war3mapImported\wzxgdjs_00008.tga
 war3mapImported\wzxgdjs_00009.tga
 war3mapImported\wzxgdjs_00010.tga
 war3mapImported\wzxgdjs_00011.tga
+war3mapImported\xiayiye.blp
 war3mapImported\Xin_T2_OL.blp
 war3mapImported\XPet_Bunny.mdx
 war3mapImported\XPet_GiftBomb.mdx
@@ -22834,6 +22950,7 @@ war3mapImported\xuanguan47.blp
 war3mapImported\xuanguan_BOSS10.blp
 war3mapImported\xuanguan_BOSS2.blp
 war3mapImported\yaomengcj.mdx
+war3mapImported\yctf.mdx
 war3mapImported\YC_BigSword2.blp
 war3mapImported\YC_BijyudamaZap.blp
 war3mapImported\YC_BlizzardSky1.blp
@@ -22928,12 +23045,35 @@ war3mapImported\yinbao2.mp3
 war3mapImported\yj_01.mdx
 war3mapImported\yr_wp_gzbx_caihong.mdx
 war3mapImported\yswd_PORTRAIT.mdx
+war3mapImported\yuelianghenhong.mp3
 war3mapImported\Yunitss_Snake2.mdx
 war3mapImported\Yunitss_Snake3.mdx
 war3mapImported\Yunit_Snake5.mdx
+war3mapImported\YX001TX.blp
+war3mapImported\YX003ATX.blp
+war3mapImported\YX003TX.blp
+war3mapImported\YX004TX.blp
+war3mapImported\YX007-1TX.blp
+war3mapImported\YX009TX.blp
+war3mapImported\YX010TX.blp
+war3mapImported\YX015TX.blp
+war3mapImported\YX016TX.blp
+war3mapImported\YX017-1TX.blp
+war3mapImported\YX017-2TX.blp
+war3mapImported\YX017-3TX.blp
+war3mapImported\YX017-4TX.blp
+war3mapImported\YX017-5TX.blp
+war3mapImported\YX018TX.blp
+war3mapImported\YX019TX.blp
+war3mapImported\YX020TX.blp
+war3mapImported\YX021TX.blp
+war3mapImported\YX022TX.blp
+war3mapImported\YX_bajiete.mdx
 war3mapImported\YZBBMO_Fenshen2.mdx
+war3mapImported\zaiyuanqihai.mdx
 war3mapImported\zAMfangyuqiangx.mdx
 war3mapImported\ZAMqiangx.mdx
+war3mapImported\ZBTS001.blp
 war3mapImported\ZealotHeroMace2.mdx
 war3mapImported\Zealot_EightCross_LivingPurpleFire.mdx
 war3mapImported\zheguanghudun2.mdx
@@ -23197,6 +23337,7 @@ war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_2.blp
 war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_3.blp
 war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_4.BLP
 war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_5.blp
+war3mapImported\[unit]0014.mdx
 war3mapImported\[unit]chongwu12.mdx
 war3mapImported\[unit]chongwu14.mdx
 war3mapImported\[unit]chongwu15.mdx
