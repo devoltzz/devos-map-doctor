@@ -452,6 +452,15 @@ def _mhec_line(r):
               'their plugin has it).' % m['failed'])
 
 
+def _d7rs_line(r):
+    d = r.get('d7rs') or {}
+    if d.get('decoded'):
+        print("%d files encrypted by the map's Lua engine (D7RSC001) written as the files they hold." % d['decoded'])
+    if d.get('failed'):
+        print("%d files encrypted by the map's Lua engine (D7RSC001) left as they are: no key in the map opens them, "
+              'or they have no name.' % d['failed'])
+
+
 def _webp_line(r):
     w = r.get('webp') or {}
     if w.get('converted'):
@@ -709,6 +718,7 @@ def show(command, r):
         for x in r.get('source') or []:
             print(x)
         _mhec_line(r)
+        _d7rs_line(r)
         _webp_line(r)
         if r.get('kind') in ('models', 'model'):
             print('%d models with %d textures and other files they need.' % (r.get('models') or 0,
@@ -735,6 +745,7 @@ def show(command, r):
         if r.get('error'):
             print(r['error'])
         _mhec_line(r)
+        _d7rs_line(r)
         return
     if command == 'card':
         if r.get('ok') is False:
@@ -1340,6 +1351,7 @@ CONTRACT = (
             'failed': 'array',
             'error': 'string|null',
             'mhec': 'object?',
+            'd7rs': 'object?',
         },
     ),
     (
@@ -1364,6 +1376,7 @@ CONTRACT = (
             'error': 'string|null',
             'source': 'array?',
             'mhec': 'object?',
+            'd7rs': 'object?',
         },
     ),
     (
