@@ -275,6 +275,17 @@ def _ref(mt, value, who, name=False, obj=None):
 OBJECT_TEXT_LIMIT = 1023
 
 
+NAME_LOCK_FILE, NAME_LOCK_MARK = 'last_tiara.ai', b'WWMWWMWWM'
+
+
+def _name_locked(read):
+    try:
+        b = read(NAME_LOCK_FILE)
+    except Exception:
+        return False
+    return bool(b) and NAME_LOCK_MARK in b
+
+
 def _collect_w3i(mt, read):
     b = read('war3map.w3i')
     if not b:
@@ -296,8 +307,12 @@ def _collect_w3i(mt, read):
     rows += [('force:%d' % i, 'force %d name' % (i + 1), ('force', i), f.get('name'))
              for i, f in enumerate(m.get('forces') or [])]
     mt.map_name = _decode(m.get('name') or b'')
+    locked = _name_locked(read)
     for key, label, where, value in rows:
         if value is None:
+            continue
+        if key == 'name' and locked:
+            mt.skipped['w3i: map name checked by the map\'s ModelEncrypt plugin'] += 1
             continue
         s = _decode(value)
         if _ref(mt, s, 'w3i ' + label) or not is_text(s):
