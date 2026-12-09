@@ -35,6 +35,17 @@ README = (
 
 MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3, MAGIC_MDX2 = b'MDLX', b'EMAM', b'MDB3', b'MDX2'
 MAGIC_BLP1, MAGIC_EBAM, MAGIC_BLX1 = b'BLP1', b'EBAM', b'BLX1'
+MAGIC_D7RS = b'D7RSC001'
+
+
+def _d7rs(data, name, src):
+    if src is None or not name or name.startswith('#'):
+        raise ValueError('YDWE engine encrypted file (D7RSC001) without its path: it cannot be opened')
+    count = {}
+    plain = map_files._plain_d7rs(src.opened, name, data, count)
+    if not count.get('d7rs', {}).get('decoded'):
+        raise ValueError('YDWE engine encrypted file (D7RSC001): the map has no plugin key that opens it')
+    return plain
 RX_PORTRAIT = re.compile(r'_portrait(?=\.md[lx]$)', re.I)
 RX_FOLDER_BAD = re.compile(r'[^A-Za-z0-9_\-]+')
 RX_KNOWN_EXT = re.compile(r'\.(mdx|mdl|blp|tga|dds|png|jpe?g|bmp|tif|tiff|webp)$', re.I)
@@ -151,6 +162,10 @@ def unprotect_model(data, name, src):
         head = bytes(data[:4])
         if head == MAGIC_MDLX:
             return data, done
+        if bytes(data[:8]) == MAGIC_D7RS:
+            data = _d7rs(data, name, src)
+            done.append('d7rs')
+            continue
         if head == MAGIC_EMAM:
             from doctor.models import kk_models
             keystream = src.keystream() if src is not None else None
@@ -221,6 +236,10 @@ def unprotect_texture(data, name, src):
     done = []
     for _turn in range(3):
         head = bytes(data[:4])
+        if bytes(data[:8]) == MAGIC_D7RS:
+            data = _d7rs(data, name, src)
+            done.append('d7rs')
+            continue
         if head == MAGIC_BLX1:
             from doctor.models import blpread
             data = blpread.decrypt_blx(data)
