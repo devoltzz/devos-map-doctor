@@ -54,6 +54,7 @@ _ARCHIVE = []
 _NAMES = {}
 _INDEX = []
 _MHEC = {}
+_D7RS = {}
 _BASE = {}
 _SNIFF = []
 
@@ -81,6 +82,7 @@ def forget():
     del _ARCHIVE[:]
     _NAMES.clear()
     _MHEC.clear()
+    _D7RS.clear()
     _BASE.clear()
     del _SNIFF[:]
     mpqread.clear_cache()
@@ -228,6 +230,36 @@ def _mhec_key(path, data):
         _MHEC.clear()
         _MHEC[k] = mhec.key_for([(0, data)], candidates)
     return _MHEC[k]
+
+
+def _d7rs_key(path, data, name):
+    from doctor.models import d7rs
+    k = (_key(path), bytes(data[24:40]))
+    if k not in _D7RS:
+        a, _notes = _open(path)
+        _D7RS.clear()
+        _D7RS[k] = d7rs.key_of_map(a, (data, name))
+    return _D7RS[k]
+
+
+def _plain_d7rs(path, name, data, out=None):
+    if bytes(data[:8]) != b'D7RSC001':
+        return data
+    count = out.setdefault('d7rs', {'decoded': 0, 'failed': 0}) if out is not None else {'decoded': 0, 'failed': 0}
+    if not name or name.startswith('#'):
+        count['failed'] += 1
+        return data
+    from doctor.models import d7rs
+    try:
+        key = _d7rs_key(path, data, name)
+        if key is None:
+            raise ValueError('no key')
+        plain = d7rs.decrypt(data, name, key)
+    except Exception:
+        count['failed'] += 1
+        return data
+    count['decoded'] += 1
+    return plain
 
 
 def _plain_model(path, data, out=None):
@@ -813,7 +845,7 @@ def preview(path, name, max_bytes=PREVIEW_MAX, max_side=MAX_SIDE, image_format='
     try:
         a, _notes = _open(path)
         data, out['block'] = _read(a, name)
-        data = _plain_model(path, data)
+        data = _plain_model(path, _plain_d7rs(path, name, data))
     except (Exception, SystemExit) as e:
         out['error'] = _error(e)
         return out
@@ -925,7 +957,7 @@ def extract(path, names, out_dir, progress=None, overwrite=False):
         try:
             data, _bi = _read(a, name)
             ext = _sniff(data)[1] if name.startswith('#') else ''
-            data = _plain_texture(name, _plain_model(path, data, out), out)
+            data = _plain_texture(name, _plain_model(path, _plain_d7rs(path, name, data, out), out), out)
             _write(root, name, safe_path(name, ext), data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -1051,7 +1083,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             if rel.upper() in done:
                 continue
             done.add(rel.upper())
-            data = _plain_texture(name, _plain_model(path, data, out), out)
+            data = _plain_texture(name, _plain_model(path, _plain_d7rs(path, name, data, out), out), out)
             _write(root, name, rel, data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -1077,7 +1109,7 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             try:
                 ref_data, _bi = _read(a, ref_name)
                 done.add(ref_rel.upper())
-                ref_data = _plain_texture(ref_name, ref_data, out)
+                ref_data = _plain_texture(ref_name, _plain_d7rs(path, ref_name, ref_data, out), out)
                 _write(root, ref_name, ref_rel, ref_data, overwrite, out, folders)
                 out['textures'] += 1
             except (Exception, SystemExit) as e:
