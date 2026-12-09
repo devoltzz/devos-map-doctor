@@ -3,6 +3,19 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.17 (2026-12-09)
+
+### Fixed
+
+- **Models of some YDWE Lua maps could not be extracted** (issue #168). These maps keep their models, textures and scripts in a ciphered format (`D7RSC001`) whose key is inside the map's own engine plugin. The Doctor now opens it in Extract, Extract models and Export models: on the first two maps of the issue, 2,116 and 1,990 models come out, where only 51 and 49 did before.
+- **A translated map stopped with "[ModelEncrypt]Verify failed [0]"** (issue #171). That map's model plugin checks that the map name still contains its original title, and the translation had changed the name. The translation now keeps the map name when the map has that check, and an older translation file that changes the name reports that entry as not in the map.
+
+### Known limits
+
+- This release went out without the test battery.
+- Issue #168: on the third map of the issue, 35 of 279 models still stay ciphered after Fix map. They use a newer build of that engine whose key I do not have yet.
+- Issue #171: I found the cause by reading the map, and I did not test the translated map in the game.
+
 ## 3.0.16 (2026-12-07)
 
 ### Fixed
