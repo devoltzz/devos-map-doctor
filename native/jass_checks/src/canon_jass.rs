@@ -495,7 +495,7 @@ fn tokenize(src: &[u8]) -> Vec<Tok> {
             }
             b'/' if at(i + 1) == b'/' => {
                 i += 2;
-                while i < n && src[i] != b'\r' && src[i] != b'\n' {
+                while i < n && src[i] != b'\n' && !(src[i] == b'\r' && i + 1 < n && src[i + 1] == b'\n') {
                     i += 1;
                 }
                 K::Comment
