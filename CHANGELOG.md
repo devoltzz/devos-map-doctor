@@ -3,6 +3,26 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.18 (2026-12-13)
+
+### Fixed
+
+- **"Runs on Reforged?" answered "unknown" for maps with a JASS script in 3.0.15, 3.0.16 and 3.0.17.** It stopped with "The script could not be checked (... 'operator' has no attribute 'read_data')" and skipped the rest of the checks. The cause was a mistake in how I build the release, so it did not show in my own copy. The same mistake also kept the Doctor from recovering file names that a script builds while it runs, and some details of the map card. If you checked a map with one of those versions, please check it again. My build now refuses this kind of mistake.
+- **Fix map and Open in World Editor stopped on a map with a damaged shadow file.** Some old optimized maps store their archive in 512-byte sectors, and on one of them the terrain shadows (`war3map.shd`) are damaged in the map itself. That one file stopped the whole job. The copy now gets an empty shadow file of the right size, the report says so, and every other file stays the same. Any other damaged file still stops the job.
+- **Port to Reforged: on YDWE Lua maps, abilities of level 3 and up could lose their cooldown and mana cost.** The ability table I rebuild for the map stopped at level 2 for those fields. It now has every field of every level.
+- **Port to Reforged: KK platform maps that ask for the archive item or the user id through the `DzAPI.j` functions** got 0. They now get the same answer as the maps that call the natives directly.
+- **Translation: a key built from a template could be offered for translation.** On a Lua map, a text like `name%d` that only builds the name of a saved value looked like screen text, and translating it made the map ask for a value that does not exist. It now stays out of the translation file.
+- **Code after a comment that ends in a lone carriage return.** The game ends a `//` comment only at a line feed, so code after such a comment never runs, but the Doctor could read it as live code. It now reads it as the game does.
+
+### Improved
+
+- **Port to Reforged:** the 20 natives added by UjAPI 1.1.41 are known, and the nine that measure the distance between widgets, destructables and items work in the ported map. The other eleven do nothing there.
+
+### Known limits
+
+- I did not test these fixes in the game. The empty shadow file means that map has no terrain shadows.
+- Distance checks between items, widgets and destructables measure from center to center. I do not know if the original function also counts the size of the object.
+
 ## 3.0.17 (2026-12-09)
 
 ### Fixed
