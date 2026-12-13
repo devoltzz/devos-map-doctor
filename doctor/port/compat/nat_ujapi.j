@@ -743,6 +743,46 @@ function SetUnitFacingEx takes unit whichUnit, real facingAngle, boolean isInsta
     endif
 endfunction
 
+function UJ_perto takes real x1, real y1, real x2, real y2, real distance returns boolean
+    return distance >= 0. and (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1) <= distance * distance
+endfunction
+
+function IsWidgetInRange takes widget whichWidget, widget otherWidget, real distance returns boolean
+    return whichWidget != null and otherWidget != null and UJ_perto(GetWidgetX(whichWidget), GetWidgetY(whichWidget), GetWidgetX(otherWidget), GetWidgetY(otherWidget), distance)
+endfunction
+
+function IsWidgetInRangeXY takes widget whichWidget, real x, real y, real distance returns boolean
+    return whichWidget != null and UJ_perto(GetWidgetX(whichWidget), GetWidgetY(whichWidget), x, y, distance)
+endfunction
+
+function IsWidgetInRangeLoc takes widget whichWidget, location whichLocation, real distance returns boolean
+    return whichWidget != null and whichLocation != null and UJ_perto(GetWidgetX(whichWidget), GetWidgetY(whichWidget), GetLocationX(whichLocation), GetLocationY(whichLocation), distance)
+endfunction
+
+function IsDestructableInRange takes destructable whichDestructable, destructable otherDestructable, real distance returns boolean
+    return whichDestructable != null and otherDestructable != null and UJ_perto(GetDestructableX(whichDestructable), GetDestructableY(whichDestructable), GetDestructableX(otherDestructable), GetDestructableY(otherDestructable), distance)
+endfunction
+
+function IsDestructableInRangeXY takes destructable whichDestructable, real x, real y, real distance returns boolean
+    return whichDestructable != null and UJ_perto(GetDestructableX(whichDestructable), GetDestructableY(whichDestructable), x, y, distance)
+endfunction
+
+function IsDestructableInRangeLoc takes destructable whichDestructable, location whichLocation, real distance returns boolean
+    return whichDestructable != null and whichLocation != null and UJ_perto(GetDestructableX(whichDestructable), GetDestructableY(whichDestructable), GetLocationX(whichLocation), GetLocationY(whichLocation), distance)
+endfunction
+
+function IsItemInRange takes item whichItem, item otherItem, real distance returns boolean
+    return whichItem != null and otherItem != null and UJ_perto(GetItemX(whichItem), GetItemY(whichItem), GetItemX(otherItem), GetItemY(otherItem), distance)
+endfunction
+
+function IsItemInRangeXY takes item whichItem, real x, real y, real distance returns boolean
+    return whichItem != null and UJ_perto(GetItemX(whichItem), GetItemY(whichItem), x, y, distance)
+endfunction
+
+function IsItemInRangeLoc takes item whichItem, location whichLocation, real distance returns boolean
+    return whichItem != null and whichLocation != null and UJ_perto(GetItemX(whichItem), GetItemY(whichItem), GetLocationX(whichLocation), GetLocationY(whichLocation), distance)
+endfunction
+
 function ItemAddAbility takes item whichItem, ability whichAbility returns boolean
     return BlzItemAddAbility(whichItem, BlzGetAbilityId(whichAbility))
 endfunction
