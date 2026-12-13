@@ -4048,5 +4048,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Obrázky WebP pod názvem .blp nebo .tga v mapě: {0}. Vykresluje je jen vlastní plugin mapy, takže hra bez něj a prohlížeče modelů zobrazí modely bez nich. „Opravit mapu“ je převede na skutečné BLP/TGA.",
  "{0} stored as WebP images did not decode and stay as they are.": "Uloženo jako obrázky WebP, ale nepodařilo se je dekódovat, takže zůstaly beze změny: {0}.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Textur mapy, které jsou obrázky WebP pod názvem .blp nebo .tga: {0}. Vykresluje je jen vlastní plugin mapy, v Reforged se modely zobrazí bez nich. Opravit mapu je převede na skutečné BLP/TGA.",
- "{0}: a code or data blob": "{0}: blok kódu nebo dat"
+ "{0}: a code or data blob": "{0}: blok kódu nebo dat",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Soubor stínů (war3map.shd) je v původní mapě poškozený: kopie má prázdný, bez stínů terénu.",
+ "damaged in the original: now empty": "v originálu poškozený: nyní prázdný",
+ "the template of a key": "šablona klíče",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: název mapy kontrolovaný pluginem ModelEncrypt mapy"
 }
