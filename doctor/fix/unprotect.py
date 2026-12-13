@@ -5,6 +5,7 @@ import io
 import os
 import re
 import shutil
+import struct
 import sys
 import tempfile
 
@@ -1823,6 +1824,24 @@ def _unpack_xm_package(file_path, output, p, res, options, loose=False):
     return res
 
 
+def blank_shadows(a):
+    name = 'war3map.shd'
+    found = a.find(name)
+    if not found:
+        return {}
+    try:
+        if a.read(name, bi=found[1]) is not None:
+            return {}
+    except (ValueError, struct.error):
+        pass
+    from doctor.data import map_formats
+    try:
+        grid = map_formats.read_w3e(_read(a, 'war3map.w3e') or b'')
+    except map_formats.Unreadable:
+        return {}
+    return {name: bytes((grid.info['width'] - 1) * (grid.info['height'] - 1) * 16)}
+
+
 def unprotect(file_path, output, progress=None, diag=None, options=None):
     p = progress or _nothing
     diag = diag or diagnose(file_path, p)
@@ -1925,17 +1944,21 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             t = os.path.join(tmp, '0_sector.w3x')
             a = _open(src)
             sector_names = map_names(a)
+            blank = blank_shadows(a)
             del a
             reg = _Record()
             try:
                 with quiet(reg):
-                    rs = mpq_rebuild.rebuild(src, t, sector_names, sector_shift=3, level=6, log=_nothing)
+                    rs = mpq_rebuild.rebuild(src, t, sector_names, replacements=blank, sector_shift=3, level=6,
+                                             log=_nothing)
             except SystemExit as e:
                 raise RuntimeError('mpq_rebuild: %s' % e)
             if (rs or {}).get('error_list') or not os.path.isfile(t):
                 raise RuntimeError('mpq_rebuild: %s' % ((rs or {}).get('error_list') or reg.body_text().strip()[-200:]))
             src = t
             res['steps']['sector_bytes'] = True
+            if blank:
+                res['steps']['blank_shadows'] = True
         if 'sprotect' in codes and remove_mpq:
             p('sprotect')
             t = os.path.join(tmp, '1_sprotect.w3x')
