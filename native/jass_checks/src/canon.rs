@@ -143,7 +143,7 @@ fn token_end(t: &[u8], q: usize, lang: Lang) -> Result<usize, ()> {
         }
     } else if c == b'/' && nx(q + 1) == b'/' {
         let mut k = q + 2;
-        while k < n && t[k] != b'\r' && t[k] != b'\n' {
+        while k < n && t[k] != b'\n' && !(t[k] == b'\r' && k + 1 < n && t[k + 1] == b'\n') {
             k += 1;
         }
         return Ok(k);
