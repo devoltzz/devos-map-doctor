@@ -4048,5 +4048,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "맵의 {0}이(가) .blp 또는 .tga 이름의 WebP 이미지입니다. 맵 자체 플러그인만 표시할 수 있어 플러그인이 없는 게임과 모델 뷰어에서는 모델이 텍스처 없이 보입니다. \"맵 수정\"이 이를 실제 BLP/TGA로 변환합니다.",
  "{0} stored as WebP images did not decode and stay as they are.": "WebP 이미지로 저장된 {0}을(를) 디코딩하지 못해 그대로 둡니다.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "맵의 텍스처 {0}개가 .blp 또는 .tga 이름의 WebP 이미지이며 맵 자체 플러그인만 표시할 수 있습니다. Reforged에서는 모델이 텍스처 없이 보입니다. 맵 수정이 이를 실제 BLP/TGA로 변환합니다.",
- "{0}: a code or data blob": "{0}: 코드 또는 데이터 블록"
+ "{0}: a code or data blob": "{0}: 코드 또는 데이터 블록",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "원본 맵의 그림자 파일(war3map.shd)이 손상되어 있습니다. 사본에는 지형 그림자가 없는 빈 파일이 들어 있습니다.",
+ "damaged in the original: now empty": "원본에서 손상됨: 이제 비어 있음",
+ "the template of a key": "키의 템플릿",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: 맵의 ModelEncrypt 플러그인이 확인하는 맵 이름"
 }
