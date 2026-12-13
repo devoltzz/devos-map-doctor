@@ -699,9 +699,11 @@ def _pjass_check(body_text, clashes):
 def script_restore(entry, output, kind, log=print, classic=False, aberto=None):
     body_text, details, compiled, j_name = decompiled_script(entry if aberto is None else aberto, kind, classic)
     clashes = [c for c in details['clashes'] if c not in (details.get('renamed') or [])]
-    ok, details['pjass'] = _pjass_check(body_text, clashes)
+    proof_renames = dict((n, 'devo_' + n) for n in details.get('proof_clashes') or [])
+    checked_text = rename_skeleton(body_text, proof_renames) if proof_renames else body_text
+    ok, details['pjass'] = _pjass_check(checked_text, clashes)
     if not ok:
-        without_memory, done = memory_reforged(body_text, log)
+        without_memory, done = memory_reforged(checked_text, log)
         if done:
             ok2, after_diag = _pjass_check(without_memory, clashes)
             if ok2:
@@ -774,8 +776,10 @@ def decompiled_script(a, kind, classic=False, proof=True):
     if rename_items:
         body_text = rename_skeleton(body_text, rename_items)
         details['renamed'] = list(rename_items)
-    functions = [] if classic else clashing_functions(body_text, details.get('clashes') or [], common + '\n' + blizzard)
-    if functions:
+    functions = clashing_functions(body_text, details.get('clashes') or [], common + '\n' + blizzard)
+    if functions and classic:
+        details['proof_clashes'] = functions
+    elif functions:
         body_text = rename_skeleton(body_text, dict((n, 'devo_' + n) for n in functions))
         details['renamed'] = list(details.get('renamed') or []) + functions
         details['renamed_functions'] = functions
