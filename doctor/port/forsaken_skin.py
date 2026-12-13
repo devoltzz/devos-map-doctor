@@ -122,7 +122,19 @@ def item(original, item_entries):
     return None if new is None else (NOME, new)
 
 
+RX_LOCALE_LAYER = re.compile(r'_Locales[\\/][^\\/]+[\\/]war3mapSkin\.txt$', re.I)
+
+
+def in_the_layers(pairs):
+    out = []
+    for n, v in pairs:
+        new = applies(_content(v)) if RX_LOCALE_LAYER.search(n) else None
+        out.append((n, v if new is None else new))
+    return out
+
+
 def with_item(original, item_entries, log=None):
+    item_entries = in_the_layers(item_entries)
     it = item(original, item_entries)
     if it is None:
         return list(item_entries)
