@@ -4047,5 +4047,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "地圖的 {0} 是以 .blp 或 .tga 為名的 WebP 圖片：只有地圖自帶外掛程式能顯示，因此沒有它的遊戲和模型檢視器會顯示不帶貼圖的模型。「Fix map」會將它們轉為真正的 BLP/TGA。",
  "{0} stored as WebP images did not decode and stay as they are.": "以 WebP 圖片儲存的 {0} 無法解碼，維持原樣。",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "地圖的 {0} 張貼圖是以 .blp 或 .tga 為名的 WebP 圖片，只有地圖自帶外掛程式能顯示：在 Reforged 中模型會顯示不帶貼圖。Fix map 會將它們轉為真正的 BLP/TGA。",
- "{0}: a code or data blob": "{0}：程式碼或資料區塊"
+ "{0}: a code or data blob": "{0}：程式碼或資料區塊",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "原地圖的陰影檔案（war3map.shd）已損壞：副本中使用空的陰影檔案，沒有地形陰影。",
+ "damaged in the original: now empty": "原檔案已損壞：現為空",
+ "the template of a key": "鍵的範本",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：由地圖的 ModelEncrypt 外掛校驗的地圖名稱"
 }
