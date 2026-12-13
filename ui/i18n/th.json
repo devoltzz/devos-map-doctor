@@ -4047,5 +4047,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "ในแมพมีรายการต่อไปนี้เป็นภาพ WebP ที่ใช้ชื่อ .blp หรือ .tga: {0} มีเพียงปลั๊กอินของแมพเองที่วาดได้ เกมที่ไม่มีปลั๊กอินและตัวดูโมเดลจึงแสดงโมเดลโดยไม่มีเทกซ์เจอร์เหล่านั้น \"Fix map\" จะแปลงเป็น BLP/TGA จริง",
  "{0} stored as WebP images did not decode and stay as they are.": "ถอดรหัสรายการที่เก็บเป็นภาพ WebP ไม่สำเร็จ และคงไว้ตามเดิม: {0}",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "{0} ของแมพเป็นภาพ WebP ที่ใช้ชื่อ .blp หรือ .tga ซึ่งมีเพียงปลั๊กอินของแมพเองที่วาดได้: ใน Reforged โมเดลจะแสดงโดยไม่มีเทกซ์เจอร์เหล่านั้น Fix map จะแปลงเป็น BLP/TGA จริง",
- "{0}: a code or data blob": "{0}: บล็อกโค้ดหรือข้อมูล"
+ "{0}: a code or data blob": "{0}: บล็อกโค้ดหรือข้อมูล",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "ไฟล์เงา (war3map.shd) ในแผนที่ต้นฉบับเสียหาย: สำเนามีไฟล์เปล่า ไม่มีเงาบนภูมิประเทศ",
+ "damaged in the original: now empty": "เสียหายในต้นฉบับ: ตอนนี้ว่างเปล่า",
+ "the template of a key": "แม่แบบของคีย์",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: ชื่อแผนที่ที่ปลั๊กอิน ModelEncrypt ของแผนที่ตรวจสอบ"
 }
