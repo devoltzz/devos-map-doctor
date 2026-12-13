@@ -4047,5 +4047,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Trong bản đồ có: {0} là ảnh WebP mang tên .blp hoặc .tga: chỉ plugin riêng của bản đồ mới hiển thị được, nên game không có nó và các trình xem model sẽ hiện model thiếu chúng. \"Fix map\" chuyển chúng sang BLP/TGA thật.",
  "{0} stored as WebP images did not decode and stay as they are.": "Không giải mã được: {0} được lưu dưới dạng ảnh WebP, giữ nguyên như cũ.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "{0} texture của bản đồ là ảnh WebP mang tên .blp hoặc .tga, chỉ plugin riêng của bản đồ mới hiển thị được: trong Reforged các model sẽ hiện thiếu chúng. Fix map chuyển chúng sang BLP/TGA thật.",
- "{0}: a code or data blob": "{0}: một khối mã hoặc dữ liệu"
+ "{0}: a code or data blob": "{0}: một khối mã hoặc dữ liệu",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Tệp bóng đổ (war3map.shd) bị hỏng trong bản đồ gốc: bản sao có một tệp trống, không có bóng địa hình.",
+ "damaged in the original: now empty": "bị hỏng trong bản gốc: giờ để trống",
+ "the template of a key": "mẫu của một khóa",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: tên bản đồ được plugin ModelEncrypt của bản đồ kiểm tra"
 }
