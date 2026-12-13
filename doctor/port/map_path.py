@@ -87,7 +87,9 @@ def rebuild(
     forsaken=True,
 ):
     if forsaken:
-        replacements, new_ones = dict(replacements or {}), dict(new_ones or {})
+        replacements, new_ones = (
+            dict(forsaken_skin.in_the_layers((d or {}).items())) for d in (replacements, new_ones)
+        )
         base = list((replacements or {}).items()) + list((new_ones or {}).items())
         it = forsaken_skin.item(original, base)
         if it is not None:
