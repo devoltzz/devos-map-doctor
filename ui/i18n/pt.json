@@ -4049,5 +4049,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Do mapa, {0} são imagens WebP com nome .blp ou .tga: só o plugin do próprio mapa as desenha, então o jogo sem ele e os visualizadores de modelos mostram os modelos sem elas. \"Fix map\" as converte para BLP/TGA de verdade.",
  "{0} stored as WebP images did not decode and stay as they are.": "{0} armazenadas como imagens WebP não foram decodificadas e continuam como estão.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Do mapa, {0} são imagens WebP com nome .blp ou .tga, que só o plugin do próprio mapa desenha: no Reforged os modelos aparecem sem elas. Fix map as converte para BLP/TGA de verdade.",
- "{0}: a code or data blob": "{0}: um bloco de código ou de dados"
+ "{0}: a code or data blob": "{0}: um bloco de código ou de dados",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "O arquivo de sombras (war3map.shd) está danificado no mapa original: a cópia tem um vazio, sem sombras no terreno.",
+ "damaged in the original: now empty": "danificado no original: agora vazio",
+ "the template of a key": "o modelo de uma chave",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: nome do mapa verificado pelo plugin ModelEncrypt do mapa"
 }
