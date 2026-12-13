@@ -23,6 +23,28 @@ ITEM_FIELDS = set('''name art goldcost lumbercost uses class abillist level oldl
 cooldownid file scale selsize usable droppable pawnable sellable perishable hp armor stockmax stockregen stockstart
 powerup drop pickrandom ignorecd prio colorr colorg colorb requires'''.split())
 DEFAULT_FIELDS = {'unit': UNIT_FIELDS, 'ability': ABILITY_FIELDS, 'item': ITEM_FIELDS}
+PER_LEVEL_FIELDS = ('area', 'buffid', 'cast', 'cool', 'cost', 'dataa', 'datab', 'datac', 'datad', 'datae', 'dataf',
+                    'datag', 'datah', 'datai', 'dur', 'efctid', 'herodur', 'rng', 'targs', 'unitid')
+W3A_PER_LEVEL = {'acas': 'cast', 'acdn': 'cool', 'amcs': 'cost', 'aare': 'area', 'aran': 'rng', 'adur': 'dur',
+                 'ahdu': 'herodur', 'abuf': 'buffid', 'aeff': 'efctid', 'atar': 'targs'}
+
+
+def fill_levels(abils):
+    n = 0
+    for rec in abils.values():
+        try:
+            level_list = int(float(rec.get('levels') or 1))
+        except ValueError:
+            continue
+        for field_id in PER_LEVEL_FIELDS:
+            v4 = rec.get(field_id + '4')
+            if v4 is None:
+                continue
+            for lv in range(5, level_list + 1):
+                if (field_id + str(lv)) not in rec:
+                    rec[field_id + str(lv)] = v4
+                    n += 1
+    return n
 
 
 def merge(dst, src, allowed_keys):
@@ -185,9 +207,13 @@ def ability_ids(ext, legacy_key=False):
     return set(rows) | set(parse_w3x_objects(os.path.join(ext, 'war3map.w3a'), legacy_key=legacy_key))
 
 
-def build_tables(ext, legacy_key=False, allowed=None):
+def build_tables(ext, legacy_key=False, allowed=None, every_level=False):
     unit_fields = allowed['unit'] if allowed else UNIT_FIELDS
     ability_fields = allowed['ability'] if allowed else ABILITY_FIELDS
+    if every_level:
+        ability_fields = (
+            set(ability_fields) | set('%s%d' % (c, lv) for c in PER_LEVEL_FIELDS for lv in range(1, 5)) | {'levelskip'}
+        )
     item_fields = allowed['item'] if allowed else ITEM_FIELDS
     U = objects.no_box(ext, 'units')
     units = {}
@@ -218,6 +244,8 @@ def build_tables(ext, legacy_key=False, allowed=None):
                'anam': 'name', 'aart': 'art', 'atp1': 'tip', 'aub1': 'ubertip', 'aut1': 'untip', 'auu1': 'unubertip',
                'ahky': 'hotkey', 'abuf': 'buffid', 'acdn': 'cool', 'amcs': 'cost', 'alev': 'levels', 'aran': 'rng',
                'aare': 'area', 'adur': 'dur', 'ahdu': 'herodur'}
+    if every_level:
+        W3A_MAP = dict(W3A_MAP, **W3A_PER_LEVEL)
     for oid, rec in w3a.items():
         dst = abils.setdefault(oid, {})
         for k, v in rec.items():
@@ -229,8 +257,10 @@ def build_tables(ext, legacy_key=False, allowed=None):
                 continue
             if name in ('order', 'orderoff', 'unorder', 'orderon', 'name', 'art', 'hotkey', 'levels'):
                 dst[name] = v
-            elif lvl <= 4:
+            elif lvl <= 4 or every_level:
                 dst['%s%d' % (name, max(lvl, 1))] = v
+    if every_level:
+        fill_levels(abils)
     hint_per_level(U, abils)
     items = {}
     hdr, rows = _slk_or_empty(U, 'itemdata.slk')
@@ -250,12 +280,13 @@ def allowed_with(extras=None):
     return out
 
 
-def build_auto_tables(ext, method='auto', extras=None, stats=None, legacy_key=False, units_w3u=None, **w3u):
+def build_auto_tables(ext, method='auto', extras=None, stats=None, legacy_key=False, units_w3u=None,
+                      every_level=False, **w3u):
     if method == 'auto':
         method = 'slk' if has_slk(ext) else 'w3u'
     if method == 'slk':
         u, a, i = build_tables(ext, legacy_key=legacy_key,
-                               allowed=allowed_with(extras) if extras else None)
+                               allowed=allowed_with(extras) if extras else None, every_level=every_level)
         if units_w3u and not has_unit_slk(ext) and os.path.isfile(os.path.join(units_w3u, 'war3map.w3u')):
             rep_u = {}
             u, _a, _i = objects.w3u_tables(units_w3u, allowed=allowed_with(extras), stats=rep_u, **w3u)
