@@ -619,6 +619,8 @@ def page_changes(r, kind, extras=None):
         rep = steps.get('repair') or {}
         if 'repair' in steps or steps.get('sprotect') or steps.get('sector_bytes'):
             files.append({'file': 'MPQ header and file tables', 'how': 'rewritten', 'why': 'the protection removed'})
+        if steps.get('blank_shadows'):
+            files.append({'file': 'war3map.shd', 'how': 'changed', 'why': 'damaged in the original: now empty'})
         fakes = (rep.get('junk_blocks') or 0) + (rep.get('deleted_aliases') or 0)
         if fakes:
             files.append({'file': '%d fake files' % fakes, 'how': 'removed', 'why': 'junk a protector added'})
