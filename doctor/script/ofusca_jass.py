@@ -16,9 +16,12 @@ from doctor.script import sstrhash
 TOKEN = re.compile(r'''(?P<comment>//[^\n]*)|(?P<str>"(?:[^"\\]|\\.)*")|(?P<raw>'(?:[^'\\]|\\.)*')'''
                    r'''|(?P<num>0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+\.\d*|\.\d+|\d+)|(?P<id>[A-Za-z_]\w*)'''
                    r'''|(?P<nl>\r?\n)|(?P<ws>[ \t\r\f\v]+)|(?P<op>.)''', re.S)
-TOKEN_CR = re.compile(r'''(?P<com>//[^\r\n]*)|(?P<str>"(?:[^"\\]|\\.)*")|(?P<raw>'(?:[^'\\]|\\.)*')'''
-                      r'''|(?P<num>0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+\.\d*|\.\d+|\d+)|(?P<id>[A-Za-z_]\w*)'''
-                      r'''|(?P<nl>\r\n|\n|\r)|(?P<ws>[ \t\f\v]+)|(?P<op>.)''', re.S)
+TOKEN_CR = re.compile(
+    r'''(?P<com>//[^\r\n]*(?:\r(?!\n)[^\r\n]*)*)|(?P<str>"(?:[^"\\]|\\.)*")|(?P<raw>'(?:[^'\\]|\\.)*')'''
+    r'''|(?P<num>0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+\.\d*|\.\d+|\d+)|(?P<id>[A-Za-z_]\w*)'''
+    r'''|(?P<nl>\r\n|\n|\r)|(?P<ws>[ \t\f\v]+)|(?P<op>.)''',
+    re.S,
+)
 _RX_BARE_CR = re.compile(r'\r(?!\n)')
 PIECE = re.compile(r'\\.|.', re.S)
 WORD_PIECE = re.compile(r'\\.|[A-Za-z0-9]+|.', re.S)
