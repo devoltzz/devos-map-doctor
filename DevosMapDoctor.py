@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.17'
+VERSION = '3.0.18'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -734,6 +734,9 @@ def _fixes_done(details, steps, before):
                    % pluralize(details['new_tables'], 'real file', 'real files'))
     if steps.get('sector_bytes'):
         out.append('Rewrote the archive with 4 KB sectors.')
+    if steps.get('blank_shadows'):
+        out.append('The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no '
+                   'terrain shadows.')
     if details.get('locale_decoys'):
         out.append('Brought back %s hidden behind language entries.'
                    % pluralize(details['locale_decoys'], 'file', 'files'))
