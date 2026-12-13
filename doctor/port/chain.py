@@ -29,6 +29,7 @@ from doctor.port import inject
 from doctor.port import engine
 from doctor.port import natives
 from doctor.script import pjass
+from doctor.script import jass_ast
 from doctor.app import job_progress
 from doctor.port import field_table
 from doctor.port import char_table
@@ -323,7 +324,7 @@ def assemble(r, argv=None):
         print('0a: %d loose control byte(s) in the code became spaces' % n_ctl)
     loose_ones = len(re.findall(r'\r(?!\n)', raw_data))
     if loose_ones:
-        raw_data = re.sub(r'\r(?!\n)', '\n', raw_data)
+        raw_data = jass_ast.lone_cr_to_lf(raw_data)
         print('0a: %d lone CR line ending(s) became LF' % loose_ones)
     raw_data, boms = strip_bom(raw_data)
     if boms:
