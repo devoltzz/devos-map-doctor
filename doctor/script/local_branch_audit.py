@@ -236,6 +236,9 @@ def analyze(file_path, maximum=400, follow=True):
 
 
 def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
+    if not lua:
+        from doctor.script import jass_ast
+        raw_bytes = jass_ast.lone_cr_to_lf(raw_bytes)
     raw_bytes = raw_bytes.replace('\r\n', '\n').replace('\r', '\n')
     body_text = bitmask(raw_bytes, lua)
     raw_lines = raw_bytes.split('\n')
