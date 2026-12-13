@@ -662,7 +662,8 @@ def cut_function(body_text, fname):
 
 def map_native_declarations(origin):
     map_path = open(origin, 'rb').read().decode('utf-8', 'surrogateescape')
-    map_path = re.sub(r'\r(?!\n)', '\n', map_path)
+    from doctor.script import jass_ast
+    map_path = jass_ast.lone_cr_to_lf(map_path)
     decl = {}
     order = []
     for m in re.finditer(
@@ -812,7 +813,8 @@ def main(argv=None):
     decl, order = map_native_declarations(origin)
     order = [n for n in order if n not in NO_STUB]
     map_path = open(origin, 'rb').read().decode('utf-8', 'surrogateescape')
-    map_path = re.sub(r'\r(?!\n)', '\n', map_path)
+    from doctor.script import jass_ast
+    map_path = jass_ast.lone_cr_to_lf(map_path)
     print('natives declared in the map: %d' % len(order))
     if not os.path.isdir(ANALYSIS):
         os.makedirs(ANALYSIS)
