@@ -502,8 +502,24 @@ end
 WIDTHS = '__larguras__'
 
 
+def attach_multi_screen(engine, multi_screen, translation):
+    if not multi_screen:
+        return engine
+    if not translation:
+        raise ValueError('multi_tela: the motor only wraps the drawing natives when there is a screen translation')
+    for old, new in (
+            ('          a[pos] = traduz(original)\n', '          a[pos] = __ydwe_tela(original)\n'),
+            ('    rawset(LENV, "__ydwe_traduz", traduz)\n',
+             '    rawset(LENV, "__ydwe_traduz", traduz)\n    __ydwe_tela = __ydwe_multi_liga(traduz)\n'
+             '    rawset(LENV, "__ydwe_tela", __ydwe_tela)\n    rawset(LENV, "__ydwe_lingua", __ydwe_multi_lingua)\n')):
+        if engine.count(old) != 1:
+            raise ValueError('multi_tela: the anchor is not in motor.lua: %r' % old)
+        engine = engine.replace(old, new)
+    return multi_screen + '\n' + _read(_route_data('ydwe', 'multi_tela.lua')) + '\n' + engine
+
+
 def build_lua(final_j, collect, slk_lua='', log=None, extract=None, scale_factors=None, translation=None, stubs=None,
-              options=None):
+              options=None, multi_screen=None):
     from doctor.script import jass2lua
     log = log or (lambda s: None)
     tr = jass2lua.Transpiler(_read(_ref('common.j')), _read(_ref('blizzard.j')), final_j)
@@ -593,7 +609,7 @@ def build_lua(final_j, collect, slk_lua='', log=None, extract=None, scale_factor
         ('__ydwe_opcoes = {%s}\n' % ', '.join('[%s]=%s' % (_lua_str(k), 'true' if v is True else 'false' if v is False
                                                             else _lua_str(str(v)))
                                               for k, v in sorted(options.items()))) if options else '',
-        _read(_route_data('ydwe', 'motor.lua')), '\n',
+        attach_multi_screen(_read(_route_data('ydwe', 'motor.lua')), multi_screen, translation), '\n',
         '\n'.join(segments), '\n',
         '__ydwe_bj = {%s}\n' % ', '.join('[%s]=true' % _lua_str(n) for n in bj),
         '''
