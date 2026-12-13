@@ -163,7 +163,7 @@ def analyze(map_path):
 def transform(body_text, target_v, map_version):
     folder, ref_text = _ref_text(target_v)
     from doctor.port import chain
-    new_text = re.sub(r'\r(?!\n)', '\n', body_text)
+    new_text = chain.jass_ast.lone_cr_to_lf(body_text)
     new_text, _n = chain.strip_bom(new_text)
     prepared = new_text
     chg = {}
