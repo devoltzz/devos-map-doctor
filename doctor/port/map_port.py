@@ -265,7 +265,7 @@ def build_lua_route(r, lua, original, extract, log, details):
     final = open(os.path.join(r.OUT, 'war3map.j'), 'rb').read().decode('utf-8', 'surrogateescape')
     slk_lua = ''
     try:
-        _mode_of, u, ab, it = slk_tables.build_auto_tables(extract, units_w3u=extract)
+        _mode_of, u, ab, it = slk_tables.build_auto_tables(extract, units_w3u=extract, every_level=True)
         if _mode_of == 'slk':
             only_these = slk_tables.ability_ids(extract)
             if only_these:
@@ -293,6 +293,7 @@ def build_lua_route(r, lua, original, extract, log, details):
         translation=lua.get('translation'),
         stubs=stubs,
         options=lua.get('engine'),
+        multi_screen=lua.get('multi_screen'),
     )
     if info['translation_errors']:
         WARNINGS.append('%d Lua module(s) could not be translated from bytecode: %s'
@@ -330,6 +331,13 @@ def build_lua_route(r, lua, original, extract, log, details):
     map_only = body_text
     for d in (('simulator', 'rt_core.lua'), ('ydwe', 'bignum.lua'), ('ydwe', 'motor.lua')):
         map_only = map_only.replace(ydwe_port._read(ydwe_port._route_data(*d)), '')
+    if lua.get('multi_screen'):
+        map_only = map_only.replace(
+            ydwe_port.attach_multi_screen(
+                ydwe_port._read(ydwe_port._route_data('ydwe', 'motor.lua')), lua['multi_screen'], lua.get('translation')
+            ),
+            '',
+        )
     literais = [
         re.sub(r'\\\\+', r'\\', c)
         for c in re.findall(r'''(?:\[\[|["'])([^'"\[\]\r\n%]{3,200}?\.(?:blp|tga|dds))(?:\]\]|["'])''', map_only, re.I)
@@ -836,6 +844,7 @@ def map_part(
     pair['KK_DZ_REAL'] = 'true'
     pair['KK_SRV_BACKEND'] = 'true'
     pair['KK_SRV_RANK'] = 'true'
+    pair['KK_SRV_CONTA'] = 'true'
     pair.update(new.hero_xp(extract, body_text))
     key_codes = new.queried_keys(body_text)
     pair['KK_TECLAS'] = 'true' if key_codes else 'false'
@@ -1904,7 +1913,7 @@ def write_local_art(folder, output, log=print):
 def map_port(map_path, work, output=None, stats=None, heading=None, log=print, packages=(), shrink_large=True,
              memory_hacks='neutralize', balance_numbers=False, lua_translation=None, shrink_with_loss=False,
              sd_models=False, main_on_load=False, only_lua=False, wide_screen=False, mend_modules=None,
-             parameters=None, engine=None):
+             parameters=None, engine=None, multi_screen=None):
     t0 = time.time()
     map_path = os.path.abspath(map_path)
     base = os.path.splitext(map_path)[0]
@@ -2257,6 +2266,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             lua['translation'] = lua_translation
             lua['mend'] = mend_modules
             lua['engine'] = engine
+            lua['multi_screen'] = multi_screen
             script = build_lua_route(r, lua, original, extract, log, details)
             to_remove += [
                 n for n in ('war3map.j', 'scripts\\war3map.j') if a.find(n) is not None and n not in to_remove
