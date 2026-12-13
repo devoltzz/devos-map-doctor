@@ -16,13 +16,15 @@ KEYWORDS = frozenset((
     'nothing', 'local', 'array', 'set', 'call', 'if', 'then', 'elseif', 'else', 'endif', 'loop', 'endloop',
     'exitwhen', 'return', 'debug', 'and', 'or', 'not', 'true', 'false', 'null'))
 
+_COMMENT = r'//[^\r\n]*+(?:\r(?!\n)[^\r\n]*+)*+'
 _TOKEN_BODY = (r'[A-Za-z_][A-Za-z0-9_]*+|[(),]|\r\n?|\n|[=!<>]=|<comment>[-+*/<>=\[\]]'
                r'|0[xX][0-9A-Fa-f]++|\$[0-9A-Fa-f]++|[0-9]++\.[0-9]*+|\.[0-9]++|[0-9]++'
                r'|"[^"\\]*+(?:\\.[^"\\]*+)*+"|' r"'[^'\\]*+(?:\\.[^'\\]*+)*+'" r'|[^ \t\N{BYTE ORDER MARK}]')
-_TOKEN_RE = re.compile(r'[ \t\N{BYTE ORDER MARK}]*+(' + _TOKEN_BODY.replace('<comment>', r'//[^\r\n]*+|') + ')',
+_TOKEN_RE = re.compile(r'[ \t\N{BYTE ORDER MARK}]*+(' + _TOKEN_BODY.replace('<comment>', _COMMENT + '|') + ')',
                        re.S)
-_CANON_RE = re.compile(r'(?:[ \t\N{BYTE ORDER MARK}]++|//[^\r\n]*+)*+(' + _TOKEN_BODY.replace('<comment>', '') + ')',
-                       re.S)
+_CANON_RE = re.compile(
+    r'(?:[ \t\N{BYTE ORDER MARK}]++|' + _COMMENT + r')*+(' + _TOKEN_BODY.replace('<comment>', '') + ')', re.S
+)
 _NL = frozenset(('\n', '\r\n', '\r'))
 _EOF = '\x00<eof>'
 _BOM = '\N{BYTE ORDER MARK}'
@@ -40,6 +42,19 @@ class JassSyntaxError(Exception):
         Exception.__init__(self, 'line %d: %s' % (line, message))
         self.line = line
         self.message = message
+
+
+_COMMENT_CR_RE = re.compile(r'//[^\r\n]*\r(?!\n)')
+_LITERAL_OR_COMMENT_RE = re.compile(r'''"[^"\\]*+(?:\\.[^"\\]*+)*+"|'[^'\\]*+(?:\\.[^'\\]*+)*+'|''' + _COMMENT, re.S)
+
+
+def lone_cr_to_lf(text):
+    if '\r' not in text:
+        return text
+    if _COMMENT_CR_RE.search(text):
+        text = _LITERAL_OR_COMMENT_RE.sub(
+            lambda m: m.group().replace('\r', ' ') if m.group()[0] == '/' else m.group(), text)
+    return re.sub(r'\r(?!\n)', '\n', text)
 
 
 def tokenize(text):
