@@ -3,6 +3,16 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.19 (2026-12-13)
+
+### Fixed
+
+- **Open in World Editor for the old editors (1.24 to 1.29, or the version the map was saved for) refused some KK platform maps with a compiled script** (issue #184). The message was "the script came back, but the Reforged compiler (pjass) rejects it: ... Cannot convert integer to item in parameter whichItem in call to GetItemTag". These maps have their own function with the same name as a function that only exists in Reforged 3.0. I fixed this in 3.0.13 for the Reforged editor only; the old editors still got the refusal, although the script was fine for them. Now the copy is made, and the script keeps the map's own names. On the map of the issue, 120 triggers come back as GUI and 50 as custom text for World Editor 1.27b.
+
+### Known limits
+
+- I checked the saved script against the game files of 1.24 and 1.29, but I did not open the map in the old World Editor myself.
+
 ## 3.0.18 (2026-12-13)
 
 ### Fixed
