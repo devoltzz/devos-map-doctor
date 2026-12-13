@@ -4047,5 +4047,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Haritanın {0} kadarı .blp veya .tga adı altında WebP görüntüsüdür: yalnızca haritanın kendi eklentisi bunları çizer, bu yüzden eklentisiz oyun ve model görüntüleyiciler modelleri bunlar olmadan gösterir. \"Haritayı onar\" bunları gerçek BLP/TGA'ya dönüştürür.",
  "{0} stored as WebP images did not decode and stay as they are.": "WebP görüntüsü olarak saklanan {0} çözülemedi ve olduğu gibi kaldı.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Haritanın {0} doku .blp veya .tga adı altında WebP görüntüsüdür ve yalnızca haritanın kendi eklentisi bunları çizer: Reforged'da modeller bunlar olmadan görünür. Haritayı onar bunları gerçek BLP/TGA'ya dönüştürür.",
- "{0}: a code or data blob": "{0}: bir kod veya veri bloğu"
+ "{0}: a code or data blob": "{0}: bir kod veya veri bloğu",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Gölge dosyası (war3map.shd) orijinal haritada bozuk: kopyada boş bir tane var, arazi gölgesi yok.",
+ "damaged in the original: now empty": "orijinalde bozuk: şimdi boş",
+ "the template of a key": "bir anahtarın şablonu",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: haritanın ModelEncrypt eklentisinin denetlediği harita adı"
 }
