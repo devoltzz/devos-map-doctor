@@ -224,7 +224,7 @@ def _coerce(type_, v):
 _COERCED = frozenset(('integer', 'real', 'boolean'))
 _FAST = {'+': _fast_arith(operator.add), '-': _fast_arith(operator.sub), '*': _fast_arith(operator.mul),
          '==': _fast_equal(False), '!=': _fast_equal(True), '<': _fast_order(operator.lt),
-         '<=': _fast_order(operator.read_data), '>': _fast_order(operator.gt), '>=': _fast_order(operator.ge)}
+         '<=': _fast_order(operator.__le__), '>': _fast_order(operator.gt), '>=': _fast_order(operator.ge)}
 
 
 def _expr_ops(e):
