@@ -66,6 +66,7 @@ NOT_TEXT_CALLS = ('SetUnitAnimation', 'QueueUnitAnimation', 'AddUnitAnimationPro
                   'BlzTriggerRegisterPlayerSyncEvent', 'BlzSetAbilityIcon', 'BlzSetItemIconPath')
 CJK_LANGUAGES = ('zh', 'ja', 'ko', 'cn', 'jp', 'kr', 'chinese', 'japanese', 'korean')
 RX_COLOR = object_names.RX_COLOR
+RX_MOLDE_CHAVE = re.compile(r'(%d|%s)')
 RX_TRIGSTR = re.compile(r'\s*TRIGSTR_(\d+)\s*$')
 RX_WESTRING = re.compile(r'\s*WESTRING_\w+\s*$')
 RX_FILE = re.compile(r'\.(?:mdl|mdx|blp|tga|dds|png|jpg|wav|mp3|flac|ogg|txt|slk|fdf|toc|j|lua|ai|pld|w3[a-z])$',
@@ -860,6 +861,17 @@ def _collect_lua(mt, a, read, script_entries):
         else:
             reason = False
         reasons[value] = reason
+    fora = [v for v, r in reasons.items() if r is not False]
+    for value, reason in list(reasons.items()):
+        if reason is not False or ' ' in value or not RX_MOLDE_CHAVE.search(value) or RX_COLOR.search(value):
+            continue
+        partes = RX_MOLDE_CHAVE.split(value)
+        if not partes[0] or len(partes) > 7:
+            continue
+        rx = re.compile('^' + ''.join(re.escape(p) if i % 2 == 0 else (r'-?\d+' if p == '%d' else '.+?')
+                                      for i, p in enumerate(partes)) + '$')
+        if any(rx.match(v) for v in fora if v != value):
+            reasons[value] = 'the template of a key'
     for (file, module, value), (s, line, code, n) in where.items():
         reason = reasons[value]
         if reason is None:
