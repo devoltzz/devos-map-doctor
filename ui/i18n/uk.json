@@ -4047,5 +4047,9 @@
  "{0} of the map are WebP images under a .blp or .tga name: only the map's own plugin draws them, so the game without it and the model viewers show the models without them. \"Fix map\" converts them to real BLP/TGA.": "Зображення WebP під назвою .blp або .tga в мапі: {0}. Їх малює лише власний плагін мапи, тому гра без нього та переглядачі моделей показують моделі без них. \"Виправити мапу\" перетворює їх на справжні BLP/TGA.",
  "{0} stored as WebP images did not decode and stay as they are.": "Збережені як зображення WebP, але не декодовані, залишаються як є: {0}.",
  "{0} textures of the map are WebP images under a .blp or .tga name, which only the map's own plugin draws: in Reforged the models show without them. Fix map converts them to real BLP/TGA.": "Текстури мапи, що є зображеннями WebP під назвою .blp або .tga і які малює лише власний плагін мапи: {0}. У Reforged моделі показуються без них. \"Виправити мапу\" перетворює їх на справжні BLP/TGA.",
- "{0}: a code or data blob": "{0}: блок коду або даних"
+ "{0}: a code or data blob": "{0}: блок коду або даних",
+ "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Файл тіней (war3map.shd) пошкоджений в оригінальній карті: у копії він порожній, без тіней на місцевості.",
+ "damaged in the original: now empty": "пошкоджений в оригіналі: тепер порожній",
+ "the template of a key": "шаблон ключа",
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: назва карти, яку перевіряє плагін ModelEncrypt карти"
 }
