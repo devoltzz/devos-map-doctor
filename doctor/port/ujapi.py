@@ -425,7 +425,8 @@ def _code(body_text):
 
 
 def _lf(body_text):
-    return re.sub(r'\r(?!\n)', '\n', body_text)
+    from doctor.script import jass_ast
+    return jass_ast.lone_cr_to_lf(body_text)
 
 
 RX_LOCAL = re.compile(r'\blocal[ \t]+(\w+)[ \t]+(?:array[ \t]+)?(\w+)')
