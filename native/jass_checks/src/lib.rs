@@ -82,7 +82,7 @@ fn tokenize(t: &[u8]) -> Vec<Tok> {
             (K::Other, i + 2)
         } else if c == b'/' && i + 1 < n && t[i + 1] == b'/' {
             let mut j = i + 2;
-            while j < n && t[j] != b'\r' && t[j] != b'\n' {
+            while j < n && t[j] != b'\n' && !(t[j] == b'\r' && j + 1 < n && t[j + 1] == b'\n') {
                 j += 1;
             }
             (K::Comment, j)
