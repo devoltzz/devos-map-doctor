@@ -775,7 +775,11 @@ def inject(mapa, out_path, pack_id, opcoes=None, progresso=None, durable=False):
         if isinstance(e, KeyboardInterrupt):
             raise
         dados = b''
-    text = dados.decode('utf-8', 'surrogateescape').replace('\r\n', '\n').replace('\r', '\n')
+    text = dados.decode('utf-8', 'surrogateescape')
+    if (name or '').lower().endswith('.j'):
+        from doctor.script import jass_ast
+        text = jass_ast.lone_cr_to_lf(text)
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
     if not text:
         out['lines'] = [('bad', 'The map script is empty or unreadable.')]
         return out
