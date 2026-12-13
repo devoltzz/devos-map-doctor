@@ -736,6 +736,18 @@ function DB_srv_guid takes player p returns string
     return DB_srv_hex8(StringHash("kkguid:"+n))+DB_srv_hex8(StringHash(n+":kkguid"))+DB_srv_hex8(StringHash("kkg2:"+n))+DB_srv_hex8(StringHash(n+":kkg2"))
 endfunction
 //{{KK_FIMSE:KK_SRV_BACKEND}}
+//{{KK_SE:KK_SRV_CONTA}}
+function DB_srv_uid takes player p returns integer
+    local integer h=StringHash("kkuid:"+DB_nome_conta(p))
+    if h<0 then
+        set h=-(h+1)
+    endif
+    if h==0 then
+        return 1
+    endif
+    return h
+endfunction
+//{{KK_FIMSE:KK_SRV_CONTA}}
 
 function RequestExtraIntegerData takes integer dataType,player whichPlayer,string param1,string param2,boolean param3,integer param4,integer param5,integer param6 returns integer
     if dataType==4 or dataType==5 then
@@ -760,6 +772,13 @@ function RequestExtraIntegerData takes integer dataType,player whichPlayer,strin
         return 1
     endif
     //{{KK_FIMSE:KK_SRV_RANK}}
+    //{{KK_SE:KK_SRV_CONTA}}
+    if dataType==26 then
+        return 1
+    elseif dataType==29 and whichPlayer!=null then
+        return DB_srv_uid(whichPlayer)
+    endif
+    //{{KK_FIMSE:KK_SRV_CONTA}}
     //{{KK_SE:KK_SRV_BACKEND}}
     if (dataType==85 or dataType==87) and whichPlayer!=null and param1!=null and param1!="" then
         call DB_perfil_garante()
