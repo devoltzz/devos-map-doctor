@@ -20,6 +20,21 @@ def candidates(game_path):
     return []
 
 
+def _in_table(a, names):
+    try:
+        from doctor.mpq import mpqlib
+        import numpy as np
+        table = np.array(a.ht, dtype=np.uint64).reshape(-1, 4)
+        raw = [n.replace('/', '\\').encode('utf-8', 'surrogateescape') for n in names]
+        ones = np.asarray(mpqlib.hashstr_batch(raw, 1)).astype(np.uint64)
+        twos = np.asarray(mpqlib.hashstr_batch(raw, 2)).astype(np.uint64)
+        shift = np.uint64(32)
+        hits = np.isin((ones << shift) | twos, (table[:, 0] << shift) | table[:, 1])
+        return [names[i] for i in np.flatnonzero(hits)]
+    except Exception:
+        return names
+
+
 def shadowed(map_path, casc=None):
     from doctor.mpq import mpqread
     if casc is None:
@@ -27,18 +42,21 @@ def shadowed(map_path, casc=None):
         casc = casc_wc3.CascWC3()
     a = mpqread.Archive(map_path) if isinstance(map_path, str) else map_path
     seen = set()
-    matches = []
+    name_list = []
     for k in casc.file_set:
         for cn in candidates(k):
             hash_key = cn.lower()
             if hash_key in seen:
                 continue
             seen.add(hash_key)
-            try:
-                if a.find(cn) is not None:
-                    matches.append(cn)
-            except Exception:
-                pass
+            name_list.append(cn)
+    matches = []
+    for cn in _in_table(a, name_list):
+        try:
+            if a.find(cn) is not None:
+                matches.append(cn)
+        except Exception:
+            pass
     return sorted(matches, key=str.lower)
 
 
