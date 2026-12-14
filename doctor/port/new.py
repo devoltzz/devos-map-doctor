@@ -2,9 +2,10 @@
 import math
 import os
 import pprint
-import re
 import subprocess
 import sys
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
