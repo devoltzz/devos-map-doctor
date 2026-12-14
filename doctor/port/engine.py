@@ -1,6 +1,5 @@
 # Rewrites the calls that behave differently on the Warcraft III 3.0 engine.
-import re
-
+from doctor.port import fast_rx as re
 from doctor.port import ui_local
 from doctor.port import swap_calls
 
@@ -18,8 +17,14 @@ RX_TYPE_CHECK = re.compile(r'(?<![\w.])IsUnitType\s*\(')
 RX_TEXT = re.compile(r'//[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\\n]|\\.){1,4}\'', re.S)
 
 
+_LAST = [None]
+
+
 def _outside_text(body_text):
     import bisect
+    kept = _LAST[0]
+    if kept is not None and kept[0] == body_text:
+        return kept[1]
     begin, end_pos = [], []
     for m in RX_TEXT.finditer(body_text):
         if m.group(0)[0] != '/':
@@ -29,6 +34,7 @@ def _outside_text(body_text):
     def outside(p):
         k = bisect.bisect_right(begin, p) - 1
         return k < 0 or p >= end_pos[k]
+    _LAST[0] = (body_text, outside)
     return outside
 
 
