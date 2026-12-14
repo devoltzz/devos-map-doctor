@@ -83,6 +83,16 @@ def lost(m):
     return ' '.join(layer for layer, _p in LAYERS if layer in m and not m[layer]['pick'])
 
 
+def _listed(casc, path):
+    from doctor.fix import game_models
+    files = getattr(casc, 'file_set', None) or {}
+    found = dict((layer, game_models.pick(casc, prefix + path)) for layer, prefix in (('sd', SD),) + LAYERS
+                 if prefix + path in files)
+    if found.get('sd') is None or None in found.values():
+        return None
+    return lost(dict((layer, {'pick': x}) for layer, x in found.items()))
+
+
 def affected(path, layers):
     return 'hd' in (layers or '').split() and not path.startswith(CLICKED)
 
@@ -205,8 +215,11 @@ def judge(paths, casc=None):
         if p in seen:
             got, layers = seen[p]
         else:
-            m = measure(casc, p) if casc is not None else None
-            got, layers = m is not None, (lost(m) if m is not None else None)
+            layers = _listed(casc, p) if casc is not None else None
+            m = measure(casc, p) if casc is not None and layers is None else None
+            got = layers is not None or m is not None
+            if m is not None:
+                layers = lost(m)
             if key is not None:
                 seen[p] = (got, layers)
                 new.append(p)
@@ -416,6 +429,11 @@ def fix(read, has_in_map, casc=None, log=_nothing):
     new = False
     for k in wanted:
         sd = None
+        if k not in seen:
+            layers = _listed(casc, k)
+            if layers is not None:
+                seen[k] = (True, layers)
+                new = True
         if k in seen:
             got, layers = seen[k]
             if got and affected(k, layers):
