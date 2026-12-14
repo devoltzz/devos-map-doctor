@@ -1,6 +1,5 @@
 # Renames calls in a script, outside strings and comments.
-import re
-
+from doctor.port import fast_rx as re
 from doctor.port import class1
 
 
@@ -15,6 +14,8 @@ _FILTER_CAP = 32
 
 
 def sitios(ln, replacements, _matches=_RX_SITE.finditer):
+    if '(' not in ln:
+        return []
     if len(replacements) <= _FILTER_CAP:
         for k in replacements:
             if k in ln:
@@ -33,9 +34,30 @@ def sitios(ln, replacements, _matches=_RX_SITE.finditer):
     return out
 
 
+def _lines_with(body_text, replacements):
+    matches = set()
+    for k in replacements:
+        p = body_text.find(k)
+        while p >= 0:
+            matches.add(p)
+            p = body_text.find(k, p + 1)
+    out, ln, pos = [], 0, 0
+    for p in sorted(matches):
+        ln += body_text.count('\n', pos, p)
+        pos = p
+        if not out or out[-1] != ln:
+            out.append(ln)
+    return out
+
+
 def pluralize(body_text, replacements):
     r = dict((k, 0) for k in replacements)
-    for line in class1.masked_lines(body_text):
+    comment, line_list = _lines_with(body_text, replacements), body_text.split('\n')
+    if all(RX_NATIVE.match(line_list[i]) and '"' not in line_list[i] for i in comment):
+        return r
+    masked_text_lines = class1.masked_lines(body_text)
+    for i in comment:
+        line = masked_text_lines[i]
         if RX_NATIVE.match(line):
             continue
         if not any(k in line for k in replacements):
@@ -47,12 +69,12 @@ def pluralize(body_text, replacements):
 
 def applies(body_text, replacements, expected_count=None, to_report=False, label='call swap'):
     line_list = body_text.split('\n')
-    masked_text_lines = class1.masked_lines(body_text)
+    comment = [i for i in _lines_with(body_text, replacements) if not RX_NATIVE.match(line_list[i])]
+    masked_text_lines = class1.masked_lines(body_text) if comment else []
     by = dict((k, 0) for k in replacements)
     failures = []
-    for idx, line in enumerate(line_list):
-        if RX_NATIVE.match(line):
-            continue
+    for idx in comment:
+        line = line_list[idx]
         if not any(k in masked_text_lines[idx] for k in replacements):
             continue
         ss = sitios(masked_text_lines[idx], replacements)
