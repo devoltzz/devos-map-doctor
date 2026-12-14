@@ -3572,3 +3572,6 @@ pub extern "C" fn jass_game_calls(
         Err(c) => c,
     }
 }
+
+#[path = "jass_eval.rs"]
+mod jass_eval;
