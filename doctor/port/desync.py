@@ -1,9 +1,9 @@
 # Finds and fixes the script code that would desync a multiplayer game on Warcraft III 3.0.
 import hashlib
 import os
-import re
 import struct
 
+from doctor.port import fast_rx as re
 from doctor.port import swap_calls
 from doctor.port import class1
 from doctor.port import ui_local
@@ -176,9 +176,26 @@ def table_z(runs, idx, w, h, ox, oy, x, y):
     return (a + (b - a) * fy - Z_BASE) * 0.25
 
 
+def _opened_row(row_runs, w):
+    out = []
+    for t in row_runs:
+        c = t // COLUMN_STEP
+        if c != len(out) and (not out or c < len(out)):
+            return None
+        out += [out[-1]] * (c - len(out)) if out else []
+        out.append(t % COLUMN_STEP)
+    return out + [out[-1]] * (w - len(out)) if out else None
+
+
 def verify(runs, idx, w, h, ox, oy, q, failures):
     wrong_ones = 0
+    exact_corner = (all((ox + 128.0 * i - ox) / 128.0 == i for i in range(w - 1)) and
+                    all((oy + 128.0 * j - oy) / 128.0 == j for j in range(h - 1)))
     for j in range(h - 1):
+        ln = _opened_row(runs[idx[j]:idx[j + 1]], w) if exact_corner else None
+        if ln is not None:
+            wrong_ones += sum(1 for v, z in zip(ln[:w - 1], q[j]) if abs((v - Z_BASE) * 0.25 - z / 4.0) > 1e-6)
+            continue
         for i in range(w - 1):
             z = table_z(runs, idx, w, h, ox, oy, ox + 128.0 * i, oy + 128.0 * j)
             if abs(z - q[j][i] / 4.0) > 1e-6:
