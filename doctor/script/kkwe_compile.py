@@ -90,44 +90,42 @@ def _native_lexer():
     return _LEXER[0]
 
 
-def lex(body_text):
+def _token_lists(body_text):
     native_lex = _native_lexer()
     q = native_lex(body_text, 1) if native_lex is not None else None
     if q is None:
-        return lex_regex(body_text)
-    toks = []
-    ap = toks.append
-    types = _NATIVE_KINDS
+        toks = lex_regex(body_text)
+        return [x.kind for x in toks], [x.field_value for x in toks], [x.ln for x in toks]
     end_pos = len(q) - 4
-    for k in range(0, end_pos, 4):
-        g, a, b, ln = types[q[k]], q[k + 1], q[k + 2], q[k + 3]
+    kinds = [_NATIVE_KINDS[g] for g in q[0:end_pos:4]]
+    values = [body_text[a:b] for a, b in zip(q[1:end_pos:4], q[2:end_pos:4])]
+    lines = q[3:end_pos:4].tolist()
+    for k, g in enumerate(kinds):
         if g == 'id':
-            v = body_text[a:b]
-            ap(Token('kw' if v in KEYWORDS else 'id', v, ln))
-        elif g == 'op':
-            ap(Token('op', body_text[a:b], ln))
+            if values[k] in KEYWORDS:
+                kinds[k] = 'kw'
+        elif g == 'op' or g == 'real':
+            pass
         elif g == 'nl':
-            ap(Token('nl', None, ln))
+            values[k] = None
         elif g == 'int':
-            v = body_text[a:b]
-            ap(Token('int', i32(int(v, 8) if len(v) > 1 and v[0] == '0' else int(v)), ln))
+            v = values[k]
+            values[k] = i32(int(v, 8) if len(v) > 1 and v[0] == '0' else int(v))
         elif g == 'str':
-            ap(Token('str', unescape(body_text[a + 1:b - 1]), ln))
-        elif g == 'real':
-            ap(Token('real', body_text[a:b], ln))
+            v = values[k][1:-1]
+            values[k] = unescape(v) if '\\' in v else v
         elif g == 'hex':
-            v = body_text[a:b]
-            ap(Token('int', i32(int(v[1:] if v[0] == '$' else v[2:], 16)), ln))
+            v = values[k]
+            values[k] = i32(int(v[1:] if v[0] == '$' else v[2:], 16))
+            kinds[k] = 'int'
         else:
-            s = unescape(body_text[a + 1:b - 1])
             val = 0
-            for ch in s.encode('utf-8', 'surrogateescape'):
+            for ch in unescape(values[k][1:-1]).encode('utf-8', 'surrogateescape'):
                 val = (val << 8) | ch
-            ap(Token('int', i32(val), ln))
+            values[k] = i32(val)
+            kinds[k] = 'int'
     ln = q[end_pos + 3]
-    ap(Token('nl', None, ln))
-    ap(Token('end_pos', None, ln))
-    return toks
+    return kinds + ['nl', 'end_pos'], values + [None, None], lines + [ln, ln]
 
 
 def lex_regex(body_text):
@@ -173,85 +171,98 @@ def lex_regex(body_text):
     return toks
 
 
+_BINARY = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '+': 2, '-': 2, '*': 3, '/': 3}
+
+
 class Parser(object):
-    def __init__(self, toks):
-        self.t = toks
+    def __init__(self, kinds, values, lines):
+        self.kinds, self.values, self.lines = kinds, values, lines
+        special = {'nl': '\n', 'end_pos': '\0'}
+        self.key = [v if g == 'kw' or g == 'op' else special.get(g) for g, v in zip(kinds, values)]
         self.p = 0
 
-    def ve(self, k=0):
-        return self.t[self.p + k]
+    def wrong(self, p, kind, field_value):
+        raise SyntaxError('line %d: expected %s %r, got %s %r' % (self.lines[p], kind, field_value, self.kinds[p],
+                                                                  self.values[p]))
 
-    def advance(self):
-        tk = self.t[self.p]
-        self.p += 1
-        return tk
+    def expect(self, kind, field_value):
+        p = self.p
+        self.p = p + 1
+        if self.key[p] != field_value:
+            self.wrong(p, kind, field_value)
 
-    def is_at(self, kind, field_value=None, k=0):
-        tk = self.t[self.p + k]
-        return tk.kind == kind and (field_value is None or tk.field_value == field_value)
-
-    def expect(self, kind, field_value=None):
-        tk = self.advance()
-        if tk.kind != kind or (field_value is not None and tk.field_value != field_value):
-            raise SyntaxError(
-                'line %d: expected %s %r, got %s %r' % (tk.ln, kind, field_value, tk.kind, tk.field_value)
-            )
-        return tk
+    def name(self):
+        p = self.p
+        self.p = p + 1
+        if self.kinds[p] != 'id':
+            self.wrong(p, 'id', None)
+        return self.values[p]
 
     def skip_nl(self):
-        while self.is_at('nl'):
-            self.p += 1
+        key, p = self.key, self.p
+        while key[p] == '\n':
+            p += 1
+        self.p = p
 
     def end_of_line(self):
-        self.expect('nl')
+        p = self.p
+        self.p = p + 1
+        if self.key[p] != '\n':
+            self.wrong(p, 'nl', None)
 
     def program(self):
         item_entries = []
         self.skip_nl()
-        while not self.is_at('end_pos'):
-            if self.is_at('kw', 'type'):
-                self.advance()
-                fname = self.expect('id').field_value
+        while self.key[self.p] != '\0':
+            if self.key[self.p] == 'type':
+                self.p += 1
+                fname = self.name()
                 self.expect('kw', 'extends')
-                parent = self.advance().field_value
+                parent = self.values[self.p]
+                self.p += 1
                 self.end_of_line()
                 item_entries.append(('type', fname, parent))
-            elif self.is_at('kw', 'globals'):
+            elif self.key[self.p] == 'globals':
                 item_entries.append(self.globals_block())
-            elif self.is_at('kw', 'native') or (self.is_at('kw', 'constant') and self.is_at('kw', 'native', 1)):
-                if self.is_at('kw', 'constant'):
-                    self.advance()
-                self.advance()
-                fname = self.expect('id').field_value
+            elif self.key[self.p] == 'native' or (self.key[self.p] == 'constant' and self.key[self.p + 1] == 'native'):
+                if self.key[self.p] == 'constant':
+                    self.p += 1
+                self.p += 1
+                fname = self.name()
                 params, ret = self.signature()
                 self.end_of_line()
                 item_entries.append(('native', fname, params, ret))
-            elif self.is_at('kw', 'function') or (self.is_at('kw', 'constant') and self.is_at('kw', 'function', 1)):
+            elif self.key[self.p] == 'function' or (
+                self.key[self.p] == 'constant' and self.key[self.p + 1] == 'function'
+            ):
                 item_entries.append(self.function())
             else:
-                tk = self.ve()
-                raise SyntaxError('line %d: unexpected at the top level: %s %r' % (tk.ln, tk.kind, tk.field_value))
+                p = self.p
+                raise SyntaxError(
+                    'line %d: unexpected at the top level: %s %r' % (self.lines[p], self.kinds[p], self.values[p])
+                )
             self.skip_nl()
         return item_entries
 
     def typed_name(self):
-        tk = self.advance()
-        if tk.kind not in ('id', 'kw'):
-            raise SyntaxError('line %d: expected a type' % tk.ln)
-        return tk.field_value
+        p = self.p
+        self.p = p + 1
+        if self.kinds[p] not in ('id', 'kw'):
+            raise SyntaxError('line %d: expected a type' % self.lines[p])
+        return self.values[p]
 
     def signature(self):
         self.expect('kw', 'takes')
         params = []
-        if self.is_at('kw', 'nothing'):
-            self.advance()
+        if self.key[self.p] == 'nothing':
+            self.p += 1
         else:
             while True:
                 t = self.typed_name()
-                n = self.expect('id').field_value
+                n = self.name()
                 params.append((t, n))
-                if self.is_at('op', ','):
-                    self.advance()
+                if self.key[self.p] == ',':
+                    self.p += 1
                     continue
                 break
         self.expect('kw', 'returns')
@@ -263,33 +274,33 @@ class Parser(object):
         self.end_of_line()
         decl = []
         self.skip_nl()
-        while not self.is_at('kw', 'endglobals'):
+        while self.key[self.p] != 'endglobals':
             const = False
-            if self.is_at('kw', 'constant'):
-                self.advance()
+            if self.key[self.p] == 'constant':
+                self.p += 1
                 const = True
             t = self.typed_name()
             is_array = False
-            if self.is_at('kw', 'array'):
-                self.advance()
+            if self.key[self.p] == 'array':
+                self.p += 1
                 is_array = True
-            n = self.expect('id').field_value
+            n = self.name()
             e = None
-            if self.is_at('op', '='):
-                self.advance()
+            if self.key[self.p] == '=':
+                self.p += 1
                 e = self.expr()
             self.end_of_line()
             decl.append((const, t, is_array, n, e))
             self.skip_nl()
-        self.advance()
+        self.p += 1
         self.end_of_line()
         return ('globals', decl)
 
     def function(self):
-        if self.is_at('kw', 'constant'):
-            self.advance()
+        if self.key[self.p] == 'constant':
+            self.p += 1
         self.expect('kw', 'function')
-        fname = self.expect('id').field_value
+        fname = self.name()
         params, ret = self.signature()
         self.end_of_line()
         body = self.block_entry(('endfunction',))
@@ -299,39 +310,24 @@ class Parser(object):
 
     def block_entry(self, ends):
         cmds = []
+        key = self.key
         self.skip_nl()
-        while not (self.ve().kind == 'kw' and self.ve().field_value in ends):
+        while key[self.p] not in ends:
             cmds.append(self.statement())
             self.skip_nl()
         return cmds
 
     def statement(self):
-        tk = self.ve()
-        if tk.kind == 'kw' and tk.field_value == 'debug':
-            self.advance()
+        start = self.p
+        k = self.key[start]
+        if k == 'debug':
+            self.p += 1
             return ('debug', self.statement())
-        if tk.kind != 'kw':
-            raise SyntaxError('line %d: unexpected statement %r' % (tk.ln, tk.field_value))
-        k = tk.field_value
-        if k == 'local':
-            self.advance()
-            t = self.typed_name()
-            is_array = False
-            if self.is_at('kw', 'array'):
-                self.advance()
-                is_array = True
-            n = self.expect('id').field_value
-            e = None
-            if self.is_at('op', '='):
-                self.advance()
-                e = self.expr()
-            self.end_of_line()
-            return ('local', t, n, is_array, e)
         if k == 'set':
-            self.advance()
-            n = self.expect('id').field_value
-            if self.is_at('op', '['):
-                self.advance()
+            self.p += 1
+            n = self.name()
+            if self.key[self.p] == '[':
+                self.p += 1
                 i = self.expr()
                 self.expect('op', ']')
                 self.expect('op', '=')
@@ -343,13 +339,27 @@ class Parser(object):
             self.end_of_line()
             return ('set', n, e)
         if k == 'call':
-            self.advance()
-            n = self.expect('id').field_value
+            self.p += 1
+            n = self.name()
             args = self.arguments()
             self.end_of_line()
             return ('call', n, args)
+        if k == 'local':
+            self.p += 1
+            t = self.typed_name()
+            is_array = False
+            if self.key[self.p] == 'array':
+                self.p += 1
+                is_array = True
+            n = self.name()
+            e = None
+            if self.key[self.p] == '=':
+                self.p += 1
+                e = self.expr()
+            self.end_of_line()
+            return ('local', t, n, is_array, e)
         if k == 'if':
-            self.advance()
+            self.p += 1
             branches = []
             c = self.expr()
             self.expect('kw', 'then')
@@ -358,16 +368,16 @@ class Parser(object):
             branches.append((c, body))
             else_body = None
             while True:
-                if self.is_at('kw', 'elseif'):
-                    self.advance()
+                if self.key[self.p] == 'elseif':
+                    self.p += 1
                     c = self.expr()
                     self.expect('kw', 'then')
                     self.end_of_line()
                     body = self.block_entry(('elseif', 'else', 'endif'))
                     branches.append((c, body))
                     continue
-                if self.is_at('kw', 'else'):
-                    self.advance()
+                if self.key[self.p] == 'else':
+                    self.p += 1
                     self.end_of_line()
                     else_body = self.block_entry(('endif',))
                 self.expect('kw', 'endif')
@@ -375,119 +385,102 @@ class Parser(object):
                 break
             return ('if', branches, else_body)
         if k == 'loop':
-            self.advance()
+            self.p += 1
             self.end_of_line()
             body = self.block_entry(('endloop',))
             self.expect('kw', 'endloop')
             self.end_of_line()
             return ('loop', body)
         if k == 'exitwhen':
-            self.advance()
+            self.p += 1
             e = self.expr()
             self.end_of_line()
             return ('exitwhen', e)
         if k == 'return':
-            self.advance()
-            if self.is_at('nl'):
+            self.p += 1
+            if self.key[self.p] == '\n':
                 self.end_of_line()
                 return ('return', None)
             e = self.expr()
             self.end_of_line()
             return ('return', e)
-        raise SyntaxError('line %d: unexpected statement %r' % (tk.ln, k))
+        raise SyntaxError('line %d: unexpected statement %r' % (self.lines[start], self.values[start]))
 
     def arguments(self):
         self.expect('op', '(')
         args = []
-        if self.is_at('op', ')'):
-            self.advance()
+        if self.key[self.p] == ')':
+            self.p += 1
             return args
         while True:
             args.append(self.expr())
-            if self.is_at('op', ','):
-                self.advance()
+            if self.key[self.p] == ',':
+                self.p += 1
                 continue
             self.expect('op', ')')
             return args
 
     def expr(self):
         left = self.or_op()
-        if self.is_at('kw', 'and'):
-            self.advance()
+        if self.key[self.p] == 'and':
+            self.p += 1
             return ('bin', 'and', left, self.expr())
         return left
 
     def or_op(self):
-        left = self.comparison()
-        if self.is_at('kw', 'or'):
-            self.advance()
+        left = self.chained(1)
+        if self.key[self.p] == 'or':
+            self.p += 1
             return ('bin', 'or', left, self.or_op())
         return left
 
-    def comparison(self):
-        left = self.sum_expr()
-        while self.is_at('op') and self.ve().field_value in ('==', '!=', '<', '>', '<=', '>='):
-            op = self.advance().field_value
-            left = ('bin', op, left, self.sum_expr())
-        return left
-
-    def sum_expr(self):
-        left = self.product()
-        while self.is_at('op', '+') or self.is_at('op', '-'):
-            op = self.advance().field_value
-            left = ('bin', op, left, self.product())
-        return left
-
-    def product(self):
+    def chained(self, tight):
         left = self.unary()
-        while self.is_at('op', '*') or self.is_at('op', '/'):
-            op = self.advance().field_value
-            left = ('bin', op, left, self.unary())
-        return left
+        level = _BINARY.get
+        while True:
+            op = self.key[self.p]
+            k = level(op, 0)
+            if k < tight or not k:
+                return left
+            self.p += 1
+            left = ('bin', op, left, self.unary() if k == 3 else self.chained(k + 1))
 
     def unary(self):
-        if self.is_at('op', '-'):
-            self.advance()
-            return ('neg', self.unary())
-        if self.is_at('op', '+'):
-            self.advance()
-            return self.unary()
-        if self.is_at('kw', 'not'):
-            self.advance()
-            return ('not', self.unary())
-        return self.primary()
-
-    def primary(self):
-        tk = self.advance()
-        if tk.kind == 'int':
-            return ('int', tk.field_value)
-        if tk.kind == 'real':
-            return ('real', tk.field_value)
-        if tk.kind == 'str':
-            return ('str', tk.field_value)
-        if tk.kind == 'kw':
-            if tk.field_value == 'true':
-                return ('bool', 1)
-            if tk.field_value == 'false':
-                return ('bool', 0)
-            if tk.field_value == 'null':
-                return ('null',)
-            if tk.field_value == 'function':
-                return ('code', self.expect('id').field_value)
-        if tk.kind == 'op' and tk.field_value == '(':
+        p = self.p
+        k = self.key[p]
+        self.p = p + 1
+        if k is None:
+            g = self.kinds[p]
+            if g == 'id':
+                k = self.key[p + 1]
+                if k == '(':
+                    return ('call', self.values[p], self.arguments())
+                if k == '[':
+                    self.p = p + 2
+                    i = self.expr()
+                    self.expect('op', ']')
+                    return ('idx', self.values[p], i)
+                return ('var', self.values[p])
+            return (g, self.values[p])
+        if k == '(':
             e = self.expr()
             self.expect('op', ')')
             return e
-        if tk.kind == 'id':
-            if self.is_at('op', '('):
-                return ('call', tk.field_value, self.arguments())
-            if self.is_at('op', '['):
-                self.advance()
-                i = self.expr()
-                self.expect('op', ']')
-                return ('idx', tk.field_value, i)
-            return ('var', tk.field_value)
-        raise SyntaxError('line %d: unexpected expression %s %r' % (tk.ln, tk.kind, tk.field_value))
+        if k == 'null':
+            return ('null',)
+        if k == 'true':
+            return ('bool', 1)
+        if k == 'false':
+            return ('bool', 0)
+        if k == 'not':
+            return ('not', self.unary())
+        if k == '-':
+            return ('neg', self.unary())
+        if k == '+':
+            return self.unary()
+        if k == 'function':
+            return ('code', self.name())
+        raise SyntaxError('line %d: unexpected expression %s %r' % (self.lines[p], self.kinds[p], self.values[p]))
 
 
 _RECURSION = 20000
@@ -498,7 +491,7 @@ def analyze(body_text):
     if old < _RECURSION:
         sys.setrecursionlimit(_RECURSION)
     try:
-        return Parser(lex(body_text)).program()
+        return Parser(*_token_lists(body_text)).program()
     finally:
         if old < _RECURSION:
             sys.setrecursionlimit(old)
@@ -524,7 +517,14 @@ class Compiler(object):
         self.after_init = None
         self.isolate = {}
         self.begin_function = {}
+        self.names = {}
         self.shadows = {}
+
+    def as_name(self, text):
+        n = self.names.get(text)
+        if n is None:
+            n = self.names[text] = Symbol(text)
+        return n
 
     def emit(self, op, b0=0, b1=0, b2=0, arg=0):
         self.ins.append((b0, b1, b2, op, arg))
@@ -557,8 +557,8 @@ class Compiler(object):
     def expr(self, e, tgt=None):
         k = e[0]
         if k == 'int':
-            r = self.new_reg()
-            self.emit(12, b1=4, b2=r, arg=e[1])
+            r = self.reg = self.reg % 255 + 1
+            self.ins.append((0, 4, r, 12, e[1]))
             return r, 'integer'
         if k == 'real':
             r = self.new_reg()
@@ -578,18 +578,18 @@ class Compiler(object):
             return r, 'null'
         if k == 'var':
             t, _v = self.var(e[1])
-            r = self.new_reg()
-            self.emit(14, b1=self.code_part(t), b2=r, arg=Symbol(e[1]))
+            r = self.reg = self.reg % 255 + 1
+            self.ins.append((0, BASIC_TYPES.get(t, 7), r, 14, self.as_name(e[1])))
             return r, t
         if k == 'idx':
             t, _v = self.var(e[1])
             ri, ti = self.expr(e[2])
             r = self.new_reg()
-            self.emit(16, b0=self.code_part(t), b1=ri, b2=r, arg=Symbol(e[1]))
+            self.emit(16, b0=self.code_part(t), b1=ri, b2=r, arg=self.as_name(e[1]))
             return r, t
         if k == 'code':
             r = self.new_reg()
-            self.emit(15, b1=3, b2=r, arg=Symbol(e[1]))
+            self.emit(15, b1=3, b2=r, arg=self.as_name(e[1]))
             return r, 'code'
         if k == 'call':
             return 0, self.call_expr(e[1], e[2])
@@ -626,8 +626,7 @@ class Compiler(object):
         else:
             rl, tl = self.expr(left)
         type_l = tl
-        tr_prev = self.type_of(right)
-        if tl == 'integer' and tr_prev == 'real':
+        if tl == 'integer' and self.type_of(right) == 'real':
             self.emit(23, b2=rl)
             type_l = 'real'
         self.emit(19, b2=rl)
@@ -689,17 +688,19 @@ class Compiler(object):
         if fname not in self.funcs:
             raise NameError('unknown function: %s' % fname)
         params, ret, native = self.funcs[fname]
+        ap = self.ins.append
+        n = len(params)
         for k, a in enumerate(args):
             r, t = self.expr(a)
-            if k < len(params):
-                self.i2r(r, t, params[k][0])
-            self.emit(19, b2=r)
+            if t == 'integer' and k < n and params[k][0] == 'real':
+                ap((0, 0, r, 23, 0))
+            ap((0, 0, r, 19, 0))
         if native:
-            self.emit(21, arg=Symbol(fname))
+            ap((0, 0, 0, 21, self.as_name(fname)))
         else:
-            self.emit(22, arg=Symbol(fname))
+            ap((0, 0, 0, 22, self.as_name(fname)))
             if args:
-                self.emit(11, b2=len(args))
+                ap((0, 0, len(args), 11, 0))
         return ret
 
     def statements(self, cmds, loop_end):
@@ -713,17 +714,17 @@ class Compiler(object):
             self.local_vars[n] = (t, is_array)
             if n in self.globals_block:
                 self.shadows[n] = (t, is_array)
-            self.emit(5, b2=self.code_part(t) + (5 if is_array else 0), arg=Symbol(n))
+            self.emit(5, b2=self.code_part(t) + (5 if is_array else 0), arg=self.as_name(n))
             if e is not None:
                 r, te = self.expr(e)
                 self.i2r(r, te, t)
-                self.emit(17, b2=r, arg=Symbol(n))
+                self.emit(17, b2=r, arg=self.as_name(n))
             return
         if k == 'set':
             t, _v = self.var(c[1])
             r, te = self.expr(c[2])
             self.i2r(r, te, t)
-            self.emit(17, b2=r, arg=Symbol(c[1]))
+            self.emit(17, b2=r, arg=self.as_name(c[1]))
             return
         if k == 'set_array':
             t, _v = self.var(c[1])
@@ -733,7 +734,7 @@ class Compiler(object):
             self.i2r(rv, tv, t)
             p = self.new_reg()
             self.emit(20, b2=p)
-            self.emit(18, b1=rv, b2=p, arg=Symbol(c[1]))
+            self.emit(18, b1=rv, b2=p, arg=self.as_name(c[1]))
             return
         if k == 'call':
             self.call_expr(c[1], c[2])
@@ -800,18 +801,18 @@ class Compiler(object):
         for it in item_entries:
             k = it[0]
             if k == 'type':
-                self.emit(9, arg=Symbol(it[2]))
-                self.emit(10, arg=Symbol(it[1]))
+                self.emit(9, arg=self.as_name(it[2]))
+                self.emit(10, arg=self.as_name(it[1]))
             elif k == 'globals':
-                self.emit(3, arg=Symbol(self.init_name))
+                self.emit(3, arg=self.as_name(self.init_name))
                 self.local_vars = None
                 for const, t, is_array, n, e in it[1]:
                     self.globals_block[n] = (t, is_array)
-                    self.emit(7 if const else 6, b2=self.code_part(t) + (5 if is_array else 0), arg=Symbol(n))
+                    self.emit(7 if const else 6, b2=self.code_part(t) + (5 if is_array else 0), arg=self.as_name(n))
                     if e is not None:
                         r, te = self.expr(e)
                         self.i2r(r, te, t)
-                        self.emit(17, b2=r, arg=Symbol(n))
+                        self.emit(17, b2=r, arg=self.as_name(n))
                 self.emit(39)
                 self.emit(4)
                 if self.after_init:
@@ -829,12 +830,12 @@ class Compiler(object):
                 saved = (self.reg, self.rot) if fname in self.isolate else None
                 if saved:
                     self.reg = 0
-                self.emit(3, b2=self.code_part(ret), arg=Symbol(fname))
+                self.emit(3, b2=self.code_part(ret), arg=self.as_name(fname))
                 self.local_vars = {}
                 self.ret = ret
                 for i, (t, n) in enumerate(params):
                     self.local_vars[n] = (t, False)
-                    self.emit(8, b1=len(params) - i, b2=self.code_part(t), arg=Symbol(n))
+                    self.emit(8, b1=len(params) - i, b2=self.code_part(t), arg=self.as_name(n))
                 self.statements(body, None)
                 self.emit(12)
                 self.emit(39)
@@ -860,10 +861,38 @@ def arg_of(bc, k):
     return a
 
 
+def _first_difference(bc, ins, begin, where):
+    with_name = kkwe.WITH_NAME
+    names = bc.name_list
+    total = len(names)
+    if where is None:
+        cols = [c[begin:begin + len(ins)] for c in (bc.b0, bc.b1, bc.b2, bc.op, bc.arg)]
+    else:
+        cols = [[c[k] for k in where] for c in (bc.b0, bc.b1, bc.b2, bc.op, bc.arg)]
+    j = 0
+    for (b0, b1, b2, op, arg), o0, o1, o2, oop, oarg in zip(ins, *cols):
+        if op != oop or b2 != o2 or b1 != o1 or b0 != o0:
+            return j
+        if op in with_name:
+            if not 1 <= oarg <= total or names[oarg - 1] != arg:
+                return j
+        elif op == 12 and b1 == 6 and oarg:
+            if not 1 <= oarg <= total or ('s', names[oarg - 1]) != arg:
+                return j
+        elif oarg != arg:
+            return j
+        j += 1
+    return j
+
+
 def compare(bc, ins, begin=0, maximum=10, real_blocks=None, where=None):
     diffs = []
     identical = 0
-    for j, (b0, b1, b2, op, arg) in enumerate(ins):
+    first = _first_difference(bc, ins, begin, where)
+    if first:
+        identical = first
+    for j in range(first, len(ins)):
+        b0, b1, b2, op, arg = ins[j]
         if where is not None:
             if j >= len(where):
                 diffs.append((bc.n, 'the bytecode ended'))
