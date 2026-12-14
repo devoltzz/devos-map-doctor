@@ -4051,5 +4051,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Gölge dosyası (war3map.shd) orijinal haritada bozuk: kopyada boş bir tane var, arazi gölgesi yok.",
  "damaged in the original: now empty": "orijinalde bozuk: şimdi boş",
  "the template of a key": "bir anahtarın şablonu",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: haritanın ModelEncrypt eklentisinin denetlediği harita adı"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: haritanın ModelEncrypt eklentisinin denetlediği harita adı",
+ "the image": "görüntü"
 }
