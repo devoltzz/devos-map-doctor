@@ -3,7 +3,7 @@ import re
 import struct
 
 
-LIT = r'"(?:[^"\\]|\\.)*"'
+LIT = r'"(?:[^"\\]++|\\.)*+"'
 FN_NAME = r'(?:GetUnitName|GetItemName|GetHeroProperName|GetObjectName)\('
 RX_OBJNAME = re.compile(r"GetObjectName\(\s*(-?\d+|'[^']{4}')\s*\)")
 RX_COMPARE = [
@@ -101,10 +101,13 @@ def measure(script, name_list):
             comparados.setdefault(body_text(m.group(1)), [])
     for m in RX_PREFIX_MATCH.finditer(script):
         prefixes.setdefault(body_text(m.group(1)), [])
+    sizes = sorted(set(len(p) for p in prefixes if p))
     for obj, t in name_list:
         if t in comparados:
             comparados[t].append(obj)
-        for p in prefixes:
-            if p and t.startswith(p):
-                prefixes[p].append(obj)
+        for n in sizes:
+            if n > len(t):
+                break
+            if t[:n] in prefixes:
+                prefixes[t[:n]].append(obj)
     return read_count, comparados, prefixes
