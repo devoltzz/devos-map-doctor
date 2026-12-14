@@ -1,7 +1,7 @@
 # Changes the type of a unit on Warcraft III 3.0 with one chaos ability per target type.
 import io
-import re
 
+from doctor.port import fast_rx as re
 from doctor.data import slk_cols as C
 
 
