@@ -1,6 +1,7 @@
 # Builds the table of the non-ASCII characters of the script strings, for the string hash.
 import hashlib
-import re
+
+from doctor.port import fast_rx as re
 
 
 RX_STR = re.compile(r'//[^\n]*|"((?:[^"\\]|\\.)*)"', re.S)
