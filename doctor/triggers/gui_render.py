@@ -1,5 +1,6 @@
 # Writes a GUI trigger as the script the World Editor would generate (JASS or Lua).
 import collections
+import functools
 import re
 import sys
 
@@ -290,8 +291,13 @@ def closure(functions_by_name, root):
             continue
         seen.add(name)
         order.append(name)
-        stack.extend(reversed(RX_REF.findall(_code_only(functions_by_name[name]))))
+        stack.extend(_references(functions_by_name[name]))
     return order
+
+
+@functools.lru_cache(maxsize=20000)
+def _references(text):
+    return tuple(reversed(RX_REF.findall(_code_only(text))))
 
 
 def _code_only(text):
