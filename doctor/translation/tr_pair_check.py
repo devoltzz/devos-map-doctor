@@ -396,6 +396,8 @@ RX_THOUSANDS = re.compile(r'(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d|\.\d)')
 
 
 def without_thousands(t):
+    if ',' not in t:
+        return t
     return ''.join(p if RX_COLOR.fullmatch(p) else RX_THOUSANDS.sub(lambda m: m.group(0).replace(',', ''), p)
                    for p in RX_COLOR_PARTS.split(t))
 
