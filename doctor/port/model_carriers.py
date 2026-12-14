@@ -1,8 +1,8 @@
 # Gives every model a map script sets on a unit its own unit type, so Warcraft III 3.0 can show it.
 import io
 import os
-import re
 
+from doctor.port import fast_rx as re
 from doctor.data import slk_cols as C
 from doctor.port import morph_chaos
 
