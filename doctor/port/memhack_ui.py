@@ -1,7 +1,8 @@
 # Finds the interface memory hacks of patches 1.24-1.28 (the MemHackAPI) and gives each one its Warcraft III 3.0 equivalent.
 import json
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
