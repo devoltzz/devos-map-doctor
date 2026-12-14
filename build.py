@@ -132,6 +132,24 @@ def native_decryption():
         )
 
 
+def native_sectors():
+    lib = os.path.join(ENGINE, 'mpq', 'setor512.so' if LINUX else 'setor512.dll')
+    source = os.path.join(ENGINE, 'mpq', 'setor512.c')
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= os.path.getmtime(source):
+        return
+    import subprocess
+    target = ['-target', 'x86_64-linux-gnu.2.17', '-fPIC'] if LINUX else ['-target', 'x86_64-windows-gnu']
+    r = subprocess.run([sys.executable, '-m', 'ziglang', 'cc'] + target + ['-shared', '-DS512_QUICK_ONLY', '-O2', '-s',
+                        '-o', lib, source], capture_output=True, text=True)
+    if os.path.isfile(os.path.join(ENGINE, 'mpq', 'setor512.lib')):
+        os.remove(os.path.join(ENGINE, 'mpq', 'setor512.lib'))
+    if r.returncode and os.path.isfile(lib):
+        print('%s could not be built (pip install ziglang): kept the older one' % os.path.basename(lib))
+    elif r.returncode:
+        print('%s could not be built (pip install ziglang): the program makes maps smaller in Python'
+              % os.path.basename(lib))
+
+
 def native_checks():
     lib = os.path.join(ENGINE, 'script', 'jass_checks.so' if LINUX else 'jass_checks.dll')
     crate = os.path.join(ROOT, 'native', 'jass_checks')
@@ -329,6 +347,7 @@ def linux_spec(args, work):
 def main():
     import PyInstaller.__main__
     native_decryption()
+    native_sectors()
     native_checks()
     native_blocks()
     version = app_version()
