@@ -1557,9 +1557,10 @@ def _translate_loaded(path, out_file, p, mt, rep, kdoc, lang, name, engine, imag
     part = out_file + '.part'
     try:
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
+            text = json.dumps(doc, ensure_ascii=False, indent=1)
+            f.write(text)
         with open(part, encoding='utf-8') as f:
-            if json.load(f) != json.loads(json.dumps(doc)):
+            if f.read() != text:
                 raise ValueError('the file did not read back the same')
         os.replace(part, out_file)
     except Exception as e:
