@@ -1,4 +1,5 @@
 # Transpiles a JASS script into Lua for Warcraft III 3.0, keeping the JASS integer and string rules.
+import gc
 import re
 import struct
 import sys
@@ -19,6 +20,7 @@ LUA_PROTECTED = {
     'setmetatable', 'getmetatable', 'pcall', 'xpcall', 'unpack', 'collectgarbage', '_G', '_ENV', 'arg', 'python',
 }
 PRIMITIVES = {'integer', 'real', 'string', 'boolean', 'code', 'nothing'}
+_FIXED_TYPE = {'INT': 'integer', 'REAL': 'real', 'STR': 'string', 'BOOL': 'boolean', 'NULL': 'null', 'FREF': 'code'}
 REAL_OR_INT = ('real', 'integer', 'null')
 LOCALS_IN_LUA = 180
 REQ_LUA = '__req = __req or function(a, b) return math.abs(a - b) < 0.001 end'
@@ -93,6 +95,26 @@ def lex(src):
         else:
             ap(Tok(_NATIVE_KINDS[k], None, ln))
     return toks
+
+
+_SYMBOLS = ('NL', 'EOF', 'STR', 'INT', 'REAL', 'ID', None, None)
+
+
+def _columns(src):
+    nat = _native_lexer()
+    q = nat(src, 2) if nat is not None else None
+    if q is None:
+        return _columns_of(lex_python(src))
+    ks, name_list, esc, sub = q[0::5], _SYMBOLS, _unescape_2, _ESCAPE_RE.sub
+    texts = [src[a:b] for a, b in zip(q[1::5], q[2::5])]
+    symbols = [name_list[k] or x for k, x in zip(ks, texts)]
+    value_list = [x if k >= 4 else None if k < 2 else (v if v < 0x80000000 else v - 0x100000000) if k == 3 else
+                  sub(esc, x) if v else x for k, x, v in zip(ks, texts, q[4::5])]
+    return symbols, value_list, q[3::5].tolist()
+
+
+def _columns_of(toks):
+    return ([x.val if x.kind in ('KW', 'OP') else x.kind for x in toks], [x.val for x in toks], [x.line for x in toks])
 
 
 def lex_python(src):
@@ -279,336 +301,314 @@ class GlobalDecl(object):
         self.line = line
 
 
+_PRECEDENCE = {'or': 1, 'and': 2, '==': 3, '!=': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '+': 4, '-': 4, '*': 5, '/': 5}
+_NOT_KEYWORD = (
+    'ID',
+    'INT',
+    'REAL',
+    'STR',
+    'NL',
+    'EOF',
+    '==',
+    '!=',
+    '<=',
+    '>=',
+    '+',
+    '-',
+    '*',
+    '/',
+    '<',
+    '>',
+    '=',
+    '(',
+    ')',
+    ',',
+    '[',
+    ']',
+)
+
+
 class Parser(object):
     def __init__(self, toks):
-        self.toks = toks
-        self.i = 0
+        self.slk_columns = toks if isinstance(toks, tuple) else _columns_of(toks)
         self.globals = []
         self.natives = {}
         self.functions = []
         self.types = {}
 
-    def peek(self, off=0):
-        return self.toks[self.i + off]
-
-    def next(self):
-        t = self.toks[self.i]
-        self.i += 1
-        return t
-
-    def accept(self, kind, val=None):
-        t = self.toks[self.i]
-        if t.kind == kind and (val is None or t.val == val):
-            self.i += 1
-            return t
-        return None
-
-    def expect(self, kind, val=None):
-        t = self.toks[self.i]
-        if t.kind == kind and (val is None or t.val == val):
-            self.i += 1
-            return t
-        raise JassError('expected %s %r, found %r on line %d' % (kind, val, t, t.line))
-
-    def skip_nl(self):
-        while self.toks[self.i].kind == 'NL':
-            self.i += 1
-
     def parse(self):
-        while True:
-            self.skip_nl()
-            t = self.peek()
-            if t.kind == 'EOF':
-                break
-            if t.kind == 'KW' and t.val == 'globals':
-                self.next()
-                self.parse_globals()
-            elif t.kind == 'KW' and t.val == 'type':
-                self.next()
-                name = self.expect('ID').val
-                self.expect('KW', 'extends')
-                base = self.next().val
-                self.types[name] = base
-                self.expect('NL')
-            elif t.kind == 'KW' and t.val in ('native', 'constant', 'function'):
-                self.parse_function()
-            else:
-                raise JassError('unexpected token at the top level: %r' % t)
-        return self
+        S, V, L = self.slk_columns
+        self.slk_columns = None
+        i = 0
+        prec = _PRECEDENCE.get
 
-    def parse_type(self):
-        t = self.next()
-        if t.kind == 'ID' or (t.kind == 'KW' and t.val == 'nothing'):
-            return t.val
-        raise JassError('type expected, found %r on line %d' % (t, t.line))
+        def tok(k):
+            s = S[k]
+            kind = s if s in _NOT_KEYWORD[:6] else 'OP' if s in _NOT_KEYWORD else 'KW'
+            return Tok(kind, V[k], L[k])
 
-    def parse_globals(self):
-        while True:
-            self.skip_nl()
-            t = self.peek()
-            if t.kind == 'KW' and t.val == 'endglobals':
-                self.next()
-                self.expect('NL')
-                return
-            is_const = bool(self.accept('KW', 'constant'))
-            type_ = self.parse_type()
-            is_array = bool(self.accept('KW', 'array'))
-            name = self.expect('ID').val
-            init = None
-            if self.accept('OP', '='):
-                init = self.parse_expr()
-            self.expect('NL')
-            self.globals.append(GlobalDecl(type_, name, is_array, is_const, init, t.line))
+        def missing(kind, val=None):
+            t = tok(i)
+            return JassError('expected %s %r, found %r on line %d' % (kind, val, t, t.line))
 
-    def parse_params(self):
-        params = []
-        if self.accept('KW', 'nothing'):
-            return params
-        while True:
-            type_ = self.parse_type()
-            name = self.expect('ID').val
-            params.append((type_, name))
-            if not self.accept('OP', ','):
-                break
-        return params
+        def end_of_line():
+            nonlocal i
+            if S[i] != 'NL':
+                raise missing('NL')
+            i += 1
 
-    def parse_function(self):
-        self.accept('KW', 'constant')
-        t = self.next()
-        if t.kind == 'KW' and t.val == 'native':
-            name = self.expect('ID').val
-            self.expect('KW', 'takes')
-            params = self.parse_params()
-            self.expect('KW', 'returns')
-            ret = self.parse_type()
-            self.expect('NL')
-            f = Func(name, params, ret, t.line)
-            f.is_native = True
-            self.natives[name] = f
-            return
-        if not (t.kind == 'KW' and t.val == 'function'):
-            raise JassError('function expected on line %d' % t.line)
-        name = self.expect('ID').val
-        self.expect('KW', 'takes')
-        params = self.parse_params()
-        self.expect('KW', 'returns')
-        ret = self.parse_type()
-        self.expect('NL')
-        f = Func(name, params, ret, t.line)
-        f.body = self.parse_block(('endfunction',))
-        self.expect('KW', 'endfunction')
-        self.accept('NL')
-        self.functions.append(f)
+        def identifier():
+            nonlocal i
+            if S[i] != 'ID':
+                raise missing('ID')
+            i += 1
+            return V[i - 1]
 
-    def parse_block(self, terminators):
-        stmts = []
-        while True:
-            self.skip_nl()
-            t = self.peek()
-            if t.kind == 'KW' and t.val in terminators:
-                return stmts
-            if t.kind == 'EOF':
-                raise JassError('unexpected end, expected %s' % (terminators,))
-            stmts.append(self.parse_stmt())
+        def word(w):
+            nonlocal i
+            if S[i] != w:
+                raise missing('KW', w)
+            i += 1
 
-    def parse_stmt(self):
-        t = self.next()
-        line = t.line
-        if t.kind == 'KW' and t.val == 'debug':
-            t = self.next()
-        if t.kind != 'KW':
-            raise JassError('statement expected, found %r on line %d' % (t, t.line))
-        v = t.val
-        if v == 'local':
-            type_ = self.parse_type()
-            is_array = bool(self.accept('KW', 'array'))
-            name = self.expect('ID').val
-            init = None
-            if self.accept('OP', '='):
-                init = self.parse_expr()
-            self.expect('NL')
-            return Node('LOCAL', type_, name, (is_array, init), line)
-        if v == 'set':
-            name = self.expect('ID').val
-            idx = None
-            if self.accept('OP', '['):
-                idx = self.parse_expr()
-                self.expect('OP', ']')
-            self.expect('OP', '=')
-            e = self.parse_expr()
-            self.expect('NL')
-            return Node('SET', name, idx, e, line)
-        if v == 'call':
-            e = self.parse_expr()
-            self.expect('NL')
-            return Node('CALLS', e, None, None, line)
-        if v == 'if':
-            branches = []
-            cond = self.parse_expr()
-            self.expect('KW', 'then')
-            self.expect('NL')
-            body = self.parse_block(('elseif', 'else', 'endif'))
-            branches.append((cond, body))
-            els = None
-            while True:
-                t2 = self.next()
-                if t2.val == 'elseif':
-                    cond = self.parse_expr()
-                    self.expect('KW', 'then')
-                    self.expect('NL')
-                    body = self.parse_block(('elseif', 'else', 'endif'))
-                    branches.append((cond, body))
-                elif t2.val == 'else':
-                    self.expect('NL')
-                    els = self.parse_block(('endif',))
-                    self.expect('KW', 'endif')
-                    self.expect('NL')
-                    break
-                elif t2.val == 'endif':
-                    self.expect('NL')
-                    break
+        def read_type():
+            nonlocal i
+            s = S[i]
+            i += 1
+            if s == 'ID' or s == 'nothing':
+                return V[i - 1]
+            t = tok(i - 1)
+            raise JassError('type expected, found %r on line %d' % (t, t.line))
+
+        def expression(minimum):
+            nonlocal i
+            k = i
+            s = S[k]
+            i = k + 1
+            if s == 'ID':
+                s = S[k + 1]
+                if s == '(':
+                    i = k + 2
+                    args = []
+                    if S[i] == ')':
+                        i += 1
+                    else:
+                        while True:
+                            args.append(expression(1))
+                            s = S[i]
+                            if s == ')':
+                                i += 1
+                                break
+                            if s != ',':
+                                raise missing('OP', ',')
+                            i += 1
+                    e = Node('CALL', V[k], args, None, L[k])
+                elif s == '[':
+                    i = k + 2
+                    idx = expression(1)
+                    if S[i] != ']':
+                        raise missing('OP', ']')
+                    i += 1
+                    e = Node('IDX', V[k], idx, None, L[k])
                 else:
-                    raise JassError('malformed if on line %d' % t2.line)
-            return Node('IF', branches, els, None, line)
-        if v == 'loop':
-            self.expect('NL')
-            body = self.parse_block(('endloop',))
-            self.expect('KW', 'endloop')
-            self.expect('NL')
-            return Node('LOOP', body, None, None, line)
-        if v == 'exitwhen':
-            e = self.parse_expr()
-            self.expect('NL')
-            return Node('EXIT', e, None, None, line)
-        if v == 'return':
-            if self.peek().kind == 'NL':
-                self.next()
-                return Node('RET', None, None, None, line)
-            e = self.parse_expr()
-            self.expect('NL')
-            return Node('RET', e, None, None, line)
-        raise JassError('unknown statement %r on line %d' % (v, line))
+                    e = Node('ID', V[k], None, None, L[k])
+            elif s == 'INT' or s == 'STR' or s == 'REAL':
+                e = Node(s, V[k], None, None, L[k])
+            elif s == '(':
+                e = expression(1)
+                if S[i] != ')':
+                    raise missing('OP', ')')
+                i += 1
+            elif s == 'null':
+                e = Node('NULL', None, None, None, L[k])
+            elif s == 'true' or s == 'false':
+                e = Node('BOOL', s == 'true', None, None, L[k])
+            elif s == 'function':
+                e = Node('FREF', identifier(), None, None, L[k])
+            elif s == '-' or s == 'not':
+                e = Node('UN', s, expression(6), None, L[k])
+            elif s == '+':
+                e = expression(6)
+            else:
+                t = tok(k)
+                if t.kind == 'KW':
+                    raise JassError('unexpected keyword %r on line %d' % (t.val, t.line))
+                raise JassError('invalid expression %r on line %d' % (t, t.line))
+            while True:
+                op = S[i]
+                p = prec(op, 0)
+                if p < minimum:
+                    return e
+                ln = L[i]
+                i += 1
+                e = Node('BIN', op, e, expression(p + 1), ln)
 
-    def parse_expr(self):
-        return self.parse_or()
-
-    def parse_or(self):
-        e = self.parse_and()
-        while self.peek().kind == 'KW' and self.peek().val == 'or':
-            t = self.next()
-            r = self.parse_and()
-            e = Node('BIN', 'or', e, r, t.line)
-        return e
-
-    def parse_and(self):
-        e = self.parse_cmp()
-        while self.peek().kind == 'KW' and self.peek().val == 'and':
-            t = self.next()
-            r = self.parse_cmp()
-            e = Node('BIN', 'and', e, r, t.line)
-        return e
-
-    def parse_cmp(self):
-        e = self.parse_add()
-        while self.peek().kind == 'OP' and self.peek().val in ('==', '!=', '<', '<=', '>', '>='):
-            t = self.next()
-            r = self.parse_add()
-            e = Node('BIN', t.val, e, r, t.line)
-        return e
-
-    def parse_add(self):
-        e = self.parse_mul()
-        while self.peek().kind == 'OP' and self.peek().val in ('+', '-'):
-            t = self.next()
-            r = self.parse_mul()
-            e = Node('BIN', t.val, e, r, t.line)
-        return e
-
-    def parse_mul(self):
-        e = self.parse_unary()
-        while self.peek().kind == 'OP' and self.peek().val in ('*', '/'):
-            t = self.next()
-            r = self.parse_unary()
-            e = Node('BIN', t.val, e, r, t.line)
-        return e
-
-    def parse_unary(self):
-        t = self.peek()
-        if t.kind == 'OP' and t.val == '-':
-            self.next()
-            e = self.parse_unary()
-            return Node('UN', '-', e, None, t.line)
-        if t.kind == 'OP' and t.val == '+':
-            self.next()
-            return self.parse_unary()
-        if t.kind == 'KW' and t.val == 'not':
-            self.next()
-            e = self.parse_unary()
-            return Node('UN', 'not', e, None, t.line)
-        return self.parse_primary()
-
-    def parse_primary(self):
-        t = self.next()
-        if t.kind == 'INT':
-            return Node('INT', t.val, None, None, t.line)
-        if t.kind == 'REAL':
-            return Node('REAL', t.val, None, None, t.line)
-        if t.kind == 'STR':
-            return Node('STR', t.val, None, None, t.line)
-        if t.kind == 'KW':
-            if t.val == 'true':
-                return Node('BOOL', True, None, None, t.line)
-            if t.val == 'false':
-                return Node('BOOL', False, None, None, t.line)
-            if t.val == 'null':
-                return Node('NULL', None, None, None, t.line)
-            if t.val == 'function':
-                name = self.expect('ID').val
-                return Node('FREF', name, None, None, t.line)
-            raise JassError('unexpected keyword %r on line %d' % (t.val, t.line))
-        if t.kind == 'OP' and t.val == '(':
-            e = self.parse_expr()
-            self.expect('OP', ')')
-            return e
-        if t.kind == 'ID':
-            name = t.val
-            if self.accept('OP', '('):
-                args = []
-                if not self.accept('OP', ')'):
+        def block_entry(ends):
+            nonlocal i
+            out = []
+            while True:
+                while S[i] == 'NL':
+                    i += 1
+                s = S[i]
+                if s in ends:
+                    return out
+                if s == 'EOF':
+                    raise JassError('unexpected end, expected %s' % (ends,))
+                ln = L[i]
+                i += 1
+                if s == 'debug':
+                    s = S[i]
+                    i += 1
+                if s == 'call':
+                    e = expression(1)
+                    no = Node('CALLS', e, None, None, ln)
+                elif s == 'set':
+                    fname = identifier()
+                    idx = None
+                    if S[i] == '[':
+                        i += 1
+                        idx = expression(1)
+                        if S[i] != ']':
+                            raise missing('OP', ']')
+                        i += 1
+                    if S[i] != '=':
+                        raise missing('OP', '=')
+                    i += 1
+                    no = Node('SET', fname, idx, expression(1), ln)
+                elif s == 'if':
+                    branches = []
+                    else_body = None
                     while True:
-                        args.append(self.parse_expr())
-                        if self.accept('OP', ')'):
-                            break
-                        self.expect('OP', ',')
-                return Node('CALL', name, args, None, t.line)
-            if self.accept('OP', '['):
-                idx = self.parse_expr()
-                self.expect('OP', ']')
-                return Node('IDX', name, idx, None, t.line)
-            return Node('ID', name, None, None, t.line)
-        raise JassError('invalid expression %r on line %d' % (t, t.line))
+                        cond = expression(1)
+                        word('then')
+                        end_of_line()
+                        branches.append((cond, block_entry(('elseif', 'else', 'endif'))))
+                        s = S[i]
+                        i += 1
+                        if s == 'elseif':
+                            continue
+                        if s == 'else':
+                            end_of_line()
+                            else_body = block_entry(('endif',))
+                            word('endif')
+                        break
+                    no = Node('IF', branches, else_body, None, ln)
+                elif s == 'local':
+                    python_time = read_type()
+                    is_array = S[i] == 'array'
+                    if is_array:
+                        i += 1
+                    fname = identifier()
+                    init = None
+                    if S[i] == '=':
+                        i += 1
+                        init = expression(1)
+                    no = Node('LOCAL', python_time, fname, (is_array, init), ln)
+                elif s == 'return':
+                    no = Node('RET', None if S[i] == 'NL' else expression(1), None, None, ln)
+                elif s == 'loop':
+                    end_of_line()
+                    inside = block_entry(('endloop',))
+                    word('endloop')
+                    no = Node('LOOP', inside, None, None, ln)
+                elif s == 'exitwhen':
+                    no = Node('EXIT', expression(1), None, None, ln)
+                else:
+                    t = tok(i - 1)
+                    if t.kind != 'KW':
+                        raise JassError('statement expected, found %r on line %d' % (t, t.line))
+                    raise JassError('unknown statement %r on line %d' % (t.val, ln))
+                if S[i] != 'NL':
+                    raise missing('NL')
+                i += 1
+                out.append(no)
+
+        def globals_block():
+            nonlocal i
+            while True:
+                while S[i] == 'NL':
+                    i += 1
+                ln = L[i]
+                if S[i] == 'endglobals':
+                    i += 1
+                    end_of_line()
+                    return
+                is_const = S[i] == 'constant'
+                if is_const:
+                    i += 1
+                python_time = read_type()
+                is_array = S[i] == 'array'
+                if is_array:
+                    i += 1
+                fname = identifier()
+                init = None
+                if S[i] == '=':
+                    i += 1
+                    init = expression(1)
+                end_of_line()
+                self.globals.append(GlobalDecl(python_time, fname, is_array, is_const, init, ln))
+
+        def function():
+            nonlocal i
+            if S[i] == 'constant':
+                i += 1
+            which, ln = S[i], L[i]
+            i += 1
+            if which != 'native' and which != 'function':
+                raise JassError('function expected on line %d' % ln)
+            fname = identifier()
+            word('takes')
+            params = []
+            if S[i] == 'nothing':
+                i += 1
+            else:
+                while True:
+                    python_time = read_type()
+                    params.append((python_time, identifier()))
+                    if S[i] != ',':
+                        break
+                    i += 1
+            word('returns')
+            ret = read_type()
+            end_of_line()
+            f = Func(fname, params, ret, ln)
+            if which == 'native':
+                f.is_native = True
+                self.natives[fname] = f
+                return
+            f.body = block_entry(('endfunction',))
+            word('endfunction')
+            if S[i] == 'NL':
+                i += 1
+            self.functions.append(f)
+
+        while True:
+            while S[i] == 'NL':
+                i += 1
+            s = S[i]
+            if s == 'EOF':
+                return self
+            if s == 'function' or s == 'native' or s == 'constant':
+                function()
+            elif s == 'globals':
+                i += 1
+                globals_block()
+            elif s == 'type':
+                i += 1
+                fname = identifier()
+                word('extends')
+                self.types[fname] = V[i]
+                i += 1
+                end_of_line()
+            else:
+                raise JassError('unexpected token at the top level: %r' % tok(i))
+
+
+_LUA_ESC = dict((o, '\\%03d' % o) for o in list(range(32)) + [127])
+_LUA_ESC.update({34: '\\"', 92: '\\\\', 10: '\\n', 13: '\\r', 9: '\\t'})
 
 
 def lua_string(s):
-    out = ['"']
-    for ch in s:
-        o = ord(ch)
-        if ch == '"':
-            out.append('\\"')
-        elif ch == '\\':
-            out.append('\\\\')
-        elif ch == '\n':
-            out.append('\\n')
-        elif ch == '\r':
-            out.append('\\r')
-        elif ch == '\t':
-            out.append('\\t')
-        elif o < 32 or o == 127:
-            out.append('\\%03d' % o)
-        else:
-            out.append(ch)
-    out.append('"')
-    return ''.join(out)
+    return '"%s"' % s.translate(_LUA_ESC)
 
 
 def real_literal(text):
@@ -644,7 +644,7 @@ class Transpiler(object):
         self._type_of_nodes = {}
 
     def load_reference(self, src):
-        p = Parser(lex(src)).parse()
+        p = Parser(_columns(src)).parse()
         for g in p.globals:
             self.gtypes[g.name] = (g.type, g.is_array)
         for name, f in p.natives.items():
@@ -657,16 +657,20 @@ class Transpiler(object):
         old = sys.getrecursionlimit()
         if old < _RECURSION:
             sys.setrecursionlimit(_RECURSION)
+        collect = gc.isenabled()
+        gc.disable()
         try:
             return self._run()
         finally:
+            if collect:
+                gc.enable()
             if old < _RECURSION:
                 sys.setrecursionlimit(old)
 
     def _run(self):
         self.load_reference(self.common_src)
         self.load_reference(self.blizzard_src)
-        p = Parser(lex(self.map_src)).parse()
+        p = Parser(_columns(self.map_src)).parse()
         self.prog = p
         for name, f in p.natives.items():
             self.sigs[name] = ([t for t, _ in f.params], f.ret)
@@ -730,6 +734,9 @@ class Transpiler(object):
         return ('unknown', False)
 
     def etype(self, e):
+        fixed_fields = _FIXED_TYPE.get(e.k)
+        if fixed_fields is not None:
+            return fixed_fields
         c = self._type_of_nodes.get(id(e))
         if c is None or c[0] is not e:
             c = self._type_of_nodes[id(e)] = (e, self._etype(e))
@@ -821,6 +828,10 @@ class Transpiler(object):
 
     def expr(self, e):
         k = e.k
+        if k == 'ID':
+            return self.name(e.a)
+        if k == 'CALL':
+            return self.call_expr(e)
         if k == 'INT':
             if e.a == -2147483648:
                 return '(-2147483647 - 1)'
@@ -833,14 +844,10 @@ class Transpiler(object):
             return 'true' if e.a else 'false'
         if k == 'NULL':
             return 'nil'
-        if k == 'ID':
-            return self.name(e.a)
         if k == 'IDX':
             return '%s[%s]' % (self.name(e.a), self.expr(e.b))
         if k == 'FREF':
             return self.name(e.a)
-        if k == 'CALL':
-            return self.call_expr(e)
         if k == 'UN':
             if e.a == 'not':
                 return '(not %s)' % self.expr(e.b)
