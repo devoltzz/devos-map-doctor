@@ -4052,5 +4052,7 @@
  "damaged in the original: now empty": "bị hỏng trong bản gốc: giờ để trống",
  "the template of a key": "mẫu của một khóa",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: tên bản đồ được plugin ModelEncrypt của bản đồ kiểm tra",
- "the image": "hình ảnh"
+ "the image": "hình ảnh",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "Chưa thực hiện: Cho Lua chạy trên Reforged. Bước này cần Warcraft III Reforged được cài trên máy tính này, nhưng không tìm thấy (không có thư mục Data trong {0}).",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "bản đồ này chỉ có thể chuyển đổi khi Warcraft III Reforged được cài trên máy tính này, nhưng không tìm thấy (không có thư mục Data trong {0}). Hãy cài từ Battle.net rồi thử lại."
 }
