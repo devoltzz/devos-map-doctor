@@ -1,8 +1,8 @@
 # Puts back into the script the texts and numbers a platform DLL filled in at startup from a hidden Lua table (the script without texts of its own).
 import base64
 import itertools
-import re
 
+from doctor.port import fast_rx as re
 from doctor.script import lua_bytecode
 from doctor.script import lua53_translate
 
@@ -146,6 +146,15 @@ def chunk(file_, ht):
     return proven[0]
 
 
+def _pieces_read(ps, order, n):
+    missing = (n + 2) // 3 * 4
+    for k, bi in enumerate(order):
+        missing -= len(ps[bi])
+        if missing <= 0:
+            return order[:k + 1]
+    return order
+
+
 def _arrangements(ps, ht):
     first_pieces = [bi for bi, d in ps.items() if d.startswith(LUA_B64)]
     if len(first_pieces) != 1:
@@ -163,15 +172,23 @@ def _arrangements(ps, ht):
         if len(middle) > MAX_MIDDLE:
             raise TableError('%d pieces without a known order (the limit is %d)' % (len(middle), MAX_MIDDLE))
         candidates = itertools.permutations(middle)
+    prune = not any(b'=' in ps[bi] for bi in first_pieces + [bi for bi in rest if bi not in last])
+    stall = None
     proven = []
     for perm in candidates:
         order = first_pieces + list(perm) + last
+        if stall is not None and order[:len(stall)] == stall:
+            continue
+        reader = None
         try:
             data_bytes = base64.b64decode(b''.join(ps[bi] for bi in order), validate=True)
-            main, whole = lua_bytecode.load(data_bytes)
+            reader = lua_bytecode.Reader(data_bytes)
+            main = reader.function()
         except Exception:
-            continue
-        if not whole:
+            main = None
+        if main is None or reader.i != len(data_bytes):
+            if prune and reader is not None:
+                stall = _pieces_read(ps, order, reader.i)
             continue
         table = lua53_translate.opcode_table(main)
         if table is None:
