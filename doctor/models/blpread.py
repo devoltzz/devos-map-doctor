@@ -379,16 +379,16 @@ def read_bytes(data_bytes, mip=0, info=None, path='<bytes>'):
     raise BLPError('%s: format not supported (%s)' % (path, info['format']))
 
 
-def read_best(path):
-    info = header_text(path)
+def le_melhor_bytes(data_bytes, path='<bytes>'):
+    info = header_bytes(data_bytes, path)
     try:
-        return read_data(path, 0, info)
+        return read_bytes(data_bytes, 0, info, path)
     except Exception:
         for m in range(16):
             if not info['sizes'][m]:
                 continue
             try:
-                return read_data(path, m, info)
+                return read_bytes(data_bytes, m, info, path)
             except Exception:
                 continue
         raise
