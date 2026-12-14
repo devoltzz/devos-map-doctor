@@ -1,6 +1,7 @@
 # Fixes return statements the old compiler accepted and the 3.0 compiler refuses.
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 RX_CODE_FUNCTION = re.compile(r'^\s*(?:constant\s+)?function\s+\w+\s+takes\s+.*?\s+returns\s+code\s*(?://.*)?$')
