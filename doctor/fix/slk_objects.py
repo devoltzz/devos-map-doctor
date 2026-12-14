@@ -1,6 +1,7 @@
 # Makes the editor object data (w3u, w3t, w3a) from the SLK and TXT tables of an optimized map.
 import collections
 import fnmatch
+import functools
 import os
 import re
 
@@ -74,6 +75,7 @@ def _tipo(meta_type, text):
     return 3
 
 
+@functools.lru_cache(maxsize=1 << 16)
 def _num(text):
     t = '' if text is None else str(text).strip()
     if t in ('', '-', '_'):
@@ -110,6 +112,7 @@ class Columns(object):
         self.levels_all = {}
         self.spec = {}
         self.per_level = set()
+        self._known, self._chosen = {}, {}
         self.multi = ob._multipart(meta)
         use = USE[species]
         for code, m in meta.items():
@@ -143,16 +146,38 @@ class Columns(object):
         use, excluded = self.spec.get(field, (frozenset(), frozenset()))
         return code in use if use else code not in excluded
 
+    def _of(self, ents, code):
+        index = self._chosen.get(id(ents))
+        if index is None:
+            by_code, rest = {}, []
+            for i, e in enumerate(ents):
+                use, excluded = self.spec.get(e[0], (frozenset(), frozenset()))
+                if use:
+                    for c in use:
+                        by_code.setdefault(c, []).append(i)
+                else:
+                    rest.append((i, excluded))
+            index = self._chosen[id(ents)] = (by_code, rest)
+        by_code, rest = index
+        return [ents[i] for i in sorted(by_code.get(code, []) + [i for i, excluded in rest if code not in excluded])]
+
     def resolve(self, col, code=None):
+        key = (col, code)
+        out = self._known.get(key)
+        if out is None:
+            out = self._known[key] = self._resolve(col, code)
+        return out
+
+    def _resolve(self, col, code):
         if col in self.simple:
             ents = self.simple[col]
             if code is not None and self.species == 'ability':
-                ents = [e for e in ents if self.applies(e[0], code)]
+                ents = self._of(ents, code)
             return [(c, i, 0, t, d) for c, i, t, d, _r in ents]
         m = RX_LEVEL.match(col)
         if m and m.group(1) in self.levels:
             if code is not None and self.species == 'ability':
-                ents = [e for e in self.levels_all[m.group(1)] if self.applies(e[0], code)]
+                ents = self._of(self.levels_all[m.group(1)], code)
                 if not ents:
                     return []
                 c, i, t, d, _r = ents[0]
@@ -319,14 +344,15 @@ def _prepare_base(base_tab, cols):
 def parent_index(base_norm):
     inv = {}
     order = sorted(base_norm)
-    for k in order:
+    for i, k in enumerate(order):
         for cv in base_norm[k].items():
             ids = inv.get(cv)
             if ids is None:
-                inv[cv] = [k]
+                inv[cv] = [i]
             else:
-                ids.append(k)
-    return inv, order
+                ids.append(i)
+    import numpy as np
+    return dict((cv, np.array(ids, np.intp)) for cv, ids in inv.items()), order
 
 
 def infer_parent(row, base_norm, candidates=None, index=None):
@@ -340,15 +366,13 @@ def infer_parent(row, base_norm, candidates=None, index=None):
                 best = (k, eq, len(mine))
         return best
     inv, order = index if index is not None else parent_index(base_norm)
-    count = {}
-    get = count.get
-    for cv in mine.items():
-        for k in inv.get(cv, ()):
-            count[k] = get(k, 0) + 1
-    if not count:
+    import numpy as np
+    found = [ids for ids in map(inv.get, mine.items()) if ids is not None]
+    if not found:
         return (order[0], 0, len(mine))
-    top = max(count.values())
-    return (min(k for k, n in count.items() if n == top), top, len(mine))
+    count = np.bincount(np.concatenate(found), minlength=len(order))
+    k = int(count.argmax())
+    return (order[k], int(count[k]), len(mine))
 
 
 def convert(read, names, species, base, w3i=None, progress=None, complete=False, parents=None):
