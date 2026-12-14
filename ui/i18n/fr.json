@@ -4052,5 +4052,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Le fichier des ombres (war3map.shd) est endommagé dans la carte d'origine : la copie en a un vide, sans ombres sur le terrain.",
  "damaged in the original: now empty": "endommagé dans l'original : maintenant vide",
  "the template of a key": "le modèle d'une clé",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i : nom de la carte vérifié par le plugin ModelEncrypt de la carte"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i : nom de la carte vérifié par le plugin ModelEncrypt de la carte",
+ "the image": "l'image"
 }
