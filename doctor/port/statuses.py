@@ -1,6 +1,5 @@
 # Rewrites the unit state calls of the platform API that Warcraft III 3.0 does not have.
-import re
-
+from doctor.port import fast_rx as re
 from doctor.port import swap_calls as T
 from doctor.port import class1
 
