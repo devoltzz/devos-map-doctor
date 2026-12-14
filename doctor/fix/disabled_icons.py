@@ -2,7 +2,6 @@
 import os
 import shutil
 import struct
-import tempfile
 
 from doctor.app import job_progress
 from doctor.fix import unprotect
@@ -269,14 +268,7 @@ def make_disabled(data, name=''):
     im = Image.frombytes('RGBA', (w, h), rgba)
     side = w if w == h and 64 <= w <= 256 else 64
     dark = darken(im, DARKEN, GREY, side)
-    fd, tmp = tempfile.mkstemp(suffix='.blp')
-    os.close(fd)
-    try:
-        blpwrite.save_blp(dark, tmp, quality=QUALITY, alpha_bits=0, extra=5)
-        with open(tmp, 'rb') as f:
-            return f.read()
-    finally:
-        os.remove(tmp)
+    return blpwrite.blp_jpeg_bytes(dark, QUALITY, alpha_bits=0, extra=5)[1]
 
 
 def _make(missing):
