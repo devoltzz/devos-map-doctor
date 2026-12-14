@@ -3,6 +3,28 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.20 (2026-12-14)
+
+### Improved
+
+- **Speed.** I spent this release only on making the Doctor faster. Apart from Shrink, the results are the same as before. These are times on my PC, before and after, added up over six maps from 4 MB to 130 MB:
+  - **Runs on Reforged?:** 242 s to 89 s.
+  - **Quality of life edits** (what the map has for each one): 63 s to 28 s.
+  - **Open in World Editor:** 285 s to 160 s.
+  - **Triggers:** 127 s to 78 s.
+  - **Opening a map:** 19 s to 13 s.
+  - **Translation** (the list of texts and the export): 64 s to 44 s each.
+- **Shrink** has a new compressor of my own. It takes 2.3 to 4.3 times less processor time, and the three maps I measured came out about 0.1% to 0.6% smaller than with the old one. The largest (a 473 MB map) went from 146 s to 51 s.
+- **Fix map:** 9% to 55% faster on six of the maps I measured, and about the same on others. Some KK platform maps gain little, because most of their time goes to steps I did not touch.
+- **Port to Reforged:** a fifth to a third less processor time on the four KK and M16 maps I measured.
+- **The window:** the tabs of a map load two at a time, starting with what is on the screen, and the program gets ready for the next job while it waits.
+
+### Known limits
+
+- The gain changes a lot from map to map, and a small map may feel the same.
+- I checked the new loading order of the tabs in a simulation, not by timing the window itself.
+- Nothing in this release was tested in the game. The full test battery over 82 maps found no regression.
+
 ## 3.0.19 (2026-12-13)
 
 ### Fixed
