@@ -63,19 +63,8 @@ def _blp_from_image(path):
         raise ValueError('%s is not an image the Doctor reads (%s)' % (os.path.basename(path), str(e)[:60]))
     w, h = im.size
     _check_size(w, h, os.path.basename(path))
-    import tempfile
     from doctor.models import blpwrite
-    fd, tmp = tempfile.mkstemp(suffix='.blp', prefix='lobby_')
-    os.close(fd)
-    try:
-        blpwrite.save_blp(im, tmp, QUALITY, alpha_bits=0, mipmaps=True)
-        with open(tmp, 'rb') as f:
-            return f.read(), (w, h)
-    finally:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+    return blpwrite.blp_jpeg_bytes(im, QUALITY, alpha_bits=0, mipmaps=True)[1], (w, h)
 
 
 def _check_size(w, h, what):
