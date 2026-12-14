@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.19'
+VERSION = '3.0.20'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -1442,7 +1442,7 @@ def main(argv=None):
     missed = _no_console()
     if '--worker' in argv:
         from doctor.app import doctor_app
-        return doctor_app.worker_main(sys.modules[__name__])
+        doctor_app.end_worker(doctor_app.worker_main(sys.modules[__name__]))
     from doctor.app import doctor_cli
     if missed and argv and '--cli' not in argv and os.path.isabs(argv[0]) and not os.path.isfile(argv[0]):
         window(None)
