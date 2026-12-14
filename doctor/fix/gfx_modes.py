@@ -18,10 +18,10 @@ IMAGE = ('.dds', '.blp', '.tga', '.tif', '.png')
 MODEL = ('.mdx', '.mdl')
 SOUND = ('.flac', '.ogg', '.wav', '.mp3')
 ART_EXT = IMAGE + MODEL + SOUND + ('.pkb',)
-RX_PATH = re.compile(r'([A-Za-z0-9_\-\.\$ \\/]+\.(?:mdx|mdl|blp|dds|tga|tif|png|wav|mp3|flac|ogg|pkb))(?![A-Za-z0-9])',
-                     re.I)
+RX_PATH_RUN = re.compile(r'[A-Za-z0-9_\-\.\$ \\/]+', re.I)
+RX_PATH_EXT = re.compile(r'\.(?:mdx|mdl|blp|dds|tga|tif|png|wav|mp3|flac|ogg|pkb)(?![A-Za-z0-9])', re.I)
 RX_FILE_MODE = re.compile(r'(?i)file(?::(sd|hd|de))?\s*=\s*(.*)$')
-RX_FILE_KEY = re.compile(r'(?im)^\s*file\s*=\s*"?([^"\r\n,]+?)"?\s*$')
+RX_FILE_KEY = re.compile(r'(?im)\n\s*file\s*=\s*"?([^"\r\n,]+?)"?\s*$')
 TEXT_EXT = ('.txt', '.slk', '.fdf', '.toc')
 OBJECTS = ('w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q')
 LEVELS = ('w3a', 'w3d', 'w3q')
@@ -49,6 +49,20 @@ def forms(path):
     if ext in SOUND:
         return [stem + e for e in SOUND]
     return [p]
+
+
+def _text_paths(text):
+    out = []
+    for m in RX_PATH_RUN.finditer(text):
+        a, b = m.span()
+        if text.find('.', a + 1, b) < 0:
+            continue
+        end = 0
+        for x in RX_PATH_EXT.finditer(text, a + 1, b):
+            end = x.end()
+        if end:
+            out.append(text[a:end])
+    return out
 
 
 def looks_like_art(p):
@@ -293,9 +307,9 @@ def references(a, names, casc=None, progress=None):
         if not d:
             continue
         t = d.decode('utf-8', 'replace')
-        for m in RX_PATH.finditer(t):
-            add(m.group(1), os.path.basename(low))
-        for m in RX_FILE_KEY.finditer(t):
+        for path in _text_paths(t):
+            add(path, os.path.basename(low))
+        for m in RX_FILE_KEY.finditer('\n' + t):
             v = m.group(1).strip()
             if v and not os.path.splitext(v)[1]:
                 add(v + '.mdx', os.path.basename(low))
@@ -413,6 +427,7 @@ class Analysis(object):
             if os.path.splitext(k)[1] in MODEL:
                 for r in _model_refs(d, self.cache, 'added:%s:%d:%d' % (k, len(d), zlib.crc32(d))):
                     base[r].add('imported ' + k)
+        self._read_ahead(base, in_map)
         for mode in MODES:
             self._mode(mode, base, in_map)
         for stem, kind, tid in self.ground:
@@ -427,6 +442,39 @@ class Analysis(object):
                 elif layers.where(norm(stem) + '.dds'):
                     path = norm(stem) + '.dds'
                     self.missing[mode].setdefault(path, set()).add('terrain %s %s' % (kind, tid))
+
+    @staticmethod
+    def _asked(srcs, mode):
+        return not srcs or not all(x.startswith('@') for x in srcs) or any(x.startswith('@%s ' % mode) for x in srcs)
+
+    def _read_ahead(self, base, in_map):
+        from doctor.fix import game_models
+        many = getattr(self.layers.casc, 'le_many', None)
+        if many is None:
+            return
+        seen = set()
+        level = [(p, m) for p, s in base.items() for m in MODES if self._asked(s, m)]
+        while level:
+            keys = {}
+            for path, mode in level:
+                if os.path.splitext(path)[1] not in MODEL:
+                    continue
+                key = (forms(path)[0], mode)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if _map_has(path, mode, in_map):
+                    continue
+                ck = self.layers.find(path, mode)
+                if ck is not None:
+                    keys.setdefault(ck, set()).add(mode)
+            for k in keys:
+                known = None if k in self.cache else game_models.refs(self.layers.casc, k)
+                if known is not None:
+                    self.cache[k] = known
+            for ck, data in many([k for k in keys if k not in self.cache]):
+                _model_refs(data, self.cache, ck)
+            level = [(r, m) for ck, modes in keys.items() for r in self.cache[ck] for m in modes]
 
     def _mode(self, mode, base, in_map):
         queue = list(base.items())
