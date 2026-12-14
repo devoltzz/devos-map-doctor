@@ -1,6 +1,5 @@
 # Makes the map code that reads the save wait until the saved profiles have arrived.
-import re
-
+from doctor.port import fast_rx as re
 from doctor.port import dead_type
 
 
@@ -13,7 +12,7 @@ NEUTRAL = {'integer': '0', 'real': '0.0', 'boolean': 'false'}
 RX_CALLS = re.compile(r'(?<![\w.])([A-Za-z_]\w*)\s*\(|\bfunction\s+([A-Za-z_]\w*)')
 _RX_W = re.compile(r'\w')
 _RX_TRIGGER = r'(\w+(?:\[[^\]]*\])?)'
-RX_EVENT = re.compile(r'\b\w*TriggerRegister\w*\s*\(\s*' + _RX_TRIGGER + r'\s*,')
+RX_EVENT = re.compile(r'TriggerRegister\w*\s*\(\s*' + _RX_TRIGGER + r'\s*,')
 RX_TIME = re.compile(r'\bTriggerRegisterTimerEvent(?:Single\s*\(\s*' + _RX_TRIGGER + r'\s*,\s*([\d.]+)\s*\)|\s*\(\s*'
                      + _RX_TRIGGER + r'\s*,\s*([\d.]+)\s*,\s*false\s*\))')
 RX_YD_LOCAL = re.compile(r'^\s*local\s+integer\s+(\w+)\s*=\s*LoadInteger\s*\(\s*(\w+)\s*,\s*GetHandleId\s*\(\s*'
@@ -49,10 +48,13 @@ def _uses(fname, body_text):
 
 def readers(body_text, fs):
     body = dict((n, body_text[i:f]) for n, i, f in fs)
+    read_data = set(n for n, c in body.items() if ('RequestExtra' in c or 'DzAPI_Map_' in c) and
+                    RX_READING.search(dead_type._without_text(c)))
+    if not read_data:
+        return read_data
     name_list = set(body)
     called = dict((n, set(m.group(1) or m.group(2) for m in RX_CALLS.finditer(c.split('\n', 1)[-1])) & name_list)
                   for n, c in body.items())
-    read_data = set(n for n, c in body.items() if RX_READING.search(dead_type._without_text(c)))
     changed = True
     while changed:
         changed = False
