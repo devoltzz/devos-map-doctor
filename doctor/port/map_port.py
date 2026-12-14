@@ -22,6 +22,12 @@ TETO = 512 << 20
 WARNINGS = []
 
 
+NO_GAME = (
+    'this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no '
+    'Data folder in %s). Install it from Battle.net and try again.'
+)
+
+
 class Aborts(Exception):
     pass
 
@@ -2341,6 +2347,9 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
     except Exception as e:
         import traceback
         details['err'] = '%s: %s' % (type(e).__name__, e)
+        if getattr(e, 'no_game', None):
+            details['no_game'] = e.no_game
+            details['err'] = NO_GAME % e.no_game
         details['traceback'] = traceback.format_exc()[-2000:]
     details['seconds'] = round(time.time() - t0, 1)
     details['warnings'] = list(WARNINGS)
