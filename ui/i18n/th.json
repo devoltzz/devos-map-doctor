@@ -4051,5 +4051,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "ไฟล์เงา (war3map.shd) ในแผนที่ต้นฉบับเสียหาย: สำเนามีไฟล์เปล่า ไม่มีเงาบนภูมิประเทศ",
  "damaged in the original: now empty": "เสียหายในต้นฉบับ: ตอนนี้ว่างเปล่า",
  "the template of a key": "แม่แบบของคีย์",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: ชื่อแผนที่ที่ปลั๊กอิน ModelEncrypt ของแผนที่ตรวจสอบ"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: ชื่อแผนที่ที่ปลั๊กอิน ModelEncrypt ของแผนที่ตรวจสอบ",
+ "the image": "รูปภาพ"
 }
