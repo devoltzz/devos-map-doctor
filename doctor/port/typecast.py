@@ -1,5 +1,5 @@
 # Rewrites the return bug functions of old maps with a correctly typed body.
-import re
+from doctor.port import fast_rx as re
 
 
 RX_PRAGMA = re.compile(r'(?m)^([ \t]*)//# \+nosemanticerror[ \t]*\r?$')
