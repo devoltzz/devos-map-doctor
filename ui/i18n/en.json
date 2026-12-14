@@ -2059,6 +2059,7 @@
   "the header is no longer a common one",
   "the header is not the normal one",
   "the if/loop blocks of main do not close",
+  "the image",
   "the image in the map is not the one in the file",
   "the imported file list",
   "the init mode needs the folder of the marker files",
