@@ -1,5 +1,5 @@
 # Gives a value an old map disguised as another type (the return bug) its real type back, or carries the handle through a table.
-import re
+from doctor.port import fast_rx as re
 
 
 RX_ID = re.compile(r'[A-Za-z_]\w*')
