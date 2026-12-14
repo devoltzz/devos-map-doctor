@@ -4052,5 +4052,7 @@
  "damaged in the original: now empty": "orijinalde bozuk: şimdi boş",
  "the template of a key": "bir anahtarın şablonu",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: haritanın ModelEncrypt eklentisinin denetlediği harita adı",
- "the image": "görüntü"
+ "the image": "görüntü",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "Yapılmadı: Lua'yı Reforged'da çalıştır. Bunun için bu bilgisayarda Warcraft III Reforged kurulu olmalı, ancak bulunamadı ({0} içinde Data klasörü yok).",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "bu harita yalnızca bu bilgisayarda Warcraft III Reforged kuruluysa taşınabilir, ancak bulunamadı ({0} içinde Data klasörü yok). Battle.net üzerinden kurup yeniden deneyin."
 }
