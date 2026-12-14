@@ -2041,6 +2041,78 @@ def _warm_up():
         pass
 
 
+def _warm_imports():
+    yield
+    yield
+    yield
+    yield
+    yield
+    from doctor.data import casc_wc3
+    yield
+    from doctor.fix import editor_version
+    yield
+    from doctor.fix import reforged_check
+    yield
+    from doctor.translation import translation_io
+    yield
+    from doctor.triggers import trigger_restore
+    yield
+    yield
+    from doctor.fix import qol
+    yield
+    yield
+    yield
+    from doctor.fix import game_paths
+    yield
+    from doctor.mpq import import_lint
+    yield
+    from doctor.script import script_checks
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    yield
+    from doctor.fix import early_preload
+    yield
+    yield
+    yield
+    yield
+
+
+def _job_waits():
+    try:
+        if os.name == 'nt':
+            import _winapi
+            import msvcrt
+            return _winapi.PeekNamedPipe(msvcrt.get_osfhandle(0), 0)[0] > 0
+        import select
+        return bool(select.select([0], [], [], 0)[0])
+    except Exception:
+        return True
+
+
+def _warm_more():
+    try:
+        for _step in _warm_imports():
+            if _job_waits():
+                return
+    except Exception:
+        pass
+
+
+class _Path(list):
+    def insert(self, index, item):
+        if index == 0 and item in self:
+            self.remove(item)
+        list.insert(self, index, item)
+
+
 def _stdout_to_stderr():
     try:
         sys.stderr.flush()
@@ -2062,6 +2134,10 @@ def worker_main(window=None):
     TAB_MEMO = True
     from doctor.app import windows_rules
     windows_rules.apply()
+    import gc
+    gc.set_threshold(200000, 20, 20)
+    from doctor.script import jass_ast
+    jass_ast.FREEZE_TREES[0] = True
     out = os.fdopen(os.dup(1), 'w', encoding='utf-8', newline='\n')
     sys.stdout = sys.stderr
     _stdout_to_stderr()
@@ -2072,8 +2148,10 @@ def worker_main(window=None):
             out.write(json.dumps(_jsonable(event)) + '\n')
             out.flush()
 
+    sys.path = _Path(sys.path)
     try:
         _warm_up()
+        _warm_more()
         job = json.loads(sys.stdin.buffer.read().decode('utf-8'))
         t0 = time.time()
         result = run_job(job, emit, window)
@@ -2085,6 +2163,21 @@ def worker_main(window=None):
         return 1
     finally:
         out.flush()
+
+
+def end_worker(code):
+    import atexit
+    try:
+        threading._shutdown()
+        atexit._run_exitfuncs()
+    except Exception:
+        pass
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except (AttributeError, OSError, ValueError):
+            pass
+    os._exit(code or 0)
 
 
 CACHE = cache_base()
@@ -2387,6 +2480,20 @@ def fit_query(key, text, limit):
 
 
 WARM = 2
+WARM_OPEN, WARM_TABS, WARM_SECONDS = 6, 3, 20
+WARM_CORES, WARM_MEMORY = 8, 4 << 30
+
+
+def free_memory():
+    try:
+        if os.name != 'nt':
+            return os.sysconf('SC_AVPHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
+        import ctypes
+        st = (ctypes.c_uint64 * 8)()
+        ctypes.cast(st, ctypes.POINTER(ctypes.c_uint32))[0] = ctypes.sizeof(st)
+        return st[2] if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)) else 0
+    except (AttributeError, OSError, ValueError):
+        return 0
 
 
 class Job:
@@ -2415,6 +2522,7 @@ class Api:
         self._next = 0
         self._lock = threading.Lock()
         self._warm = []
+        self._opened = 0
         self._warm_lock = threading.Lock()
         self._closed = False
         self._granted = set()
@@ -2566,8 +2674,17 @@ class Api:
         except OSError:
             pass
         threading.Thread(target=self._read, args=(job, log), daemon=True).start()
-        self._refill()
+        if task == 'open':
+            self._opened = time.time()
+        self._refill(self._ahead(task))
         return ident
+
+    def _ahead(self, task):
+        if time.time() - self._opened > WARM_SECONDS or WARM < 2:
+            return WARM
+        if (os.cpu_count() or 1) < WARM_CORES or free_memory() < WARM_MEMORY:
+            return WARM
+        return WARM_OPEN if task == 'open' else WARM_TABS
 
     def _spawn(self, tmp):
         env = dict(os.environ, TEMP=tmp, TMP=tmp, DOCTOR_CACHE=self._cache, PYTHONIOENCODING='utf-8',
@@ -2595,10 +2712,10 @@ class Api:
                 _remove_folder(tmp)
         return None
 
-    def _refill(self):
+    def _refill(self, want=None):
         def work():
             with self._warm_lock:
-                while not self._closed and len(self._warm) < WARM:
+                while not self._closed and len(self._warm) < (WARM if want is None else want):
                     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_job_')
                     try:
                         proc, log = self._spawn(tmp)
