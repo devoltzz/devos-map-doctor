@@ -14506,6 +14506,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSK2_W.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_BaiHuaWuJi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_GuiTong1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_HeMin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_WuLanShouWei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_YinYouShuShi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_ZhanHu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkinShowcase.blp
@@ -22440,6 +22441,7 @@ war3mapImported\BTNshounilu-zwtb.blp
 war3mapImported\BTNSkin1_BaiHuaWuJi.blp
 war3mapImported\BTNSkin1_GuiTong1.blp
 war3mapImported\BTNSkin1_HeMin.blp
+war3mapImported\BTNSkin1_WuLanShouWei.blp
 war3mapImported\BTNSkin1_YinYouShuShi.blp
 war3mapImported\BTNSkin1_ZhanHu.blp
 war3mapImported\BTNSkin_Maievenas.blp
@@ -25268,6 +25270,7 @@ war3mapImported\godboy_NKLFR203.blp
 war3mapImported\goku_ki_blast.mdx
 war3mapimported\GoldGarithos.blp
 war3mapimported\GoldGarithosCloth.blp
+war3mapImported\gongzhu_Wulan_Azur_1213_04.mdx
 war3mapImported\gong_zombie.blp
 war3mapImported\gong_zombie.mdx
 war3mapImported\GQQKGBTDC20.mdx
@@ -27766,6 +27769,8 @@ war3mapImported\ws-5.mdx
 war3mapImported\ws-6.mdx
 war3mapImported\ws-7.mdx
 war3mapImported\wuer.mdx
+war3mapimported\Wulan_AzurPlate_1213.blp
+war3mapimported\Wulan_AzurShield_1213.blp
 war3mapImported\WuLe_Heigoku2.mdx
 war3mapImported\wule_maogou.mdx
 war3mapImported\WuLe_Yonsan3.mdx
