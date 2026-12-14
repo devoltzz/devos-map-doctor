@@ -4052,5 +4052,7 @@
  "damaged in the original: now empty": "пошкоджений в оригіналі: тепер порожній",
  "the template of a key": "шаблон ключа",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: назва карти, яку перевіряє плагін ModelEncrypt карти",
- "the image": "зображення"
+ "the image": "зображення",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "Не зроблено: Змусити Lua працювати в Reforged. Для цього на комп’ютері має бути встановлений Warcraft III Reforged, а його не знайдено (немає папки Data у {0}).",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "цю карту можна перенести лише зі встановленим на цьому комп’ютері Warcraft III Reforged, а його не знайдено (немає папки Data у {0}). Установіть його через Battle.net і спробуйте ще раз."
 }
