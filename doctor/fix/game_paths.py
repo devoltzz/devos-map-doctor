@@ -15,10 +15,18 @@ class GameFiles(object):
     def __init__(self, casc):
         self.casc = casc
         self._by = {}
+        by, ends = self._by, {}
         for key in casc.file_set:
-            m = RX_LAYER.match(key)
-            short = key[m.end():] if m else key
-            self._by.setdefault(short, []).append(key)
+            head = key[:key.rfind('.w3mod:') + 7]
+            end = ends.get(head)
+            if end is None:
+                m = RX_LAYER.match(head)
+                end = ends[head] = m.end() if m else 0
+            short = key[end:]
+            if short in by:
+                by[short].append(key)
+            else:
+                by[short] = [key]
 
     def has(self, path):
         return norm(path) in self._by
