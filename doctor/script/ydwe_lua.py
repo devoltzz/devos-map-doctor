@@ -6,7 +6,7 @@ RX_EXEC = re.compile(
     r'\b(?:AbilityId|Cheat)\s*+\(\s*+"exec-lua:\s*+(?:\\"|\')?((?:[^"\'\\\s]|\\\\)++)(?:\\"|\')?\s*+"\s*+\)'
 )
 RX_LOADER = re.compile(r'StartCampaignAI\s*\([^\n]*"callback"\s*\)')
-RX_TRIGGER = re.compile(r'\b(?:CreateTrigger|TimerStart)\s*\(')
+RX_TRIGGERS = (re.compile(r'CreateTrigger(?<!\wCreateTrigger)\s*\('), re.compile(r'TimerStart(?<!\wTimerStart)\s*\('))
 _RX_STRING_OR_COMMENT = re.compile(r'"(?:[^"\\\n]|\\.)*+"|//[^\r\n]*')
 
 
@@ -28,12 +28,35 @@ def _module(name, read):
     return None
 
 
+def _exec_names(script):
+    out = []
+    k = script.find('exec-lua:')
+    while k >= 0:
+        i = k - 1
+        if i > 0 and script[i] == '"':
+            i -= 1
+            while i > 0 and script[i].isspace():
+                i -= 1
+            if script[i] == '(':
+                i -= 1
+                while i > 0 and script[i].isspace():
+                    i -= 1
+                for name in ('AbilityId', 'Cheat'):
+                    m = RX_EXEC.match(script, i + 1 - len(name)) if script.endswith(name, 0, i + 1) else None
+                    if m:
+                        out.append(m.group(1))
+        k = script.find('exec-lua:', k + 9)
+    return out
+
+
 def detect(script, read=None):
+    if 'exec-lua:' not in (script or ''):
+        return None
     script = sem_comentarios(script)
-    entries = list(dict.fromkeys(e.replace('\\\\', '\\') for e in RX_EXEC.findall(script)))
+    entries = list(dict.fromkeys(e.replace('\\\\', '\\') for e in _exec_names(script)))
     if not entries:
         return None
-    triggers = len(RX_TRIGGER.findall(script))
+    triggers = sum(len(rx.findall(script)) for rx in RX_TRIGGERS)
     modules = [m for m in (_module(e, read) for e in entries) if m] if read else []
     return {'entries': entries, 'loader': bool(RX_LOADER.search(script)), 'all_lua': triggers == 0,
             'triggers': triggers, 'modules': modules}
