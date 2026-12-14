@@ -4052,5 +4052,7 @@
  "damaged in the original: now empty": "เสียหายในต้นฉบับ: ตอนนี้ว่างเปล่า",
  "the template of a key": "แม่แบบของคีย์",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: ชื่อแผนที่ที่ปลั๊กอิน ModelEncrypt ของแผนที่ตรวจสอบ",
- "the image": "รูปภาพ"
+ "the image": "รูปภาพ",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "ยังไม่ได้ทำ: ทำให้ Lua รันบน Reforged ได้ ขั้นตอนนี้ต้องติดตั้ง Warcraft III Reforged ในคอมพิวเตอร์เครื่องนี้ แต่ไม่พบ (ไม่มีโฟลเดอร์ Data ใน {0})",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "แผนที่นี้พอร์ตได้เฉพาะเมื่อติดตั้ง Warcraft III Reforged ในคอมพิวเตอร์เครื่องนี้ แต่ไม่พบ (ไม่มีโฟลเดอร์ Data ใน {0}) ติดตั้งจาก Battle.net แล้วลองอีกครั้ง"
 }
