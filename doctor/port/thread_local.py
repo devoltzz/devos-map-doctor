@@ -1,6 +1,7 @@
 # Finds the threads and the handle-creating calls reached from code that runs on one machine only (they desync).
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 RX_FUNCTION = re.compile(r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes\b')
