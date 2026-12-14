@@ -238,19 +238,17 @@ def blp_palette_bytes(im, alpha_bits=None, mipmaps=True, extra=5, given_palette=
     return hdr + words.tobytes() + b''.join(level_list)
 
 
-def save_blp_fit(im, path, max_bytes, alpha_bits=None, mipmaps=True, extra=None, qmin=100, qmax=300):
+def blp_fit_bytes(im, max_bytes, alpha_bits=None, mipmaps=True, extra=None, qmin=100, qmax=300):
     lo, hi = qmin, qmax
     best = None
     while lo <= hi:
         q = (lo + hi) // 2
-        n, size = save_blp(im, path, q, alpha_bits, mipmaps, extra)
-        if size <= max_bytes:
-            best = (q, size)
+        _n, data_bytes = blp_jpeg_bytes(im, q, alpha_bits, mipmaps, extra)
+        if len(data_bytes) <= max_bytes:
+            best = (q, data_bytes)
             hi = q - 1
         else:
             lo = q + 1
     if best is None:
-        n, size = save_blp(im, path, qmin, alpha_bits, mipmaps, extra)
-        return qmin, size
-    save_blp(im, path, best[0], alpha_bits, mipmaps, extra)
+        return qmin, blp_jpeg_bytes(im, qmin, alpha_bits, mipmaps, extra)[1]
     return best
