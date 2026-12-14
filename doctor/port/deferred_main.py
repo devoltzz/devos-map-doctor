@@ -1,5 +1,5 @@
 # Moves the map's own start out of the loading screen: it runs after the game starts, a piece per frame.
-import re
+from doctor.port import fast_rx as re
 
 
 SLICE = 100
