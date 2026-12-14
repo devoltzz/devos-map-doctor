@@ -1,7 +1,8 @@
 # The UjAPI route of the port: a map made for the UjAPI (the Unryze JASS API for patches 1.24-1.28) gets its natives declared and its constants and types mapped to Warcraft III 3.0.
 import collections
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +23,7 @@ RX_CONST = re.compile(r'^[ \t]*constant[ \t]+(\w+)[ \t]+(\w+)[ \t]*=[ \t]*(.*?)[
 RX_VAR = re.compile(r'^[ \t]*(?:constant[ \t]+)?(\w+)[ \t]+(?:array[ \t]+)?(\w+)')
 RX_SECTION = re.compile(r'^//[ \t]*([A-Z][\w /]*?API(?:[ \t]+(?:Main|Basic))?|Jass Operations)[ \t]*(?:$|\||\()')
 RX_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|//[^\n]*|[A-Za-z_]\w*')
+RX_NO_CODE = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|//[^\n]*')
 
 INTEGER_TYPES = (
     'projectiletype',
@@ -418,10 +420,8 @@ def summary(cl=None):
 def _code(body_text):
     def swap(m):
         s = m.group(0)
-        if s[0] in '"\'/':
-            return re.sub(r'[^\n]', ' ', s)
-        return s
-    return RX_TOKEN.sub(swap, body_text)
+        return ' ' * len(s) if '\n' not in s else '\n'.join(' ' * len(x) for x in s.split('\n'))
+    return RX_NO_CODE.sub(swap, body_text)
 
 
 def _lf(body_text):
@@ -453,10 +453,12 @@ def uses(body_text, api=None, ref=None, extras=()):
             defined.add(x)
     in_type_position |= set(t for t, _v in d['globals_block'].values())
     in_type_position |= set(d['types'].values())
-    ids = collections.Counter(re.findall(r'[A-Za-z_]\w*', code_part))
-    calls = set(re.findall(r'\b([A-Za-z_]\w*)[ \t]*\(', code_part)) | set(
-        re.findall(r'\bfunction[ \t]+(\w+)', code_part)
-    )
+    ids = set(re.findall(r'[A-Za-z_]\w*', code_part))
+    calls = set()
+    if any(n not in ref['natives'] and n not in defined for n in ids.intersection(api['natives'])):
+        calls = set(re.findall(r'\b([A-Za-z_]\w*)[ \t]*\(', code_part)) | set(
+            re.findall(r'\bfunction[ \t]+(\w+)', code_part)
+        )
     ref_types = set(ref['types']) | {'integer', 'real', 'boolean', 'string', 'handle', 'code', 'nothing'}
     types = sorted(t for t in in_type_position if t in api['types'] and t not in ref_types)
     natives = sorted(n for n in calls if n in api['natives'] and n not in ref['natives'] and n not in defined)
