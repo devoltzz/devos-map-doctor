@@ -132,7 +132,7 @@ def map_objects(a):
 
 def _scan(a, text):
     try:
-        tree = jass_ast.parse(text)
+        tree = jass_ast.parse_shared(text)
     except jass_ast.JassSyntaxError as e:
         return None, {'entries': [], 'units': [], 'abilities': [], 'reason': 'The script does not parse (%s).' % e}
     ent = entries(tree)
