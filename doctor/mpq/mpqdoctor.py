@@ -25,7 +25,12 @@ def u16(buf, off):
 
 def _mpq_offsets(d):
     if not getattr(type(d), 'on_disk', False):
-        yield from range(0, len(d) - 32, 0x200)
+        heads = d[0:max(len(d) - 32, 0):0x200]
+        i = heads.find(b'M')
+        while i >= 0:
+            if d[i * 0x200:i * 0x200 + 3] == b'MPQ':
+                yield i * 0x200
+            i = heads.find(b'M', i + 1)
         return
     i = d.find(b'MPQ')
     while 0 <= i < len(d) - 32:
@@ -536,15 +541,20 @@ def _new_tables(d, a, name_list=(), leftovers=False):
 def fix(path, out, name_list=(), clean_alias=False, prefix_hm3w=False, hide_junk=False, hide_copies=False,
         leftovers=False, report=None):
     details = report if report is not None else {}
-    d = bytearray(open(path, 'rb').read())
-    orig_size = len(d)
-    hdr, decoys = scan_header(bytes(d), path)
-    if hdr is None:
-        print('no header to fix')
-        return None
-    hs, asz, ver, ss, hp, bp, hn, bn = struct.unpack_from('<IIHHIIII', d, hdr + 4)
-    print('fix:')
-    orig = R.Archive(path)
+    with R.whole_map_kept():
+        raw = R.bytes_of_map(path)
+        if type(raw) is not bytes:
+            with open(path, 'rb') as f:
+                raw = f.read()
+        orig_size = len(raw)
+        hdr, decoys = scan_header(raw, path)
+        if hdr is None:
+            print('no header to fix')
+            return None
+        d = bytearray(raw)
+        hs, asz, ver, ss, hp, bp, hn, bn = struct.unpack_from('<IIHHIIII', d, hdr + 4)
+        print('fix:')
+        orig = R.Archive(path)
 
     details['fake_zeroed'] = 0
     for o, why in decoys:
@@ -558,6 +568,8 @@ def fix(path, out, name_list=(), clean_alias=False, prefix_hm3w=False, hide_junk
         chosen = _new_tables(d, orig, name_list, leftovers)
         details['new_tables'] = len(chosen)
         hs, asz, ver, ss, hp, bp, hn, bn = struct.unpack_from('<IIHHIIII', d, hdr + 4)
+    else:
+        raw = None
 
     if chosen is None and bn > 1 and (bp & 0x80000000 or bp <= 0x20):
         babs = (hdr + bp) & 0xFFFFFFFF
@@ -717,19 +729,20 @@ def fix(path, out, name_list=(), clean_alias=False, prefix_hm3w=False, hide_junk
                 print('  HM3W: the MPQ starts at 0x%X, no room (use --add-hm3w to put the 0x200 bytes in front)'
                       % hdr)
 
-    open(out, 'wb').write(bytes(d))
+    with open(out, 'wb') as f:
+        f.write(d)
     print('  written: %s (%d bytes)' % (out, len(d)))
 
-    issues, _ = malformed(bytes(d), hdr)
+    issues, _ = malformed(d, hdr)
     details['malformed_after'] = issues
     details['output'] = out
-    h2, _p = M.find_header(bytes(d), out)
+    h2, _p = M.find_header(d, out)
     print('  revalidated: MALFORMED = %s; the header the game opens: 0x%X' % (' | '.join(issues) if issues else 'NO',
                                                                         h2.offset if h2 else -1))
     if chosen is not None and details.get('hm3w') == 'prefixed':
         print('  bytes of the original: shifted 0x200 by the prefixed HM3W; the file grew %d B' % (len(d) - orig_size))
     elif chosen is not None:
-        old = open(path, 'rb').read()
+        old = raw
         diff = [i for i in range(0, orig_size, 1 << 20) if old[i:i + (1 << 20)] != bytes(d[i:i + (1 << 20)])]
         outside = 0
         for i in diff:
