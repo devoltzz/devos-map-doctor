@@ -57,7 +57,19 @@ def copies(archive, map_path):
     return output, gaps
 
 
+_RXS = {}
+
+
 def _rx(map_path, sep):
+    hash_key = (tuple(map_path), sep)
+    if hash_key not in _RXS:
+        if len(_RXS) > 8:
+            _RXS.clear()
+        _RXS[hash_key] = _build_rx(map_path, sep)
+    return _RXS[hash_key]
+
+
+def _build_rx(map_path, sep):
     alternatives = [re.escape(o[:-4].replace(B, sep)) for o in sorted(map_path, key=len, reverse=True)]
     return re.compile(r'(?i)(?<![0-9A-Za-z_\-.])(' + '|'.join(alternatives) + r')\.(mdl|mdx)(?![0-9A-Za-z_])')
 
@@ -78,10 +90,10 @@ def swap_objects(d, fname, map_path):
 
 
 def swap(body_text, map_path, sep=B):
-    by_base = dict((o[:-4].lower(), a[:-4]) for o, a in map_path.items())
     tally = dict((o, 0) for o in map_path)
-    if not map_path:
+    if not map_path or '.md' not in body_text.lower():
         return body_text, tally
+    by_base = dict((o[:-4].lower(), a[:-4]) for o, a in map_path.items())
 
     def sub(m):
         base = m.group(1).replace(sep, B).lower()
