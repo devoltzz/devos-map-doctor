@@ -1,4 +1,5 @@
 # Finds the code that loads native code (a DLL) on the player's computer: the Windows programs inside the map, a memory exploit AI script the map starts, a program name spelled in integer constants.
+import functools
 import os
 import re
 import struct
@@ -10,6 +11,7 @@ KK = os.path.normpath(os.path.join(HERE, '..', 'kk'))
 PROGRAM_EXTS = ('.dll', '.exe', '.asi', '.mix', '.sys', '.ocx', '.cpl', '.scr')
 RX_AI_CALL = re.compile(r'\b(?:StartCampaignAI|StartMeleeAI)[ \t]*\([^\r\n]*?,[ \t]*"([^"\r\n]+)"[ \t]*\)')
 RX_INT32 = re.compile(r'(?<![\w$.])(?:0[xX]([0-9A-Fa-f]{1,8})|\$([0-9A-Fa-f]{1,8})|([1-9][0-9]{0,9}))(?![\w.])')
+RX_HEX32 = re.compile(r'(?:0[xX]|\$)(?=[0-9A-Fa-f])')
 RX_PROGRAM_NAME = re.compile(r'[\w.\-]{1,64}\.(?:dll|exe|asi)\b', re.I)
 _NUMBER_CHARS = frozenset('$0123456789abcdefABCDEFxX')
 RX_NUMBER = re.compile(r'0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+')
@@ -95,20 +97,43 @@ def _same_place(text, a, b):
 
 
 def spelled_names(text, rx=RX_PROGRAM_NAME):
+    uniq = {}
+    for t in _spelled_texts(text):
+        for m in rx.finditer(t):
+            uniq.setdefault(m.group(0).lower(), m.group(0))
+    return list(uniq.values())
+
+
+@functools.lru_cache(maxsize=2)
+def _spelled_texts(text):
     out = []
     run = []
 
     def flush():
         if len(run) >= 2:
-            for m in rx.finditer(''.join(run)):
-                out.append(m.group(0))
+            out.append(''.join(run))
         del run[:]
 
     def text_bytes(b):
         return bool(b) and all(32 < c < 127 for c in b)
     last, last_target = -1, None
     seen, line_start = 0, 0
-    for m in RX_INT32.finditer(text):
+    here = 0
+    while True:
+        if not run:
+            m = RX_HEX32.search(text, here)
+            if m is None:
+                break
+            here = m.start()
+            m = RX_INT32.match(text, here)
+            if m is None:
+                here += 1
+                continue
+        else:
+            m = RX_INT32.search(text, here)
+            if m is None:
+                break
+        here = m.end()
         if m.group(3):
             v = int(m.group(3))
             if not run or v > 0xFFFFFFFF or m.start() - last >= 400:
@@ -138,12 +163,7 @@ def spelled_names(text, rx=RX_PROGRAM_NAME):
                     flush()
                     run.append(rest.decode('ascii'))
     flush()
-    seen, uniq = set(), []
-    for n in out:
-        if n.lower() not in seen:
-            seen.add(n.lower())
-            uniq.append(n)
-    return uniq
+    return out
 
 
 def _read(a, name):
