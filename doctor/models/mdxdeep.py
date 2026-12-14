@@ -12,13 +12,12 @@ def bad(v):
     return math.isnan(v) or math.isinf(v) or abs(v) > 1e7
 
 
-def deep(data, lint=True):
+def deep(data, lint=True, model=None):
     r = {}
     chunks = mn.parse_chunks(data)
     version = next((struct.unpack_from('<I', b, 0)[0] for t, b in chunks if t == b'VERS' and len(b) >= 4), None)
     placed = None
-    model = None
-    if lint or (version is not None and version >= 900):
+    if model is None and (lint or (version is not None and version >= 900)):
         try:
             from doctor.fix import mdx_struct
             model = mdx_struct.read(data)
@@ -246,11 +245,11 @@ def deep(data, lint=True):
         r['modl_anim_file'] = modl[80:340].split(b'\0')[0].decode('latin-1', 'replace')
     r['version'] = version
     if lint:
-        _lint(r, data, model, geo_meta)
+        _lint(r, data, model, geo_meta, numbers=lint == 'numbers')
     return r
 
 
-def _lint(r, data, model, geo_meta):
+def _lint(r, data, model, geo_meta, numbers=False):
     lint = {}
     examples = {}
 
@@ -269,11 +268,11 @@ def _lint(r, data, model, geo_meta):
     for gi, g, parts, p2, nv in geo_meta:
         where = 'g%d' % gi
         v = n = None
-        if nv and b'VRTX' in parts and parts[b'VRTX'][2] + nv * 12 <= len(g):
+        if not numbers and nv and b'VRTX' in parts and parts[b'VRTX'][2] + nv * 12 <= len(g):
             v = np.frombuffer(g, dtype='<f4', count=nv * 3, offset=parts[b'VRTX'][2]).reshape(nv, 3)
             bad_v = ~_ok(np, v).all(axis=1)
             add('vertex_bad', int(bad_v.sum()), '%s: %d of %d vertices' % (where, int(bad_v.sum()), nv))
-        nn = parts[b'NRMS'][1] if b'NRMS' in parts else 0
+        nn = parts[b'NRMS'][1] if b'NRMS' in parts and not numbers else 0
         if nn and parts[b'NRMS'][2] + nn * 12 <= len(g):
             n = np.frombuffer(g, dtype='<f4', count=nn * 3, offset=parts[b'NRMS'][2]).reshape(nn, 3)
             good = _ok(np, n).all(axis=1)
@@ -290,10 +289,10 @@ def _lint(r, data, model, geo_meta):
                 if p3 + 8 + c2 * 8 > len(g):
                     break
                 uv = np.frombuffer(g, dtype='<f4', count=c2 * 2, offset=p3 + 8).reshape(c2, 2)
-                bad_uv = int((~_ok(np, uv).all(axis=1)).sum())
+                bad_uv = _bad_rows(np, uv)
                 add('uv_bad', bad_uv, '%s: %d of %d UVs' % (where, bad_uv, c2))
                 p3 += 8 + c2 * 8
-        npv = parts[b'PVTX'][1] if b'PVTX' in parts else 0
+        npv = parts[b'PVTX'][1] if b'PVTX' in parts and not numbers else 0
         if npv and parts[b'PVTX'][2] + npv * 2 <= len(g):
             idx = np.frombuffer(g, dtype='<u2', count=npv, offset=parts[b'PVTX'][2])
             past = int((idx >= nv).sum())
@@ -314,6 +313,14 @@ def _lint(r, data, model, geo_meta):
     if lint:
         r['lint'] = lint
         r['lint_examples'] = examples
+
+
+def _bad_rows(np, a):
+    flat = a.ravel()
+    with np.errstate(all='ignore'):
+        if np.dot(flat, flat) < 1e13:
+            return 0
+    return int((~_ok(np, a).all(axis=1)).sum())
 
 
 def _ok(np, a):
