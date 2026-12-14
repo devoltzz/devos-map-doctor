@@ -176,56 +176,42 @@ def scan_jass_tree(tree):
     return _result(_findings(calls, reachable, dynamic), 'jass')
 
 
-_LUA_SKIPPED = frozenset(('line', 'comment', 'leading_comments', 'inner_comments', 'span', 'text'))
-_LUA_TYPES = {}
-_LUA_PUSHED = {}
+class _Back(object):
+    __slots__ = ('fn',)
 
-
-def _lua_type(t):
-    from doctor.script import lua_ast
-    if t not in _LUA_TYPES:
-        if issubclass(t, (str, int, float, bool)) or t is type(None) or not hasattr(t, '__slots__'):
-            _LUA_TYPES[t] = None
-        else:
-            _LUA_TYPES[t] = (tuple(slot for cls in t.__mro__ for slot in getattr(cls, '__slots__', ())
-                                   if slot not in _LUA_SKIPPED),
-                             issubclass(t, lua_ast.FunctionStmt), issubclass(t, lua_ast.Call))
-    return _LUA_TYPES[t]
-
-
-def _lua_pushed(t):
-    if t not in _LUA_PUSHED:
-        _LUA_PUSHED[t] = issubclass(t, (list, tuple)) or hasattr(t, '__slots__') and not issubclass(t, str)
-    return _LUA_PUSHED[t]
+    def __init__(self, fn):
+        self.fn = fn
 
 
 def _lua_calls(tree):
+    from doctor.script import lua_ast
     from doctor.script import lua_desync
     out = []
-    stack = [(tree.body, None)]
-    kinds, pushed = _LUA_TYPES, _LUA_PUSHED
+    fn = None
+    stack = [tree.body]
+    pop, push, extend = stack.pop, stack.append, stack.extend
+    node_slots, lists, call, function = lua_ast.NODE_SLOTS.get, lua_ast.LISTS, lua_ast.Call, lua_ast.FunctionStmt
     while stack:
-        node, fn = stack.pop()
-        if isinstance(node, (list, tuple)):
-            stack.extend((x, fn) for x in reversed(node))
-            continue
+        node = pop()
         t = type(node)
-        k = kinds[t] if t in kinds else _lua_type(t)
-        if k is None:
+        slots = node_slots(t)
+        if slots is None:
+            if t in lists:
+                extend(node[::-1])
+            elif t is _Back:
+                fn = node.fn
             continue
-        slots, is_function, is_call = k
-        if is_function:
-            nm = node.name if isinstance(node.name, str) else getattr(node.name, 'name', None)
-            fn = nm or fn
-        if is_call:
+        if t is call:
             name = lua_desync._call_name(node)
             if name in WATCHED:
                 out.append((fn, node.line, name, [_lua_value(a) for a in (node.args or ())]))
+        elif t is function:
+            nm = node.name if isinstance(node.name, str) else getattr(node.name, 'name', None)
+            if nm:
+                push(_Back(fn))
+                fn = nm
         for slot in slots:
-            v = getattr(node, slot, None)
-            tv = type(v)
-            if pushed[tv] if tv in pushed else _lua_pushed(tv):
-                stack.append((v, fn))
+            push(getattr(node, slot))
     return out
 
 
