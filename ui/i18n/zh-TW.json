@@ -4052,5 +4052,7 @@
  "damaged in the original: now empty": "原檔案已損壞：現為空",
  "the template of a key": "鍵的範本",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：由地圖的 ModelEncrypt 外掛校驗的地圖名稱",
- "the image": "圖像"
+ "the image": "圖像",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "未執行：讓 Lua 在 Reforged 上執行。此步驟需要本機安裝 Warcraft III Reforged，但找不到（{0} 中沒有 Data 資料夾）。",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "此地圖只有在本機安裝了 Warcraft III Reforged 時才能移植，但找不到（{0} 中沒有 Data 資料夾）。請從 Battle.net 安裝後再試一次。"
 }
