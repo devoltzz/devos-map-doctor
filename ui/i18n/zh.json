@@ -4052,5 +4052,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "原地图的阴影文件（war3map.shd）已损坏：副本中使用空的阴影文件，没有地形阴影。",
  "damaged in the original: now empty": "原文件已损坏：现为空",
  "the template of a key": "键的模板",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：由地图的 ModelEncrypt 插件校验的地图名称"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：由地图的 ModelEncrypt 插件校验的地图名称",
+ "the image": "图像"
 }
