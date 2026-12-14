@@ -1831,6 +1831,10 @@ def _rewrite_lua(file_path, output, res):
         if r.get('no_lua'):
             _remove_quietly(stats)
             return None
+        if r.get('no_game'):
+            _remove_quietly(stats)
+            _remove_quietly(part)
+            return {'no_game': r['no_game']}
         if r.get('err') or not str(r.get('result')).startswith('ported'):
             raise RuntimeError(r.get('err') or r.get('result'))
         os.replace(part, output)
@@ -1923,6 +1927,10 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         and not ('jrp1' in sealed_codes and 'kk_came' not in sealed_codes)
     ):
         r = _rewrite_lua(file_path, output, res)
+        if r is not None and 'no_game' in r:
+            other = unprotect(file_path, output, p, diag, dict(options, lua_reforged=False))
+            other['lua_no_game'] = r['no_game']
+            return other
         if r is not None:
             return r
     if diag['fixable'] == 'is_pack' and (diag.get('is_pack') or {}).get('bitmask'):
