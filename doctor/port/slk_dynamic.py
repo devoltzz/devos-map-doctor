@@ -1,6 +1,5 @@
 # Gives EXExecuteScript a field table for the map functions that pass the field name.
-import re
-
+from doctor.port import fast_rx as re
 from doctor.port import class1
 
 
