@@ -242,7 +242,7 @@ function endJob() {
 async function run(task, params, opts) {
   opts = opts || {};
   if (!opts.quiet) beginJob(opts.label || 'Working...');
-  const gen = state.gen;
+  const gen = state.gen, tab = loadingTab;
   let id;
   try {
     id = await api().start(task, Object.assign({ map: state.map }, params || {}, opts.quiet ? { quiet: true } : {}));
@@ -253,7 +253,7 @@ async function run(task, params, opts) {
   const ex = (params || {}).extras || {};
   const key = task + (Object.keys(ex).length ? ':' + Object.keys(ex).filter(k => ex[k]).sort().join(',') : '');
   return new Promise((resolve, reject) => {
-    state.jobs[id] = { task, key, resolve, reject, started: Date.now(), label: opts.label, quiet: opts.quiet, gen,
+    state.jobs[id] = { task, key, resolve, reject, started: Date.now(), label: opts.label, quiet: opts.quiet, gen, tab,
       size: state.open ? state.open.size : null, path: '', seen: {}, ended: {}, count: null, rate: {} };
     if (opts.quiet) state.quietJobs.add(id);
     else jobStarted(id);
@@ -722,11 +722,11 @@ async function openMap(path) {
     setTabState('port', 'ready');
     setTabState('diagnose', 'ready');
     setTabState('guide', 'ready');
-    loadDiagnoseLists(gen);
     loadThumb(gen);
     checkReforgedQuietly(gen);
-    checkNewNamesQuietly(gen);
     loadTabsInBackground(gen);
+    checkNewNamesQuietly(gen);
+    loadDiagnoseLists(gen);
   } catch (e) {
     if (gen !== state.gen) return;
     $('#badges').replaceChildren(el('span', { class: 'badge bad', text: 'Could not check the map' }));
@@ -1600,19 +1600,30 @@ function setTabState(name, st) {
 
 async function loadTabsInBackground(gen) {
   const groups = loadTranslationGroups(gen);
-  for (const name of TAB_ORDER) {
-    if (gen !== state.gen) return;
-    const before = new Set(state.quietJobs);
-    let limit;
-    const timedOut = await Promise.race([TAB_DATA[name](gen).then(() => false),
-      new Promise(r => { limit = setTimeout(() => r(true), TAB_TIME_LIMIT * 1000); })]);
-    clearTimeout(limit);
-    if (timedOut && gen === state.gen) {
-      tabFailed(name, { cancelled: true });
-      for (const id of state.quietJobs) if (!before.has(id)) cancelJob(id);
-    }
-  }
+  const left = TAB_ORDER.slice();
+  const lane = async () => { while (left.length && gen === state.gen) await loadTab(left.shift(), gen); };
+  await Promise.all(Array.from({ length: tabLanes() }, lane));
   await groups;
+}
+
+function tabLanes() {
+  const big = state.open && state.open.size > 300e6;
+  return window.doctorWeb || big || (navigator.hardwareConcurrency || 2) < 6 ? 1 : 2;
+}
+
+let loadingTab = null;
+async function loadTab(name, gen) {
+  loadingTab = name;
+  const loaded = TAB_DATA[name](gen).then(() => false);
+  loadingTab = null;
+  let limit;
+  const timedOut = await Promise.race([loaded,
+    new Promise(r => { limit = setTimeout(() => r(true), TAB_TIME_LIMIT * 1000); })]);
+  clearTimeout(limit);
+  if (timedOut && gen === state.gen) {
+    tabFailed(name, { cancelled: true });
+    for (const id of state.quietJobs) if (state.jobs[id] && state.jobs[id].tab === name) cancelJob(id);
+  }
 }
 
 const TAB_ORDER = ['script', 'cheatpacks', 'card', 'qol', 'models', 'files', 'triggers'];
@@ -3861,12 +3872,12 @@ function modelsResult(r) {
 
 async function loadDiagnoseLists(gen) {
   try {
-    const [logs, crashes, replays] = await Promise.all([run('diag_logs', {}, { quiet: true }).catch(() => null),
-      run('crash_list', {}, { quiet: true }).catch(() => null), run('replay_list', {}, { quiet: true }).catch(() => null)]);
-    if (gen !== state.gen) return;
-    state.diag.logs = logs;
-    state.diag.crashes = crashes;
-    state.diag.replays = replays;
+    const lists = [];
+    for (const task of ['diag_logs', 'crash_list', 'replay_list']) {
+      lists.push(await run(task, {}, { quiet: true }).catch(() => null));
+      if (gen !== state.gen) return;
+    }
+    [state.diag.logs, state.diag.crashes, state.diag.replays] = lists;
     renderDiagnose();
   } catch (e) { }
 }
