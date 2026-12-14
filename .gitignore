@@ -17,6 +17,9 @@ doctor/mpq/mpqcrypt.dll
 doctor/mpq/mpqcrypt.so
 doctor/mpq/mpqcrypt.lib
 doctor/mpq/mpqcrypt.exp
+doctor/mpq/setor512.dll
+doctor/mpq/setor512.so
+doctor/mpq/setor512.lib
 doctor/script/jass_checks.dll
 doctor/script/jass_checks.so
 native/jass_checks/Cargo.lock
