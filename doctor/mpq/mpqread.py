@@ -1,7 +1,9 @@
 # Reads MPQ archives with the same rules as the game.
 import bz2
 import collections
+import contextlib
 import struct
+import time
 import zlib
 import sys
 import os
@@ -35,6 +37,9 @@ def clear_cache():
     _CACHE_BYTES[0] = 0
     _TABLES_CACHE.clear()
     _W3XE.clear()
+    _LAST_MAP.clear()
+    _UNZIPPED.clear()
+    _UNZIPPED_BYTES[0] = 0
 
 
 def _crypt(data, key):
@@ -69,7 +74,32 @@ def inflate(body, expected=None):
     raise ValueError('inflate failed: %s' % body[:8].hex())
 
 
+_UNZIPPED = collections.OrderedDict()
+_UNZIPPED_BYTES = [0]
+UNZIPPED_MAX = 64 << 20
+
+
 def bunzip(body, expected=None):
+    k = (bytes(body), expected)
+    out = _UNZIPPED.get(k)
+    if out is not None:
+        try:
+            _UNZIPPED.move_to_end(k)
+        except KeyError:
+            pass
+        return out
+    out = _bunzip(body, expected)
+    size = len(k[0]) + len(out)
+    if size <= UNZIPPED_MAX:
+        _UNZIPPED[k] = out
+        _UNZIPPED_BYTES[0] += size
+        while _UNZIPPED_BYTES[0] > UNZIPPED_MAX and _UNZIPPED:
+            dropped, x = _UNZIPPED.popitem(last=False)
+            _UNZIPPED_BYTES[0] -= len(dropped[0]) + len(x)
+    return out
+
+
+def _bunzip(body, expected):
     d = bz2.BZ2Decompressor()
     out = d.decompress(body, expected + 1) if expected is not None else d.decompress(body)
     if expected is not None and len(out) > expected:
@@ -417,8 +447,40 @@ def bytes_of_map(path):
     cap = _on_disk_min()
     if cap is not None and os.path.getsize(path) >= cap:
         return BytesOnDisk(path)
+    if not _KEEPING[0]:
+        with open(path, 'rb') as f:
+            return f.read()
+    try:
+        st = os.stat(path)
+        key = (os.path.normcase(os.path.abspath(path)), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        still = time.time_ns() - max(st.st_mtime_ns, st.st_ctime_ns) > STILL_NS
+    except (OSError, TypeError, ValueError):
+        key, still = None, False
+    if still and _LAST_MAP and _LAST_MAP[0] == key:
+        return _LAST_MAP[1]
     with open(path, 'rb') as f:
-        return f.read()
+        if still:
+            _LAST_MAP.clear()
+        data = f.read()
+    if still and len(data) == st.st_size:
+        _LAST_MAP[:] = [key, data]
+    return data
+
+
+STILL_NS = 3 * 10 ** 9
+_LAST_MAP = []
+_KEEPING = [0]
+
+
+@contextlib.contextmanager
+def whole_map_kept():
+    _KEEPING[0] += 1
+    try:
+        yield
+    finally:
+        _KEEPING[0] -= 1
+        if not _KEEPING[0]:
+            _LAST_MAP.clear()
 
 
 _W3XE = collections.OrderedDict()
@@ -859,14 +921,17 @@ class Archive:
                 return 'ok', first[:4096]
             nsec = (fs + sec - 1) // sec
             ntab = nsec + 1 + (1 if fl & 0x04000000 else 0)
-            tb = self.d[p:p + ntab * 4]
-            if len(tb) < ntab * 4:
+            if p + ntab * 4 > len(self.d):
                 return 'invalid', 'smaller than the sector table'
+            peek = self.d[p:p + 4]
+            if key is not None:
+                peek = M.decrypt_bytes(bytes(peek), (key - 1) & 0xFFFFFFFF)
+            if not ntab * 4 <= struct.unpack('<I', peek)[0] <= ntab * 4 + 0x400:
+                return 'invalid', 'the sector table does not start at its own size'
+            tb = self.d[p:p + ntab * 4]
             if key is not None:
                 tb = _crypt(tb, (key - 1) & 0xFFFFFFFF)
             offs = struct.unpack_from('<%dI' % (nsec + 1), tb, 0)
-            if not ntab * 4 <= offs[0] <= ntab * 4 + 0x400:
-                return 'invalid', 'the sector table does not start at its own size'
             invalid = table_like_stormlib(offs, nsec, sec, ntab * 4)
             if invalid:
                 return 'invalid', invalid
@@ -1010,6 +1075,8 @@ class Archive:
             return False
         if not a[1]:
             return True
+        if type(self.d) is bytes and type(other.d) is bytes:
+            return other.d.startswith(memoryview(self.d)[a[0]:a[0] + a[1]], b[0])
         return sector_slice(self.d, a[0], a[0] + a[1]) == sector_slice(other.d, b[0], b[0] + b[1])
 
 
