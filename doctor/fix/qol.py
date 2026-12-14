@@ -1,4 +1,5 @@
 # The quality of life edits of a map: experience, gold, lumber, item drop and craft chances, hero revive time, camera shakes, the map revealed and VIP by name, written into the map script.
+import bisect
 import re
 
 from doctor.fix import unprotect
@@ -44,7 +45,7 @@ def _nothing(*_a, **_k):
     pass
 
 
-_LAST_LINES = [None, None]
+_LAST_LINES = [None, None, None]
 
 
 def _lines(text):
@@ -52,8 +53,30 @@ def _lines(text):
         return list(_LAST_LINES[1])
     parts = re.split(r'(\r\n?|\n)', text)
     out = [parts[i] + (parts[i + 1] if i + 1 < len(parts) else '') for i in range(0, len(parts), 2)]
-    _LAST_LINES[0], _LAST_LINES[1] = text, out
+    _LAST_LINES[:] = text, out, None
     return list(out)
+
+
+_RX_CALLED = re.compile(r'\b(\w+)[ \t]*\(')
+
+
+def _call_lines(text, names):
+    lines = _LAST_LINES[1] if _LAST_LINES[0] is text else _lines(text)
+    index = _LAST_LINES[2]
+    if index is None:
+        index = _LAST_LINES[2] = {}
+        for k, l in enumerate(_LAST_LINES[1]):
+            if '(' in l:
+                for w in _RX_CALLED.findall(l):
+                    index.setdefault(w, []).append(k)
+    found = set()
+    for n in names:
+        found.update(index.get(n, ()))
+    return [k for k in sorted(found) if _sitios(lines[k], names)]
+
+
+def _within(indexes, start, end):
+    return indexes[bisect.bisect_left(indexes, start):bisect.bisect_left(indexes, end)]
 
 
 def _skip(line, i):
@@ -64,10 +87,11 @@ _RX_WORD = re.compile(r'\w+')
 
 
 def _sitios(line, names):
-    for w in _RX_WORD.findall(line):
-        if w in names:
-            return swap_calls.sitios(line, names)
-    return []
+    if '(' not in line:
+        return []
+    if names.keys().isdisjoint(_RX_WORD.findall(line)):
+        return []
+    return swap_calls.sitios(line, names)
 
 
 def _args(line, open_at):
@@ -185,6 +209,9 @@ def _functions(tree):
 def respawn_sites(text, tree):
     lines = _lines(text)
     funcs = _functions(tree)
+    at_revive = _call_lines(text, REVIVE)
+    if not any(_within(at_revive, f.line - 1, f.end_line - 1) for f in funcs):
+        return [], [], []
     owner, owner_start = {}, {}
     for f in funcs:
         for k in range(f.line, f.end_line + 1):
@@ -194,38 +221,38 @@ def respawn_sites(text, tree):
     revive = set()
     last = {}
     for f in funcs:
-        for k in range(f.line, f.end_line):
-            if _sitios(lines[k - 1], REVIVE):
-                revive.add(f.name)
-                last[f.name] = k
+        for k in _within(at_revive, f.line - 1, f.end_line - 1):
+            revive.add(f.name)
+            last[f.name] = k + 1
     wrappers = set()
     for f in funcs:
+        if f.name not in revive:
+            continue
         code = [_code_part(lines[k - 1]).strip() for k in range(f.line + 1, f.end_line)]
         code = [c for c in code if c and not c.startswith('local ')]
-        if f.name in revive and len(code) <= 4 and not any(w in ' '.join(code) for w in WAITS):
+        if len(code) <= 4 and not any(w in ' '.join(code) for w in WAITS):
             wrappers.add(f.name)
     if wrappers:
-        wnames = dict((n, n) for n in wrappers)
+        at_wrapper = _call_lines(text, dict((n, n) for n in wrappers))
         for f in funcs:
             if f.name in wrappers:
                 continue
-            for k in range(f.line, f.end_line):
-                l = lines[k - 1]
-                if _sitios(l, wnames):
-                    revive.add(f.name)
-                    last[f.name] = k
+            for k in _within(at_wrapper, f.line - 1, f.end_line - 1):
+                revive.add(f.name)
+                last[f.name] = k + 1
     via = {}
     names = dict((n, n) for n in revive)
+    may = sorted(set(_call_lines(text, names)).union(k for k, l in enumerate(lines) if 'function' in l))
     for f in funcs:
         if f.name in revive:
             continue
-        for k in range(f.line + 1, f.end_line):
-            l = lines[k - 1]
+        for k in _within(may, f.line, f.end_line - 1):
+            l = lines[k]
             hit = set(n for _i, _j, n in _sitios(l, names))
             hit |= set(n for n in re.findall(r'\bfunction\s+(\w+)', l.split('//')[0]) if n in revive)
             if hit and not re.search(r'\b(?:TriggerAddAction|TimerStart|TriggerAddCondition)\s*\(', l):
                 via.setdefault(f.name, set()).update(hit)
-                last[f.name] = k
+                last[f.name] = k + 1
 
     def code_of(expr, k):
         m = re.match(r'^function(\w+)$', al.resolve(expr, k))
@@ -361,7 +388,10 @@ def creep_sites(text, tree):
     dead = death_actions(text)
     funcs = _functions(tree)
     respawners, makers = set(), set()
+    at_make, at_wait = _call_lines(text, CREEP_MAKE), _call_lines(text, WAITS)
     for f in funcs:
+        if not _within(at_make, f.line - 1, f.end_line - 1):
+            continue
         body = ''.join(_code_part(lines[k - 1]) for k in range(f.line, f.end_line))
         if any(c in body for c in CREEP_MAKE) and _calls(body, CREEP_MAKE):
             makers.add(f.name)
@@ -373,6 +403,8 @@ def creep_sites(text, tree):
                                                                        kind):
                     respawners.add(f.name)
     for f in funcs:
+        if not _within(at_wait, f.line - 1, f.end_line - 1):
+            continue
         own, waits = set(), []
         died = f.name in dead or 'GetDyingUnit' in ''.join(lines[f.line - 1:f.end_line])
         for k in range(f.line, f.end_line):
@@ -432,9 +464,9 @@ _RX_CODE_STOP = re.compile('["\'/]')
 
 
 def _code_part(line):
-    m = _RX_CODE_STOP.search(line)
-    if m is None:
+    if '//' not in line:
         return line.rstrip('\r\n')
+    m = _RX_CODE_STOP.search(line)
     i, n = m.start(), len(line)
     while i < n:
         c = line[i]
@@ -684,39 +716,44 @@ def item_typing(lines, funcs, item_vals):
     for f in funcs:
         own[f.name] = set(n for _t, n in f.params) | set(d.name for d in f.locals)
 
-    def typed(expr, fname):
+    def source(expr, fname):
         e = expr.strip()
         m = RX_INT_LITERAL.fullmatch(e)
         if m:
-            return _literal_value(m.group(0)) in vals
+            return _literal_value(m.group(0)) in vals or None
         m = re.match(r'^(\w+)(?:\s*\[.*\])?$', e)
         if not m:
-            return False
+            return None
         n = m.group(1)
-        return n in local[fname] if n in own[fname] else n in glob
+        return (local[fname] if n in own[fname] else glob), n
 
     if not vals:
         return literal, local, dict((f.name, set()) for f in funcs)
+    passes = []
+    rx_set = re.compile(r'\s*(?:set|local\s+\w+)\s+(\w+)\s*(?:\[.*?\])?\s*=\s*(.+?)\s*$')
+    called = dict((f.name, f.name) for f in funcs if f.params)
+    for f in funcs:
+        for k in range(f.line, f.end_line):
+            c = codes[k - 1]
+            if '=' in c:
+                m = rx_set.match(c)
+                src = source(m.group(2), f.name) if m else None
+                if src:
+                    passes.append((src, local[f.name] if m.group(1) in own[f.name] else glob, m.group(1)))
+            if '(' in c:
+                for ini, fim, name in _sitios(c, called):
+                    a = _args(c, c.index('(', fim))
+                    if not a:
+                        continue
+                    for (s, e), (_type, param) in zip(a[0], by[name].params):
+                        src = source(c[s:e], f.name)
+                        if src:
+                            passes.append((src, local[name], param))
     for _round in range(4):
         before = len(glob) + sum(len(x) for x in local.values())
-        for f in funcs:
-            for k in range(f.line, f.end_line):
-                c = codes[k - 1]
-                if '=' in c:
-                    m = re.match(r'\s*(?:set|local\s+\w+)\s+(\w+)\s*(?:\[.*?\])?\s*=\s*(.+?)\s*$', c)
-                    if m and typed(m.group(2), f.name):
-                        (local[f.name] if m.group(1) in own[f.name] else glob).add(m.group(1))
-                if '(' in c:
-                    for ini, fim, name in _sitios(c, names):
-                        g = by[name]
-                        if not g.params:
-                            continue
-                        a = _args(c, c.index('(', fim))
-                        if not a:
-                            continue
-                        for i, (s, e) in enumerate(a[0][:len(g.params)]):
-                            if typed(c[s:e], f.name):
-                                local[name].add(g.params[i][1])
+        for src, kept, name in passes:
+            if src is True or src[1] in src[0]:
+                kept.add(name)
         if len(glob) + sum(len(x) for x in local.values()) == before:
             break
     out = dict((f.name, local[f.name] | glob) for f in funcs)
@@ -746,15 +783,19 @@ def chance_sites(text, tree, item_vals=None):
     def body(f):
         return lines[f.line - 1:f.end_line]
 
-    makes = set(f.name for f in funcs if any(_sitios(l, ITEM_MAKE) for l in body(f)))
+    def with_one(indexes):
+        return set(f.name for f in funcs if _within(indexes, f.line - 1, f.end_line))
+
+    makes = with_one(_call_lines(text, ITEM_MAKE))
+    at_random = [k for k, l in enumerate(lines) if 'GetRandom' in l]
+    random = with_one(at_random)
     for _round in range(2):
         names = dict((n, n) for n in makes)
-        makes |= set(f.name for f in funcs if f.name not in makes and
-                     any(_sitios(l, names) for l in body(f)))
+        makes |= with_one(_call_lines(text, names))
     mk = dict((n, n) for n in makes)
     _literal, _typed, tables = item_typing(lines, funcs, item_vals)
     keeps = set(f.name for f in funcs if f.name not in makes and tables.get(f.name) and
-                'GetRandom' in ''.join(body(f)) and
+                f.name in random and
                 any(_handles_item(_code_part(l), tables[f.name]) for l in body(f)))
 
     def creates(line_numbers, f=None):
@@ -766,11 +807,20 @@ def chance_sites(text, tree, item_vals=None):
                 return True
         return False
 
+    at_take = _call_lines(text, ITEM_TAKE)
+    kinds = {}
+
     def kind_of(f):
+        k = kinds.get(f.name)
+        if k is None:
+            k = kinds[f.name] = kind_read(f)
+        return k
+
+    def kind_read(f):
         src = ''.join(body(f))
         if RX_DEATH.search(src):
             return 'drop'
-        if any(_sitios(l, ITEM_TAKE) for l in body(f)):
+        if _within(at_take, f.line - 1, f.end_line):
             return 'craft'
         return 'drop'
 
@@ -830,7 +880,7 @@ def chance_sites(text, tree, item_vals=None):
         return d
 
     upgrades = set(f.name for f in funcs if f.name not in makes and f.name not in keeps and
-                   RX_ITEM_EVENT.search(''.join(body(f))) and 'GetRandom' in ''.join(body(f)))
+                   f.name in random and RX_ITEM_EVENT.search(''.join(body(f))))
 
     def upgrade(f, k, op, cs, ce):
         code = _code_part(lines[k - 1])
@@ -857,7 +907,7 @@ def chance_sites(text, tree, item_vals=None):
             ds = set(d for _c, _k, d in conds[f.name])
             if len(ds) == 1:
                 owners += [(c, k, d) for c, k, d in conds[f.name]]
-        if not owners:
+        if not owners or f.name not in random and not any(draws(c) for c, _k, _d in owners):
             continue
         for k in range(f.line + 1, f.end_line):
             code = code_at(k)
@@ -1089,7 +1139,12 @@ def altar_misc(data, factor):
 
 
 def _count(text, calls):
-    return sum(swap_calls.pluralize(text, calls).values())
+    return _counts(text, calls)[0]
+
+
+def _counts(text, *tables):
+    per = swap_calls.pluralize(text, dict.fromkeys(n for t in tables for n in t))
+    return [sum(per[n] for n in t) for t in tables]
 
 
 def _read(path):
@@ -1146,14 +1201,16 @@ def scan(path):
         return out
     sites, revive, untouched = respawn_sites(text, tree)
     chances = chance_sites(text, tree, item_values(_a))
+    xp, xp_set, shake, fog = _counts(text, XP_CALLS, SET_XP, SHAKE_CALLS, FOG_CALLS)
+    vip = vip_sites(text)
     out['supported'] = True
     out['found'] = {
-        'xp_calls': _count(text, XP_CALLS),
-        'xp_set': _count(text, SET_XP),
+        'xp_calls': xp,
+        'xp_set': xp_set,
         'gold_script': len(re.findall(r'PLAYER_STATE_RESOURCE_(?:GOLD|LUMBER)', text)),
         'save_load': bool(RX_SAVE.search(text) or restore_sites(text)),
-        'shake_calls': _count(text, SHAKE_CALLS),
-        'fog_calls': _count(text, FOG_CALLS),
+        'shake_calls': shake,
+        'fog_calls': fog,
         'revive_functions': len(revive),
         'revive_waits': len(sites),
         'revive_untouched': untouched[:20],
@@ -1161,8 +1218,8 @@ def scan(path):
         'drop_chances': sum(1 for c in chances if c[4] == 'drop'),
         'drop_tables': dist_items(text),
         'craft_chances': sum(1 for c in chances if c[4] == 'craft'),
-        'vip_names': sorted(set(v[4] for v in vip_sites(text)))[:30],
-        'vip_checks': len(vip_sites(text)),
+        'vip_names': sorted(set(v[4] for v in vip))[:30],
+        'vip_checks': len(vip),
         'kk_mall': bool(re.search(r'DzAPI_Map_(?:HasMallItem|GetMapLevel|GetPlatformVIP|IsPlatformVIP)', text)),
     }
     return out
