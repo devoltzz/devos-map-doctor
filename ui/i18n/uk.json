@@ -4051,5 +4051,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Файл тіней (war3map.shd) пошкоджений в оригінальній карті: у копії він порожній, без тіней на місцевості.",
  "damaged in the original: now empty": "пошкоджений в оригіналі: тепер порожній",
  "the template of a key": "шаблон ключа",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: назва карти, яку перевіряє плагін ModelEncrypt карти"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: назва карти, яку перевіряє плагін ModelEncrypt карти",
+ "the image": "зображення"
 }
