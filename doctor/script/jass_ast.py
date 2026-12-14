@@ -2,6 +2,7 @@
 import collections
 import contextlib
 import gc
+import itertools
 import os
 import re
 import sys
@@ -1488,8 +1489,12 @@ _V_CLOSERS = {Function: ('endfunction', 'function'), Method: ('endfunction', 'fu
               StaticIfStmt: ('endif', 'static if'), LoopStmt: ('endloop', 'loop')}
 
 
+FREEZE_TREES = [False]
+FREEZE_MIN = 1 << 20
+
+
 @contextlib.contextmanager
-def _tree_work():
+def _tree_work(size=0):
     if sys.getrecursionlimit() < 20000:
         sys.setrecursionlimit(20000)
     enabled = gc.isenabled()
@@ -1498,6 +1503,8 @@ def _tree_work():
         yield
     finally:
         if enabled:
+            if FREEZE_TREES[0] and size >= FREEZE_MIN:
+                gc.freeze()
             gc.enable()
 
 
@@ -1516,7 +1523,7 @@ def parse(text, vjass=False):
     elif text[:3] == '\xef\xbb\xbf':
         text = text[3:]
     try:
-        with _tree_work():
+        with _tree_work(len(text)):
             if len(text) >= NATIVE_MIN:
                 tree = _parse_native(text)
                 if tree is not None:
@@ -1537,19 +1544,28 @@ _SHARED = collections.OrderedDict()
 
 
 def parse_shared(text, vjass=False):
-    if len(text) > SHARED_CHARS:
-        return parse(text, vjass)
     key = (text, bool(vjass))
     tree = _SHARED.get(key)
     if tree is not None:
         _SHARED.move_to_end(key)
-        return tree
-    tree = parse(text, vjass)
-    _SHARED[key] = tree
-    total = sum(len(k[0]) for k in _SHARED)
-    while len(_SHARED) > 1 and (len(_SHARED) > SHARED_MAX or total > SHARED_CHARS):
-        old, _t = _SHARED.popitem(last=False)
+        return _keep_nodes(tree)
+    total = sum(len(k[0]) for k in _SHARED) + len(text)
+    while _SHARED and (len(_SHARED) >= SHARED_MAX or total > SHARED_CHARS):
+        old = _SHARED.popitem(last=False)[0]
         total -= len(old[0])
+    tree = _SHARED[key] = _keep_nodes(parse(text, vjass))
+    return tree
+
+
+def forget_large():
+    if any(len(k[0]) > SHARED_CHARS for k in _SHARED):
+        _SHARED.clear()
+
+
+def _keep_nodes(tree):
+    if _KEPT[0]:
+        for f in tree.functions:
+            _KEPT[1].setdefault(id(f), [f, None])
     return tree
 
 
@@ -1934,7 +1950,34 @@ _STACKED.update({
 })
 
 
+_KEPT = [0, {}]
+
+
+@contextlib.contextmanager
+def nodes_kept():
+    _KEPT[0] += 1
+    try:
+        yield
+    finally:
+        _KEPT[0] -= 1
+        if not _KEPT[0]:
+            _KEPT[1] = {}
+
+
 def walk(node):
+    if not _KEPT[0]:
+        return _walk(node)
+    kept = _KEPT[1].get(id(node))
+    if kept is None:
+        if type(node) is Script:
+            return itertools.chain((node,), itertools.chain.from_iterable(map(walk, _STACKED[Script](node)[::-1])))
+        return _walk(node)
+    if kept[1] is None:
+        kept[1] = list(_walk(node))
+    return iter(kept[1])
+
+
+def _walk(node):
     stack = [node]
     pop, extend, stacked = stack.pop, stack.extend, _STACKED.__getitem__
     while stack:
