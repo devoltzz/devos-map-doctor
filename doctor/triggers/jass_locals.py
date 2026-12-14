@@ -35,6 +35,7 @@ QUIET = ('CHAT', 'TIMER', 'PERIODIC', 'KEY', 'DIALOG', 'LEAVE_GAME', 'PLAYER_LEA
 WAIT = 'a wait'
 RX_VJASS_OPENER = re.compile(r'^[ \t]*(?:private[ \t]+|public[ \t]+)?(?:scope|library|library_once|struct|module|'
                              r'interface)\b', re.M)
+RX_VJASS_OPENER_NEXT = re.compile(r'\n' + RX_VJASS_OPENER.pattern[1:])
 RX_HOOK = re.compile(r'^[ \t]*hook[ \t]+(\w+)', re.M)
 RX_WORD = re.compile(r'\b[A-Za-z_]\w*\b')
 RX_BLOCK_FUNCTION = re.compile(r'^[ \t]*(?:(?:private|public|static|stub|constant)[ \t]+)*(?:function|method)[ \t]+'
@@ -72,7 +73,7 @@ class _Opaque(object):
 
 
 def masked_text(text):
-    if not RX_VJASS_OPENER.search(text):
+    if not RX_VJASS_OPENER.match(text) and not RX_VJASS_OPENER_NEXT.search(text):
         return text, None
     if _LAST[0] is not None and _LAST[0] == text and not isinstance(_LAST[1], BaseException):
         return _LAST[1][1], _LAST[1][2]
@@ -97,7 +98,8 @@ def _parse(text):
     if _LAST[0] is not None and _LAST[0] == text and not isinstance(_LAST[1], BaseException) and \
             _LAST[1][2] is None:
         return _LAST[1][0]
-    tree = jass_ast.parse(text)
+    forget()
+    tree = jass_ast.parse_shared(text)
     _LAST[:] = [text, (tree, text, None)]
     return tree
 
@@ -107,8 +109,9 @@ def tolerant(text):
         if isinstance(_LAST[1], BaseException):
             raise _LAST[1]
         return _LAST[1]
+    forget()
     try:
-        out = jass_ast.parse(text), text, None
+        out = jass_ast.parse_shared(text), text, None
     except jass_ast.JassSyntaxError as e:
         masked, opaque = masked_text(text)
         if opaque is None:
@@ -270,27 +273,34 @@ def graph(tree, opaque=None):
 
 def _closure_facts(fs, edges, unresolved, tree=None):
     calls_of = _calls if tree is None else (lambda f, _c=_facts(tree).calls: _c[id(f)])
-    fires = dict((n, set(c.name for c in calls_of(f) if c.name in ALL_FIRING or RX_ISSUE.match(c.name)))
-                 for n, f in fs.items())
-    unres = dict((n, n in unresolved) for n in fs)
-    rev = collections.defaultdict(set)
+    bits, facts = {}, {}
+    for n, f in fs.items():
+        facts[n] = 1 if n in unresolved else 0
+        for c in calls_of(f):
+            b = bits.get(c.name)
+            if b is None:
+                firing_call = c.name in ALL_FIRING or RX_ISSUE.match(c.name)
+                b = bits[c.name] = 2 << sum(1 for x in bits.values() if x) if firing_call else 0
+            facts[n] |= b
+    rev = collections.defaultdict(list)
     for x, ys in edges.items():
-        for y in ys:
-            rev[y].add(x)
-    work = list(fs)
+        if x in facts:
+            for y in ys:
+                rev[y].append(x)
+    work = [n for n, b in facts.items() if b]
+    waiting = set(work)
     while work:
         y = work.pop()
+        waiting.discard(y)
+        mine = facts[y]
         for x in rev.get(y, ()):
-            if x not in fires:
-                continue
-            grow = not fires[y] <= fires[x]
-            if grow:
-                fires[x] |= fires[y]
-            if unres[y] and not unres[x]:
-                unres[x] = grow = True
-            if grow:
-                work.append(x)
-    return fires, unres
+            if mine & ~facts[x]:
+                facts[x] |= mine
+                if x not in waiting:
+                    waiting.add(x)
+                    work.append(x)
+    names = dict((b, frozenset(n for n, x in bits.items() if x & b)) for b in set(facts.values()))
+    return dict((n, names[b]) for n, b in facts.items()), dict((n, bool(b & 1)) for n, b in facts.items())
 
 
 def _flatten(stmts, loops, out):
