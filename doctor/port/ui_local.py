@@ -1,5 +1,5 @@
 # Wraps the interface events of the platform so they run only for the local player.
-import re
+from doctor.port import fast_rx as re
 
 
 REGISTROS = {
