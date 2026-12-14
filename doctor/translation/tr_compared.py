@@ -33,18 +33,19 @@ RX_ASSIGN = re.compile(r'^\s*(?:set\s+(\w+)\s*(?:\[[^\]]*\])?\s*=|local\s+string
 def _scopes(line_list):
     of_line, local_vars, current = [], collections.defaultdict(set), None
     for line in line_list:
-        m = tx.RX_FUNCTION.match(line)
+        com_funcao = 'function' in line
+        m = tx.RX_FUNCTION.match(line) if com_funcao else None
         if m:
             current = m.group(1)
             header = re.match(r'.*?takes\s+(.*?)\s+returns', line)
             if header and header.group(1).strip() != 'nothing':
                 local_vars[current].update(p.split()[-1] for p in header.group(1).split(',') if p.split())
-        elif current is not None:
+        elif current is not None and 'local' in line:
             lo = re.match(r'\s*local\s+\w+\s+(?:array\s+)?(\w+)', line)
             if lo:
                 local_vars[current].add(lo.group(1))
         of_line.append(current)
-        if current is not None and tx.RX_END_FUNCTION.match(line):
+        if com_funcao and current is not None and tx.RX_END_FUNCTION.match(line):
             current = None
     return of_line, local_vars
 
@@ -57,7 +58,7 @@ def external_variables(line_list, scopes=None):
     of_line, local_vars = scopes or _scopes(line_list)
     vals = collections.defaultdict(list)
     for i, line in enumerate(line_list):
-        m = RX_ASSIGN.match(line)
+        m = RX_ASSIGN.match(line) if '=' in line else None
         if m:
             vals[_var_key(m.group(1) or m.group(2), of_line[i], local_vars)].append(m.group(3))
     return {n for n, rs in vals.items()
@@ -77,6 +78,8 @@ def measure(jtexto, entries, tr):
     scopes = _scopes(line_list)
     external_vars = external_variables(line_list, scopes)
     for txt_ln, line in enumerate(line_list):
+        if '"' not in line:
+            continue
         for pos, lit in ki.literals(line):
             if lit not in by:
                 continue
