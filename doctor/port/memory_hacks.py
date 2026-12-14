@@ -1,5 +1,7 @@
 # Gives the memory hacks of patch 1.2x their Reforged equivalent, or neutralizes them.
-import re
+import bisect
+
+from doctor.port import fast_rx as re
 
 
 RX_FUNC = re.compile(r'^([ \t]*)(?:constant[ \t]+)?function[ \t]+(\w+)[ \t]+takes[ \t]+(.*?)[ \t]+returns[ \t]+(\w+)')
@@ -9,6 +11,7 @@ RX_RETURN_ID = re.compile(r'^[ \t]*return[ \t]+\(*[ \t]*([A-Za-z_]\w*)[ \t]*\)*[
 RX_RETURN_I2R = re.compile(r'^([ \t]*return[ \t]+)\(*[ \t]*([A-Za-z_]\w*)(?:[ \t]*\))*([ \t]*(?://.*)?)$')
 RX_GLOBAL = re.compile(r'^[ \t]*(?:constant[ \t]+)?(\w+)[ \t]+(array[ \t]+)?([A-Za-z_]\w*)')
 RX_WORD = re.compile(r'[A-Za-z_]\w*')
+RX_BARE = re.compile(r'(?<![\w$])[A-Za-z_]\w*+(?![ \t]*\[)')
 NEUTRAL = {'integer': '0', 'real': '0.0', 'boolean': 'false', 'string': 'null'}
 VAZIA = 'KKMH_vazio'
 TABLE_NAME = 'KK_mh_ht'
@@ -203,6 +206,20 @@ def _code_only(ln, fn, as_text=False):
     return ''.join(out)
 
 
+def _bare_lines(line_list, names):
+    unique = list(dict.fromkeys(line_list))
+    text = '\n'.join(unique)
+    found = names.intersection(RX_BARE.findall(text))
+    if not found:
+        return set()
+    starts, p = [], 0
+    for line in unique:
+        starts.append(p)
+        p += len(line) + 1
+    bare = set(unique[bisect.bisect_right(starts, m.start()) - 1] for m in RX_BARE.finditer(text) if m.group() in found)
+    return set(i for i, line in enumerate(line_list) if line in bare)
+
+
 def applies(body_text, ref_text, equivalents=True, neutralize=False, suffix=''):
     info = {'conversions': [], 'effects': [], 'arrays': {}, 'codes': [], 'neutrals': [], 'i2r': [], 'no_use': []}
     if not equivalents and not neutralize:
@@ -298,6 +315,7 @@ def applies(body_text, ref_text, equivalents=True, neutralize=False, suffix=''):
         if vectors:
             rxs = {}
             as_text = starts_in_string(line_list)
+            maybe = _bare_lines(line_list, vectors)
             for begin, end_pos, _r, _n, ps, _ret in _functions(line_list):
                 own = set(p[1] for p in ps)
                 for line in line_list[begin + 1:end_pos]:
@@ -314,6 +332,8 @@ def applies(body_text, ref_text, equivalents=True, neutralize=False, suffix=''):
                 if rx is None:
                     continue
                 for k in range(begin + 1, end_pos):
+                    if k not in maybe:
+                        continue
                     line = line_list[k]
                     if name_list.isdisjoint(RX_WORD.findall(line)) or not rx.search(line) or RX_LOCAL.match(line):
                         continue
