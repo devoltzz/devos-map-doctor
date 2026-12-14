@@ -35,6 +35,7 @@ _READ_LOCK = threading.Lock()
 
 
 class CascError(Exception):
+    no_game = None
     pass
 
 
@@ -195,7 +196,9 @@ class CascWC3(object):
         self.is_pack = False
         self.data_bytes = os.path.join(self.game, 'Data', 'data')
         if not os.path.isdir(self.data_bytes):
-            raise CascError('no Data\\data in %s' % self.game)
+            e = CascError('no Data\\data in %s' % self.game)
+            e.no_game = self.game
+            raise e
         self.build_info = read_build_info(self.game)
         self.build_key = self.build_info['Build Key']
         self.config = read_config(self.game, self.build_key)
