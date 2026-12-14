@@ -6,6 +6,7 @@ from doctor.fix import unprotect
 from doctor.script import jass_ast
 from doctor.script import lua_ast
 from doctor.models import model_check
+from doctor.mpq import mpqread
 from doctor.script import missing_natives
 from doctor.fix import single_player
 
@@ -596,7 +597,7 @@ def thread_items(text, own_blizzard=None, seconds=8.0):
         path = os.path.join(REF_30, name)
         libs.append(jass_ast.read_script(path) if os.path.isfile(path) else (triggerdata.game_script(name) or ''))
     try:
-        r = jass_eval.thread_limits(text, libs, seconds=seconds)
+        r = jass_eval.thread_limits(text, libs, seconds=seconds, budget=10000000)
     except Exception:
         return []
     if not r['over']:
@@ -985,7 +986,7 @@ def _script_items(src, diag, progress, version=None, extra=None):
                       % _label(version), 'none')], False
     tree = None
     try:
-        tree = jass_ast.parse(text) if lang == 'jass' else lua_ast.parse(text)
+        tree = jass_ast.parse_shared(text) if lang == 'jass' else lua_ast.parse(text)
     except (jass_ast.JassSyntaxError, lua_ast.LuaSyntaxError) as e:
         vjass = lang == 'jass' and re.search(r'(?m)^\s*(?:scope|library|struct|interface|module)\s+\w', text)
         if vjass:
@@ -1115,6 +1116,8 @@ def _source(path, diag, codes):
     return path
 
 
+@mpqread.whole_map_kept()
+@jass_ast.nodes_kept()
 def check(path, progress=None, diag=None, version=None):
     version = _version(version)
     p = progress or _nothing
