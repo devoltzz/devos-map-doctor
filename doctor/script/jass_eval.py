@@ -263,17 +263,70 @@ OP_LIMIT_HIGH = 2400000
 
 
 def thread_limits(script, libraries=(), seconds=20.0, early=5.0, budget=40000000):
-    it = Interpreter(script, libraries, budget=budget, seconds=seconds)
-    it.early = early
-    complete = True
+    r = _native_costs(script, libraries, seconds, early, budget)
+    if r is None:
+        it = Interpreter(script, libraries, budget=budget, seconds=seconds)
+        it.early = early
+        complete = True
+        try:
+            it.start()
+            it.run_early()
+        except Budget:
+            complete = False
+        r = {'complete': complete, 'costs': it.thread_costs, 'stopped': it.thread_budget}
+    over = sorted(((n, c) for n, c in r['costs'].items() if c > OP_LIMIT_LOW), key=lambda x: -x[1])
+    return {'over': [(n, c, 'stops' if c > OP_LIMIT_HIGH else 'may stop') for n, c in over],
+            'complete': r['complete'], 'stopped': sorted(r['stopped'])}
+
+
+def _native_costs(script, libraries, seconds, early, budget):
+    from doctor.script import jass_native
+    run_native = jass_native.load_thread_costs()
+    texts = _native_texts(script, libraries) if run_native else None
+    if texts is None:
+        return None
+    return run_native(_kept_handles(), texts, budget, seconds, early, _frames_left())
+
+
+def native_names(script, libraries, files, expressions, budget, seconds, early, total):
+    from doctor.script import jass_native
+    run_native = jass_native.load_file_names()
+    texts = _native_texts(script, libraries) if run_native else None
+    if texts is None:
+        return None
+    files = ''.join('%s\t%s\n' % (n, ','.join(map(str, places))) for n, places in files.items())
     try:
-        it.start()
-        it.run_early()
-    except Budget:
-        complete = False
-    over = sorted(((n, c) for n, c in it.thread_costs.items() if c > OP_LIMIT_LOW), key=lambda x: -x[1])
-    return {'over': [(n, c, 'stops' if c > OP_LIMIT_HIGH else 'may stop') for n, c in over], 'complete': complete,
-            'stopped': sorted(it.thread_budget)}
+        asked = [e.encode('latin-1') for e in expressions]
+    except UnicodeEncodeError:
+        return None
+    r = run_native('\n'.join(_kept_handles()).encode('latin-1'), files.encode('latin-1'), asked, texts, budget, seconds,
+                   early, max(0.0, total), _frames_left())
+    if r is not None:
+        _handle_natives(r['handles'])
+    return r
+
+
+def _native_texts(script, libraries):
+    texts = []
+    for t in [x for x in libraries if x] + [script]:
+        t = _script_bytes(t)
+        enc = jass_ast._native_bytes(t[3:] if t[:3] == '\xef\xbb\xbf' else t)
+        if enc is None or not enc[1]:
+            return None
+        texts.append(enc[0])
+    return texts
+
+
+def _frames_left():
+    frames, f = 0, sys._getframe(1)
+    while f is not None:
+        frames, f = frames + 1, f.f_back
+    return max(sys.getrecursionlimit(), 20000) - frames
+
+
+def _kept_handles():
+    return [n for n, f in NATIVES.items() if n not in ('HaveSavedHandle', 'RemoveSavedHandle') and
+            f in (_save_h, _load_h)]
 
 
 _LIB_TREES = {}
