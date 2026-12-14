@@ -1,14 +1,16 @@
 # Ports a KK or M16 platform map to Warcraft III 3.0 in one run, with a report of what is left.
+import bisect
 import collections
 import contextlib
 import io
+import itertools
 import json
 import os
-import re
 import hashlib
 import shutil
 import time
 
+from doctor.port import fast_rx as re
 from doctor.mpq import mpqread
 from doctor.app import job_progress
 from doctor.port import new
@@ -46,10 +48,41 @@ def _muted(f, *a, **k):
     return v, buf.getvalue()
 
 
+NO_RETAG = {}
+
+
 def _writes(file_path, data_bytes):
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    with open(file_path, 'wb') as f:
+    try:
+        f = open(file_path, 'wb')
+    except FileNotFoundError:
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        f = open(file_path, 'wb')
+    with f:
         f.write(data_bytes)
+
+
+def _write_extracted(file_path, data_bytes):
+    _writes(file_path, data_bytes)
+    if not file_path.lower().endswith('.mdx'):
+        return
+    try:
+        from doctor.models import model_check
+        if not model_check.retag_800_layout(data_bytes)[0]:
+            st = os.stat(file_path)
+            NO_RETAG[os.path.normcase(file_path)] = (st.st_size, st.st_mtime_ns)
+    except Exception:
+        pass
+
+
+def _no_retag(file_path):
+    noted = NO_RETAG.get(os.path.normcase(file_path))
+    if noted is None:
+        return False
+    try:
+        st = os.stat(file_path)
+    except OSError:
+        return False
+    return (st.st_size, st.st_mtime_ns) == noted
 
 
 def _destination(root, fname):
@@ -443,7 +476,7 @@ def names_and_extraction(map_path, extract, log):
             d = a.read(n)
             if d is None:
                 raise ValueError('no data')
-            _writes(_destination(extract, n), d)
+            _write_extracted(_destination(extract, n), d)
         except Exception as e:
             unreadable_items.append('%s (%s)' % (n, str(e)[:60]))
             continue
@@ -694,7 +727,10 @@ def shop_baits(texts, line_list=4):
 
 def _punishment_marks(ls, acquire_range=6):
     out = set()
-    for j, line in enumerate(ls):
+    starts = list(itertools.accumulate((len(line) + 1 for line in ls), initial=0))
+    near = sorted(set(bisect.bisect_right(starts, m.start()) - 1 for m in RX_PUNISHMENT.finditer('\n'.join(ls))))
+    for j in near:
+        line = ls[j]
         s = line.strip()
         if not s or s.startswith(('//', '--')) or not RX_PUNISHMENT.search(line):
             continue
@@ -2171,6 +2207,8 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 if not f.lower().endswith('.mdx'):
                     continue
                 mdx_path = os.path.join(base_dir, f)
+                if _no_retag(mdx_path):
+                    continue
                 try:
                     with open(mdx_path, 'rb') as h:
                         mdx_data = h.read()
