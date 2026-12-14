@@ -204,6 +204,123 @@ def load_standard():
     return globals_block, calls
 
 
+def load_thread_costs():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'jass_thread_costs'):
+        return None
+    vp, sz = ctypes.c_void_p, ctypes.c_size_t
+    if dll.jass_thread_costs.argtypes is None:
+        dll.jass_thread_costs.argtypes = [ctypes.c_char_p, sz, ctypes.c_int64, ctypes.c_double, ctypes.c_double,
+                                          ctypes.c_uint32, ctypes.POINTER(vp), ctypes.POINTER(sz)]
+        dll.jass_thread_costs.restype = ctypes.c_int
+
+    def costs(handle_natives, texts, budget, seconds, early, limit):
+        parts = ['\n'.join(handle_natives).encode('latin-1')] + list(texts)
+        data = b''.join(len(t).to_bytes(4, 'little') + t for t in parts)
+        p, n = vp(), sz()
+        if dll.jass_thread_costs(data, len(data), budget, seconds, early, limit, ctypes.byref(p), ctypes.byref(n)) != 0:
+            return None
+        try:
+            rows = [x.split('\t') for x in ctypes.string_at(p.value, n.value).decode('latin-1').split('\n')[:-1]]
+        finally:
+            dll.jass_free(p, n.value)
+        head = [int(x) for x in rows[0][1:]]
+        return {'complete': bool(head[0]), 'steps': head[1], 'ops': head[2], 'crashes': head[3],
+                'costs': dict((r[2], int(r[1])) for r in rows[1:] if r[0] == 'c'),
+                'stopped': [r[2] for r in rows[1:] if r[0] == 's']}
+    return costs
+
+
+def load_file_names():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'jass_file_names'):
+        return None
+    vp, sz = ctypes.c_void_p, ctypes.c_size_t
+    if dll.jass_file_names.argtypes is None:
+        dll.jass_file_names.argtypes = [ctypes.c_char_p, sz, ctypes.c_int64, ctypes.c_double, ctypes.c_double,
+                                        ctypes.c_double, ctypes.c_uint32, ctypes.POINTER(vp), ctypes.POINTER(sz)]
+        dll.jass_file_names.restype = ctypes.c_int
+
+    def join(parts):
+        return b''.join(len(t).to_bytes(4, 'little') + t for t in parts)
+
+    def names(handles, files, expressions, texts, budget, seconds, early, total, limit):
+        data = join([handles, files, join(expressions)] + list(texts))
+        p, n = vp(), sz()
+        if dll.jass_file_names(data, len(data), budget, seconds, early, total, limit, ctypes.byref(p),
+                               ctypes.byref(n)) != 0:
+            return None
+        try:
+            raw = ctypes.string_at(p.value, n.value)
+        finally:
+            dll.jass_free(p, n.value)
+        out, i = [], 0
+        while i < len(raw):
+            k = int.from_bytes(raw[i:i + 4], 'little')
+            out.append(raw[i + 4:i + 4 + k].decode('latin-1'))
+            i += 4 + k
+        stopped, steps, crashes, unknown, count = [int(x) for x in out[0].split('\t')]
+        records = []
+        for k in range(2, 2 + 2 * count, 2):
+            native, argument, thread = out[k].split('\t')
+            records.append((native, int(argument), out[k + 1], thread or None))
+        texts_ = [x[1:] if x[:1] == '=' else False if x == '-' else None for x in out[2 + 2 * count:]]
+        return {'stopped': stopped, 'steps': steps, 'crashes': crashes, 'unknown': unknown,
+                'handles': [x for x in out[1].split('\n') if x], 'records': records, 'texts': texts_}
+    return names
+
+
+def load_names_cited():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'names_cited'):
+        return None
+    vp, sz = ctypes.c_void_p, ctypes.c_size_t
+    if dll.names_cited.argtypes is None:
+        dll.names_cited.argtypes = [vp, vp, sz, ctypes.c_char_p, sz, ctypes.c_uint32, vp, sz, ctypes.POINTER(vp),
+                                    ctypes.POINTER(sz)]
+        dll.names_cited.restype = ctypes.c_int
+
+    def cite_call(datas, more=(), expand=False, hash_rows=None):
+        datas = [d if type(d) is bytes else bytes(d) for d in datas]
+        count = len(datas)
+        files = (ctypes.c_char_p * count)(*datas)
+        sizes = (sz * count)(*[len(d) for d in datas])
+        extra = '\0'.join(more).encode('latin-1')
+        pair_ptr, entries = (hash_rows.buffer_info()[0], len(hash_rows) // 4) if hash_rows is not None else (None, 0)
+        p, n = vp(), sz()
+        if (
+            dll.names_cited(
+                files,
+                sizes,
+                count,
+                extra,
+                len(extra),
+                (1 if expand else 0) | (2 if pair_ptr else 0),
+                pair_ptr,
+                entries,
+                ctypes.byref(p),
+                ctypes.byref(n),
+            )
+            != 0
+        ):
+            return None
+        try:
+            raw = ctypes.string_at(p.value, n.value).decode('latin-1')
+        finally:
+            dll.jass_free(p, n.value)
+        if raw[:1] == '\0':
+            return [], raw[1:].split('\0')[:-1]
+        names, _sep, rest = raw.partition('\0\0')
+        return names.split('\0'), rest.split('\0')[:-1]
+    return cite_call
+
+
 def load_data():
     if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
         return None
