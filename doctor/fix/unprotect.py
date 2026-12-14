@@ -288,7 +288,8 @@ def apply_extras(entry, output, extras, progress=None):
                         details = script_indent.fix(src, t, compact=not (extras or {}).get('shrink'))
                     else:
                         from doctor.fix import shrink
-                        details = shrink.shrink(src, t, param if isinstance(param, dict) else None, p)
+                        details = shrink.shrink(src, t, dict({'encoder': 'fast'}, **(param if isinstance(param, dict)
+                                                                                     else {})), p)
                 if (details or {}).get('state') == 'nothing' and not os.path.isfile(t):
                     details = dict(details, state='nothing_to_do', lines=[details.get('reason')])
                 if (details or {}).get('state') in ('nothing_to_do', 'nothing_to_apply') and not os.path.isfile(t):
@@ -364,6 +365,45 @@ def _read(a, fname):
         return a.read(fname, bi=r[1]) if r else None
     except Exception:
         return None
+
+
+READ_AHEAD = 32 << 20
+
+
+def _le_many(a, names):
+    names = list(names)
+    found = []
+    for n in names:
+        try:
+            found.append(a.find(n))
+        except Exception:
+            found.append(None)
+    try:
+        a.validate_batch([(r[1], n) for n, r in zip(names, found) if r])
+    except Exception:
+        pass
+    the_whole, size = [], 0
+
+    def flush():
+        pairs = [(n, bi) for n, bi in the_whole if bi is not None]
+        got = iter(a.read_batch(pairs))
+        for n, bi in the_whole:
+            x = next(got) if bi is not None else None
+            yield n, bi, None if isinstance(x, Exception) else x
+    for n, r in zip(names, found):
+        bi = None
+        if r:
+            try:
+                bi = a.find_locale(n)[1]
+            except Exception:
+                bi = None
+        the_whole.append((n, bi))
+        if bi is not None and bi < len(a.blocks):
+            size += a.blocks[bi][2]
+        if size >= READ_AHEAD or len(the_whole) >= 512:
+            yield from flush()
+            the_whole, size = [], 0
+    yield from flush()
 
 
 def _valid_for_game(a, fname):
@@ -1395,6 +1435,8 @@ def _map_names(a):
 
 
 def game_only_reads(a, name_list):
+    name_list = list(name_list)
+    mpqnames._validate_ahead(a, name_list)
     out = []
     for n in name_list:
         f = a.find(n)
@@ -1461,13 +1503,11 @@ def check_untouched(a, b, name_list, done=()):
     n = 0
     name_list = list(name_list)
     with job_progress.stage('untouched_files'):
-        for k, fname in enumerate(name_list):
-            job_progress.avanca(k + 1, len(name_list))
-            if fname.lower() in done:
-                continue
-            x = _read(a, fname)
+        remaining = [fname for fname in name_list if fname.lower() not in done]
+        for k, ((fname, _bi, x), (_n, _bj, y)) in enumerate(zip(_le_many(a, remaining), _le_many(b, remaining))):
+            job_progress.avanca(k + 1, len(remaining))
             if x is not None:
-                if _read(b, fname) != x:
+                if y != x:
                     raise RuntimeError('%s changed' % fname)
                 n += 1
     return n
@@ -1486,6 +1526,29 @@ def check_content(original, output, exclude=(), extra_names=()):
     outside = set(_key(x) for x in exclude) | set(SPECIAL_FILES)
     out = {'identical': 0, 'different': [], 'missing_items': [], 'empty_files': [], 'unreadable_items': 0}
     unique_names = list(dict.fromkeys(name_list))
+    the_whole, size = [], 0
+
+    def flush():
+        pairs = []
+        for (n, r), x in zip(the_whole, a.read_batch([(n, r[1]) for n, r in the_whole])):
+            if isinstance(x, Exception):
+                out['unreadable_items'] += 1
+            elif x is not None:
+                try:
+                    rb = b.find(n)
+                    same = bool(rb) and a.same_data(b, n, bi=r[1], other_bi=rb[1])
+                except Exception:
+                    rb, same = None, False
+                pairs.append((n, x, rb, same))
+        got = iter(b.read_batch([(n, rb[1]) for n, _x, rb, same in pairs if rb and not same]))
+        for n, x, rb, same in pairs:
+            y = x if same else next(got) if rb else None
+            if y is None or isinstance(y, Exception):
+                (out['empty_files'] if not x else out['missing_items']).append(n)
+            elif x != y:
+                out['different'].append(n)
+            else:
+                out['identical'] += 1
     with quiet(), job_progress.stage('compare', 'Comparing the files'):
         for k, n in enumerate(unique_names):
             job_progress.avanca(k + 1, len(unique_names))
@@ -1501,23 +1564,17 @@ def check_content(original, output, exclude=(), extra_names=()):
                 if equal:
                     out['identical'] += 1
                     continue
-                x = a.read(n, bi=r[1]) if r else None
             except Exception:
                 out['unreadable_items'] += 1
                 continue
-            if x is None:
+            if not r:
                 continue
-            try:
-                rb = b.find(n)
-                y = (x if a.same_data(b, n, bi=r[1], other_bi=rb[1]) else b.read(n)) if rb else None
-            except Exception:
-                y = None
-            if y is None:
-                (out['empty_files'] if not x else out['missing_items']).append(n)
-            elif x != y:
-                out['different'].append(n)
-            else:
-                out['identical'] += 1
+            the_whole.append((n, r))
+            size += a.blocks[r[1]][2] if r[1] < len(a.blocks) else 0
+            if size >= READ_AHEAD or len(the_whole) >= 512:
+                flush()
+                the_whole[:], size = [], 0
+        flush()
     return out
 
 
