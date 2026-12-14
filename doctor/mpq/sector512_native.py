@@ -1,4 +1,4 @@
-# Loads the native sector encoder (zopfli and zlib-ng) when it ships next to the program; without it the Python encoder runs.
+# Loads the native sector encoder (setor512.c) when it ships next to the program; without it the Python encoder runs.
 import ctypes
 import os
 import subprocess
@@ -13,7 +13,8 @@ DEFAULT_OUTPUT = os.path.normpath(os.path.join(HERE, '..', 'cache', 'sector512_n
 DLL = 'setor512.so' if sys.platform.startswith('linux') else 'setor512.dll'
 WASM = 'setor512.wasm'
 VERSION = 'zopfli=1.0.3|zlib-ng=2.2.4'
-MODES = {'zopfli': 0, 'zlib9': 1}
+MODES = {'zopfli': 0, 'zlib9': 1, 'zopfli3': 2, 'quick': 3}
+QUICK_VERSION = 'quick=1'
 ZOPFLI = ('blocksplitter.c', 'cache.c', 'deflate.c', 'hash.c', 'katajainen.c', 'lz77.c', 'squeeze.c', 'tree.c',
           'util.c', 'zlib_container.c', 'gzip_container.c', 'zopfli_lib.c')
 ZLIB_NG = ('adler32.c', 'compress.c', 'crc32.c', 'crc32_braid_comb.c', 'deflate.c', 'deflate_fast.c', 'deflate_huff.c',
@@ -121,6 +122,7 @@ def _through_js():
             out.append(b[pos:pos + k])
             pos += k
         return out
+    sector_slice.modes = tuple(MODES)
     return sector_slice
 
 
@@ -133,6 +135,9 @@ def _by_dll():
         try:
             dll = ctypes.CDLL(p)
             f = dll.s512_fatia
+            if dll.s512_modes() < len(MODES):
+                continue
+            modes = ('quick',) if hasattr(dll, 's512_quick_only') else tuple(MODES)
         except (OSError, AttributeError):
             continue
         f.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
@@ -154,6 +159,7 @@ def _by_dll():
                 pieces.append(raw[pos:pos + t])
                 pos += t
             return pieces
+        sector_slice.modes = modes
         return sector_slice
     return None
 
@@ -181,16 +187,21 @@ def verify(sample_size=None):
         sample_size = b''.join(open(os.path.join(HERE, f), 'rb').read() for f in sorted(os.listdir(HERE))
                                if f.endswith(('.py', '.c', '.j')))[:3 << 20]
     diffs = n = 0
-    for method in ('zopfli', 'zlib9'):
+    for method in ('zopfli', 'zopfli3', 'zlib9'):
         nat = sector_slice(sample_size, 512, 8, method)
         for i, part in enumerate(nat):
             s = sample_size[i * 512:(i + 1) * 512]
             z = zlib.compress(s, 9)
-            if method == 'zopfli' and 1 + len(z) < len(s) + 8:
-                z3 = zz.compress(s, numiterations=15, blocksplitting=False)
+            if method != 'zlib9' and 1 + len(z) < len(s) + 8:
+                z3 = zz.compress(s, numiterations=3 if method == 'zopfli3' else 15, blocksplitting=False)
                 if len(z3) < len(z):
                     z = z3
             python_result = b'\x02' + z if 1 + len(z) < len(s) else s
             diffs += python_result != part
+            n += 1
+    for sector_bytes in (512, 65536):
+        for i, part in enumerate(sector_slice(sample_size, sector_bytes, 8, 'quick')):
+            s = sample_size[i * sector_bytes:(i + 1) * sector_bytes]
+            diffs += part != s if len(part) == len(s) else part[:1] != b'\x02' or zlib.decompress(part[1:]) != s
             n += 1
     return n, diffs
