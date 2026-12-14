@@ -4052,5 +4052,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Soubor stínů (war3map.shd) je v původní mapě poškozený: kopie má prázdný, bez stínů terénu.",
  "damaged in the original: now empty": "v originálu poškozený: nyní prázdný",
  "the template of a key": "šablona klíče",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: název mapy kontrolovaný pluginem ModelEncrypt mapy"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: název mapy kontrolovaný pluginem ModelEncrypt mapy",
+ "the image": "obrázek"
 }
