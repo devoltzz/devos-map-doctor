@@ -1,6 +1,7 @@
 # Rebuilds the GUI triggers of a map from its script, with a round-trip proof for each one.
 import bisect
 import collections
+import functools
 import inspect
 import os
 import re
@@ -1935,6 +1936,16 @@ def _registers_only(node, own, others, functions, depth=0):
     return all(d.initializer is None or plain(d.initializer) for d in node.locals) and walk(node.body)
 
 
+@functools.lru_cache(maxsize=8192)
+def _text_barrier(raw, own, others):
+    try:
+        functions = dict((f.name, f) for f in jass_ast.parse(raw).functions)
+    except jass_ast.JassSyntaxError:
+        functions = {}
+    inits = [f for name, f in functions.items() if name.startswith('InitTrig_')]
+    return not inits or not all(_registers_only(f, own, others - {own}, functions) for f in inits)
+
+
 def _order_info(t, text, td, lang, others=frozenset()):
     if not t.enabled or t.is_comment:
         return set(), False
@@ -1945,13 +1956,7 @@ def _order_info(t, text, td, lang, others=frozenset()):
         raw = text or ''
         barrier = True
         if lang == JASS:
-            try:
-                functions = dict((f.name, f) for f in jass_ast.parse(raw).functions)
-            except jass_ast.JassSyntaxError:
-                functions = {}
-            own = 'gg_trg_' + gui_render.trigger_identifier(t.name)
-            inits = [f for name, f in functions.items() if name.startswith('InitTrig_')]
-            barrier = not inits or not all(_registers_only(f, own, others - {own}, functions) for f in inits)
+            barrier = _text_barrier(raw, 'gg_trg_' + gui_render.trigger_identifier(t.name), others)
         for m in RX_REGISTRATION.finditer(_code_only(raw, lang)):
             codes = RX_EVENT_CODE.findall(m.group(2))
             if codes:
@@ -2051,8 +2056,16 @@ def categorize(mt, td, texts=None, lang=JASS):
         t.category_id = index[i]
     order = editor_order(mt)
     place = dict((k, i) for i, k in enumerate(order))
-    pairs = sum(1 for x in range(len(order)) for y in range(x + 1, len(order))
-                if place[x] > place[y] and live[x] and live[y] and _interact(info[x], info[y]))
+    pairs = (
+        0
+        if order == list(range(len(order)))
+        else sum(
+            1
+            for x in range(len(order))
+            for y in range(x + 1, len(order))
+            if place[x] > place[y] and live[x] and live[y] and _interact(info[x], info[y])
+        )
+    )
     return collections.OrderedDict((names[i], where.count(i)) for i in used), pairs
 
 
@@ -2884,20 +2897,21 @@ def _null_values(res, text, td, ref_dir, skip=()):
     return new
 
 
-def _outside_gui(res, names):
+def _outside_gui(res, names, texts=None):
     if not names or res.triggers is None:
         return set()
     from doctor.triggers import wtg
-    texts = [res.header or '']
-    try:
-        texts += [x or '' for x in wtg.read_wct(res.wct).texts] if res.wct else []
-    except Exception:
-        return set()
+    if texts is None:
+        texts = [res.header or '']
+        try:
+            texts += [x or '' for x in wtg.read_wct(res.wct).texts] if res.wct else []
+        except Exception:
+            return set()
     found = set(re.findall(r'^\s*function\s+(\w+)', '\n'.join(texts), re.M))
     return set(names) & found
 
 
-def _executed_not_worth(res):
+def _executed_not_worth(res, texts=None):
     moved = res.report.get('execute_triggers')
     if not isinstance(moved, dict) or 'refused' in moved:
         moved = {}
@@ -2906,7 +2920,7 @@ def _executed_not_worth(res):
     if isinstance(calls, dict) and 'refused' not in calls:
         moved = dict(moved, **calls)
         where = res.report.get('call_sites') or {}
-        outside = _outside_gui(res, set(w for ws in where.values() for w in ws))
+        outside = _outside_gui(res, set(w for ws in where.values() for w in ws), texts)
         sites.update((f, sum(1 for w in ws if w not in outside)) for f, ws in where.items())
     if not moved or res.triggers is None:
         return set()
@@ -3021,22 +3035,51 @@ def _restore_rewritten(res, text, td, ref_dir, init_per_trigger, say, matcher, e
                        memo_key=None):
     import copy
     before = copy.deepcopy(res)
-    out = _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names,
-                           memo_key and memo_key + ':r1', ())
-    names = set(out.report.get('locals_moves') or ()) | set(out.report.get('bj_functions') or ()) | set(
-        out.report.get('execute_functions') or ()) | set(out.report.get('null_functions') or ()) | set(
-        out.report.get('call_functions') or ())
-    skip =_outside_gui(out, names) | _executed_not_worth(out)
-    if not skip or out.reason:
-        return out
+    skip = []
+    first = (text, td, ref_dir, init_per_trigger)
+    out = _rewritten_round(
+        res, *first, say, matcher, editor_files, object_names, memo_key and memo_key + ':r1', (), skip
+    )
+    assembled = not skip
+    if assembled:
+        skip = _outside_gui(out, _rewritten_names(out)) | _executed_not_worth(out)
+        if not skip or out.reason:
+            return out
+    else:
+        skip, res = skip[0], copy.deepcopy(before)
     say('the 2.6 rewrites again without %d function(s) left in the header or as text' % len(skip))
     again = _rewritten_round(before, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names,
                              memo_key and memo_key + ':r2:' + _stable(sorted(skip)), skip)
     again.report['rewrites_skipped'] = len(skip)
-    return again if again.ok or not out.ok and not again.reason else out
+    if again.ok:
+        return again
+    if not assembled:
+        out = _rewritten_round(res, *first, lambda *a: None, matcher, editor_files, object_names,
+                               memo_key and memo_key + ':r1', ())
+    return again if not out.ok and not again.reason else out
 
 
-def _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names, key, skip):
+def _rewritten_names(res):
+    return set(n for k in ('locals_moves', 'bj_functions', 'execute_functions', 'null_functions', 'call_functions')
+               for n in res.report.get(k) or ())
+
+
+def _skip_before_assembly(res, state):
+    src, _td, _mt, texts, header_text = state[:5]
+    texts = [header_text] + [x or '' for x in texts]
+    if res.lang != JASS or src.vjass or res.reason or any('\0' in x for x in texts):
+        return set()
+    names = _rewritten_names(res)
+    calls = res.report.get('call_sites')
+    asked = names | set(w for ws in (calls.values() if isinstance(calls, dict) else ()) for w in ws)
+    if any(n in (ICT, RIT, 'main', 'config') or n.startswith(PE.SKELETON_PREFIX) or PE.RX_SKELETON.fullmatch(n)
+           for n in asked):
+        return set()
+    return _outside_gui(res, names, texts) | _executed_not_worth(res, texts)
+
+
+def _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, editor_files, object_names, key, skip,
+                     found=None):
     t0 = [time.time()]
 
     def make(say, names):
@@ -3046,6 +3089,11 @@ def _rewritten_round(res, text, td, ref_dir, init_per_trigger, say, matcher, edi
     state = _memo_decided(res, key, td, say, object_names, make)
     if state is None:
         return res
+    if found is not None:
+        known = _skip_before_assembly(res, state)
+        if known:
+            found.append(known)
+            return res
     return _assembled(res, state, editor_files, t0[0])
 
 
@@ -3127,6 +3175,8 @@ def restore(script_text, lang=JASS, td=None, init_per_trigger=True, log=None, ma
         res.report['traceback'] = traceback.format_exc()[-3000:]
         return res
     finally:
+        _text_barrier.cache_clear()
+        jass_ast.forget_large()
         TARGET.update(ref_dir=None, editor=None, jasshelper=True, sound_labels=None)
         gui_render.FOURCC_REDEFINED[0] = False
 
