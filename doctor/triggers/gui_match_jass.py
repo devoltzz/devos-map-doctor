@@ -141,6 +141,15 @@ class _Knowledge(object):
         self.boolean = next((f for f in self.compares if f.arg_types[0] == 'boolean'), None)
         self.extends, self.returns, self.global_types = self.ref.extends, self.ref.returns, self.ref.global_types
         self._heads = {}
+        self._once = {}
+
+    def once(self, key, make, *args):
+        out = self._once.get(key)
+        if out is None:
+            if len(self._once) > 100000:
+                self._once.clear()
+            out = self._once[key] = make(*args)
+        return out
 
     def base(self, t):
         return self.td.base_type(t) if t else t
@@ -288,6 +297,7 @@ class _Matcher(object):
         self.loose = []
         self.depth = 0
         self._texts = {}
+        self._plain = {}
         self._normal = {}
         self._uninlined = {}
         self._rewrapped = {}
@@ -298,10 +308,16 @@ class _Matcher(object):
             hit = self._normal[id(e)] = (e, _bare(jass_normal.normal_expr(e, self.k.ref)))
         return hit[1]
 
+    def text_of(self, e):
+        hit = self._plain.get(id(e))
+        if hit is None or hit[0] is not e:
+            hit = self._plain[id(e)] = (e, _text(e))
+        return hit[1]
+
     def canon_of(self, e):
         hit = self._texts.get(id(e))
         if hit is None or hit[0] is not e:
-            hit = self._texts[id(e)] = (e, _canon(_text(e)))
+            hit = self._texts[id(e)] = (e, _canon(self.text_of(e)))
         return hit[1]
 
     def mark(self):
@@ -429,9 +445,7 @@ class _Matcher(object):
             return None
         hit = self._uninlined.get(id(e))
         if hit is None or hit[0] is not e:
-            n = self.normal_of(e)
-            hit = self._uninlined[id(e)] = (e, n, self.canon_of(n) != self.canon_of(e),
-                                            _Lazy(self._wrapper_calls(n)))
+            hit = self._uninlined[id(e)] = (e,) + self.k.once(('uninlined', self.text_of(e)), self._unwrapped, e)
         _e, n, differs, calls = hit
         self.depth += 1
         try:
@@ -451,6 +465,10 @@ class _Matcher(object):
             self.depth -= 1
         return None
 
+    def _unwrapped(self, e):
+        n = self.normal_of(e)
+        return n, self.canon_of(n) != self.canon_of(e), _Lazy(self._wrapper_calls(n))
+
     def _wrapper_calls(self, n):
         ref = self.k.ref
         for one, body in ref.wrappers().get(jass_normal.head(n), ()):
@@ -467,7 +485,8 @@ class _Matcher(object):
         key = (id(call), kind)
         hit = self._rewrapped.get(key)
         if hit is None or hit[0] is not call:
-            hit = self._rewrapped[key] = (call, self._rewrapped_calls(call, kind))
+            hit = self._rewrapped[key] = (call, self.k.once(('rewrapped', kind, self.text_of(call)),
+                                                            self._rewrapped_calls, call, kind))
         return list(hit[1])
 
     def _rewrapped_calls(self, call, kind):
@@ -1315,6 +1334,8 @@ def _gui_types(functions, td, types, initialized):
         for node in jass_ast.walk(f):
             t = type(node)
             if t is jass_ast.Call:
+                if not any(map(var_of, node.args)):
+                    continue
                 for kind, skip in (('action', 0), ('call', 0), ('event', 1), ('condition', 0)):
                     for c in k.calls(kind, node.name):
                         n = len(c.arg_types) + skip
