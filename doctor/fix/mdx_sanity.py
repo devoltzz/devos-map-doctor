@@ -1,4 +1,5 @@
 # Checks MDX models: references, animation tracks, geometry, the version an older game loads.
+import bisect
 import math
 import os
 import struct
@@ -51,9 +52,14 @@ def _floats(data, off, n):
     return np.frombuffer(data, dtype='<f4', count=n, offset=off)
 
 
-def check(data, version=None):
+def _finite(np, a):
+    with np.errstate(all='ignore'):
+        return bool(np.isfinite(np.dot(a, a))) or bool(np.isfinite(a).all())
+
+
+def check(data, version=None, model=None):
     data = bytes(data)
-    m = mdx_struct.read(data)
+    m = model or mdx_struct.read(data)
     f = _Found()
     game = _classic(version)
     if m.notes:
@@ -160,11 +166,10 @@ def _geosets(m, f, game):
             f.add('mdx_geoset_material', 'warning', '%(n)d geoset(s) name a material the model does not have.', where)
         if nv:
             v = _floats(d, parts['VRTX'][1], nv * 3)
-            if not np.isfinite(v).all():
+            if not _finite(np, v):
                 f.add('mdx_geoset_nan', 'warning', '%(n)d geoset(s) have a vertex or a normal that is a NaN or an '
                       'infinity.', where)
-            elif 'NRMS' in parts and parts['NRMS'][0] == nv and not np.isfinite(_floats(d, parts['NRMS'][1],
-                                                                                          nv * 3)).all():
+            elif 'NRMS' in parts and parts['NRMS'][0] == nv and not _finite(np, _floats(d, parts['NRMS'][1], nv * 3)):
                 f.add('mdx_geoset_nan', 'warning', '%(n)d geoset(s) have a vertex or a normal that is a NaN or an '
                       'infinity.', where)
         npv = parts['PVTX'][0]
@@ -259,18 +264,18 @@ def _tracks(m, f):
                   '%s %s: no keys' % (t.owner, t.tag))
             continue
         fr = t.frames
-        back = next((i for i in range(1, len(fr)) if fr[i] < fr[i - 1]), None)
+        back = None if fr == sorted(fr) else next(i for i in range(1, len(fr)) if fr[i] < fr[i - 1])
         if back is not None:
             f.add('mdx_track_order', 'warning', '%(n)d track(s) have keys that go back in time.',
                   '%s %s: key %d at frame %d after frame %d' % (t.owner, t.tag, back, fr[back], fr[back - 1]))
-        elif any(fr[i] == fr[i - 1] for i in range(1, len(fr))) or fr[0] < 0:
+        elif len(set(fr)) != len(fr) or fr[0] < 0:
             f.add('mdx_track_duplicate', 'info', '%(n)d empty track(s), repeated or negative frames.',
                   '%s %s: repeated or negative frame' % (t.owner, t.tag))
         if t.event or t.interp == 0 or t.gseq != -1 or back is not None or t.count < 2:
             continue
         stride = t.stride
         for s0, s1, name in seqs:
-            ks = [i for i, x in enumerate(fr) if s0 <= x <= s1]
+            ks = range(bisect.bisect_left(fr, s0), bisect.bisect_right(fr, s1))
             if len(ks) < 2 or fr[ks[0]] == s0:
                 continue
             first = d[t.body + ks[0] * stride + 4:t.body + ks[0] * stride + 4 + 4 * t.words]
