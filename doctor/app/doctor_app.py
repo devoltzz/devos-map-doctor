@@ -813,7 +813,8 @@ def run_action(D, G, job, path, task, progress, emit):
                 os.replace(part_of(out), out)
                 r['output'] = out
         lines = G.unprotection_text(r) if worked or not (x and x['output']) else \
-            [('heading', 'Fix map: %s' % os.path.basename(path)), ('file_path', 'Saved as: %s' % out), ('', '')]
+            [('heading', 'Fix map: %s' % os.path.basename(path)), ('file_path', 'Saved as: %s' % out), ('', '')] + \
+            G.lua_left_out(r)
         if x and x['output'] and not worked:
             r['status'] = 'done'
     else:
