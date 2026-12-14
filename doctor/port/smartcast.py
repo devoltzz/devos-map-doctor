@@ -3,7 +3,8 @@ import contextlib
 import io
 import json
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
