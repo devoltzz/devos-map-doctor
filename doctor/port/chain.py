@@ -3,10 +3,10 @@ import collections
 import hashlib
 import json
 import os
-import re
 import sys
 import time
 
+from doctor.port import fast_rx as re
 from doctor.port import layer
 from doctor.port import class1
 from doctor.port import xlsx_table
@@ -159,8 +159,13 @@ def traduz(r, body_text, raw_data):
     return new, n
 
 
+RX_RAWCODE_CONTROLE = re.compile(r"'[^']{0,3}[\x00-\x1f][^']{0,3}'")
+
+
 def control_rawcodes(body_text):
     n = [0]
+    if not RX_RAWCODE_CONTROLE.search(body_text):
+        return body_text, 0
 
     def swap(m):
         s = m.group(1)
@@ -178,6 +183,8 @@ CONTROL_BYTE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
 
 def loose_control_bytes(body_text):
     n = [0]
+    if not CONTROL_BYTE.search(body_text):
+        return body_text, 0
 
     def swap(m):
         s = m.group(0)
