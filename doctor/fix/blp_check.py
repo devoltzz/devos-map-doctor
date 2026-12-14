@@ -489,18 +489,13 @@ def scan_map(path, version=None, progress=None):
     p('Finding the file names')
     names = [n for n in model_check._names(a) if n.lower().endswith('.blp')]
     seen = set()
-    for k, n in enumerate(names):
+    from doctor.fix import unprotect
+    for k, (n, bi, data) in enumerate(unprotect._le_many(a, names)):
         if k % 100 == 0:
             p('Checking textures %d/%d' % (k, len(names)))
-        try:
-            r = a.find_locale(n) if a.find(n) else None
-        except Exception:
-            r = None
-        if r is None or r[1] in seen:
+        if bi is None or bi in seen:
             continue
-        seen.add(r[1])
-        from doctor.fix import unprotect
-        data = unprotect._read(a, n)
+        seen.add(bi)
         if data is None:
             out['skipped'].append({'file': n, 'reason': 'cannot be read'})
             continue
