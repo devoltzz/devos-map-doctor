@@ -1,9 +1,10 @@
 # Assembles the port layer: the JASS parts that give the platform natives a body on Warcraft III 3.0.
 import json
 import os
-import re
 import subprocess
 import sys
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -252,7 +253,7 @@ def check_turned_off(params, map_path, functions):
             continue
         rx = re.compile(r'(?<![\w.])(%s)[ \t]*\(' % '|'.join(map(re.escape, name_list)))
         who = []
-        for ln in map_path.replace('\r', '').split('\n'):
+        for ln in map_path.replace('\r', '').split('\n') if any(n in map_path for n in name_list) else ():
             code = ln.split('//', 1)[0]
             if rx.search(code) and not re.match(r'[ \t]*(?:constant[ \t]+)?native\b', code):
                 who.append('the map script (`%s`)' % code.strip()[:80])
