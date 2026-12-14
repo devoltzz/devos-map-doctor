@@ -1,5 +1,7 @@
 # Removes dead platform code whose type no longer exists on Warcraft III 3.0.
-import re
+import bisect
+
+from doctor.port import fast_rx as re
 
 
 RX_FUNC = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?function[ \t]+([A-Za-z_]\w*)[ \t]+takes\b')
@@ -30,6 +32,20 @@ def functions(body_text):
 
 def _without_text(s):
     return RX_COMMENT.sub('', RX_LITERAL.sub('""', s))
+
+
+def _where(body_text, fs, starts, name_list):
+    out = set()
+    for fname in name_list:
+        p = body_text.find(fname)
+        while p >= 0:
+            k = bisect.bisect_right(starts, p) - 1
+            if k >= 0 and p + len(fname) <= fs[k][2]:
+                out.add(k)
+                p = body_text.find(fname, fs[k][2])
+            else:
+                p = body_text.find(fname, p + 1)
+    return out
 
 
 def live_ones(body_text, fs=None):
@@ -117,8 +133,23 @@ def applies(body_text, engine_type_set, pais=None):
     if not own:
         return body_text, info
     fs = functions(body_text)
-    alive = live_ones(body_text, fs)
+    alive = None
     body = dict((n, body_text[i:f]) for n, i, f in fs)
+    cleaned, script_words = {}, {}
+
+    def clean(s):
+        r = cleaned.get(s)
+        if r is None:
+            r = cleaned[s] = _without_text(s)
+        return r
+
+    def ids(s):
+        r = script_words.get(s)
+        if r is None:
+            r = script_words[s] = frozenset(RX_ID.findall(clean(s)))
+        return r
+    last_unit = dict((n, i) for n, i, _f in fs)
+    starts = [i for _n, i, _f in fs]
     new = body_text
     for X in own:
         rx = re.compile(r'\b%s\b' % re.escape(X))
@@ -128,19 +159,30 @@ def applies(body_text, engine_type_set, pais=None):
         globals_block = [m.group(1) for m in rx_global.finditer(new)]
         nats = [m.group(1) for m in RX_NATIVE.finditer(new) if rx.search(m.group(0))]
         rx_uso = re.compile(r'\b(?:%s)\b' % '|'.join([re.escape(X)] + [re.escape(g) for g in globals_block + nats]))
-        if any(rx_uso.search(_without_text(body[n])) for n in alive if n in body):
+        cites = set(
+            fs[k][0]
+            for k in _where(body_text, fs, starts, [X] + globals_block + nats)
+            if last_unit[fs[k][0]] == fs[k][1]
+        )
+
+        if cites and alive is None:
+            alive = live_ones(body_text, fs)
+
+        def uses_any(n):
+            return n in cites and rx_uso.search(clean(body[n])) is not None
+        if cites and any(uses_any(n) for n in alive if n in body):
             info['kept'].append(X)
             if X in undeclared:
                 info['declare_types'][X] = (pais or {}).get(X, 'handle')
             continue
-        out_path = set(n for n in body if n not in alive and rx_uso.search(_without_text(body[n])))
-        changed = True
+        out_path = set(n for n in cites if n not in alive and uses_any(n))
+        changed = bool(out_path)
         while changed:
             changed = False
             for n in body:
                 if n in out_path or n in alive:
                     continue
-                if any(x in out_path for x in RX_ID.findall(_without_text(body[n].split('\n', 1)[-1]))):
+                if not out_path.isdisjoint(ids(body[n].split('\n', 1)[-1])):
                     out_path.add(n)
                     changed = True
         current_funcs = functions(new)
@@ -159,11 +201,12 @@ def applies(body_text, engine_type_set, pais=None):
         info['functions'] += sorted(out_path)
         info['globals_block'] += globals_block
         info['natives'] += nat
-        if rx.search(_without_text(new)):
+        if X in new and rx.search(_without_text(new)):
             info['failures'].append('the type %s still appears after the output' % X)
-        unresolved = set(n for n, _i, _f in functions(new))
-        orphans = set(x for n, i, f in functions(new) for x in RX_ID.findall(_without_text(new[i:f].split('\n', 1)[-1]))
-                      if x in out_path and x not in unresolved)
+        staying = functions(new)
+        left = out_path - set(n for n, _i, _f in staying)
+        mentions = _where(new, staying, [i for _n, i, _f in staying], left) if len(left) <= 40 else range(len(staying))
+        orphans = set(x for k in mentions for x in left & ids(new[staying[k][1]:staying[k][2]].split('\n', 1)[-1]))
         if orphans:
             info['failures'].append(
                 'a function that stays calls a function that left: %s' % ', '.join(sorted(orphans)[:5])
