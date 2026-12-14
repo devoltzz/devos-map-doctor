@@ -3,6 +3,18 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.21 (2026-12-14)
+
+### Fixed
+
+- **Fix map** failed completely ("CascError: no Data\data in ...") on a computer without Warcraft III Reforged, or with a classic game in the usual folder, when the map runs part of its game in Lua through a DLL. The step that makes that Lua run on Reforged reads the tables of the installed game on some maps. Now only that step is left out, the result says so and why, and the other steps run. Thanks to xuexi0012 for the report (#188).
+- **Port to Reforged** stopped with the same raw error on those maps. It still needs the game there, and now it says that: install Warcraft III Reforged from Battle.net and try again.
+
+### Known limits
+
+- I do not have the map of the report. I reproduced the same message, and checked the fix, on another map with the same files missing.
+- Nothing in this release was tested in the game.
+
 ## 3.0.20 (2026-12-14)
 
 ### Improved
