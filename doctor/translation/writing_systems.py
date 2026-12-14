@@ -28,6 +28,8 @@ def target_of(language):
 def cyrillic_real(t):
     if RX_CYRILLIC_SEQ.search(t):
         return True
+    if not RX_CYRILLIC.search(t):
+        return False
     letters = [c for c in t if c.isalpha()]
     n = sum(1 for c in letters if RX_CYRILLIC.match(c))
     return n >= 2 and n >= 0.5 * len(letters)
