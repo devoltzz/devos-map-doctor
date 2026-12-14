@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.20'
+VERSION = '3.0.21'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -805,6 +805,18 @@ def _common_failures(r, verb):
 
 
 def unprotection_text(r):
+    return _unprotect_text(r) + lua_left_out(r)
+
+
+def lua_left_out(r):
+    if not r.get('lua_no_game'):
+        return []
+    return [('', ''),
+            ('warning', 'Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this '
+                        'computer, and it was not found (no Data folder in %s).' % r['lua_no_game'])]
+
+
+def _unprotect_text(r):
     d = r['before']
     out = [('heading', 'Fix map: %s' % os.path.basename(d['file_name']))]
     failure = _common_failures(r, 'unprotected')
