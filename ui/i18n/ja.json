@@ -4052,5 +4052,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "元のマップの影ファイル（war3map.shd）が破損しています。コピーには地形の影がない空のファイルが入っています。",
  "damaged in the original: now empty": "元のファイルが破損：現在は空",
  "the template of a key": "キーのテンプレート",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：マップの ModelEncrypt プラグインが確認するマップ名"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：マップの ModelEncrypt プラグインが確認するマップ名",
+ "the image": "画像"
 }
