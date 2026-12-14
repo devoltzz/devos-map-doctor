@@ -1,7 +1,7 @@
 # Renames map globals that clash with names Warcraft III 3.0 defines.
 import os
-import re
 
+from doctor.port import fast_rx as re
 from doctor.port import lbkkapi
 
 
