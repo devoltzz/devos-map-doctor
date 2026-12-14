@@ -235,6 +235,8 @@ RX_KEY_LINE = re.compile(r'Hash|Save|Load|Store|Stored|HaveS|Remove|Flush|Restor
 
 
 def _target(m):
+    if '=' not in m:
+        return None
     a = RX_TARGET.match(m)
     if not a:
         return None
@@ -330,7 +332,8 @@ class ScriptFlow(object):
             if outside and outside[i]:
                 self.of_line.append(None)
                 continue
-            m = RX_HEADER.match(line)
+            com_funcao = 'function' in line
+            m = RX_HEADER.match(line) if com_funcao else None
             if m:
                 current = m.group(1)
                 params = {}
@@ -340,6 +343,8 @@ class ScriptFlow(object):
                         if len(t) >= 2 and t[0] == 'string':
                             params[t[-1]] = k
                 self.functions[current] = {'params': params, 'body_text': m.group(3) == 'string', 'local_vars': set()}
+            elif 'string' not in line:
+                pass
             elif current is None:
                 g = RX_STRING_GLOBAL.match(line)
                 if g:
@@ -352,7 +357,7 @@ class ScriptFlow(object):
                 if g:
                     self.functions[current]['local_vars'].add(g.group(1))
             self.of_line.append(current)
-            if current is not None and RX_END_FUNCTION.match(line):
+            if com_funcao and current is not None and RX_END_FUNCTION.match(line):
                 current = None
         edges = collections.defaultdict(set)
         marks = {}
@@ -367,7 +372,7 @@ class ScriptFlow(object):
         self.literal_keys = set()
         assignments = collections.defaultdict(list)
         for i, line in enumerate(line_list):
-            if (outside and outside[i]) or RX_HEADER.match(line):
+            if (outside and outside[i]) or ('function' in line and RX_HEADER.match(line)):
                 continue
             fn = self.of_line[i]
             m = masks[i] = _mask(line)
@@ -398,11 +403,26 @@ class ScriptFlow(object):
         temp_uses = collections.defaultdict(list)
         the_whole = collections.defaultdict(set)
         temp_entries = []
+        seguidos = self.globals_block | returning
+        with_text = set(f for f, d in self.functions.items() if d['params'])
+        with_text.add('SaveStr')
+        calls = set()
         for i, line in enumerate(line_list):
             if i not in masks:
                 continue
             fn = self.of_line[i]
             m = masks[i]
+            name_list = RX_IDENT.findall(m)
+            if not with_text.isdisjoint(name_list):
+                calls.add(i)
+            if seguidos.isdisjoint(name_list) and (
+                fn is None
+                or (
+                    self.functions[fn]['local_vars'].isdisjoint(name_list)
+                    and set(self.functions[fn]['params']).isdisjoint(name_list)
+                )
+            ):
+                continue
             tgt = _target(m)
             for mo in RX_IDENT.finditer(m):
                 fname = mo.group(0)
@@ -474,7 +494,7 @@ class ScriptFlow(object):
 
         self._constant_of = (impure, value_list, {})
         the_constant = _constant_of(*self._constant_of)
-        externals = set(self._externals(line_list, masks))
+        externals = set(self._externals(line_list, masks, calls))
         stack = list(externals)
         while stack:
             for x in the_whole.get(stack.pop(), ()):
@@ -536,7 +556,7 @@ class ScriptFlow(object):
         return any((lit in self.literal_keys) if k == 'hash_key' else (x in lit) if k == 'within' else (lit == x)
                    for k, x in lookup)
 
-    def _externals(self, line_list, masks):
+    def _externals(self, line_list, masks, calls):
         out = []
         for i, m in masks.items():
             fn = self.of_line[i]
@@ -545,10 +565,10 @@ class ScriptFlow(object):
                 no = self._node(tgt[0], fn, tgt[1], write_site=True)
                 if no is not None and not RX_LOAD.match(m[tgt[2]:]) and not self._pure(m[tgt[2]:], fn):
                     out.append(no)
-            r = re.match(r'\s*return\b(.*)$', m)
+            r = re.match(r'\s*return\b(.*)$', m) if 'return' in m else None
             if r and fn is not None and self.functions[fn]['body_text'] and not self._pure(r.group(1), fn):
                 out.append(('r', fn))
-            if '(' not in m:
+            if i not in calls or '(' not in m:
                 continue
             for mo in RX_IDENT.finditer(m):
                 f = mo.group(0)
@@ -578,9 +598,10 @@ class ScriptFlow(object):
         e = expr.strip()
         if not e:
             return True
-        e = re.sub(r"'[^']*'", '0', e)
+        if "'" in e:
+            e = re.sub(r"'[^']*'", '0', e)
         previous = None
-        while previous != e:
+        while previous != e and ('[' in e or '(' in e):
             previous = e
             e = re.sub(r'\[[^\[\]]*\]', '', e)
             e = re.sub(
