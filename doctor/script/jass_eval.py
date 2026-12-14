@@ -280,7 +280,10 @@ def thread_limits(script, libraries=(), seconds=20.0, early=5.0, budget=40000000
 
 
 def _native_costs(script, libraries, seconds, early, budget):
-    from doctor.script import jass_native
+    try:
+        from doctor.script import jass_native
+    except ImportError:
+        return None
     run_native = jass_native.load_thread_costs()
     texts = _native_texts(script, libraries) if run_native else None
     if texts is None:
@@ -289,7 +292,10 @@ def _native_costs(script, libraries, seconds, early, budget):
 
 
 def native_names(script, libraries, files, expressions, budget, seconds, early, total):
-    from doctor.script import jass_native
+    try:
+        from doctor.script import jass_native
+    except ImportError:
+        return None
     run_native = jass_native.load_file_names()
     texts = _native_texts(script, libraries) if run_native else None
     if texts is None:
