@@ -177,7 +177,7 @@ def is_text(s):
     v = s.strip()
     if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
         v = v[1:-1]
-    return any(c.isalpha() for c in RX_COLOR.sub('', v)) and not RX_TRIGSTR.match(v) and not RX_WESTRING.match(v)
+    return any(map(str.isalpha, RX_COLOR.sub('', v))) and not RX_TRIGSTR.match(v) and not RX_WESTRING.match(v)
 
 
 def path_like(s, script=False):
@@ -519,7 +519,7 @@ def _listed_names(path):
     try:
         os.makedirs(folder, exist_ok=True)
         with open(cache, 'w', encoding='utf-8') as f:
-            json.dump(names, f, ensure_ascii=False)
+            f.write(json.dumps(names, ensure_ascii=False))
     except OSError:
         pass
     return names
@@ -572,9 +572,16 @@ def _script_candidate(lit):
 RX_LAYER_MARK = re.compile(r'(?:^|(?<=[\r\n]))//@@CAMADA_INLINE_([A-Z]+)_(INI|FIM)(?=[ \t]*(?:[\r\n]|$))')
 
 
+LAYER_MARK = '//@@CAMADA_INLINE_'
+
+
 def layer_spans(text):
     spans, inside = [], None
-    for m in RX_LAYER_MARK.finditer(text):
+    at = text.find(LAYER_MARK)
+    while at >= 0:
+        m, at = RX_LAYER_MARK.match(text, at), text.find(LAYER_MARK, at + 1)
+        if m is None:
+            continue
         if m.group(2) == 'INI' and inside is None:
             inside = (m.group(1), m.start())
         elif m.group(2) == 'ENDINGS' and inside and inside[0] == m.group(1):
@@ -586,11 +593,17 @@ def layer_spans(text):
 
 
 def layer_lines(lines, seps, spans):
-    out, pos = [], 0
+    starts, ends, pos = [], [], 0
     for line, sep in zip(lines, list(seps) + ['']):
-        start, end = pos, pos + len(line)
-        out.append(any(start < e and s < end or s <= start < e for s, e in spans))
-        pos = end + len(sep)
+        starts.append(pos)
+        ends.append(pos + len(line))
+        pos += len(line) + len(sep)
+    out = [False] * len(starts)
+    for s, e in spans:
+        first = min(bisect.bisect_right(ends, s), bisect.bisect_left(starts, s))
+        last = bisect.bisect_left(starts, e)
+        if last > first:
+            out[first:last] = [True] * (last - first)
     return out
 
 
@@ -620,6 +633,9 @@ def _layer_literals(lines, layer):
 def _functions_by_line(lines):
     out, current = [], None
     for line in lines:
+        if 'function' not in line:
+            out.append(current)
+            continue
         m = tr_extract.RX_FUNCTION.match(line)
         if m:
             current = m.group(1)
@@ -1223,11 +1239,11 @@ def export(path, out_file, progress=None, only=None, images=False):
     _writing(part)
     try:
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
+            text = json.dumps(doc, ensure_ascii=False, indent=1)
+            f.write(text)
         with open(part, encoding='utf-8') as f:
-            back = json.load(f)
-        if back != json.loads(json.dumps(doc)):
-            raise ValueError('the file did not read back the same')
+            if f.read() != text:
+                raise ValueError('the file did not read back the same')
         os.replace(part, out_file)
     except Exception as e:
         if os.path.exists(part):
@@ -1860,7 +1876,7 @@ def update(translation_file, changes):
                 n += 1
         part = translation_file + '.part'
         with open(part, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(doc, f, ensure_ascii=False, indent=1)
+            f.write(json.dumps(doc, ensure_ascii=False, indent=1))
         os.replace(part, translation_file)
         return {'changed': n, 'error': None}
     except Exception as e:
