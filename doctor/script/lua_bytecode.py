@@ -50,6 +50,14 @@ class Reader(object):
                 raise ValueError('a long string of size 0 at byte %d' % self.i)
         return self.raw(n - 1)
 
+    def _words(self, n, kind):
+        end = self.i + 4 * n
+        if end > len(self.d):
+            return [int.from_bytes(self.raw(4), 'little', signed=kind == 'i') for _ in range(n)]
+        v = list(struct.unpack_from('<%d%s' % (n, kind), self.d, self.i))
+        self.i = end
+        return v
+
     def function(self, parent_source=None):
         self.depth += 1
         if self.depth > 200:
@@ -65,9 +73,19 @@ class Reader(object):
         f['params'], f['vararg'], f['stack'] = self.byte(), self.byte(), self.byte()
         n = self.count()
         f['code_offset'] = self.i
-        f['code'] = [int.from_bytes(self.raw(self.sinstr), 'little') for _ in range(n)]
+        f['code'] = self._words(n, 'I')
         consts = []
         for _ in range(self.count()):
+            d, i = self.d, self.i
+            t = d[i] if i + 1 < len(d) else 0
+            if t in (4, 0x14) and 0 < d[i + 1] < 0xFF and i + 1 + d[i + 1] <= len(d):
+                self.i = i + 1 + d[i + 1]
+                consts.append(d[i + 2:self.i])
+                continue
+            if t == 0x13 and i + 1 + self.sinteger <= len(d):
+                self.i = i + 1 + self.sinteger
+                consts.append(int.from_bytes(d[i + 1:self.i], 'little', signed=True))
+                continue
             t = self.byte()
             if t == 0:
                 consts.append(None)
@@ -84,7 +102,7 @@ class Reader(object):
         f['consts'] = consts
         f['upvals'] = [(self.byte(), self.byte()) for _ in range(self.count())]
         f['protos'] = [self.function(f['source']) for _ in range(self.count())]
-        f['lineinfo'] = [self.int() for _ in range(self.count())]
+        f['lineinfo'] = self._words(self.count(), 'i')
         f['locvars'] = [(self.string(), self.int(), self.int()) for _ in range(self.count())]
         f['upnames'] = [self.string() for _ in range(self.count())]
         return f
