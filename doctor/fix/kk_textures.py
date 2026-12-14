@@ -13,12 +13,12 @@ def _nothing(*_a, **_k):
 
 
 def _encrypted(a, names):
-    out, seen = [], set()
+    out, seen, once = [], set(), []
     for n in names:
-        if n.lower() in seen:
-            continue
-        seen.add(n.lower())
-        d = unprotect._read(a, n)
+        if n.lower() not in seen:
+            seen.add(n.lower())
+            once.append(n)
+    for n, _bi, d in unprotect._le_many(a, once):
         if d and d[:4] == MAGIC:
             out.append((n, d))
     return out
