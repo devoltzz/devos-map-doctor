@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import struct
-import tempfile
 import time
 
 import numpy as np
@@ -284,25 +283,12 @@ def _w3i_part(card, m, how, dev, strings):
 def _blp_image(data):
     if data[:4] == blpread.BLX1:
         data = blpread.decrypt_blx(data)
-    fd, tmp = tempfile.mkstemp(suffix='.blp')
-    try:
-        with os.fdopen(fd, 'wb') as f:
-            f.write(data)
-        im, info = blpread.read_best(tmp)
-        return im.convert('RGBA'), info
-    finally:
-        os.remove(tmp)
+    im, info = blpread.le_melhor_bytes(data, 'the image')
+    return im.convert('RGBA'), info
 
 
 def _blp_bytes(im, alpha_bits, mipmaps, extra):
-    fd, tmp = tempfile.mkstemp(suffix='.blp')
-    os.close(fd)
-    try:
-        blpwrite.save_blp(im, tmp, quality=BLP_QUALITY, alpha_bits=alpha_bits, mipmaps=mipmaps, extra=extra)
-        with open(tmp, 'rb') as f:
-            return f.read()
-    finally:
-        os.remove(tmp)
+    return blpwrite.blp_jpeg_bytes(im, BLP_QUALITY, alpha_bits, mipmaps, extra)[1]
 
 
 def _tga_colors(raw, bits, alpha_bits):
