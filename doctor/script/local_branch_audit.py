@@ -1,5 +1,8 @@
 # Finds the script lines, JASS and Lua, that change the game inside a branch that runs for one player only (GetLocalPlayer): the usual cause of a multiplayer desync.
+import bisect
+import functools
 import io
+import itertools
 import os
 import re
 from collections import Counter, OrderedDict
@@ -112,33 +115,63 @@ def _breaks(m):
     return ' ' + '\n' * m.group(0).count('\n')
 
 
+_FUNCTION_LUA = re.compile(r'^(?:(?:local\s+)?function\b|\w[\w.:]*\s*=\s*function\b)')
+_IF_LUA = re.compile(r'^if\b.*\bthen\b')
+_FOR_LUA = re.compile(r'^for\b.*\bdo\b')
+_WHILE_LUA = re.compile(r'^while\b.*\bdo\b')
+_ANONYMOUS_LUA = re.compile(r'\bfunction\s*\(')
+_FUNCTION_JASS = re.compile(r'^(?:private\s+|public\s+|static\s+)?(?:constant\s+)?function\b', re.I)
+_IF_JASS = re.compile(r'^if\b', re.I)
+_LOOP_JASS = re.compile(r'^loop\b', re.I)
+_END_LUA = re.compile(r'\bend\b')
+_UNTIL_LUA = re.compile(r'\buntil\b')
+_ELSE_LUA = re.compile(r'^(else|elseif)\b')
+_ELSE_JASS = re.compile(r'^(else|elseif)\b', re.I)
+_STATEMENT = re.compile(r'^(?:if|elseif|while|until|return)\b')
+_RETURN = re.compile(r'\breturn\b')
+_WORD_RUN = re.compile(r'\w+')
+
+
 def _opens_block(t, lua):
     s = t.strip()
     if not s:
         return None
     if lua:
-        if re.match(r'^(?:local\s+)?function\b', s) or re.match(r'^\w[\w.:]*\s*=\s*function\b', s):
+        com_funcao = 'function' in s
+        if com_funcao and _FUNCTION_LUA.match(s):
             return 'function'
-        if re.match(r'^if\b.*\bthen\b', s):
+        if s.startswith('if') and _IF_LUA.match(s):
             return 'if'
-        if re.match(r'^for\b.*\bdo\b', s):
+        if s.startswith('for') and _FOR_LUA.match(s):
             return 'for'
-        if re.match(r'^while\b.*\bdo\b', s):
+        if s.startswith('while') and _WHILE_LUA.match(s):
             return 'while'
         if s == 'do':
             return 'do'
         if s == 'repeat':
             return 'repeat'
-        if re.search(r'\bfunction\s*\(', s):
+        if com_funcao and _ANONYMOUS_LUA.search(s):
             return 'anonymous'
         return None
-    if re.match(r'^(?:private\s+|public\s+|static\s+)?(?:constant\s+)?function\b', s, re.I):
+    if _FUNCTION_JASS.match(s):
         return 'function'
-    if re.match(r'^if\b', s, re.I):
+    if _IF_JASS.match(s):
         return 'if'
-    if re.match(r'^loop\b', s, re.I):
+    if _LOOP_JASS.match(s):
         return 'loop'
     return None
+
+
+_OPENS_JASS = re.compile(
+    r'^[^\S\n]*(?:(?:private\s+|public\s+|static\s+)?(?:constant\s+)?function|if|loop)\b', re.I | re.M
+)
+_CLOSES_JASS = re.compile(r'\bend(?:if|loop|function)\b', re.I)
+
+
+_OPENS_LOWER = re.compile(
+    r'\n[^\S\n]*(?:(?:(?:private|public|static)[^\S\n]+)?(?:constant[^\S\n]+)?function|if|loop)\b'
+)
+_CLOSES_LOWER = re.compile(r'end(?<!\wend)(?:if|loop|function)\b')
 
 
 def _closes_block(t, lua):
@@ -146,12 +179,11 @@ def _closes_block(t, lua):
     if not s:
         return 0
     if lua:
-        return len(re.findall(r'\bend\b', s)) + len(re.findall(r'\buntil\b', s))
-    return (len(re.findall(r'\bendif\b', s, re.I)) +
-            len(re.findall(r'\bendloop\b', s, re.I)) +
-            len(re.findall(r'\bendfunction\b', s, re.I)))
+        return (len(_END_LUA.findall(s)) if 'end' in s else 0) + (len(_UNTIL_LUA.findall(s)) if 'until' in s else 0)
+    return len(_CLOSES_JASS.findall(s))
 
 
+@functools.lru_cache(maxsize=65536)
 def _category_of(c):
     if FRAME_CREATE.match(c):
         return 'handle'
@@ -182,6 +214,7 @@ def _def_name(line, lua):
     return m.group(1) if m else None
 
 
+@functools.lru_cache(maxsize=65536)
 def _opaque(c):
     return _category_of(c) is not None or UI.match(c) is not None
 
@@ -194,11 +227,26 @@ def _calls(line, raw_line, defined_ones):
     return [c for c in out if not _opaque(c)]
 
 
+class _FromBody(object):
+    def __init__(self, read_data, half):
+        self.read_data, self.half = read_data, half
+
+    def get(self, f, _default=()):
+        return self.read_data(f)[self.half]
+
+
 class _Closer(object):
-    def __init__(self, effects, edges):
-        self.effects = effects
-        self.edges = edges
+    def __init__(self, body):
+        self.body = body
+        self.read_count = {}
+        self.effects, self.edges = _FromBody(self._read, 0), _FromBody(self._read, 1)
         self.memo = {}
+
+    def _read(self, f):
+        r = self.read_count.get(f)
+        if r is None:
+            r = self.read_count[f] = self.body(f)
+        return r
 
     def from_(self, root):
         if root in self.memo:
@@ -210,7 +258,7 @@ class _Closer(object):
         while k < len(work_queue) and finding is None:
             f, cpath = work_queue[k]
             k += 1
-            efs = self.effects.get(f, ())
+            efs = self.effects.get(f)
             for cat in ORDER:
                 for c_cat, c in efs:
                     if c_cat == cat and cat not in WARNING_CATS:
@@ -220,7 +268,7 @@ class _Closer(object):
                     break
             if finding:
                 break
-            for g in self.edges.get(f, ()):
+            for g in self.edges.get(f):
                 if g not in seen:
                     seen.add(g)
                     work_queue.append((g, cpath + [g]))
@@ -244,38 +292,55 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
     raw_lines = raw_bytes.split('\n')
     line_list = body_text.split('\n')
 
-    function = None
-    jass = None
-    jass_of_line = {}
-    defined_ones = set()
-    for i, line in enumerate(line_list):
-        m = RE_JASS.match(raw_lines[i]) if lua else None
-        if m:
-            jass = int(m.group(1))
-            continue
-        nd = _def_name(line, lua)
-        if nd:
-            function = nd
-            defined_ones.add(nd)
-        jass_of_line[i] = (function, jass)
+    if not LOCAL_SOURCES.search(body_text):
+        return [], lua, len(line_list)
 
-    effects, edges = {}, {}
-    if follow:
-        for i, line in enumerate(line_list):
-            fn = jass_of_line.get(i, (None, None))[0]
-            if fn is None or _def_name(line, lua):
-                continue
-            for c in _calls(line, raw_lines[i], defined_ones):
-                if c != fn:
-                    edges.setdefault(fn, []).append(c)
-            for m in CALL.finditer(line):
-                c = m.group(1)
-                if (c in defined_ones and not _opaque(c)) or c in NOT_A_CALL or c.lower() in NOT_A_CALL:
+    marks = []
+    if lua and '@jass' in raw_bytes:
+        for i, line in enumerate(raw_lines):
+            m = RE_JASS.match(line) if '@jass' in line else None
+            if m:
+                marks.append((i, int(m.group(1))))
+    marked = set(i for i, _j in marks)
+    defs = []
+    low = body_text.lower()
+    plain_globals = len(low) == len(body_text) and not any(c in body_text for c in '\u017f\u0130\u0131')
+    only_with = 'takes' if plain_globals and not lua else 'function'
+    for i, line in enumerate(low.split('\n')):
+        if 'function' in line and only_with in line and i not in marked:
+            nd = _def_name(line_list[i], lua)
+            if nd:
+                defs.append((i, nd))
+    defined_ones = set(nd for _line, nd in defs)
+    def_lines = [x[0] for x in defs]
+    mark_lines = [i for i, _j in marks]
+    segments = {}
+    for k, (_line, nd) in enumerate(defs):
+        segments.setdefault(nd, []).append(k)
+
+    def where(i):
+        k, j = bisect.bisect_right(def_lines, i) - 1, bisect.bisect_right(mark_lines, i) - 1
+        return defs[k][1] if k >= 0 else None, marks[j][1] if j >= 0 else None
+
+    def body(fn):
+        effects, edges = [], []
+        for k in segments.get(fn, ()):
+            for i in range(defs[k][0] + 1, defs[k + 1][0] if k + 1 < len(defs) else len(line_list)):
+                line = line_list[i]
+                if '(' not in raw_lines[i] or i in marked:
                     continue
-                cat = _category_of(c)
-                if cat and not HASH_WRITE.match(c):
-                    effects.setdefault(fn, []).append((cat, c))
-    closure = _Closer(effects, edges)
+                for c in _calls(line, raw_lines[i], defined_ones):
+                    if c != fn:
+                        edges.append(c)
+                for m in CALL.finditer(line):
+                    c = m.group(1)
+                    if (c in defined_ones and not _opaque(c)) or c in NOT_A_CALL or c.lower() in NOT_A_CALL:
+                        continue
+                    cat = _category_of(c)
+                    if cat and not HASH_WRITE.match(c):
+                        effects.append((cat, c))
+        return effects, edges
+    closure = _Closer(body)
 
     def new(i, cat, call_expr, jl, fn, via=None):
         a = OrderedDict([
@@ -303,12 +368,39 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
                         x['local'] = True
                         break
 
-    for i, line in enumerate(line_list):
+    def to_read():
+        if lua:
+            yield from range(len(line_list))
+            return
+        pos = line_starts
+        cuts = [0] + [i for i in def_lines if i] + [len(line_list)]
+        sources = sorted(with_source)
+        if plain_globals:
+            opening = [m.start() for m in _OPENS_LOWER.finditer('\n' + low)]
+            closing = [m.start() for m in _CLOSES_LOWER.finditer(low)]
+        for a, b in zip(cuts, cuts[1:]):
+            if not stack and bisect.bisect_left(sources, a) == bisect.bisect_left(sources, b):
+                begin, end_pos = pos[a], pos[b]
+                if plain_globals:
+                    identical = bisect.bisect_left(opening, end_pos) - bisect.bisect_left(opening, begin) == \
+                        bisect.bisect_left(closing, end_pos) - bisect.bisect_left(closing, begin)
+                else:
+                    identical = len(_OPENS_JASS.findall(body_text, begin, end_pos)) == len(
+                        _CLOSES_JASS.findall(body_text, begin, end_pos)
+                    )
+                if identical:
+                    continue
+            yield from range(a, b)
+
+    line_starts = list(itertools.accumulate(map(len, line_list), lambda x, n: x + n + 1, initial=0))
+    with_source = set(bisect.bisect_right(line_starts, m.start()) - 1 for m in LOCAL_SOURCES.finditer(body_text))
+
+    for i in to_read():
+        line = line_list[i]
         s = line.strip()
         if not s:
             continue
-        is_else = bool(re.match(r'^(else|elseif)\b', s)) if lua else \
-            bool(re.match(r'^(else|elseif)\b', s, re.I))
+        is_else = (s.startswith('else') and bool(_ELSE_LUA.match(s))) if lua else bool(_ELSE_JASS.match(s))
         opens = _opens_block(s, lua)
         on_close = _closes_block(s, lua)
         if opens == 'function':
@@ -320,12 +412,12 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
         local_here = any(b['local'] for b in stack)
 
         def reads_local(t):
-            return bool(LOCAL_SOURCES.search(TAUTOLOGY.sub(' true ', t))) or \
-                bool(local_var_names and re.search(r'\b(?:%s)\b' % '|'.join(map(re.escape, local_var_names)), t))
+            return (i in with_source and bool(LOCAL_SOURCES.search(TAUTOLOGY.sub(' true ', t)))) or \
+                (bool(local_var_names) and not local_var_names.isdisjoint(_WORD_RUN.findall(t)))
         owned = reads_local(s)
 
-        ma = (ASSIGN_LUA if lua else ASSIGN_JASS).match(s)
-        if ma and not opens and not re.match(r'^(?:if|elseif|while|until|return)\b', s):
+        ma = (ASSIGN_LUA if lua else ASSIGN_JASS).match(s) if '=' in s and not opens else None
+        if ma and not _STATEMENT.match(s):
             del_name = ma.group(1)
             if reads_local(ma.group(2)):
                 local_var_names.add(del_name)
@@ -340,7 +432,7 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
             if on_close > 1:
                 left_out(on_close - 1)
                 local_here = any(b['local'] for b in stack)
-            if opens == 'if' and owned and not local_here and re.search(r'\breturn\b', s):
+            if opens == 'if' and owned and not local_here and _RETURN.search(s):
                 for x in reversed(stack):
                     if x['kind'] == 'function':
                         x['local'] = True
@@ -350,12 +442,12 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
             local_here = stack[-1]['local'] or owned or any(b['local'] for b in stack[:-1])
             stack[-1]['local'] = local_here
 
-        if re.match(r'^return\b', s) and stack and stack[-1]['kind'] == 'if':
+        if s.startswith('return') and _RETURN.match(s) and stack and stack[-1]['kind'] == 'if':
             stack[-1]['ret'] = True
 
         if not local_here:
             continue
-        fn, jl = jass_of_line.get(i, (function, jass))
+        fn, jl = where(i)
         if LOCAL_KEY.search(line):
             matches.append(new(i, 'local-key', 'hashtable@GetLocalPlayer', jl, fn))
         followed = set()
