@@ -1,9 +1,9 @@
 # Puts the port layer inside the map script and checks that nothing of the map was lost.
 import hashlib
 import os
-import re
 import sys
 
+from doctor.port import fast_rx as re
 from doctor.port import layer as _layer
 
 
