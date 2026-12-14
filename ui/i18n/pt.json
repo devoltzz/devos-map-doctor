@@ -4054,5 +4054,7 @@
  "damaged in the original: now empty": "danificado no original: agora vazio",
  "the template of a key": "o modelo de uma chave",
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: nome do mapa verificado pelo plugin ModelEncrypt do mapa",
- "the image": "a imagem"
+ "the image": "a imagem",
+ "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "Não feito: Fazer o Lua rodar no Reforged. Isso precisa do Warcraft III Reforged instalado neste computador, e ele não foi encontrado (não há pasta Data em {0}).",
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "este mapa só pode ser portado com o Warcraft III Reforged instalado neste computador, e ele não foi encontrado (não há pasta Data em {0}). Instale-o pelo Battle.net e tente de novo."
 }
