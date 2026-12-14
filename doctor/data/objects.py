@@ -879,6 +879,10 @@ def w3u_tables(folder, base=None, balance='auto', locale='enus', game=None, wts=
         file_ = os.path.join(folder, OBJ_KINDS[obj_kind]['map_path'])
         if os.path.isfile(file_):
             _ver, objects, _pos = read_objects(file_)
+            if stats is None and allowed is not None and not allowed.get(obj_kind) and obj_kind != 'ability':
+                for table, orig, new, mods in objects:
+                    tab[new if new.strip('\0') else orig] = {}
+                objects = []
             for table, orig, new, mods in objects:
                 hash_key = new if new.strip('\0') else orig
                 if orig not in default_value:
