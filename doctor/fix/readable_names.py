@@ -5,7 +5,7 @@ import re
 
 
 MINIMUM = 30
-RX_SOUP = re.compile(r'(?<![\w$])(?:[Oo][Oo0_]+)(?![\w])')
+RX_SOUP = re.compile(r'[Oo](?<![\w$][Oo])[Oo0_]+(?!\w)')
 _RX_WHOLE_SOUP = re.compile(r'(?:[Oo][Oo0_]+)\Z')
 RX_TOKEN = re.compile(
     r'''//[^\r\n]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[A-Za-z_]\w*|\$\w*|\d\w*|[^"'/A-Za-z_$\d]+|.''', re.S
