@@ -209,18 +209,6 @@ def occurrences(source, flow=None):
 
 
 _END_SCOPE = object()
-_NOT_CHILDREN = frozenset(('line', 'comment', 'leading_comments', 'inner_comments', 'span', 'end_comments'))
-_CHILDREN = {}
-
-
-def _children(cls):
-    names = _CHILDREN.get(cls)
-    if names is None:
-        names = _CHILDREN[cls] = tuple(s for c in cls.__mro__ for s in getattr(c, '__slots__', ())
-                                       if s not in _NOT_CHILDREN)
-    return names
-
-
 def _call_name(call):
     f = call.func
     parts = []
@@ -287,16 +275,23 @@ class Flow(object):
         named = {}
         scopes = []
         stack = [root]
+        pop, push, extend, children, lists = (
+            stack.pop,
+            stack.append,
+            stack.extend,
+            lua_ast.NODE_SLOTS.get,
+            lua_ast.LISTS,
+        )
+        user = frozenset((lua_ast.Binary, lua_ast.Index, lua_ast.Table, lua_ast.Call))
         while stack:
-            n = stack.pop()
-            if n is _END_SCOPE:
-                scopes.pop()
-                continue
+            n = pop()
             t = type(n)
-            if t is list or t is tuple or t is lua_ast.Block:
-                stack.extend(n)
-                continue
-            if not isinstance(n, lua_ast.Node):
+            slots = children(t)
+            if slots is None:
+                if t in lists:
+                    extend(n)
+                elif n is _END_SCOPE:
+                    scopes.pop()
                 continue
             if t is lua_ast.AssignStmt or t is lua_ast.LocalStmt:
                 targets = n.targets if t is lua_ast.AssignStmt else [lua_ast.Name(x) for x in n.names]
@@ -312,8 +307,8 @@ class Flow(object):
             if t is lua_ast.FunctionStmt or t is lua_ast.FunctionExpr:
                 name = _last(n.name) if t is lua_ast.FunctionStmt else named.get(id(n))
                 scopes.append((name, dict((p, i) for i, p in enumerate(n.params or ()))))
-                stack.append(_END_SCOPE)
-            elif scopes:
+                push(_END_SCOPE)
+            elif scopes and t in user:
                 for h in _uses(n):
                     if not h:
                         continue
@@ -322,10 +317,8 @@ class Flow(object):
                             if name:
                                 self.flagged[name].add(index[h])
                             break
-            for s in _children(t):
-                v = getattr(n, s, None)
-                if v is not None and not isinstance(v, (str, int, float, bool)):
-                    stack.append(v)
+            for s in slots:
+                push(getattr(n, s))
 
     def target(self, name, idx):
         return idx in self.flagged.get(name, ())
