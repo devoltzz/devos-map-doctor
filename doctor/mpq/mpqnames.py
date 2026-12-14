@@ -427,7 +427,77 @@ def slk_dir_file(data_bytes):
     return out
 
 
+_CITED = [None]
+
+
+def _native_cited():
+    if _CITED[0] is None:
+        try:
+            from doctor.script import jass_native
+            _CITED[0] = jass_native.load_names_cited() or False
+        except Exception:
+            _CITED[0] = False
+    return _CITED[0]
+
+
+def _slk_names(data_bytes):
+    return set(n for n in slk_dir_file(data_bytes) if not re.search(r'\.\.[\\/]', n))
+
+
 def mine_bytes(data_bytes):
+    cite_call = _native_cited()
+    if cite_call and isinstance(data_bytes, (bytes, bytearray)):
+        got = cite_call([data_bytes])
+        if got is not None:
+            out = set(got[0])
+            if data_bytes[:3] == b'ID;':
+                out |= _slk_names(data_bytes)
+            return out
+    return _mine_python(data_bytes)
+
+
+def _hash_words(a):
+    ht, n_ht = getattr(a, 'ht', None), getattr(a, 'hash_n_read', None)
+    if ht is None or n_ht is None:
+        return None
+    kept = getattr(a, '_hash_words', None)
+    if kept is None or kept[0] != n_ht or kept[1] is not ht:
+        kept = (n_ht, ht, array.array('I', ht[0:4 * n_ht]))
+        try:
+            a._hash_words = kept
+        except AttributeError:
+            pass
+    return kept[2]
+
+
+def cited_variants(datas, more=(), a=None):
+    names = set(more)
+    if not datas and not names:
+        return []
+    cite_call = _native_cited()
+    got = None
+    if cite_call:
+        for d in datas:
+            if d[:3] == b'ID;':
+                names |= _slk_names(d)
+        plain = sorted(n for n in names if n.isascii() and '\0' not in n)
+        got = cite_call(datas, plain, True, None if a is None else _hash_words(a))
+    if got is None:
+        for d in datas:
+            names |= _mine_python(d)
+        found, unexpanded = set(), names
+    else:
+        found, unexpanded = set(got[0]), set(got[1]).union(n for n in names if not n.isascii() or '\0' in n)
+    others = set()
+    for n in unexpanded:
+        others |= variants(n)
+    others = sorted(others)
+    if a is not None:
+        others = _with_hash_entry(a, others)
+    return sorted(found.union(others))
+
+
+def _mine_python(data_bytes):
     out = set()
     if data_bytes[:4] == b'MDLX':
         out |= mdx_textures(data_bytes)
@@ -598,29 +668,31 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
     while work_queue:
         round_num += 1
         current, work_queue[:] = list(work_queue), []
-        candidates = set()
+        new_ones, datas, held, more = set(), [], 0, set()
         for n, d in read_in_batches(a, [(n, seen[n]) for n in current if mines is None or mines(n)]):
             if isinstance(d, Exception):
                 continue
             if d:
-                candidates |= mine_bytes(d[:16 * 1048576])
+                datas.append(d[:16 * 1048576])
+                held += len(datas[-1])
+                if held >= READ_BATCH_BYTES:
+                    new_ones.update(cited_variants(datas, (), a))
+                    datas, held = [], 0
                 if n.lower().endswith('war3map.lua') and d[:5] == b'--W3P':
                     try:
                         from doctor.mpq import w3protect
-                        candidates |= set(w3protect.paths(d))
+                        more |= set(w3protect.paths(d))
                     except Exception:
                         pass
-        expanded = set()
-        for c in candidates:
-            expanded |= variants(c)
-        new_ones = _with_hash_entry(a, [c for c in sorted(expanded) if c not in seen])
+        new_ones.update(cited_variants(datas, more, a))
+        new_ones = [c for c in sorted(new_ones) if c not in seen]
         _validate_ahead(a, new_ones, keys)
         for c in new_ones:
             accept(c)
         if log:
             log(
                 'closure, round %d: %d candidates, +%d referenced (total %d)'
-                % (round_num, len(expanded), len(work_queue), len(seen))
+                % (round_num, len(new_ones), len(work_queue), len(seen))
             )
     return seen
 
@@ -699,7 +771,10 @@ def dictionary_leftovers(a, closure, name_list):
         max_end.append(m)
     closure_blocks = set(closure.values())
     keys = set(n.upper() for n in closure)
-    for n in dict.fromkeys(x.replace('/', '\\') for x in name_list):
+    name_list = list(dict.fromkeys(x.replace('/', '\\') for x in name_list))
+    _validate_ahead(a, name_list, keys)
+    to_read = []
+    for n in name_list:
         k = n.upper()
         if k in keys or n in ('(listfile)', '(signature)', '(attributes)'):
             continue
@@ -716,14 +791,17 @@ def dictionary_leftovers(a, closure, name_list):
         if r[1] in closure_blocks or (j >= 0 and end_pos > begin and max_end[j] > begin):
             cat['alias_decoy'] += 1
             continue
-        d = a.read(n, bi=r[1])
+        to_read.append((n, r[1]))
+    for (n, bi), (_n, d) in zip(to_read, read_in_batches(a, to_read)):
+        if isinstance(d, Exception):
+            raise d
         if not d:
             cat['empty_decoy'] += 1
             continue
         if not content_matches(n, d):
             cat['wrong_type_decoy'] += 1
             continue
-        accepted[n] = r[1]
+        accepted[n] = bi
         cat['leftovers'] += 1
     return accepted, cat
 
@@ -918,21 +996,36 @@ def derived_names(a, name_list, log=None, crossed=True):
     keys = set(n.upper() for n in known)
     models = {}
     from_texts = set()
+    text_blocks, held = [], [0]
+
+    def mine(bi, d):
+        if d[:4] == b'MDLX':
+            models[bi] = (mdx_inner_name(d), sorted(mdx_textures(d)))
+        else:
+            text_blocks.append(d)
+            held[0] += len(d)
+            if held[0] >= READ_BATCH_BYTES:
+                mine_texts()
+
+    def mine_texts():
+        from_texts.update(cited_variants(text_blocks))
+        text_blocks.clear()
+        held[0] = 0
+
+    to_read = []
     for bi in sorted(nameless):
         d = read_unnamed(a, bi, whole=False)
-        if not d:
+        if not d or d[:4] != b'MDLX' and not (a.blocks[bi][2] <= UNNAMED_TEXT_MAX and
+                                              content_matches('x.txt', d[:4096])):
             continue
-        model = d[:4] == b'MDLX'
-        body_text = not model and a.blocks[bi][2] <= UNNAMED_TEXT_MAX and content_matches('x.txt', d[:4096])
-        if not model and not body_text:
-            continue
-        if not a.blocks[bi][3] & mpqread.FLAG_ENCRYPT:
-            d = read_unnamed(a, bi)
-        if d and model:
-            models[bi] = (mdx_inner_name(d), sorted(mdx_textures(d)))
-        elif d:
-            for c in mine_bytes(d):
-                from_texts |= variants(c)
+        if a.blocks[bi][3] & mpqread.FLAG_ENCRYPT:
+            mine(bi, d)
+        else:
+            to_read.append(bi)
+    for bi, (_n, d) in zip(to_read, read_in_batches(a, [(None, bi) for bi in to_read])):
+        if d and not isinstance(d, Exception):
+            mine(bi, d)
+    mine_texts()
     matches = {}
     tested = set()
     ok_bases, ok_folders = [], []
@@ -1240,7 +1333,10 @@ def index_names_for_nameless(a, name_list, index_=None):
             comment.add(r[1])
             if not n.startswith('('):
                 closure.setdefault(n, r[1])
-    nameless = set(bi for bi in unnamed_blocks(a, comment) if a.blocks[bi][2] and a.validate(bi)[0] == 'ok')
+    nameless = [bi for bi in unnamed_blocks(a, comment) if a.blocks[bi][2]]
+    if len(nameless) >= 2 and hasattr(a, 'validate_batch'):
+        a.validate_batch([(bi, None) for bi in nameless])
+    nameless = set(bi for bi in nameless if a.validate(bi)[0] == 'ok')
     if not nameless:
         return {}
     if index_ is None:
