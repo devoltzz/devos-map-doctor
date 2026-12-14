@@ -121,20 +121,39 @@ def objects_out(tr_dir=None):
 
 _SEP_MODE = {'mista': r'\r\n|\r|\n', 'crlf': r'\r\n', 'lf': r'\n'}
 _COMENTARIO_MODE = {'mista': r'//[^\r\n]*', 'crlf': r'//(?:(?!\r\n).)*', 'lf': r'//[^\n]*'}
-_RX_QUOTES_MODE = dict(
-    (m, re.compile(_COMENTARIO_MODE[m] + r'''|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.){1,4}'|''' + _SEP_MODE[m], re.S))
+_RX_COM_QUEBRA = dict(
+    (
+        m,
+        re.compile(
+            r'''(?:[^"'/]++|'''
+            + _COMENTARIO_MODE[m]
+            + r'''|/|"(?:[^"\\\r\n]|\\[^\r\n])*+"|'(?:[^'\\\r\n]|\\[^\r\n]){1,4}+'|'''
+            r'''"(?!(?:[^"\\]|\\.)*+")|'(?!(?:[^'\\]|\\.){1,4}+'))*+(?:("(?:[^"\\]|\\.)*+"|'(?:[^'\\]|\\.){1,4}+')|\Z)''',
+            re.S,
+        ),
+    )
     for m in _SEP_MODE
 )
 
 
 def split_outside_quotes(body_text, method='mista'):
-    line_list, begin = [], 0
-    for m in _RX_QUOTES_MODE[method].finditer(body_text):
-        g = m.group(0)
-        if g and g[0] in '\r\n':
-            line_list.append(body_text[begin:m.start()])
-            begin = m.end()
-    line_list.append(body_text[begin:])
+    pieces, begin = [], 0
+    for m in _RX_COM_QUEBRA[method].finditer(body_text):
+        if m.group(1) is None:
+            break
+        pieces.append((body_text[begin:m.start(1)], m.group(1)))
+        begin = m.end()
+    line_list, aberta = [], ''
+    for before, literal in pieces + [(body_text[begin:], '')]:
+        added = (
+            re.split(_SEP_MODE[method], before)
+            if method == 'mista'
+            else before.split('\r\n' if method == 'crlf' else '\n')
+        )
+        added[0] = aberta + added[0]
+        aberta = added.pop() + literal
+        line_list += added
+    line_list.append(aberta)
     return line_list
 
 
@@ -158,7 +177,7 @@ def lines_protected(line_list, protected):
         return []
     inside, current = [], None
     for line_text in line_list:
-        m = RX_FUNCTION.match(line_text)
+        m = RX_FUNCTION.match(line_text) if 'function' in line_text else None
         if m:
             current = m.group(1)
         inside.append(is_protected(current, protected))
@@ -336,6 +355,8 @@ def extract_script_text(src, entries, stats, protected=(), tem_text=None, multil
     inside = lines_protected(lines, protected)
     outside = set()
     for txt_ln, line_text in enumerate(lines):
+        if '"' not in line_text:
+            continue
         for pos, lit in ki.literals(line_text):
             if not present(lit):
                 continue
