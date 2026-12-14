@@ -4051,5 +4051,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "Tệp bóng đổ (war3map.shd) bị hỏng trong bản đồ gốc: bản sao có một tệp trống, không có bóng địa hình.",
  "damaged in the original: now empty": "bị hỏng trong bản gốc: giờ để trống",
  "the template of a key": "mẫu của một khóa",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: tên bản đồ được plugin ModelEncrypt của bản đồ kiểm tra"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: tên bản đồ được plugin ModelEncrypt của bản đồ kiểm tra",
+ "the image": "hình ảnh"
 }
