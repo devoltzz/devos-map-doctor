@@ -1,6 +1,7 @@
 # Rewrites the EXExecuteScript calls that only read an object field into a table lookup.
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 TARGET = 'EXExecuteScript('
@@ -196,6 +197,20 @@ def without_comment(ln):
     return ln
 
 
+RX_OPENS = re.compile(r'["\']|//')
+RX_STOPS = re.compile(r'["\\]')
+
+
+def _closing_quote(line, i):
+    while True:
+        m = RX_STOPS.search(line, i)
+        if m is None:
+            return -1
+        if line[m.start()] == '"':
+            return m.start()
+        i = m.start() + 2
+
+
 def masked_lines(body_text):
     out = []
     inside = False
@@ -203,34 +218,31 @@ def masked_lines(body_text):
         if not inside and '"' not in line:
             out.append(line)
             continue
-        n = len(line)
         i = 0
         if inside:
-            while i < n and line[i] != '"':
-                i += 2 if line[i] == '\\' else 1
-            if i >= n:
-                out.append(' ' * n)
+            i = _closing_quote(line, 0)
+            if i < 0:
+                out.append(' ' * len(line))
                 continue
             i += 1
             inside = False
         begin = i
-        while i < n:
+        while True:
+            m = RX_OPENS.search(line, i)
+            if m is None:
+                break
+            i = m.start()
             c = line[i]
             if c == '"':
-                k = i + 1
-                while k < n and line[k] != '"':
-                    k += 2 if line[k] == '\\' else 1
-                if k >= n:
+                k = _closing_quote(line, i + 1)
+                if k < 0:
                     inside = True
                     break
                 i = k + 1
-                continue
-            if c == '/' and line.startswith('//', i):
+            elif c == '/':
                 break
-            if c == "'":
+            else:
                 i = skip_rawcode(line, i)
-                continue
-            i += 1
         out.append(' ' * begin + line[begin:] if begin else line)
     return out
 
