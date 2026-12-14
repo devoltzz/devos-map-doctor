@@ -798,11 +798,9 @@ def render_destructables(doodads, referenced, st, game=None):
 
 
 def _dest_needed(d, referenced):
-    if ('gg_dest_%s_%04d' % (d['id'].decode('latin-1'), d['editor_id'])) in referenced:
+    if d.get('destructable', True) and (d['item_table'] != -1 or any(d['item_sets'])):
         return True
-    if not d.get('destructable', True):
-        return False
-    return d['item_table'] != -1 or any(d['item_sets'])
+    return bool(referenced) and ('gg_dest_%s_%04d' % (d['id'].decode('latin-1'), d['editor_id'])) in referenced
 
 
 RX_DEST_BLOCK = re.compile(r"(?m)^(?=set \w+=\w*Destructable\w*\((\w{4}),)")
@@ -1700,10 +1698,12 @@ def _renamer(names, prefix=DEVO):
         return lambda text: text
     rx = re.compile(r'\b%s(%s)\b' % (re.escape(prefix), '|'.join(sorted(map(re.escape, names), key=len,
                                                                            reverse=True))))
-    return lambda text: rx.sub(lambda m: m.group(1), text)
+    return lambda text: rx.sub(lambda m: m.group(1), text) if prefix in text else text
 
 
 def function_refs(text, names):
+    if names.isdisjoint(RX_WORD.findall(text)):
+        return set()
     code = RX_JASS_NOISE.sub(' ', text)
     out = set(RX_WORD.findall(code)) & names
     out.update(s for s in RX_STRING.findall(text) if s in names)
