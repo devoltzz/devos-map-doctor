@@ -38,16 +38,20 @@ RX_LUA_BLOCK = re.compile(r'\b(?:then|do|function|repeat)\b')
 
 def _body(text, name, lua, funcs=None):
     if lua:
-        m = re.search(r'\bfunction\s+' + name + r'\s*\(\s*\)(.*?)\n[ \t]*end\b', text, re.S)
+        m = re.search(r'function(?<!\wfunction)\s+' + name + r'\s*\(\s*\)(.*?)\n[ \t]*end\b', text, re.S)
         if funcs is not None and (RX_LUA_BLOCK.search(m.group(1)) if m else
-                                  re.search(r'\bfunction\s+' + name + r'\s*\(', text)):
+                                  re.search(r'function(?<!\wfunction)\s+' + name + r'\s*\(', text)):
             if not funcs:
                 funcs.append(_lua_functions(text))
             if funcs[0] is not None:
                 span = funcs[0].get(name)
                 return text[span[0]:span[1]] if span else ''
     else:
-        m = re.search(r'\bfunction\s+' + name + r'\s+takes\s+nothing\s+returns\s+nothing(.*?)\bendfunction', text, re.S)
+        m = re.search(
+            r'function(?<!\wfunction)\s+' + name + r'\s+takes\s+nothing\s+returns\s+nothing(.*?)\bendfunction',
+            text,
+            re.S,
+        )
     return m.group(1) if m else ''
 
 
