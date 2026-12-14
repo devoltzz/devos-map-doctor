@@ -91,15 +91,27 @@ def _text(b):
     return b.decode('utf-8', 'surrogateescape')
 
 
+READ_AHEAD = 32 << 20
+
+
 def _map_blocks(map_path):
     from doctor.mpq import mpqread
     a = mpqread.Archive(map_path)
-    out = []
+    the_whole, size = [], 0
     for bi in range(len(a.blocks)):
-        b = a.read(None, bi, a.unnamed_key(bi))
-        if b:
-            out.append((bi, b))
-    return out
+        key = a.unnamed_key(bi)
+        the_whole.append((bi, key))
+        size += a.blocks[bi][2]
+        if size >= READ_AHEAD or len(the_whole) >= 512 or bi + 1 == len(a.blocks):
+            plain = [i for i, k in the_whole if k is None]
+            got = dict(zip(plain, a.read_batch([(None, i) for i in plain])))
+            for i, k in the_whole:
+                b = got[i] if k is None else a.read(None, i, k)
+                if isinstance(b, Exception):
+                    raise b
+                if b:
+                    yield i, b
+            the_whole, size = [], 0
 
 
 def pluralize(t):
