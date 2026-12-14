@@ -1,7 +1,8 @@
 # The japi of the YDWE Lua engine DLL as a map calls it (a wrapper per function that writes the signature into a hashtable): the port gives each one a body in the layer.
 import glob
 import os
-import re
+
+from doctor.port import fast_rx as re
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
