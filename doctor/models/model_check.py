@@ -351,18 +351,13 @@ def _names(a):
 def _models(a, names, progress):
     models = [n for n in names if n.lower().endswith(MODEL_EXTS)]
     seen = set()
-    for k, n in enumerate(models):
+    for k, (n, bi, data) in enumerate(unprotect._le_many(a, models)):
         if k % 100 == 0:
             progress('Checking models %d/%d' % (k, len(models)))
-        r = None
-        try:
-            r = a.find_locale(n) if a.find(n) else None
-        except Exception:
-            r = None
-        if r is None or r[1] in seen:
+        if bi is None or bi in seen:
             continue
-        seen.add(r[1])
-        yield n, r[1], unprotect._read(a, n)
+        seen.add(bi)
+        yield n, bi, data
 
 
 def _open(path):
@@ -378,9 +373,9 @@ LINT_EXTRA = {'uv_bad': ('mdx_uv_nan', 'a UV coordinate that is not a number or 
               'track_bad': ('mdx_track_nan', 'an animation key (a value or a tangent) that is not a number')}
 
 
-def _lint_extra(data):
+def _lint_extra(data, model=None):
     try:
-        lint = mdxdeep.deep(data).get('lint') or {}
+        lint = mdxdeep.deep(data, lint='numbers', model=model).get('lint') or {}
     except Exception:
         return []
     return [{'code': LINT_EXTRA[c][0], 'level': 'warning', 'text': '%d x %s' % (n, LINT_EXTRA[c][1]), 'count': n,
@@ -417,12 +412,13 @@ def scan(path, progress=None, sanity=False, version=None):
             out['portraits'].append(name)
         if sanity:
             try:
-                issues = mdx_sanity.check(data, version)
+                model = mdx_struct.read(data)
+                issues = mdx_sanity.check(data, version, model)
             except (ValueError, struct.error, IndexError) as e:
                 out['sanity']['skipped'].append({'file': name, 'reason': str(e)[:80]})
                 continue
             out['sanity']['checked'] += 1
-            issues = issues + _lint_extra(data)
+            issues = issues + _lint_extra(data, model)
             if issues:
                 out['sanity']['models'].append({'file': name, 'issues': issues})
                 for code in sorted(set(i['code'] for i in issues)):
