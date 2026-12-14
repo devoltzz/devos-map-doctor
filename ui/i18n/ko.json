@@ -4052,5 +4052,6 @@
  "The shadow file (war3map.shd) is damaged in the original map: the copy has an empty one, with no terrain shadows.": "원본 맵의 그림자 파일(war3map.shd)이 손상되어 있습니다. 사본에는 지형 그림자가 없는 빈 파일이 들어 있습니다.",
  "damaged in the original: now empty": "원본에서 손상됨: 이제 비어 있음",
  "the template of a key": "키의 템플릿",
- "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: 맵의 ModelEncrypt 플러그인이 확인하는 맵 이름"
+ "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: 맵의 ModelEncrypt 플러그인이 확인하는 맵 이름",
+ "the image": "이미지"
 }
