@@ -18,6 +18,13 @@ W3A_LEVELED = {'adur': 'dur', 'ahdu': 'herodur', 'acdn': 'cool', 'amcs': 'cost',
                'acas': 'cast'}
 DATA_LETTERS = 'abcdefghi'
 KEEP = frozenset(list(W3T.values()) + list(W3U.values()) + list(W3A.values()))
+W3T_EXTRA = {'iico': 'art'}
+W3U_EXTRA = {'uico': 'art', 'usei': 'sellitems', 'umki': 'makeitems', 'useu': 'sellunits', 'upoi': 'points',
+             'ua1c': 'cool1', 'ua1r': 'rangen1', 'umvs': 'spd', 'ustp': 'strplus', 'uagp': 'agiplus',
+             'uinp': 'intplus', 'uhab': 'heroabillist'}
+W3A_EXTRA = {'aart': 'art'}
+KEEP_EXTRA = KEEP | frozenset(list(W3T_EXTRA.values()) + list(W3U_EXTRA.values()) + ['code', 'rangen1'])
+MAP_TABLES_EXTRA = ('Units\\UnitData.slk',)
 LEVEL_TEXT = ('tip', 'ubertip')
 MAP_TABLES = ('Units\\ItemData.slk', 'Units\\UnitBalance.slk', 'Units\\UnitWeapons.slk', 'Units\\AbilityData.slk',
               'Units\\UnitAbilities.slk')
@@ -46,22 +53,40 @@ def _first_level(v):
     return v
 
 
-def _row_into(table, ident, fields):
+def _last_level(v):
+    if '","' in v:
+        return v.split('","')[-1].strip('"').rstrip('�')
+    return ''
+
+
+def _kind_of(name):
+    n = name.lower().rsplit('\\', 1)[-1]
+    for word, kind in (('upgrade', 'upgrade'), ('ability', 'ability'), ('item', 'item'), ('unit', 'unit')):
+        if word in n:
+            return kind
+    return None
+
+
+def _row_into(table, ident, fields, keep=KEEP, kind=None):
     row = table.setdefault(ident, {})
+    if kind and keep is KEEP_EXTRA:
+        row.setdefault('kind', kind)
     for k, v in fields.items():
         k = str(k).lower()
         v = _text(v)
         if v.strip() in EMPTY:
             continue
-        if k in KEEP:
+        if k in keep:
             if k in LEVEL_TEXT:
+                if keep is KEEP_EXTRA and _last_level(v):
+                    row.setdefault(k + '_last', _last_level(v))
                 v = _first_level(v)
             row.setdefault(k, v)
         elif RX_DATA_COLUMN.match(k):
             row.setdefault('data', {}).setdefault(k, v)
 
 
-def _tables(read_bytes, slks, profiles):
+def _tables(read_bytes, slks, profiles, keep=KEEP):
     out = {}
     for name in profiles:
         data = read_bytes(name)
@@ -69,7 +94,7 @@ def _tables(read_bytes, slks, profiles):
             try:
                 for ident, fields in slk.parse_ini_bytes(data).items():
                     if len(str(ident)) == 4:
-                        _row_into(out, str(ident), fields)
+                        _row_into(out, str(ident), fields, keep, _kind_of(name))
             except Exception:
                 pass
     for name in slks:
@@ -78,38 +103,48 @@ def _tables(read_bytes, slks, profiles):
             try:
                 for ident, fields in slk.parse_slk_bytes(data)[1].items():
                     if len(str(ident)) == 4:
-                        _row_into(out, str(ident), fields)
+                        _row_into(out, str(ident), fields, keep, _kind_of(name))
             except Exception:
                 pass
     return out
 
 
-def game_info():
-    global _GAME
-    if _GAME is None:
-        _GAME = {}
-        try:
-            from doctor.data import casc_wc3
-            casc = casc_wc3.CascWC3()
-            try:
-                keys = casc.file_set
-                strings = sorted(k for k in keys if RX_GAME_STRINGS.search(k))
-                byname = {}
-                for n in GAME_TABLES:
-                    for prefix in ('war3.w3mod:_balance\\custom_v1.w3mod:units\\', 'war3.w3mod:units\\'):
-                        if prefix + n in keys:
-                            byname[n] = prefix + n
-                            break
+_GAME_EXTRA = None
 
-                def rb(name):
-                    k = byname.get(name, name)
-                    return casc.read_data(keys[k][0]) if k in keys else None
-                _GAME = _tables(rb, list(byname), strings)
-            finally:
-                casc.on_close()
-        except Exception:
-            _GAME = {}
+
+def game_info(extra=False):
+    global _GAME, _GAME_EXTRA
+    if extra:
+        if _GAME_EXTRA is None:
+            _GAME_EXTRA = _game_tables(KEEP_EXTRA, GAME_TABLES + ('unitdata.slk',))
+        return _GAME_EXTRA
+    if _GAME is None:
+        _GAME = _game_tables(KEEP, GAME_TABLES)
     return _GAME
+
+
+def _game_tables(keep, game_tables):
+    try:
+        from doctor.data import casc_wc3
+        casc = casc_wc3.CascWC3()
+        try:
+            keys = casc.file_set
+            strings = sorted(k for k in keys if RX_GAME_STRINGS.search(k))
+            byname = {}
+            for n in game_tables:
+                for prefix in ('war3.w3mod:_balance\\custom_v1.w3mod:units\\', 'war3.w3mod:units\\'):
+                    if prefix + n in keys:
+                        byname[n] = prefix + n
+                        break
+
+            def rb(name):
+                k = byname.get(name, name)
+                return casc.read_data(keys[k][0]) if k in keys else None
+            return _tables(rb, list(byname), strings, keep)
+        finally:
+            casc.on_close()
+    except Exception:
+        return {}
 
 
 def _profiles():
@@ -135,9 +170,11 @@ def _value(vt, val):
     return ('%.3f' % x).rstrip('0').rstrip('.')
 
 
-def _object_data(read):
-    set_by, made = {}, {}
+def _object_data(read, extra=False):
+    set_by, made, last = {}, {}, {}
     for ext, fields, levels in (('w3t', W3T, False), ('w3u', W3U, False), ('w3a', W3A, True)):
+        if extra:
+            fields = dict(fields, **{'w3t': W3T_EXTRA, 'w3u': W3U_EXTRA, 'w3a': W3A_EXTRA}[ext])
         for name in ('war3map.' + ext, 'war3mapSkin.' + ext):
             data = read(name)
             if not data:
@@ -151,6 +188,8 @@ def _object_data(read):
                     ident = new if (ti and new.strip('\x00')) else original
                     made.setdefault(ident, original)
                     row = set_by.setdefault(ident, {})
+                    if extra:
+                        row.setdefault('kind', {'w3t': 'item', 'w3u': 'unit', 'w3a': 'ability'}[ext])
                     for mid, vt, lvl, dptr, val in mods:
                         try:
                             v = _value(vt, val)
@@ -159,6 +198,8 @@ def _object_data(read):
                         if mid in fields:
                             col = fields[mid]
                             if col in LEVEL_TEXT and lvl not in (None, 0, 1):
+                                if extra and (ident, col) not in last or extra and lvl >= last[(ident, col)][0]:
+                                    last[(ident, col)] = (lvl, v)
                                 continue
                             row.setdefault(col, v)
                         if levels and lvl:
@@ -166,13 +207,18 @@ def _object_data(read):
                                 row.setdefault('data', {})['%s%d' % (W3A_LEVELED[mid], lvl)] = v
                             elif dptr and 1 <= dptr <= 9:
                                 row.setdefault('data', {})['data%s%d' % (DATA_LETTERS[dptr - 1], lvl)] = v
+    for (ident, col), (_lvl, v) in last.items():
+        set_by[ident].setdefault(col + '_last', v)
     return set_by, made
 
 
-def info(read, game=True):
-    base = game_info() if game else {}
-    own = _tables(read, MAP_TABLES, _profiles())
-    set_by, made = _object_data(read)
+def info(read, game=True, extra=False):
+    base = game_info(extra) if game else {}
+    if extra:
+        own = _tables(read, MAP_TABLES + MAP_TABLES_EXTRA, _profiles(), KEEP_EXTRA)
+    else:
+        own = _tables(read, MAP_TABLES, _profiles())
+    set_by, made = _object_data(read, extra)
     out = {}
     for ident in set(base) | set(own) | set(set_by):
         root = made.get(ident, ident)
