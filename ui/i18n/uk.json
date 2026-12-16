@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "Не вдалося видобути файли ({0}): {1}, ...",
  "{0} files have": "{0} файлів мають",
  "{0} files identical to the original.": "Файлів, ідентичних оригіналу: {0}.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "Файлів, ідентичних оригіналу після виправлення: {0}; потім додатки змінили {1} з них.",
+ "{0} texts in {1} files: {2}.": "Текстів: {0}, файлів: {1}: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "Файлів, які використовують моделі, немає в цьому файлі: {0}. Вони є в грі або відсутні.",
  "{0} files were": "{0} файлів було",
  "{0} files, {1} models, {2} images": "файлів: {0}, моделей: {1}, зображень: {2}",
