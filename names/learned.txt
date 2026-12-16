@@ -19,6 +19,8 @@
 -1149796336_skin.mdx
 -1653921109.mdx
 -1653921109_skin.mdx
+002_Warrior  (Artillery).mdx
+002_Warrior (Further).mdx
 053_skin2_Fjd_2.mdx
 096-skin6_a.blp
 096-skin6_b.blp
@@ -488,6 +490,7 @@
 @narudo_rasengan-01_2.blp
 A (12)_PORTRAIT.mdx
 A (155)2.mdx
+a (159).mdx
 A (170)2.mdx
 A (228)2.mdx
 A (231).mdx
@@ -519,6 +522,7 @@ A (92)_PORTRAIT.mdx
 A (935).mdx
 A (99)_PORTRAIT.mdx
 A Bao A Qu.mdx
+a-tx161.mdx
 a-yx69_0.blp
 a253e2b1189546c7.mdx
 a2cf59e111e3c299.mdx
@@ -545,6 +549,7 @@ Agnilasa8.blp
 Agnilasa9.blp
 AHJZ.blp
 air-stamp.mdx
+AirElementalSpell.mdx
 AirStrikeRWW4.mdx
 akiha claw_red.mdx
 Alexstrasza Armor.blp
@@ -744,6 +749,142 @@ Arianrhol2_Nake.blp
 Arisu_Portrait.blp
 Arisu_Skin_Portrait.blp
 Arrowlightning.mdx
+ars2 (1172).mdx
+ARS_BossBeam_Active.mdx
+ARS_DamageDigits.blp
+ARS_Donor\BTN_VIPChest.blp
+ARS_Gauge_Back.tga
+ARS_HP_Fill.tga
+ARS_HT_Back.tga
+ARS_HT_Gold.tga
+ARS_HT_Panel.tga
+ARS_HUDClassic.fdf
+ARS_HUD_Corner.tga
+ARS_HUD_InventoryClassic.tga
+ARS_HUD_Navy.tga
+ARS_Inventory\BTN_ClaimAll.blp
+ARS_Inventory\BTN_ConstellationExpand.blp
+ARS_ItemTooltip.fdf
+ARS_ItemTooltip.toc
+ARS_MenuCommon.fdf
+ARS_MenuCommon.toc
+ARS_MP_Fill.tga
+ARS_Performance_Empty.mdx
+ARS_Quest_Detail.tga
+ARS_Quest_Tracker.blp
+ARS_Rewards\BTN_Deathwing.blp
+ARS_Rewards\BTN_Diablo.blp
+ARS_Rewards\BTN_ElementalKing.blp
+ARS_Rewards\BTN_Fel.blp
+ARS_Rewards\BTN_Frost.blp
+ARS_Rewards\BTN_Master.blp
+ARS_Rewards\BTN_MonkeyKing.blp
+ARS_Rewards\BTN_MythicFel.blp
+ARS_Rewards\BTN_MythicFirelands.blp
+ARS_Rewards\BTN_MythicFrost.blp
+ARS_Rewards\BTN_MythicMaster.blp
+ARS_Rewards\BTN_MythicPalace.blp
+ARS_Rewards\BTN_Palace.blp
+ARS_Rewards\BTN_Smaug.blp
+ARS_Rewards\BTN_Volcano.blp
+ARS_Rift\ARS_Rift.fdf
+ARS_Rift\ARS_Rift.toc
+ARS_Rift\ARS_Rift_ARSStats.fdf
+ARS_Rift\ARS_Rift_ARSStats.toc
+ARS_Rift\Boxes\BTN_RiftBox_T1.blp
+ARS_Rift\Boxes\BTN_RiftBox_T2.blp
+ARS_Rift\Boxes\BTN_RiftBox_T3.blp
+ARS_Rift\Boxes\BTN_RiftBox_T4.blp
+ARS_Rift\Boxes\BTN_RiftBox_T5.blp
+ARS_Rift\Boxes\BTN_RiftBox_T6.blp
+ARS_Rift\Boxes\BTN_RiftBox_T7.blp
+ARS_Rift\Boxes\BTN_RiftBox_T8.blp
+ARS_Rift\Boxes\BTN_RiftBox_T9.blp
+ARS_Rift\BTN_Rift_Equipment.tga
+ARS_Rift\Items\BTN_AR01.blp
+ARS_Rift\Items\BTN_AR02.blp
+ARS_Rift\Items\BTN_AR03.blp
+ARS_Rift\Items\BTN_AR04.blp
+ARS_Rift\Items\BTN_AR05.blp
+ARS_Rift\Items\BTN_AR06.blp
+ARS_Rift\Items\BTN_AR07.blp
+ARS_Rift\Items\BTN_AR08.blp
+ARS_Rift\Items\BTN_AR09.blp
+ARS_Rift\Items\BTN_AR10.blp
+ARS_Rift\Items\BTN_BE01.blp
+ARS_Rift\Items\BTN_BE02.blp
+ARS_Rift\Items\BTN_BE03.blp
+ARS_Rift\Items\BTN_BE04.blp
+ARS_Rift\Items\BTN_BE05.blp
+ARS_Rift\Items\BTN_BE06.blp
+ARS_Rift\Items\BTN_BE07.blp
+ARS_Rift\Items\BTN_BE08.blp
+ARS_Rift\Items\BTN_BE09.blp
+ARS_Rift\Items\BTN_BE10.blp
+ARS_Rift\Items\BTN_BO01.blp
+ARS_Rift\Items\BTN_BO02.blp
+ARS_Rift\Items\BTN_BO03.blp
+ARS_Rift\Items\BTN_BO04.blp
+ARS_Rift\Items\BTN_BO05.blp
+ARS_Rift\Items\BTN_BO06.blp
+ARS_Rift\Items\BTN_BO07.blp
+ARS_Rift\Items\BTN_BO08.blp
+ARS_Rift\Items\BTN_BO09.blp
+ARS_Rift\Items\BTN_BO10.blp
+ARS_Rift\Items\BTN_CL01.blp
+ARS_Rift\Items\BTN_CL02.blp
+ARS_Rift\Items\BTN_CL03.blp
+ARS_Rift\Items\BTN_CL04.blp
+ARS_Rift\Items\BTN_CL05.blp
+ARS_Rift\Items\BTN_CL06.blp
+ARS_Rift\Items\BTN_CL07.blp
+ARS_Rift\Items\BTN_CL08.blp
+ARS_Rift\Items\BTN_CL09.blp
+ARS_Rift\Items\BTN_CL10.blp
+ARS_Rift\Items\BTN_GL01.blp
+ARS_Rift\Items\BTN_GL02.blp
+ARS_Rift\Items\BTN_GL03.blp
+ARS_Rift\Items\BTN_GL04.blp
+ARS_Rift\Items\BTN_GL05.blp
+ARS_Rift\Items\BTN_GL06.blp
+ARS_Rift\Items\BTN_GL07.blp
+ARS_Rift\Items\BTN_GL08.blp
+ARS_Rift\Items\BTN_GL09.blp
+ARS_Rift\Items\BTN_GL10.blp
+ARS_Rift\Items\BTN_HE01.blp
+ARS_Rift\Items\BTN_HE02.blp
+ARS_Rift\Items\BTN_HE03.blp
+ARS_Rift\Items\BTN_HE04.blp
+ARS_Rift\Items\BTN_HE05.blp
+ARS_Rift\Items\BTN_HE06.blp
+ARS_Rift\Items\BTN_HE07.blp
+ARS_Rift\Items\BTN_HE08.blp
+ARS_Rift\Items\BTN_HE09.blp
+ARS_Rift\Items\BTN_HE10.blp
+ARS_Rift\Items\BTN_NE01.blp
+ARS_Rift\Items\BTN_NE02.blp
+ARS_Rift\Items\BTN_NE03.blp
+ARS_Rift\Items\BTN_NE04.blp
+ARS_Rift\Items\BTN_NE05.blp
+ARS_Rift\Items\BTN_NE06.blp
+ARS_Rift\Items\BTN_NE07.blp
+ARS_Rift\Items\BTN_NE08.blp
+ARS_Rift\Items\BTN_NE09.blp
+ARS_Rift\Items\BTN_NE10.blp
+ARS_Rift\Items\BTN_PA01.blp
+ARS_Rift\Items\BTN_PA02.blp
+ARS_Rift\Items\BTN_PA03.blp
+ARS_Rift\Items\BTN_PA04.blp
+ARS_Rift\Items\BTN_PA05.blp
+ARS_Rift\Items\BTN_PA06.blp
+ARS_Rift\Items\BTN_PA07.blp
+ARS_Rift\Items\BTN_PA08.blp
+ARS_Rift\Items\BTN_PA09.blp
+ARS_Rift\Items\BTN_PA10.blp
+ARS_Rift\Items\BTN_RI01.blp
+ARS_Rift\Items\BTN_RI02.blp
+ARS_Rift\Items\BTN_RI03.blp
+ARS_Rift\Items\BTN_RI04.blp
 art.mdx
 art1.blp
 art2.blp
@@ -42151,6 +42292,7 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [effect][0388].mdx
 [effect][0399]_(01).blp
 [effect][0399]_(02).blp
+[Effect]_Argus.mdx
 [found]rock-barren.mdx
 [gh]_JD-TUOWEI1.blp
 [gh]_jd-tuowei1.mdx
@@ -42387,7 +42529,10 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [terr]textureblock_grass2_0.blp
 [terr]textureblock_grassarea1_0.blp
 [tree]7sr_citytree_b01.mdx
+[tx]04daoguang.mdx
 [tx]s429_1.mdx
+[tx]_shougezhe.mdx
+[UI]SpellBar30.mdx
 [unit]monster_flyingchest_0.blp
 [unit]monster_flyingchest_1.blp
 [unit]monster_flyingchest_10.blp
@@ -42414,6 +42559,7 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [unit]monster_jinbidijing_7.blp
 [water]lostwaterfv2.mdx
 [Wind]FlowerAura1.mdx
+[xz]xinshouzhiyue_0.blp
 [XZ][0001][1].blp
 [XZ][0002][1].blp
 [YX]anyingshuangdao.mdx
@@ -42427,6 +42573,10 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [YX]yexingzhe.mdx
 [YX]zhanshen.mdx
 [Y]wl4.blp
+[zsw]-tree_tm1.mdx
+[zsw]-tree_tm2.mdx
+[zsw]-tree_tm3.mdx
+[zsw]-tree_tm4.mdx
 _frame\plugin\zlib1.tga
 _sl_tex\doodad\z_solar_tt_dijiang_tt5_egemna421.blp
 _sl_tex\doodad\z_solar_tt_fxhit015_tt2_egemna4320.blp
