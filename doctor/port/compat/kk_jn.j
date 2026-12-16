@@ -4458,6 +4458,24 @@ function KKJN_Dois takes integer n returns string
     return I2S(n)
 endfunction
 
+function KKJN_DiaCivil takes integer y, integer m, integer d returns integer
+    local integer yy=y
+    local integer mp
+    local integer era
+    local integer yoe
+    local integer doy
+    if m<=2 then
+        set yy=y-1
+        set mp=m+9
+    else
+        set mp=m-3
+    endif
+    set era=yy/400
+    set yoe=yy-era*400
+    set doy=(153*mp+2)/5+d-1
+    return era*146097+yoe*365+yoe/4-yoe/100+doy-719468
+endfunction
+
 function KKJN_DataFormata takes string fmt, integer t returns string
     local integer dias=t/86400
     local integer seg=t-dias*86400
@@ -4511,6 +4529,15 @@ function KKJN_DataFormata takes string fmt, integer t returns string
             set v=(seg-h*3600)/60
         elseif c=="s" then
             set v=seg-(seg/60)*60
+        elseif c=="w" then
+            set v=KKJN_DiaCivil(y, 1, 1)
+            set v=(dias-v+ModuloInteger(v+4, 7))/7+1
+        elseif c=="a" then
+            if h<12 then
+                set s=s+"AM"
+            else
+                set s=s+"PM"
+            endif
         else
             set s=s+SubString(fmt, i, j)
         endif
