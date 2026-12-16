@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "Không thể trích xuất {0} tệp: {1}, ...",
  "{0} files have": "{0} tệp có",
  "{0} files identical to the original.": "{0} tệp giống hệt bản gốc.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "{0} tệp giống hệt bản gốc sau khi sửa; sau đó các phần bổ sung đã thay đổi {1} tệp trong số đó.",
+ "{0} texts in {1} files: {2}.": "{0} văn bản trong {1} tệp: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "{0} tệp mà các mô hình sử dụng không có trong tệp này: trò chơi có sẵn chúng, hoặc chúng bị thiếu.",
  "{0} files were": "{0} tệp đã",
  "{0} files, {1} models, {2} images": "{0} tệp, {1} mô hình, {2} hình ảnh",
