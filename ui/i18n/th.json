@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "แตกไฟล์ {0} ไฟล์ไม่ได้: {1}, ...",
  "{0} files have": "{0} ไฟล์มี",
  "{0} files identical to the original.": "ไฟล์ {0} ไฟล์เหมือนกับต้นฉบับ",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "ไฟล์ {0} ไฟล์เหมือนกับต้นฉบับหลังการแก้ไข จากนั้นส่วนเสริมได้เปลี่ยนแปลงไป {1} ไฟล์",
+ "{0} texts in {1} files: {2}.": "{0} ข้อความใน {1} ไฟล์: {2}",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "ไฟล์ที่โมเดลใช้ {0} ไฟล์ไม่อยู่ในไฟล์นี้: เกมมีไฟล์เหล่านั้นอยู่แล้ว หรือไฟล์หายไป",
  "{0} files were": "{0} ไฟล์ถูก",
  "{0} files, {1} models, {2} images": "{0} ไฟล์, {1} โมเดล, {2} รูปภาพ",
