@@ -1,7 +1,7 @@
 # Takes the WC3Fuscator loader layers off a Lua script without running the map.
 import re
 
-from doctor.script.lua_obfuscate import ALPHABET_B64, b64_decode, lehmer_key, add_key
+from doctor.script.lua_obfuscate import ALPHABET_B64, RX_LOCALE_LAYER, b64_decode, lehmer_key, add_key
 
 
 MARKER = '-- Protected with WC3Fuscator V2.1. Do not edit.'
@@ -54,6 +54,8 @@ def detect(body_text):
     out_x = RX_OUT_XOR.search(t, pay.end(), m_run.start())
     if xor and out_x and out_x.group(1) == xor.group(1):
         family, op = 'wc3fuscator', 'xor'
+    elif RX_LOCALE_LAYER.search(t):
+        family, op = 'layered_loader', 'sub'
     elif RX_OUT_SUB.search(t, pay.end(), m_run.start()):
         family, op = 'layered_loader', 'sub'
     elif RX_OUT_ADD.search(t, pay.end(), m_run.start()):
