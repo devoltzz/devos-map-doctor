@@ -336,9 +336,16 @@ def _hashes3(name, bar=False):
     return r
 
 
+SETTLE_NS = 20 * 10 ** 6
+
+
 def _file_identity(path):
     try:
         st = os.stat(path)
+        age = time.time_ns() - st.st_mtime_ns
+        if 0 <= age < SETTLE_NS:
+            time.sleep((SETTLE_NS - age) / 1e9)
+            st = os.stat(path)
     except (OSError, TypeError, ValueError):
         return None
     return (os.path.normcase(os.path.abspath(path)), st.st_size, st.st_mtime_ns)
