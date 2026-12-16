@@ -2142,6 +2142,8 @@
  "{0} files could not be extracted: {1}, ...": "{0}個のファイルを抽出できませんでした: {1}, ...",
  "{0} files have": "ファイル{0}個が持っています",
  "{0} files identical to the original.": "元と同一のファイル{0}個。",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "修復後に元と同一だったファイルは{0}個。その後、追加機能がそのうち{1}個を変更しました。",
+ "{0} texts in {1} files: {2}.": "{1}個のファイルに{0}件のテキスト: {2}。",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "モデルが使用する {0} 個のファイルがこのファイルにありません。ゲーム側にあるか、欠落しています。",
  "{0} files were": "ファイル{0}個が",
  "{0} files, {1} models, {2} images": "{0} 個のファイル、{1} 個のモデル、{2} 個の画像",
