@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "Nie udało się wyodrębnić plików ({0}): {1}, ...",
  "{0} files have": "{0} plików ma",
  "{0} files identical to the original.": "Plików identycznych z oryginałem: {0}.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "Plików identycznych z oryginałem po naprawie: {0}; następnie dodatki zmieniły {1} z nich.",
+ "{0} texts in {1} files: {2}.": "Tekstów: {0} w plikach: {1}: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "Pliki używane przez modele ({0}) nie znajdują się w tym pliku: ma je gra albo ich brakuje.",
  "{0} files were": "{0} plików zostało",
  "{0} files, {1} models, {2} images": "plików: {0}, modeli: {1}, obrazów: {2}",
