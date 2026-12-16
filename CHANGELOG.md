@@ -3,6 +3,25 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.22 (2026-12-15)
+
+### Improved
+
+- **Cheat pack injection** uses the updated script obfuscator. It writes only the helpers the script needs, so the injected script is smaller, and a function called by name (`ExecuteFunc`) from code that runs before the decoder is kept under its original name, so the call still finds it. A misspelled or out-of-range obfuscator option is now refused instead of being ignored.
+
+### Fixed
+
+- **Translation:** after a translation is applied in Fix map, the result now names the files it changed (the `.wts` and the object files) and how many texts it applied, instead of only the count of files identical to the original. A level list written in quotes (`"a, b","c"`) is now counted the way the checker counts it, so the number of levels asked for is right.
+- **A map read right after it was written** could come back with the previous contents when both happened within one step of the Windows clock. The reader now waits for the file to settle.
+- **Fix map** now recognizes a Lua script protected with the new block loader.
+- **Port to Reforged:** names of `constant function` are now read as function names in the names-only check, and the pieces of a name written as concatenated literals in `ExecuteFunc` or `TriggerRegisterVariableEvent` are accepted. Maps that read the platform's server time now get the week of the year and the AM/PM marker, the emulated clock is turned on only for maps that read it, and maps that call `JNSetSaveCode` get the save-code support. A map with its own `Scripts\Blizzard.j` or `Scripts\common.j` no longer keeps those files in the ported map, which on Reforged caused a duplicate symbol error.
+- **The Guides link** left the Doctor and its site because the guides site was archived.
+
+### Known limits
+
+- This release went out without the test battery or the binary tests.
+- Nothing in this release was tested in the game.
+
 ## 3.0.21 (2026-12-14)
 
 ### Fixed
