@@ -503,8 +503,11 @@ def _obfuscate_jass(source, out_path, progresso=None):
     blizz = os.path.join(ref, 'blizzard.j')
     if not (os.path.isfile(common) and os.path.isfile(blizz)):
         raise RuntimeError('the game scripts are missing: %s' % ref)
-    args = ['ofusca_jass.py', '--j=' + source, '--' + 'sai' + 'da=' + out_path, '--output=' + out_path,
-            '--common=' + common, '--blizzard=' + blizz, '--manter=' + MARK_NAME, '--keep_names=' + MARK_NAME,
+    ops = getattr(ofusca_jass, 'OPCOES', ())
+    flag_saida = '--saida=' if 'saida' in ops else '--output='
+    flag_manter = '--manter=' if 'manter' in ops else '--keep_names='
+    args = ['ofusca_jass.py', '--j=' + source, flag_saida + out_path,
+            '--common=' + common, '--blizzard=' + blizz, flag_manter + MARK_NAME,
             '--array-limit=%d' % CLASSIC_ARRAY]
     old = list(sys.argv)
     sys.argv = args
