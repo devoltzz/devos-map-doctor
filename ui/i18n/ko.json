@@ -2142,6 +2142,8 @@
  "{0} files could not be extracted: {1}, ...": "파일 {0}개를 추출하지 못했습니다: {1}, ...",
  "{0} files have": "파일 {0}개에는",
  "{0} files identical to the original.": "원본과 동일한 파일 {0}개.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "수정 후 원본과 동일한 파일 {0}개. 이후 추가 기능이 그중 {1}개를 변경했습니다.",
+ "{0} texts in {1} files: {2}.": "{1}개 파일에 텍스트 {0}개: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "모델이 사용하는 파일 {0}개가 이 파일에 없습니다. 게임에 있거나 누락된 것입니다.",
  "{0} files were": "파일 {0}개가",
  "{0} files, {1} models, {2} images": "파일 {0}개, 모델 {1}개, 이미지 {2}개",
