@@ -1033,7 +1033,12 @@ function TriggerRegisterUnitEvent(t, u, ev) return reg(t, "unit", ev) end
 function TriggerRegisterPlayerEvent(t, p, ev) return reg(t, "player", ev) end
 
 
-function TriggerRegisterPlayerChatEvent(t, p, s, e) return reg(t, "chat", s, e == true) end
+function TriggerRegisterPlayerChatEvent(t, p, s, e)
+  local h = reg(t, "chat", s, e == true)
+
+  if t then t.events[#t.events][4] = p end
+  return h
+end
 function TriggerRegisterEnterRegion(t, r, f) M.enter_triggers = M.enter_triggers or {} M.enter_triggers[#M.enter_triggers + 1] = { t, f, r } return reg(t, "enter", r) end
 function TriggerRegisterLeaveRegion(t, r, f) return reg(t, "leave", r) end
 function TriggerRegisterGameEvent(t, e) return reg(t, "game", e) end
@@ -2707,7 +2712,15 @@ end
 function DisplayTextToPlayer(p, x, y, s) M.chat[#M.chat + 1] = tostring(s) end
 function DisplayTimedTextToPlayer(p, x, y, d, s) M.chat[#M.chat + 1] = tostring(s) end
 __mock_chat_string = nil
+__mock_chat_matched = nil
 function GetEventPlayerChatString() return __mock_chat_string or "" end
+
+function GetEventPlayerChatStringMatched() return __mock_chat_matched or "" end
+
+
+
+
+__mock_chat_por_evento = false
 function __mock_say(p, msg)
   local fired = 0
   local pp = __trigger_player
@@ -2719,16 +2732,26 @@ function __mock_say(p, msg)
     for _, ev in ipairs(t.events) do
 
 
-      if ev[1] == "chat" and (ev[2] == "" or (ev[3] and msg:lower() == ev[2]:lower())
-          or ((not ev[3]) and msg:sub(1, #ev[2]):lower() == ev[2]:lower())) then
+      local casa
+      if __mock_chat_por_evento then
+        casa = ev[1] == "chat" and (ev[4] == nil or ev[4] == __trigger_player)
+          and (ev[2] == "" or (ev[3] and msg:lower() == ev[2]:lower())
+          or ((not ev[3]) and msg:lower():find(ev[2]:lower(), 1, true) ~= nil))
+      else
+        casa = ev[1] == "chat" and (ev[2] == "" or (ev[3] and msg:lower() == ev[2]:lower())
+          or ((not ev[3]) and msg:sub(1, #ev[2]):lower() == ev[2]:lower()))
+      end
+      if casa then
+        __mock_chat_matched = ev[2]
         if TriggerEvaluate(t) then TriggerExecute(t) end
         fired = fired + 1
-        break
+        if not __mock_chat_por_evento then break end
       end
     end
   end
   __trigger_player = pp
   __mock_chat_string = nil
+  __mock_chat_matched = nil
   return fired
 end
 
