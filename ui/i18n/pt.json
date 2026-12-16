@@ -2071,6 +2071,8 @@
  "{0} files could not be extracted: {1}, ...": "{0} arquivos não puderam ser extraídos: {1}, ...",
  "{0} files have": "{0} arquivos têm",
  "{0} files identical to the original.": "{0} arquivos idênticos ao original.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "{0} arquivos idênticos ao original após a correção; depois os extras alteraram {1} deles.",
+ "{0} texts in {1} files: {2}.": "{0} textos em {1} arquivos: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "{0} arquivos usados pelos modelos não estão neste arquivo: o jogo os tem, ou estão faltando.",
  "{0} files were": "{0} arquivos foram",
  "{0} files, {1} models, {2} images": "{0} arquivos, {1} modelos, {2} imagens",
