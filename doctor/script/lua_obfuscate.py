@@ -9,6 +9,11 @@ from doctor.script import lua_ast
 
 ALPHABET_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 LEHMER = 65537
+OPTIONS = ('lua', 'output', 'jpeg_seed', 'keep_names', 'layers', 'marker', 'map_path', 'verification', 'ref')
+RX_LOCALE_LAYER = re.compile(
+    r'local (\w+)=\{\} local (\w+)=(\d+) '
+    r'for (\w+)=1,(\d+) do \2=\(\2\*75\+74\)%65537 local (\w+)=\2%256 if \6==0 then \6=1 end \1\[\4\]=\6 end '
+    r'local (\w+)="([A-Za-z0-9+/]*)"')
 DEFAULT_REF = next(
     (
         p
@@ -85,13 +90,24 @@ def _b64_decode_py(s):
     return bytes(out)
 
 
-_SAL = (75, 74)
+DEFAULT_SALT = (75, 74)
 STRING_MOD = 32749
 
 
-def value_of(index_, digits_str):
-    a, b = _SAL
-    x = (index_ * a + b) % STRING_MOD
+def digits(index_, field_value, salt=None):
+    a, b = salt or DEFAULT_SALT
+    x = (((index_ % STRING_MOD) * a) + b) % STRING_MOD
+    out = []
+    for ch in field_value.encode('utf-8', 'surrogateescape'):
+        out.append('%03d' % ((ch + x % 256) % 256 + 100))
+        q = (x * x) % STRING_MOD
+        x = (q + a * x + b) % STRING_MOD
+    return ''.join(out)
+
+
+def value_of(index_, digits_str, salt=None):
+    a, b = salt or DEFAULT_SALT
+    x = (((index_ % STRING_MOD) * a) + b) % STRING_MOD
     out = bytearray()
     for i in range(0, len(digits_str), 3):
         out.append((int(digits_str[i:i + 3]) - 100 - x % 256) % 256)
@@ -100,12 +116,156 @@ def value_of(index_, digits_str):
     return bytes(out).decode('utf-8', 'surrogateescape')
 
 
+def _frequencies(chunk, keep_names):
+    freq_locals, freq_globals = {}, {}
+    declared = set()
+    scopes = [{}]
+
+    def resolve(fname):
+        for e in reversed(scopes):
+            if fname in e:
+                return e[fname]
+        return None
+
+    def use_of(fname):
+        r = resolve(fname)
+        if r is True:
+            freq_locals[fname] = freq_locals.get(fname, 0) + 1
+        elif r is None:
+            freq_globals[fname] = freq_globals.get(fname, 0) + 1
+
+    def declare(fname):
+        if fname in keep_names:
+            scopes[-1][fname] = False
+        else:
+            scopes[-1][fname] = True
+            declared.add(fname)
+            freq_locals[fname] = freq_locals.get(fname, 0) + 1
+
+    def label_text(fname, declare_label):
+        if fname in keep_names:
+            return
+        if declare_label:
+            declared.add(fname)
+        freq_locals[fname] = freq_locals.get(fname, 0) + 1
+
+    def expr(e):
+        t = type(e)
+        if t is lua_ast.Name:
+            use_of(e.name)
+        elif t is lua_ast.Index:
+            expr(e.base)
+            expr(e.key)
+        elif t is lua_ast.Call:
+            expr(e.func)
+            for a in e.args:
+                expr(a)
+        elif t is lua_ast.Unary:
+            expr(e.operand)
+        elif t is lua_ast.Binary:
+            expr(e.left)
+            expr(e.right)
+        elif t is lua_ast.Paren:
+            expr(e.inner)
+        elif t is lua_ast.Table:
+            for k, v in e.fields:
+                if k is not None and type(k) is not str:
+                    expr(k)
+                expr(v)
+        elif t is lua_ast.FunctionExpr:
+            scopes.append({})
+            for p in e.params:
+                declare(p)
+            block_entry(e.body)
+            scopes.pop()
+
+    def block_entry(b):
+        for s in b:
+            t = type(s)
+            if t is lua_ast.LocalStmt:
+                for v in s.values:
+                    expr(v)
+                for n in s.names:
+                    declare(n)
+            elif t is lua_ast.AssignStmt:
+                for x in s.targets:
+                    expr(x)
+                for v in s.values:
+                    expr(v)
+            elif t is lua_ast.CallStmt:
+                expr(s.call)
+            elif t is lua_ast.ReturnStmt:
+                for v in s.values:
+                    expr(v)
+            elif t is lua_ast.FunctionStmt:
+                if s.is_local:
+                    declare(s.name)
+                else:
+                    use_of(re.split(r'[.:]', s.name, maxsplit=1)[0])
+                scopes.append({})
+                if ':' in s.name:
+                    scopes[-1]['self'] = False
+                for p in s.params:
+                    declare(p)
+                block_entry(s.body)
+                scopes.pop()
+            elif t is lua_ast.IfStmt:
+                for cond, block_body in s.branches:
+                    if cond is not None:
+                        expr(cond)
+                    scopes.append({})
+                    block_entry(block_body)
+                    scopes.pop()
+            elif t is lua_ast.WhileStmt:
+                expr(s.cond)
+                scopes.append({})
+                block_entry(s.body)
+                scopes.pop()
+            elif t is lua_ast.NumericForStmt:
+                expr(s.start)
+                expr(s.stop)
+                if s.step is not None:
+                    expr(s.step)
+                scopes.append({})
+                declare(s.var)
+                block_entry(s.body)
+                scopes.pop()
+            elif t is lua_ast.GenericForStmt:
+                for x in s.exprs:
+                    expr(x)
+                scopes.append({})
+                for n in s.names:
+                    declare(n)
+                block_entry(s.body)
+                scopes.pop()
+            elif t is lua_ast.RepeatStmt:
+                scopes.append({})
+                block_entry(s.body)
+                expr(s.cond)
+                scopes.pop()
+            elif t is lua_ast.DoStmt:
+                scopes.append({})
+                block_entry(s.body)
+                scopes.pop()
+            elif t is lua_ast.GotoStmt:
+                label_text(s.label, False)
+            elif t is lua_ast.LabelStmt:
+                label_text(s.name, True)
+
+    block_entry(chunk.body)
+    return freq_locals, freq_globals, declared
+
+
 def renomeia(chunk, g, keep_names, log=print):
     reverse = {}
     globals_block = set()
     local_vars = set()
     scopes = [{}]
     label_set = [{}]
+    freq_locals, freq_globals, declared = _frequencies(chunk, keep_names)
+    map_path = {}
+    for fname in sorted((n for n in declared if n not in keep_names), key=lambda n: (-freq_locals.get(n, 0), n)):
+        map_path[fname] = g.new()
 
     def resolve(fname):
         for e in reversed(scopes):
@@ -118,7 +278,9 @@ def renomeia(chunk, g, keep_names, log=print):
         if fname in keep_names:
             scopes[-1][fname] = fname
             return fname
-        new = g.new()
+        new = map_path.get(fname)
+        if new is None:
+            new = map_path[fname] = g.new()
         scopes[-1][fname] = new
         reverse[new] = fname
         return new
@@ -164,7 +326,9 @@ def renomeia(chunk, g, keep_names, log=print):
             if fname in keep_names:
                 label_set[-1][fname] = fname
             else:
-                new = g.new()
+                new = map_path.get(fname)
+                if new is None:
+                    new = map_path[fname] = g.new()
                 label_set[-1][fname] = new
                 reverse[new] = fname
                 local_vars.add(fname)
@@ -258,84 +422,90 @@ def renomeia(chunk, g, keep_names, log=print):
                 s.name = label_text(s.name)
 
     block_entry(chunk.body)
-    return reverse, globals_block, local_vars
+    return reverse, globals_block, local_vars, freq_globals
 
 
-def _restore_decl(s, r_name):
+def _restore_decl(s, r_name, digits, salt=None, in_use=None):
     t = type(s)
     if t is lua_ast.LocalStmt or t is lua_ast.AssignStmt or t is lua_ast.ReturnStmt:
-        s.values = [_restore_expr(v, r_name) for v in s.values]
+        s.values = [_restore_expr(v, r_name, digits, salt, in_use) for v in s.values]
         if t is lua_ast.AssignStmt:
-            s.targets = [_restore_expr(v, r_name) for v in s.targets]
+            s.targets = [_restore_expr(v, r_name, digits, salt, in_use) for v in s.targets]
     elif t is lua_ast.CallStmt:
-        s.call = _restore_expr(s.call, r_name)
+        s.call = _restore_expr(s.call, r_name, digits, salt, in_use)
     elif t is lua_ast.FunctionStmt:
         for x in s.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
     elif t is lua_ast.IfStmt:
         for n, (cond, block_body) in enumerate(s.branches):
             if cond is not None:
-                s.branches[n] = (_restore_expr(cond, r_name), block_body)
+                s.branches[n] = (_restore_expr(cond, r_name, digits, salt, in_use), block_body)
             for x in block_body:
-                _restore_decl(x, r_name)
+                _restore_decl(x, r_name, digits, salt, in_use)
     elif t is lua_ast.WhileStmt:
-        s.cond = _restore_expr(s.cond, r_name)
+        s.cond = _restore_expr(s.cond, r_name, digits, salt, in_use)
         for x in s.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
     elif t is lua_ast.NumericForStmt:
-        s.start, s.stop = _restore_expr(s.start, r_name), _restore_expr(s.stop, r_name)
+        s.start, s.stop = (_restore_expr(s.start, r_name, digits, salt, in_use),
+                           _restore_expr(s.stop, r_name, digits, salt, in_use))
         if s.step is not None:
-            s.step = _restore_expr(s.step, r_name)
+            s.step = _restore_expr(s.step, r_name, digits, salt, in_use)
         for x in s.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
     elif t is lua_ast.GenericForStmt:
-        s.exprs = [_restore_expr(x, r_name) for x in s.exprs]
+        s.exprs = [_restore_expr(x, r_name, digits, salt, in_use) for x in s.exprs]
         for x in s.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
     elif t is lua_ast.RepeatStmt:
         for x in s.body:
-            _restore_decl(x, r_name)
-        s.cond = _restore_expr(s.cond, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
+        s.cond = _restore_expr(s.cond, r_name, digits, salt, in_use)
     elif t is lua_ast.DoStmt:
         for x in s.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
 
 
-def _restore_expr(e, r_name):
+def _restore_expr(e, r_name, digits, salt=None, in_use=None):
     t = type(e)
     if t is lua_ast.Call:
-        if type(e.func) is lua_ast.Name and e.func.name == r_name and len(e.args) == 2 \
-                and type(e.args[0]) is lua_ast.Literal and e.args[0].kind == 'number' \
-                and type(e.args[1]) is lua_ast.Literal and e.args[1].kind == 'string':
-            return lua_ast.Literal('string', None, value_of(int(e.args[0].value), e.args[1].value))
-        e.func = _restore_expr(e.func, r_name)
-        e.args = [_restore_expr(a, r_name) for a in e.args]
+        if type(e.func) is lua_ast.Name and e.func.name == r_name:
+            if len(e.args) != 1 or type(e.args[0]) is not lua_ast.Literal or e.args[0].kind != 'number':
+                raise ValueError('decoder call not of the form R(i): %r' % (e,))
+            i = int(e.args[0].value)
+            if not 1 <= i <= len(digits):
+                raise ValueError('decoder index outside the table: %d (%d digits)' % (i, len(digits)))
+            if in_use is not None:
+                in_use.add(i)
+            return lua_ast.Literal('string', None, value_of(i, digits[i - 1], salt))
+        e.func = _restore_expr(e.func, r_name, digits, salt, in_use)
+        e.args = [_restore_expr(a, r_name, digits, salt, in_use) for a in e.args]
         return e
     if t is lua_ast.Index:
-        e.base = _restore_expr(e.base, r_name)
-        e.key = _restore_expr(e.key, r_name)
+        e.base = _restore_expr(e.base, r_name, digits, salt, in_use)
+        e.key = _restore_expr(e.key, r_name, digits, salt, in_use)
         return e
     if t is lua_ast.Unary:
-        e.operand = _restore_expr(e.operand, r_name)
+        e.operand = _restore_expr(e.operand, r_name, digits, salt, in_use)
         return e
     if t is lua_ast.Binary:
-        e.left = _restore_expr(e.left, r_name)
-        e.right = _restore_expr(e.right, r_name)
+        e.left = _restore_expr(e.left, r_name, digits, salt, in_use)
+        e.right = _restore_expr(e.right, r_name, digits, salt, in_use)
         return e
     if t is lua_ast.Paren:
-        e.inner = _restore_expr(e.inner, r_name)
+        e.inner = _restore_expr(e.inner, r_name, digits, salt, in_use)
         return e
     if t is lua_ast.Table:
         field_list = []
         for k, v in e.fields:
             if k is not None and type(k) is not str:
-                k = _restore_expr(k, r_name)
-            field_list.append((k, _restore_expr(v, r_name)))
+                k = _restore_expr(k, r_name, digits, salt, in_use)
+            field_list.append((k, _restore_expr(v, r_name, digits, salt, in_use)))
         e.fields[:] = field_list
         return e
     if t is lua_ast.FunctionExpr:
         for x in e.body:
-            _restore_decl(x, r_name)
+            _restore_decl(x, r_name, digits, salt, in_use)
         return e
     return e
 
