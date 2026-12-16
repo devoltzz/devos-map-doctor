@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "{0} dosya çıkarılamadı: {1}, ...",
  "{0} files have": "{0} dosyada var",
  "{0} files identical to the original.": "{0} dosya orijinaliyle aynı.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "{0} dosya düzeltmeden sonra orijinaliyle aynıydı; ardından ekstralar bunlardan {1} tanesini değiştirdi.",
+ "{0} texts in {1} files: {2}.": "{0} metin, {1} dosyada: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "Modellerin kullandığı {0} dosya bu dosyada yok: oyunda bulunuyorlar ya da eksikler.",
  "{0} files were": "{0} dosya",
  "{0} files, {1} models, {2} images": "{0} dosya, {1} model, {2} görsel",
