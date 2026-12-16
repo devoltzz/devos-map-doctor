@@ -31,6 +31,9 @@ NEVER_NULL = frozenset(('I2S', 'R2S', 'R2SW'))
 ZERO_VALUES = {'integer': '0', 'real': '0.0', 'boolean': 'false'}
 REAL_TOLERANCE = '0.001'
 COMPARISON_OPS = ('==', '!=', '<', '<=', '>', '>=')
+OPTIONS = ('--ref=', '--j=', '--lua=')
+
+
 def arg(fname, default_value=None):
     for a in sys.argv[1:]:
         if a.startswith('--%s=' % fname):
