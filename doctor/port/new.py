@@ -79,7 +79,8 @@ def render(v, indent_trim=4):
 PANEL_PARTS = ('KK:kk_ui.j', 'out/out_ui_dados.j', 'KK:kk_painel.j', 'out/out_painel_dados.j')
 TEMPLATE_DEFAULTS = {'REPO_REL': "'..', '..'",
                      'MAIN_LOCALS': 'False',
-                     'SMARTCAST': 'False'}
+                     'SMARTCAST': 'False',
+                     'LAYER_GLOBALS_ON_TOP': 'False'}
 
 
 def layer_parts(jn=False, blizzard=False, ujapi=False, panel=False, smartcast=False):
@@ -114,6 +115,15 @@ def layer_parts(jn=False, blizzard=False, ujapi=False, panel=False, smartcast=Fa
         + (['KK:kk_smartcast.j'] if smartcast else [])
         + (['out_blizzard_mapa.j'] if blizzard else [])
     )
+
+
+SLK_QUERY_ONLY = ('upgradedata.slk',)
+
+
+def slk_mode(units):
+    return os.path.isdir(units) and any(
+        f.lower().endswith('.slk') and f.lower() not in SLK_QUERY_ONLY and os.path.getsize(os.path.join(units, f))
+        for f in os.listdir(units))
 
 
 def smartcast_enabled(body_text):
@@ -307,6 +317,15 @@ def jnuse_gate(body_text):
                     re.match(r'[ \t]*(?:if|elseif)\b', line) and rx_var.search(line) for line in body.split('\n')):
                 return 'true'
     return 'false'
+
+
+def clock_gate(body_text):
+    out = {}
+    if re.search(r'\bJNServerTime\s*\(', body_text):
+        out.update({'KK_JN_RELOGIO': 'true', 'KK_JN_DATA': 'true'})
+    elif re.search(r'\bJNServerUnixTime\s*\(', body_text):
+        out['KK_JN_RELOGIO'] = 'true'
+    return out
 
 
 def jninit_gate(body_text):
