@@ -2141,6 +2141,8 @@
  "{0} files could not be extracted: {1}, ...": "{0} 個檔案無法解壓縮：{1}，...",
  "{0} files have": "{0} 個檔案有",
  "{0} files identical to the original.": "{0} 個檔案與原版相同。",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "修復後有 {0} 個檔案與原版相同;之後附加項目變更了其中 {1} 個。",
+ "{0} texts in {1} files: {2}.": "{1} 個檔案中的 {0} 段文字:{2}。",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "模型使用的 {0} 個檔案不在此檔案中:遊戲本身有這些檔案,或是已遺失。",
  "{0} files were": "{0} 個檔案已",
  "{0} files, {1} models, {2} images": "{0} 個檔案、{1} 個模型、{2} 張圖片",
