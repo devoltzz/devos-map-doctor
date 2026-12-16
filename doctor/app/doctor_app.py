@@ -634,7 +634,12 @@ def page_changes(r, kind, extras=None):
             files.append({'file': '(listfile)', 'how': 'added', 'why': 'the real file list'})
         same = (r.get('content') or {}).get('identical')
         if same is not None:
-            notes.append('%d files identical to the original.' % same)
+            by_extras = extra_files_changed(extras)
+            if by_extras:
+                notes.append('%d files identical to the original after the fix; then the extras changed %d of them.'
+                             % (same, len(by_extras)))
+            else:
+                notes.append('%d files identical to the original.' % same)
     else:
         rep = r.get('editor') or {}
         for name in rep.get('replaced') or []:
@@ -644,8 +649,24 @@ def page_changes(r, kind, extras=None):
     for extra, rep in ((extras or {}).get('reports') or {}).items():
         if (rep or {}).get('state') in NOTHING_DONE:
             continue
-        files.append({'file': EXTRA_NAME.get(extra, extra), 'how': 'applied', 'why': 'an extra'})
+        changed = (rep or {}).get('files_changed') or []
+        if changed:
+            for name in changed:
+                files.append({'file': name, 'how': 'changed', 'why': EXTRA_NAME.get(extra, extra)})
+        else:
+            files.append({'file': EXTRA_NAME.get(extra, extra), 'how': 'applied', 'why': 'an extra'})
     return {'files': files, 'notes': notes}
+
+
+def extra_files_changed(extras):
+    out = []
+    for rep in ((extras or {}).get('reports') or {}).values():
+        if (rep or {}).get('state') in NOTHING_DONE:
+            continue
+        for name in (rep or {}).get('files_changed') or []:
+            if name not in out:
+                out.append(name)
+    return out
 
 
 EXTRA_DONE = {
@@ -731,6 +752,9 @@ def extra_lines(x):
         out.append(('warning' if any(s == 'bad' for s, _t in lines) else 'ok', '  - ' + EXTRA_DONE.get(extra, extra)))
         if not lines:
             lines = [('info', str(s)) for s in (rep or {}).get('summary_lines') or []]
+        if not lines and (rep or {}).get('files_changed') and isinstance(rep.get('applied'), int):
+            lines = [('info', '%d texts in %d files: %s.' % (rep['applied'], len(rep['files_changed']),
+                                                            ', '.join(rep['files_changed'])))]
         for style, text in lines:
             out.append((style, '      ' + text))
     for extra, why in (x or {}).get('failures', {}).items():
