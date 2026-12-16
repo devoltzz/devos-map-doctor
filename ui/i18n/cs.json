@@ -2070,6 +2070,8 @@
  "{0} files could not be extracted: {1}, ...": "{0} souborů se nepodařilo extrahovat: {1}, ...",
  "{0} files have": "{0} souborů má",
  "{0} files identical to the original.": "{0} souborů shodných s originálem.",
+ "{0} files identical to the original after the fix; then the extras changed {1} of them.": "{0} souborů shodných s originálem po opravě; poté doplňky změnily {1} z nich.",
+ "{0} texts in {1} files: {2}.": "Textů: {0} v souborech: {1}: {2}.",
  "{0} files the models use are not in this file: the game has them, or they are missing.": "Souborů, které modely používají, v tomto souboru není {0}: má je hra, nebo chybí.",
  "{0} files were": "{0} souborů bylo",
  "{0} files, {1} models, {2} images": "Souborů: {0}, modelů: {1}, obrázků: {2}",
