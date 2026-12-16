@@ -609,8 +609,7 @@ def diagnostico(body_text, extract):
     layer = new.layer_functions()
     jn_funcs = set(new.RX_FUNCTION.findall(open(os.path.join(HERE, 'compat', 'kk_jn.j'), encoding='utf-8').read()))
     units = os.path.join(extract, 'Units')
-    slk = os.path.isdir(units) and any(f.lower().endswith('.slk') and os.path.getsize(os.path.join(units, f))
-                                       for f in os.listdir(units))
+    slk = new.slk_mode(units)
     from doctor.port import field_table
     from doctor.port import slk_dynamic
     map_fields, sitios, _f = field_table.script_fields(body_text)
@@ -920,6 +919,7 @@ def map_part(
             'KK_JN_REGEX': new.jnregex_gate(body_text),
             'KK_JN_CARTAO': new.card_gate(body_text),
         })
+        pair.update(new.clock_gate(body_text))
         pair.update(dict((k, v) for k, v in new.JN_PARAMETERS.items() if not k.startswith('_')))
         if new.jnplugin_gate(body_text) is not None:
             pair['KK_JN_PLUGIN_VER'] = str(new.jnplugin_gate(body_text))
