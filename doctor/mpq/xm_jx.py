@@ -70,9 +70,38 @@ def rawcode_text(v):
     return "'%s'" % t
 
 
-def parse(data):
+def _jb3(data, key):
+    if key is None:
+        raise JxError('JB3+: the key of the map is needed (game.pem and luahelper.tga; xm_jx.archive_key)')
+    if len(data) < 20 + 16 + 12:
+        raise JxError('JB3+: %d B' % len(data))
+    from Crypto.Cipher import ChaCha20_Poly1305
+    size = struct.unpack_from('<I', data, 4)[0]
+    if not 28 <= size <= len(data) - 20:
+        raise JxError('JB3+: a box of %d B in %d' % (size, len(data)))
+    box = data[20:20 + size]
+    try:
+        plain = ChaCha20_Poly1305.new(key=key, nonce=data[8:20]).decrypt_and_verify(box[:-16], box[-16:])
+    except ValueError:
+        raise JxError('JB3+: the box does not open with the key of game.pem')
+    zsize, tsize, ssize = struct.unpack_from('<3I', plain, 0)
+    r = data[20 + size:]
+    if 12 + ssize + zsize != len(plain) or tsize != len(r):
+        raise JxError('JB3+: sizes %d + %d + %d in %d, tokens %d of %d' % (12, ssize, zsize, len(plain), tsize, len(r)))
+    try:
+        return zlib.decompress(plain[12 + ssize:]), r
+    except zlib.error as e:
+        raise JxError('JB3+: the names do not inflate: %s' % e)
+
+
+def parse(data, key=None):
+    if data[:4] == b'JB3+':
+        table, r = _jb3(data, key)
+        count = struct.unpack_from('<I', table, 0)[0] if len(table) >= 4 else -1
+        names = table[4:].split(b'\0')[:count]
+        return _tokens(names, count, r)
     if data[:4] != b'JB2+':
-        raise JxError('not JB2+: %r' % data[:4])
+        raise JxError('not JB2+ nor JB3+: %r' % data[:4])
     size = struct.unpack_from('<I', data, 4)[0]
     try:
         table = zlib.decompress(data[8:8 + size])
@@ -91,6 +120,10 @@ def parse(data):
             names.append(data[p:q])
             p = q + 1
         r = data[p:]
+    return _tokens(names, count, r)
+
+
+def _tokens(names, count, r):
     if len(names) != count:
         raise JxError('names: %d of %d' % (len(names), count))
     p, n, out = 0, len(r), []
@@ -177,12 +210,25 @@ def to_text(tokens):
     return ('\n'.join(lines) + '\n').encode('utf-8', 'surrogateescape')
 
 
-def decode(data):
-    return to_text(parse(data)[1])
+def archive_key(archive):
+    data = archive.read('war3map.jx')
+    if data[:4] != b'JB3+':
+        return None
+    from doctor.mpq import xm_pkg
+    if not archive.find(xm_pkg.PEM_NAME):
+        raise JxError('JB3+: the map has no game.pem, where its key comes from')
+    try:
+        return xm_pkg.archive_seed(archive)
+    except (xm_pkg.PackError, struct.error) as e:
+        raise JxError('JB3+: %s' % e)
 
 
-def map_script(data, shell):
-    _names, tokens = parse(data)
+def decode(data, key=None):
+    return to_text(parse(data, key)[1])
+
+
+def map_script(data, shell, key=None):
+    _names, tokens = parse(data, key)
     marks = [i for i, (kind, _v) in enumerate(tokens) if kind == 'file']
     if len(marks) < 2:
         raise JxError('the stream has %d file boundaries' % len(marks))
