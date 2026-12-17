@@ -834,9 +834,14 @@ def main(argv=None):
     if not functions_block.strip() and not g:
         print('nothing to generate: the parts of the layer are empty')
         return 2
-    turned_off = check_turned_off(read_parameters(), map_path, functions_block)
+    turned_off = check_turned_off(read_parameters(), '', functions_block)
     if turned_off:
         raise SystemExit('ABORTS: ' + ' | '.join(turned_off))
+    for d in check_turned_off(read_parameters(), map_path, ''):
+        print(
+            'warning: in the raw script, %s (the recipe has to remove the call; the injector checks the final script)'
+            % d
+        )
 
     layer = arg('layer', None, argv)
     smoke_mode = '--stubs' in argv
