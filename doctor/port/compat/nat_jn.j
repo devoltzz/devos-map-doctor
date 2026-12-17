@@ -2,6 +2,10 @@ function JNStringBase64Encoding takes string str returns string
     return JNStringToBase64(str)
 endfunction
 
+function JNStringBase64Decoding takes string str returns string
+    return JNStringFromBase64(str)
+endfunction
+
 function JNStringEncrypt takes string plainText,string key returns string
     return plainText
 endfunction
