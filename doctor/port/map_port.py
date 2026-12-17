@@ -73,11 +73,32 @@ def _write_extracted(file_path, data_bytes):
         return
     try:
         from doctor.models import model_check
-        if not model_check.retag_800_layout(data_bytes)[0]:
+        if not model_check.retag_800_layout(data_bytes)[0] and not _groups_above(data_bytes):
             st = os.stat(file_path)
             NO_RETAG[os.path.normcase(file_path)] = (st.st_size, st.st_mtime_ns)
     except Exception:
         pass
+
+
+def _groups_above(data_bytes):
+    try:
+        from doctor.models import mdxgroups
+        return max(mdxgroups.group_stats(data_bytes), default=0) > mdxgroups.LIMIT
+    except Exception:
+        return False
+
+
+def _fix_mdx_groups(data_bytes):
+    if not _groups_above(data_bytes):
+        return None, None
+    from doctor.models import model_check
+    try:
+        new, detail = model_check.fix_model(data_bytes)
+    except Exception as e:
+        return None, '%s: %s' % (type(e).__name__, e)
+    if not new:
+        return None, detail.get('error') or 'no fix'
+    return new, (detail.get('method'), max(detail.get('groups_before') or [0]), max(detail.get('groups_after') or [0]))
 
 
 def _no_retag(file_path):
@@ -2205,6 +2226,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     'missing' % (len(packages), arte['imported'], arte['local_vars'], len(arte['missing_items'])))
         from doctor.models import model_check
         retagged = []
+        mdx_groups, failed_groups = [], []
         for mdx_root in (extract, os.path.join(r.OUT, 'arte')):
           if not os.path.isdir(mdx_root):
             continue
@@ -2221,13 +2243,32 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     new_mdx, mdx_version = model_check.retag_800_layout(mdx_data)
                 except Exception:
                     continue
+                mdx_rel = os.path.relpath(mdx_path, mdx_root)
                 if new_mdx:
-                    mdx_rel = os.path.relpath(mdx_path, mdx_root)
+                    retagged.append((mdx_rel.replace(os.sep, '\\'), mdx_version))
+                fixed_mdx_bytes, mdx_groups_info = _fix_mdx_groups(new_mdx or mdx_data)
+                if fixed_mdx_bytes:
+                    new_mdx = fixed_mdx_bytes
+                    mdx_groups.append((mdx_rel.replace(os.sep, '\\'),) + mdx_groups_info)
+                elif mdx_groups_info:
+                    failed_groups.append('%s (%s)' % (mdx_rel.replace(os.sep, '\\'), mdx_groups_info))
+                if new_mdx:
                     mdx_target = os.path.join(r.OUT, 'arte', mdx_rel)
                     os.makedirs(os.path.dirname(mdx_target), exist_ok=True)
                     with open(mdx_target, 'wb') as h:
                         h.write(new_mdx)
-                    retagged.append((mdx_rel.replace(os.sep, '\\'), mdx_version))
+        if mdx_groups:
+            details['models_groups'] = mdx_groups
+            WARNINGS.append('%d model(s) had a geoset of more than 255 matrix groups (the game hangs when the mouse is '
+                            'over the unit): fixed: %s' % (len(mdx_groups), ', '.join(
+                              '%s (%d -> %d groups)' % (n, a, d) for n, _m, a, d in mdx_groups[:6])))
+            log('6. %d model(s) with more than 255 matrix groups fixed: %s'
+                % (len(mdx_groups), ', '.join(x[0] for x in mdx_groups[:6])))
+        if failed_groups:
+            WARNINGS.append(
+                '%d model(s) have a geoset of more than 255 matrix groups that could not be fixed (the game '
+                'hangs when the mouse is over the unit): %s' % (len(failed_groups), '; '.join(failed_groups[:6]))
+            )
         if retagged:
             details['retagged_models'] = retagged
             WARNINGS.append(
