@@ -200,12 +200,17 @@ def unprotect_model(data, name, src):
             continue
         if _is_mdl(data):
             return data, done
+        from doctor.script import ydwe_aes
+        if ydwe_aes.looks_ciphered(data):
+            raise EncryptedModel(YDWE_REASON)
         raise NotAModel('named like a model, but it is %s' % _what_it_is(data))
     raise ValueError('too many protection layers')
 
 
 MDX2_REASON = ("MDX2 model: encrypted for the map's own renderer (a War3JS protected release). The map has no "
                "readable release key: it needs its war3-release.index and the RSA-3072 key in a DLL the map carries")
+YDWE_REASON = ("model encrypted by the map's own Lua engine (Base64 text of AES-128 blocks): only the engine opens it "
+               "while the map runs, with a key the Doctor does not have")
 
 
 class EncryptedModel(ValueError):
