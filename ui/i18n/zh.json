@@ -4057,5 +4057,6 @@
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i：由地图的 ModelEncrypt 插件校验的地图名称",
  "the image": "图像",
  "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "未执行：让 Lua 在 Reforged 上运行。此步骤需要本机安装 Warcraft III Reforged，但未找到（{0} 中没有 Data 文件夹）。",
- "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "此地图只有在本机安装了 Warcraft III Reforged 时才能移植，但未找到（{0} 中没有 Data 文件夹）。请从 Battle.net 安装后重试。"
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "此地图只有在本机安装了 Warcraft III Reforged 时才能移植，但未找到（{0} 中没有 Data 文件夹）。请从 Battle.net 安装后重试。",
+ "{0} models are encrypted in a way the Doctor cannot open and were left out: MANIFEST.json in the zip says why.": "{0} 个模型采用了 Doctor 无法打开的加密方式，已跳过：zip 中的 MANIFEST.json 说明了原因。"
 }
