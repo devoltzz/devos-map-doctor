@@ -602,6 +602,7 @@ AO_3.tga
 Arale2.mdx
 ArcaneMissileComplete3.mdx
 ArcaneMissileComplete4.mdx
+Archer Skill 07B.mdx
 arenwu002_1.blp
 arenwu002_2.BLP
 arenwu002_3.BLP
@@ -950,6 +951,8 @@ bamameimonv.mdx
 bamameiQ.blp
 bamameiW.blp
 bamamei_PORTRAIT.mdx
+Bandit Skill07A.mdx
+Bandit Skill07B.mdx
 baoxiang\A (1).mdx
 baoxiang\A (3).mdx
 baoxiang\A (6).mdx
@@ -17858,6 +17861,49 @@ Echo_Skill_Voice1.mp3
 edr_PORTRAIT.mdx
 EDSY-new.mdx
 EDTY-new.mdx
+Effect Boss10A.mdx
+Effect Boss10B.mdx
+Effect Boss11A.mdx
+Effect Boss12A.mdx
+Effect Boss12B.mdx
+Effect Boss12C.mdx
+Effect Boss13A.mdx
+Effect Boss13B.mdx
+Effect Hero Botamun01A.mdx
+Effect Hero Botamun03A.mdx
+Effect Hero Botamun04A.mdx
+Effect Hero Botamun07A.mdx
+Effect Hero Jegal07A.mdx
+Effect Hero Magyo02A.mdx
+Effect Hero Magyo02B.mdx
+Effect Hero Magyo03A.mdx
+Effect Hero Magyo03B.mdx
+Effect Hero Magyo04A.mdx
+Effect Hero Magyo06A.mdx
+Effect Hero Mubangsan07A.mdx
+Effect Hero Mubangsan07B.mdx
+Effect Hero Sachen07A.mdx
+Effect Hero Sachen07B.mdx
+Effect Hero Sapa07B.mdx
+Effect Hero Snow02B.mdx
+Effect Hero Snow03A.mdx
+Effect Hero Snow03B.mdx
+Effect Hero Snow05A.mdx
+Effect Hero Snow05B.mdx
+Effect Hero Snow06A.mdx
+Effect Hero Sorimsa02A.mdx
+Effect Hero Sorimsa03A.mdx
+Effect Hero Sorimsa05A.mdx
+Effect Hero Sorimsa07A.mdx
+Effect Special_Boss2A.mdx
+Effect Special_Boss2C.mdx
+Effect Special_Boss2D.mdx
+Effect Special_Boss2E.mdx
+Effect Special_Boss2F.mdx
+Effect Special_Boss2G.mdx
+Effect Special_Boss2H.mdx
+Effect Special_Boss2J.mdx
+Effect Special_Boss2K.mdx
 EffectMod\Aura_M537.mdx
 EffectMod\Effect_Aura1.mdx
 EffectMod\Effect_Aura2.mdx
@@ -18550,6 +18596,13 @@ ergewolf.mdx
 ergewolf1.blp
 ergewolf2.blp
 ertiandao.blp
+Etc Boss AOE Straight 100 Immediately.mdx
+Etc Boss AOE Straight 112 Immediately.mdx
+Etc Boss AOE Straight 200 Immediately.mdx
+Etc Boss AOE Straight 200x100 Immediately.mdx
+Etc Boss AOE Straight 240 Immediately.mdx
+Etc Boss AOE Straight 500 Immediately.mdx
+Etc Boss AOE Straight H512 V3008.mdx
 Eula_body.blp
 eula_weapon.blp
 Eve\Eve_jmy_hxsjA.blp
@@ -20137,6 +20190,7 @@ jinbi\6.mdx
 jinbi\7.mdx
 jinbi\8.mdx
 jinbi\9.mdx
+Jinbupga Skill07A.mdx
 JingJiZhiXin.blp
 JingLingSHIzhe.blp
 JingLingST.blp
@@ -27319,6 +27373,11 @@ ReplaceableTextures\CommandButtons\ATCLugia.blp
 ReplaceableTextures\CommandButtons\ATCStimPack.blp
 ReplaceableTextures\CommandButtons\b4081c1e-5a36-4551-9804-3163d629d94d.BLP
 ReplaceableTextures\CommandButtons\b4c483deb56c74e09bfc44846dd58d40.BLP
+ReplaceableTextures\CommandButtons\BTN Hero Blood 03B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Blood 05B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Magyo 03B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Magyo 04B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mubangsan 05B.blp
 ReplaceableTextures\CommandButtons\BTNAccumulatedColors.blp
 ReplaceableTextures\CommandButtons\BTNAltria2_Art.blp
 ReplaceableTextures\CommandButtons\BTNAngelicWings12.blp
@@ -29618,6 +29677,21 @@ skin_scorpion.mdx
 skin_sqks.mdx
 skin_xmn.mdx
 sl_ae52ca7.mdx
+SND\Boss10 Skill1A.mp3
+SND\Boss10 Skill1B.mp3
+SND\Boss12 Skill1A.mp3
+SND\Boss12 Skill1B.mp3
+SND\Boss13 Skill1A.mp3
+SND\Boss13 Skill1B.mp3
+SND\Botamun Skill6A.mp3
+SND\Botamun Skill7A.mp3
+SND\Jinbupga Skill7A.mp3
+SND\Mubangsan Skill7A.mp3
+SND\Snow Skill2A.mp3
+SND\Snow Skill3A.mp3
+SND\Snow Skill6A.mp3
+SND\Sorimsa Skill5A.mp3
+SND\Swordman Skill7A.mp3
 so15.mdx
 sound\1112.wav
 sound\1115.wav
@@ -29716,6 +29790,7 @@ Summoning Book0.mdx
 Summoning Book1.mdx
 Suo.blp
 SuQing.blp
+Swordsman Skill 07B.mdx
 SX-BOSS-LR.mdx
 SX-BOSS-LRA01.blp
 SX-BOSS-LRA02.blp
@@ -30663,6 +30738,7 @@ ui\abil\token-1.tga
 ui\abil\token-2.tga
 ui\abil\upgrade-0.tga
 ui\abil\upgrade-1.tga
+UI\Auto Skill On.tga
 ui\award\1.tga
 ui\award\2.tga
 ui\award\3.tga
@@ -30999,6 +31075,9 @@ ui\console\upper_02.tga
 ui\console\upper_03.tga
 ui\console\upper_04.tga
 ui\console\wood.tga
+UI\CustomQuestProperty ListA.tga
+UI\CustomQuestProperty ListB.tga
+UI\CustomQuestProperty ListC.tga
 UI\daojian1.tga
 UI\daojian2.tga
 ui\deck\ban-count-hover.tga
@@ -31102,6 +31181,15 @@ ui\deck\icon\青龙 - 副本.tga
 ui\deck\icon\青龙.tga
 ui\deck\select.tga
 ui\deck\title.tga
+UI\DecorateMenu\PageExit.tga
+UI\DecorateMenu\PageNext.tga
+UI\DecorateMenu\PagePrevious.tga
+UI\DecorateMenu\TabRuneB.tga
+UI\DecorateMenu\TabTitleB.tga
+UI\DecorateMenu\TabWingB.tga
+UI\DecorateMenu\TitleRune.tga
+UI\DecorateMenu\TitleTitle.tga
+UI\DecorateMenu\TitleWing.tga
 ui\devour\bg_01.tga
 ui\devour\bg_02.tga
 ui\devour\bg_03.tga
