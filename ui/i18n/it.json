@@ -4057,5 +4057,6 @@
  "w3i: map name checked by the map's ModelEncrypt plugin": "w3i: nome della mappa controllato dal plugin ModelEncrypt della mappa",
  "the image": "l'immagine",
  "Not done: Make the Lua run on Reforged. It needs Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}).": "Non eseguito: Fai girare il Lua su Reforged. Serve Warcraft III Reforged installato su questo computer, e non è stato trovato (nessuna cartella Data in {0}).",
- "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "questa mappa si può portare solo con Warcraft III Reforged installato su questo computer, e non è stato trovato (nessuna cartella Data in {0}). Installalo da Battle.net e riprova."
+ "this map can only be ported with Warcraft III Reforged installed on this computer, and it was not found (no Data folder in {0}). Install it from Battle.net and try again.": "questa mappa si può portare solo con Warcraft III Reforged installato su questo computer, e non è stato trovato (nessuna cartella Data in {0}). Installalo da Battle.net e riprova.",
+ "{0} models are encrypted in a way the Doctor cannot open and were left out: MANIFEST.json in the zip says why.": "{0} modelli sono cifrati in un modo che il Doctor non riesce ad aprire e sono stati esclusi: il MANIFEST.json nello zip ne spiega il motivo."
 }
