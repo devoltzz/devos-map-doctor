@@ -3634,6 +3634,7 @@
   "{0} models and textures",
   "{0} models and textures of the map are still masked by its Lua engine (wenhao_plugin): no key was found for them (their names are not in the map). The game reads them as broken files: those models and textures do not show.",
   "{0} models and {1} textures of the map are encrypted (a 16-byte XOR) for the platform plugin, which Reforged does not load: in Reforged they do not show. Fix map decodes them, and Port does it by itself.",
+  "{0} models are encrypted in a way the Doctor cannot open and were left out: MANIFEST.json in the zip says why.",
   "{0} models are version {1}; the models of {2} itself are version {3}, and that it loads a newer version is not proven.",
   "{0} models are version {1}; {2} loads model version {3} (the HD models of 1.32 and later are 900 and above, reported not to load in older games).",
   "{0} models exported for {1}, in {2} folders.",
