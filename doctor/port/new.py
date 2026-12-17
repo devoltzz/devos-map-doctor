@@ -231,6 +231,10 @@ def return_literal(body_text, natives):
             a = re.search(r'\bset[ \t]+(\w+(?:\[[^\]\n]*\])?)[ \t]*=[ \t]*$', t[begin:m.start()])
             if not matches and a:
                 matches = [x.group(1) for x in re.finditer(r'(?<![\w\]])' + re.escape(a.group(1)) + RX_LITERAL, t)]
+                if all(re.match(r'^-?\d*$', x) for x in matches) and '[' not in a.group(1):
+                    for c in re.finditer(r'\bset[ \t]+(\w+)[ \t]*=[ \t]*%s[ \t]*$' % re.escape(a.group(1)), t, re.M):
+                        matches += [x.group(1) for x in re.finditer(r'(?<![\w\]])' + re.escape(c.group(1)) + RX_LITERAL,
+                                                                     t)]
                 matches.sort(key=lambda s: bool(re.match(r'^-?\d*$', s)))
             if not matches:
                 matches = _literal_over_network(t, m.start(), a.group(1) if a else None)
@@ -316,6 +320,11 @@ def jnuse_gate(body_text):
             if re.search(r'\bJNObjectCharacter(?:Init|Save)[ \t]*\(', body) and any(
                     re.match(r'[ \t]*(?:if|elseif)\b', line) and rx_var.search(line) for line in body.split('\n')):
                 return 'true'
+    rx_use = re.compile(r'\bJNUse[ \t]*\([ \t]*\)')
+    for body in re.findall(r'(?ms)^[ \t]*function\s+\w+.*?^[ \t]*endfunction', t):
+        if re.search(r'\bJNObject(?:Character|User)(?:Init|Save)[ \t]*\(', body) and any(
+                re.match(r'[ \t]*(?:if|elseif)\b', line) and rx_use.search(line) for line in body.split('\n')):
+            return 'true'
     return 'false'
 
 
@@ -335,6 +344,10 @@ def jninit_gate(body_text):
     if re.search(r'==\s*\(?\s*-\s*1\b', t) and re.search(r'==\s*\(?\s*-\s*2\b', t) and \
             re.search(r'==\s*\(?\s*-\s*3\b', t) and 'JNObject' in t and 'Init' in t:
         return 'true'
+    for body in re.findall(r'(?ms)^[ \t]*function\s+\w+.*?^[ \t]*endfunction', t.replace('\r\n', '\n')):
+        for m in re.finditer(r'\bset[ \t]+(\w+)[ \t]*=[ \t]*JNObject(?:Character|User)Init[ \t]*\(', body):
+            if re.search(r'\b%s[ \t]*[!=]=[ \t]*\(?[ \t]*-[ \t]*3\b' % re.escape(m.group(1)), body):
+                return 'true'
     return 'false'
 
 
