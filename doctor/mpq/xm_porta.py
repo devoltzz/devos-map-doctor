@@ -122,7 +122,7 @@ def prepare_map_copy(map_path, work, log=print):
         return _prepare_loose(map_path, archive, work, log)
     base = os.path.join(work, 'xm_base.w3x')
     r = xm_pkg.unpack_to_map(map_path, base, False, log=lambda s: None, real_script=True)
-    script = xm_jx.map_script(archive.read('war3map.jx'), archive.read('war3map.j'))
+    script = xm_jx.map_script(archive.read('war3map.jx'), archive.read('war3map.j'), xm_jx.archive_key(archive))
     ACTIVE['modules'] = _modules(archive)
     ACTIVE['natives'] = _natives(script)
     ACTIVE['files'] = _data_files(
@@ -143,7 +143,8 @@ def _prepare_loose(map_path, archive, work, log):
     base = os.path.join(work, 'xm_base.w3x')
     try:
         r = xm_pkg.loose_to_map(map_path, base, log=lambda s: None, real_script=True)
-        script = xm_jx.map_script(archive.read('war3map.jx'), archive.read('war3map.j'))
+        script = xm_jx.map_script(archive.read('war3map.jx'), archive.read('war3map.j'),
+                                   xm_jx.archive_key(archive))
     except (xm_pkg.PackError, xm_jx.JxError) as e:
         log('0b. xmload map, loose form: not opened (%s)' % e)
         if os.path.isfile(base):
