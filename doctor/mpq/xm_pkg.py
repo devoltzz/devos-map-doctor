@@ -172,16 +172,93 @@ def rsa_public_key(der):
     return int.from_bytes(b1, 'big'), int.from_bytes(b2, 'big')
 
 
-def pem_seed(pem_box, k0):
+def _public_open(block, n, e):
+    size = (n.bit_length() + 7) // 8
+    if len(block) != size or int.from_bytes(block, 'big') >= n:
+        return None
+    m = pow(int.from_bytes(block, 'big'), e, n).to_bytes(size, 'big')
+    end = m.find(b'\0', 2)
+    if m[:2] != b'\x00\x01' or end < 10 or m[2:end].strip(b'\xff'):
+        return None
+    return m[end + 1:]
+
+
+def _dll_va(dll, va, size):
+    try:
+        pe = struct.unpack_from('<I', dll, 0x3C)[0]
+        if dll[pe:pe + 4] != b'PE\0\0':
+            return None
+        nsec, opt = struct.unpack_from('<H', dll, pe + 6)[0], struct.unpack_from('<H', dll, pe + 20)[0]
+        base = struct.unpack_from('<I', dll, pe + 24 + 28)[0]
+        for k in range(nsec):
+            s = pe + 24 + opt + 40 * k
+            vsize, rva, rsize, raw = struct.unpack_from('<4I', dll, s + 8)
+            if rva <= va - base and va - base + size <= rva + max(vsize, rsize) and va - base + size <= rva + rsize:
+                o = raw + va - base - rva
+                return dll[o:o + size]
+    except struct.error:
+        pass
+    return None
+
+
+_PEM_KEY_CODE = (rb'\x6a\x20\x68(.{4})\xba\x20\x00\x00\x00.{0,96}?\x6a\x0c\x68(.{4})\xba\x0c\x00\x00\x00.{0,48}?'
+                 rb'\xba(.{4})\x50\xb9(.{4})')
+
+
+def dll_pem_key(dll):
     import base64
     import re
+    from Crypto.Cipher import AES
+    if not dll or dll[:2] != b'MZ':
+        return None
+    for m in re.finditer(_PEM_KEY_CODE, dll, re.S):
+        kva, nva, size, bva = (struct.unpack('<I', g)[0] for g in m.groups())
+        if not 32 < size <= 0x4000:
+            continue
+        key, nonce, box = _dll_va(dll, kva, 32), _dll_va(dll, nva, 12), _dll_va(dll, bva, size)
+        if not (key and nonce and box):
+            continue
+        try:
+            text = AES.new(key, AES.MODE_GCM, nonce=nonce).decrypt_and_verify(box[:-16], box[-16:])
+            der = base64.b64decode(b''.join(text.split()), validate=True)
+            rsa_public_key(der)
+            return der
+        except (ValueError, PackError):
+            continue
+    return None
+
+
+def pem_text(pem_box, k0, dll=None):
     from Crypto.Cipher import AES
     if len(pem_box) < 12 + 16 + 64:
         raise PackError('game.pem is too short')
     try:
-        text = AES.new(k0, AES.MODE_GCM, nonce=pem_box[:12]).decrypt_and_verify(pem_box[12:-16], pem_box[-16:])
+        return AES.new(k0, AES.MODE_GCM, nonce=pem_box[:12]).decrypt_and_verify(pem_box[12:-16], pem_box[-16:])
     except ValueError:
-        raise PackError('game.pem does not open with the key of war3map.jx')
+        pass
+    if callable(dll):
+        dll = dll()
+    der = dll_pem_key(dll) if dll else None
+    if der is None:
+        raise PackError('game.pem does not open with the key of war3map.jx' +
+                        (' nor with a key of luahelper.tga' if dll else ''))
+    n, e = rsa_public_key(der)
+    size = (n.bit_length() + 7) // 8
+    if len(pem_box) % size:
+        raise PackError('game.pem is not whole RSA blocks of %d B' % size)
+    out = []
+    for i in range(0, len(pem_box), size):
+        m = _public_open(pem_box[i:i + size], n, e)
+        if m is None:
+            raise PackError('game.pem: block %d does not open with the key of luahelper.tga' % (i // size))
+        out.append(m)
+    return b''.join(out)
+
+
+def pem_seed(pem_box, k0, dll=None):
+    import base64
+    import re
+    text = pem_text(pem_box, k0, dll)
 
     def block(label):
         m = re.search(rb'-----BEGIN ' + label + rb'-----(.*?)-----END ' + label + rb'-----', text, re.S)
@@ -207,16 +284,27 @@ def pem_seed(pem_box, k0):
     return m[end + 1:]
 
 
-def keys(script_jx, pem_box=None):
+def seed(script_jx, pem_box=None, dll=None):
     k0 = hashlib.sha256(script_jx).digest()
     if pem_box:
-        k0 = pem_seed(pem_box, k0)
+        k0 = pem_seed(pem_box, k0, dll)
+    return k0
+
+
+def keys(script_jx, pem_box=None, dll=None):
+    k0 = seed(script_jx, pem_box, dll)
     return hashlib.sha256(SALT + k0 + b'idx').digest()[:16], hashlib.sha256(SALT + k0 + b'dat').digest()
 
 
-def archive_keys(archive):
+def archive_seed(archive):
     pem_box = archive.read(PEM_NAME) if archive.find(PEM_NAME) else None
-    return keys(archive.read('war3map.jx'), pem_box)
+    dll = (lambda: archive.read('luahelper.tga')) if pem_box and archive.find('luahelper.tga') else None
+    return seed(archive.read('war3map.jx'), pem_box, dll)
+
+
+def archive_keys(archive):
+    k0 = archive_seed(archive)
+    return hashlib.sha256(SALT + k0 + b'idx').digest()[:16], hashlib.sha256(SALT + k0 + b'dat').digest()
 
 
 def read_index(head, index_key):
@@ -231,6 +319,11 @@ def read_index(head, index_key):
         plain = AES.new(index_key, AES.MODE_GCM, nonce=nonce).decrypt_and_verify(block[:-16], block[-16:])
     except ValueError:
         raise PackError('the index tag does not verify: another salt, another war3map.jx or a game.pem in the map')
+    if plain[:4] == b'GPMX':
+        size = struct.unpack_from('<I', plain, 4)[0] if len(plain) >= 8 else 0
+        if not 0 < size <= 0x1000 or 8 + size > len(plain):
+            raise PackError('the GPMX index has a signature of %d B' % size)
+        plain = plain[8 + size:]
     if len(plain) < 8:
         raise PackError('the index has no entry count')
     count = struct.unpack_from('<Q', plain, 0)[0]
@@ -504,7 +597,7 @@ def loose_to_map(map_path, out, log=print, real_script=True):
         from doctor.mpq import mpqadd
         from doctor.mpq import xm_jx
         b = mpqread.Archive(out)
-        script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'))
+        script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'), xm_jx.archive_key(a))
         mpqadd.add_files(out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES + (PEM_NAME,) if b.find(n)],
                          log=lambda s: None)
     return {'files': sum(by_type.values()), 'lua': lua, 'unnamed': unnamed, 'by_type': dict(by_type),
@@ -538,7 +631,7 @@ def unpack_to_map(map_path, out, keep_package=False, log=print, real_script=Fals
     if real_script and not keep_package:
         from doctor.mpq import mpqadd
         from doctor.mpq import xm_jx
-        script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'))
+        script = xm_jx.map_script(a.read('war3map.jx'), a.read('war3map.j'), xm_jx.archive_key(a))
         mpqadd.add_files(out, [('war3map.j', script)], to_delete=[n for n in LOADER_FILES + (PEM_NAME,) if b.find(n)],
                          log=lambda s: None)
     return {'files': len(items), 'replaced': len(replaced), 'added': len(added), 'package_kept': bool(keep_package),
