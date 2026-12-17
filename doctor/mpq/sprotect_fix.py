@@ -48,6 +48,8 @@ def fix(path, out_path):
 
     magic, hsize, asize, ver, bshift, hpos, bpos, hcount, bcount = \
         struct.unpack_from('<4sIIHHIIII', buf, off)
+    if buf[off + 4:off + 13] == b'MoonLight':
+        ver = 0
     hcount &= 0x0FFFFFFF
     bcount &= 0x0FFFFFFF
     hpos_abs = (off + hpos) & 0xFFFFFFFF
@@ -65,12 +67,30 @@ def fix(path, out_path):
     bkey = hash_string('(block table)', HASH_FILE_KEY)
 
     htab = bytearray(decrypt(bytes(buf[hpos_abs:hpos_abs + hcount * 16]), hkey))
+    if buf[off + 4:off + 13] == b'MoonLight':
+        larger = -1
+        for i in range(len(htab) // 16):
+            n1, n2, loc, plat, bi = struct.unpack_from('<IIHHI', htab, i * 16)
+            if n1 == 0xFFFFFFFF and n2 == 0xFFFFFFFF and bi == 0xFFFFFFFF:
+                continue
+            if bi == 0xFFFFFFFE:
+                continue
+            idx = bi & 0x0FFFFFFF
+            if idx < bcount and idx > larger:
+                larger = idx
+        if larger >= 0 and bcount > larger + 1:
+            bcount = larger + 1
     fixed_hash = 0
     for i in range(len(htab) // 16):
         n1, n2, loc, plat, bi = struct.unpack_from('<IIHHI', htab, i * 16)
         if n1 == 0xFFFFFFFF and n2 == 0xFFFFFFFF and bi == 0xFFFFFFFF:
             continue
         if bi == 0xFFFFFFFE:
+            continue
+        if n1 == 0xEEEEEEEE and n2 == 0xEEEEEEEE and loc == 0 and plat == 0 and \
+                (bi & 0x00FFFFFF) == 0x00EEEEEE:
+            struct.pack_into('<IIHHI', htab, i * 16, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 0xFFFFFFFF)
+            fixed_hash += 1
             continue
         if bi >= bcount:
             if (bi & 0x00FFFFFF) < bcount <= (bi & 0x0FFFFFFF):
@@ -87,6 +107,8 @@ def fix(path, out_path):
     if btab_pos < HEADER_V1:
         overlap = max(0, min(HEADER_V1, btab_pos + bcount * 16) - btab_pos)
     babs = (off + btab_pos) & 0xFFFFFFFF
+    if overlap == 0 and babs + HEADER_V1 <= len(buf) and buf[babs:babs + 4] == MPQ_MAGIC:
+        overlap = HEADER_V1
     btab = bytearray(decrypt(bytes(buf[babs:babs + bcount * 16]), bkey))
     bcount = len(btab) // 16
 
@@ -108,7 +130,11 @@ def fix(path, out_path):
 
     new_bpos = len(buf) - off
     buf += encrypt(bytes(btab), bkey)
-    buf[hpos_abs:hpos_abs + len(htab)] = encrypt(bytes(htab), hkey)
+    if hpos & 0x80000000 or hpos <= 0x20:
+        hpos = len(buf) - off
+        buf += encrypt(bytes(htab), hkey)
+    else:
+        buf[hpos_abs:hpos_abs + len(htab)] = encrypt(bytes(htab), hkey)
 
     struct.pack_into('<4sIIHHIIII', buf, off,
                      MPQ_MAGIC, 0x20, len(buf) - off, 0, bshift,
