@@ -24823,6 +24823,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShengLuYuYi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShengMianLiFu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShengMuShiZhe.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShengNvLiJia.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShengQiangDeLuoXiYa.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShenPanZhiJian.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShenYuanDuXin.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_ShouCangJia.blp
@@ -26011,8 +26012,10 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSK2_W.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_BaiHuaWuJi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_GuiTong1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_HeMin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_SLY.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_WuLanShouWei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_YinYouShuShi.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_ZhanChuiShaoNv.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_ZhanHu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkinShowcase.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkinsTitles3.blp
@@ -33137,6 +33140,7 @@ war3mapImported\313DWDW (5).mdx
 war3mapImported\32DWAA.mdx
 war3mapImported\32DWAAA.mdx
 war3mapImported\3M.tga
+war3mapImported\3_Violet01.mdx
 war3mapImported\410FBSL1.mdx
 war3mapImported\410FBSL2.mdx
 war3mapImported\410FBSL3.mdx
@@ -34425,6 +34429,7 @@ war3mapImported\BTNItem_ShengLuYuYi.blp
 war3mapImported\BTNItem_ShengMianLiFu.blp
 war3mapImported\BTNItem_ShengMuShiZhe.blp
 war3mapImported\BTNItem_ShengNvLiJia.blp
+war3mapImported\BTNItem_ShengQiangDeLuoXiYa.blp
 war3mapImported\BTNItem_ShenPanZhiJian.blp
 war3mapImported\BTNItem_ShenYuanDuXin.blp
 war3mapImported\BTNItem_ShouCangJia.blp
@@ -34623,8 +34628,10 @@ war3mapImported\BTNshounilu-zwtb.blp
 war3mapImported\BTNSkin1_BaiHuaWuJi.blp
 war3mapImported\BTNSkin1_GuiTong1.blp
 war3mapImported\BTNSkin1_HeMin.blp
+war3mapImported\BTNSkin1_SLY.blp
 war3mapImported\BTNSkin1_WuLanShouWei.blp
 war3mapImported\BTNSkin1_YinYouShuShi.blp
+war3mapImported\BTNSkin1_ZhanChuiShaoNv.blp
 war3mapImported\BTNSkin1_ZhanHu.blp
 war3mapImported\BTNSkin_Maievenas.blp
 war3mapImported\BTNSkin_ShenChanShiNv2.blp
@@ -37521,6 +37528,7 @@ war3mapImported\Heishi_wupin6.blp
 war3mapImported\Heishi_wupin7.blp
 war3mapImported\Heishi_wupin8.blp
 war3mapImported\Heishi_wupin9.blp
+war3mapimported\heita1_Ruby13.blp
 war3mapImported\hero (276)_PORTRAIT.mdx
 war3mapImported\hero-alter tooka.mdx
 war3mapImported\hero-huaguanmoutian.mdx
@@ -38126,6 +38134,8 @@ war3mapImported\LYRL2.mdx
 war3mapImported\LYRL3.blp
 war3mapImported\LYRL3.mdx
 war3mapImported\lzM.tga
+war3mapimported\m108265_FaceHD13.blp
+war3mapimported\m108265_PJ13.blp
 war3mapImported\m15372_texture_001.blp
 war3mapImported\m15372_texture_002.blp
 war3mapImported\m15372_texture_003.blp
@@ -39620,6 +39630,7 @@ war3mapImported\TX_diyuhuohuan1.mdx
 war3mapImported\TX_diyuhuohuan2.mdx
 war3mapImported\TX_diyuliehuo.mdx
 war3mapImported\tx_EarthQuake_White.mdx
+war3mapImported\tx_EarthQuake_White_BlackOriginal02.mdx
 war3mapImported\Tx_fengdunyahai.mdx
 war3mapImported\tx_GreenDragonT.mdx
 war3mapImported\TX_heimo1.mdx
@@ -39900,6 +39911,7 @@ war3mapImported\unit-xixue2_PORTRAIT.mdx
 war3mapImported\unit-yinhuang.mdx
 war3mapImported\unit-yinhuang_PORTRAIT.mdx
 war3mapImported\unit-yuxu.mdx
+war3mapImported\unit1120heita_PajamaRed_1216_v07.mdx
 war3mapImported\unit\mb_c04u03_captainTF.blp
 war3mapImported\unit\mb_c04u03_chain_02.blp
 war3mapImported\unit\mb_c04u03_Flashb7.blp
@@ -40077,6 +40089,11 @@ war3mapImported\wzxgdjs_00011.tga
 war3mapImported\xdtx.blp
 war3mapImported\xg.mdx
 war3mapImported\xg.tga
+war3mapImported\XHM01_Violet.blp
+war3mapImported\XHM02_Violet.blp
+war3mapImported\XHM04_Violet.blp
+war3mapImported\XHM05_Violet.blp
+war3mapImported\XHM_Glow_Violet.blp
 war3mapImported\xianglongshibazhang01_0.blp
 war3mapImported\xianglongshibazhang01_1.blp
 war3mapImported\xianglongshibazhang01_2.blp
