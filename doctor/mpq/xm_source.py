@@ -333,7 +333,7 @@ def extract(map_path, out, verify=False, log=print, progress=None, game_dir=None
     if has['war3map.jx']:
         from doctor.mpq import xm_jx
         try:
-            j = xm_jx.decode(a.read('war3map.jx'))
+            j = xm_jx.decode(a.read('war3map.jx'), xm_jx.archive_key(a))
             p = os.path.join(out, 'jass', 'war3map.j')
             _write(p, j if isinstance(j, bytes) else j.encode('utf-8', 'surrogateescape'))
             s['written'].append(os.path.relpath(p, out))
