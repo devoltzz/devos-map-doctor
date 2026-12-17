@@ -3,6 +3,24 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.23 (2026-12-17)
+
+### Fixed
+
+- **Extract and Fix map** now read the maps of a newer xmload runtime: a `war3map.jx` of the `JB3+` kind (its names table is encrypted), the new key file and the signed index of `game.pkg`. On the reported map "extract --source" found 0 Lua modules; now it writes all 888 of them and the JASS script, every file of the package opens, and Open in World Editor finishes. Thanks to hongbaibai for the report (#203).
+- **Port to Reforged** now repairs models with more than 255 matrix groups in a geoset. Reforged hangs when the mouse passes over a unit that uses one of them. The port report lists the models it fixed. Fix map already did this. Thanks to coldCht for the report (#200).
+- **Port to Reforged:** Korean maps that use the editor's own JN server bridge never got past its start-up check, so their difficulty selection never appeared, and a new player's empty save was taken as a failed load, so the map never saved. Thanks to coldCht for the report (#196).
+- **Fix map** now opens a SProtect map whose MPQ header was rewritten with a signature over its first fields (the report said "only MPQ version 0 (v1) is supported; this one is 372"). On the reported map every file reads the same as before the fix. Thanks to coldCht for the report (#194).
+- **Port to Reforged** stopped with "no Data\data in C:\Program Files (x86)\Warcraft III" on a PC with the classic game in that folder and Reforged installed somewhere else. The Port now also reads the folders the Battle.net app recorded and takes the first one that holds the Warcraft III game data. Thanks to wennuan1 for the report (#199).
+- **Export models** said that models encrypted by the map's own Lua engine were "something else (a sound, an image, text)". It now says they are encrypted and were left out, and the list in the zip gives the reason for each one. Thanks to Closer-402 for the report (#191).
+- **Port to Reforged:** on maps that call `JNStringBase64Decoding` it now decodes the text (it returned an empty text before), and the check that finds a map's "save succeeded" text now also follows a copy of the shared result variable.
+
+### Known limits
+
+- On maps of the newer xmload runtime, the models in the `MDB4` and `MDLB` formats and the textures in the `BLPB` format come out as they are: I cannot convert them yet.
+- Models encrypted by a map's own Lua engine still cannot be opened when the key is not in the map.
+- Nothing in this release was tested in the game.
+
 ## 3.0.22 (2026-12-15)
 
 ### Improved
