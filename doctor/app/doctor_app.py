@@ -1890,9 +1890,15 @@ def _models_export(job, progress, emit):
     if c.get('not_model'):
         lines.append(['info', '%d files named like models are something else (a sound, an image, text) and were left '
                               'out.' % c['not_model']])
-    if c.get('unreadable'):
+    unnamed_sealed = sum(
+        1 for m in r['models'] if m.get('state') == 'unreadable' and str(m.get('name')).startswith('#')
+    )
+    if unnamed_sealed:
         lines.append(['info', '%d unnamed files the map encrypts with their names could not be read and were left '
-                              'out.' % c['unreadable']])
+                              'out.' % unnamed_sealed])
+    if c.get('unreadable', 0) - unnamed_sealed:
+        lines.append(['warn', '%d models are encrypted in a way the Doctor cannot open and were left out: '
+                              'MANIFEST.json in the zip says why.' % (c['unreadable'] - unnamed_sealed)])
     for m in r['maps']:
         if m.get('error'):
             lines.append(['bad', '%s: %s' % (os.path.basename(m['path']), m['error'])])
