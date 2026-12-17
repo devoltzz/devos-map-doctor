@@ -399,6 +399,15 @@ def main(argv=None):
                 print('  FAIL: ' + f)
             print('\nABORTED: NOTHING injected. The `war3map.j` stays as it was.')
             return 1
+        turned_off = _layer.check_turned_off(_layer.read_parameters(), b_clean.decode('latin-1'), '') \
+            if _layer.ROOT is not None else []
+        if turned_off:
+            print()
+            print('=== LOCKS ===')
+            for f in turned_off:
+                print('  FAIL: ' + f)
+            print('\nABORTED: NOTHING injected. The `war3map.j` stays as it was.')
+            return 1
 
     print()
     print('=== locks ===')
