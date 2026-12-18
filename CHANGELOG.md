@@ -3,6 +3,17 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.26 (2026-12-18)
+
+### Fixed
+
+- **Port to Reforged:** on some M16 maps, the game's unit panel stayed on screen after the port and showed "Level 1" with an empty XP bar, so it looked like the hero could not level up. These maps use their own level system and never use the hero's XP. The old game hid that panel through its memory, which Reforged does not have. The port now hides the panel the same way the map did. Thanks to coldCht for the report (#216).
+
+### Known limits
+
+- In the map from #216 the hero's own level was never the map's level, in the original game either: progress is the map's rank system (type `-정보` in game to see it).
+- Nothing in this release was tested in the game.
+
 ## 3.0.25 (2026-12-18)
 
 ### Fixed
