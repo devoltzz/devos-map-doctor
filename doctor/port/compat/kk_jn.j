@@ -144,6 +144,12 @@ timer KKJN_cb_relogio=null
 hashtable KKJN_cb_fora=InitHashtable()
 constant integer KKJN_CB_DADO=2126512128
 //{{KK_FIMSE:KK_JN_CARTAO}}
+//{{KK_SE:KK_JN_INFO}}
+framehandle array KKJN_info_f
+integer KKJN_info_n=-1
+timer KKJN_info_t=CreateTimer()
+boolean KKJN_info_on=false
+//{{KK_FIMSE:KK_JN_INFO}}
 //{{KK_SE:KK_JN_RELOGIO}}
 timer KKJN_relogio=CreateTimer()
 integer KKJN_relogio_base=0
@@ -4382,6 +4388,33 @@ function KKJN_quadro_b0 takes integer id returns integer
     return 1
 endfunction
 //{{KK_FIMSE:KK_JN_QUADRO}}
+//{{KK_SE:KK_JN_INFO}}
+function KKJN_info_esconde takes nothing returns nothing
+    local integer i=0
+    if KKJN_info_n<0 then
+        set KKJN_info_f[0]=BlzGetFrameByName("SimpleInfoPanelUnitDetail", 0)
+        set KKJN_info_f[1]=BlzGetFrameByName("SimpleInfoPanelBuildingDetail", 0)
+        set KKJN_info_f[2]=BlzGetFrameByName("SimpleInfoPanelItemDetail", 0)
+        set KKJN_info_f[3]=BlzGetFrameByName("SimpleInfoPanelDestructableDetail", 0)
+        set KKJN_info_f[4]=BlzGetFrameByName("SimpleInfoPanelCargoDetail", 0)
+        set KKJN_info_n=5
+    endif
+    loop
+        exitwhen i>=KKJN_info_n
+        if KKJN_info_f[i]!=null and BlzFrameIsVisible(KKJN_info_f[i]) then
+            call BlzFrameSetVisible(KKJN_info_f[i], false)
+        endif
+        set i=i+1
+    endloop
+endfunction
+
+function KKJN_info_1_28 takes nothing returns nothing
+    if not KKJN_info_on then
+        set KKJN_info_on=true
+        call TimerStart(KKJN_info_t, 0.03, true, function KKJN_info_esconde)
+    endif
+endfunction
+//{{KK_FIMSE:KK_JN_INFO}}
 function JNMemoryGetInteger takes integer offset returns integer
     //{{KK_SE:KK_JN_CARTAO}}
     local integer i
