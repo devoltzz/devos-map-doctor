@@ -136,10 +136,18 @@ function DzFrameSetAnimateOffset takes integer frame,real offset returns nothing
 endfunction
 
 function DzFrameGetMinimap takes nothing returns integer
+    //{{KK_SE:KK_UI_MINI_TAMANHO}}
+    set DB_mt_id=DB_origin(ORIGIN_FRAME_MINIMAP, 0)
+    //{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
     return DB_origin(ORIGIN_FRAME_MINIMAP, 0)
 endfunction
 
 function DzFrameGetMinimapButton takes integer buttonId returns integer
+    //{{KK_SE:KK_UI_FORA}}
+    if DB_ui_ht!=null and buttonId>=0 and buttonId<=4 then
+        call SaveInteger(DB_ui_ht, DB_origin(ORIGIN_FRAME_MINIMAP_BUTTON, buttonId), DB_FORA_TIPO, 3)
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
     //{{KK_SE:KK_UI_PAI}}
     return DB_pai_marca(DB_origin(ORIGIN_FRAME_MINIMAP_BUTTON, buttonId))
     //{{KK_FIMSE:KK_UI_PAI}}
