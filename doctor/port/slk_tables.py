@@ -280,8 +280,21 @@ def allowed_with(extras=None):
     return out
 
 
+def _with_carriers(u, w3u_bearers):
+    from doctor.port import model_carriers
+    n = 0
+    for cid, model in model_carriers.w3u_carriers(w3u_bearers).items():
+        rec = dict(u.get(model_carriers.W3U_BASE) or {})
+        rec['file'] = model
+        if 'modelscale' in rec:
+            rec['modelscale'] = '1'
+        u[cid] = rec
+        n += 1
+    return n
+
+
 def build_auto_tables(ext, method='auto', extras=None, stats=None, legacy_key=False, units_w3u=None,
-                      every_level=False, **w3u):
+                      every_level=False, w3u_model_carriers=None, **w3u):
     if method == 'auto':
         method = 'slk' if has_slk(ext) else 'w3u'
     if method == 'slk':
@@ -290,19 +303,17 @@ def build_auto_tables(ext, method='auto', extras=None, stats=None, legacy_key=Fa
         if units_w3u and not has_unit_slk(ext) and os.path.isfile(os.path.join(units_w3u, 'war3map.w3u')):
             rep_u = {}
             u, _a, _i = objects.w3u_tables(units_w3u, allowed=allowed_with(extras), stats=rep_u, **w3u)
-            from doctor.port import model_carriers
-            for cid, model in model_carriers.w3u_carriers(os.path.join(ext, 'war3map.w3u')).items():
-                rec = dict(u.get(model_carriers.W3U_BASE) or {})
-                rec['file'] = model
-                if 'modelscale' in rec:
-                    rec['modelscale'] = '1'
-                u[cid] = rec
+            _with_carriers(u, os.path.join(ext, 'war3map.w3u'))
             if stats is not None:
                 stats['units_w3u'] = len(u)
         return 'slk', u, a, i
     if method != 'w3u':
         raise ValueError('unknown mode: %r (slk, w3u or auto)' % method)
     u, a, i = objects.w3u_tables(ext, allowed=allowed_with(extras), stats=stats, **w3u)
+    if w3u_model_carriers:
+        n_port = _with_carriers(u, w3u_model_carriers)
+        if stats is not None:
+            stats['w3u_model_carriers'] = n_port
     return 'w3u', u, a, i
 
 
