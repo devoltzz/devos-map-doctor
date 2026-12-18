@@ -4470,6 +4470,7 @@ constant integer DB_MP_NREP=11
 constant integer DB_MP_MANTEM=12
 constant integer DB_MP_REP=100
 constant integer DB_MORPH_HABS=120
+constant integer DB_MP_LIVRO=400
 unit array DB_morph_pu
 integer DB_morph_pn=0
 timer DB_morph_tmr=null
@@ -4508,6 +4509,9 @@ function DB_morph_habs takes unit u,integer h,boolean marca returns nothing
             if (todas and id!='Amov' and id!='Aatk' and id!='AHer' and id!='ARal') or not LoadBoolean(DB_morph_ht,h,id) then
                 call SaveInteger(DB_morph_ht,h,DB_MP_REP+2*n,id)
                 call SaveInteger(DB_morph_ht,h,DB_MP_REP+2*n+1,GetUnitAbilityLevel(u,id))
+                if BlzGetAbilityIntegerLevelField(a,ABILITY_ILF_MAXIMUM_SPELLS,0)>0 or BlzGetAbilityStringLevelField(a,ABILITY_SLF_SPELL_LIST,0)!="" then
+                    call SaveBoolean(DB_morph_ht,h,DB_MP_LIVRO+n,true)
+                endif
                 set n=n+1
             endif
         endif
@@ -4568,12 +4572,28 @@ function DB_morph_pega takes unit u,integer h returns nothing
     call DB_est_diario_repete(u)
     loop
         exitwhen k>=n
+        if LoadBoolean(DB_morph_ht,h,DB_MP_LIVRO+k) then
+            set id=LoadInteger(DB_morph_ht,h,DB_MP_REP+2*k)
+            set lv=LoadInteger(DB_morph_ht,h,DB_MP_REP+2*k+1)
+            if GetUnitAbilityLevel(u,id)==0 then
+                if UnitAddAbility(u,id) and lv>1 then
+                    call SetUnitAbilityLevel(u,id,lv)
+                endif
+            endif
+        endif
+        set k=k+1
+    endloop
+    set k=0
+    loop
+        exitwhen k>=n
         set id=LoadInteger(DB_morph_ht,h,DB_MP_REP+2*k)
         set lv=LoadInteger(DB_morph_ht,h,DB_MP_REP+2*k+1)
         if GetUnitAbilityLevel(u,id)==0 then
             if UnitAddAbility(u,id) and lv>1 then
                 call SetUnitAbilityLevel(u,id,lv)
             endif
+        elseif lv>1 and GetUnitAbilityLevel(u,id)<lv then
+            call SetUnitAbilityLevel(u,id,lv)
         endif
         set k=k+1
     endloop
