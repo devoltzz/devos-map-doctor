@@ -80,6 +80,7 @@ PANEL_PARTS = ('KK:kk_ui.j', 'out/out_ui_dados.j', 'KK:kk_painel.j', 'out/out_pa
 TEMPLATE_DEFAULTS = {'REPO_REL': "'..', '..'",
                      'MAIN_LOCALS': 'False',
                      'SMARTCAST': 'False',
+                     'FRAME_READS': 'False', 'INFO_BAR_OFF': 'False', 'KEY_BOX': 'False',
                      'LAYER_GLOBALS_ON_TOP': 'False'}
 
 
@@ -334,7 +335,19 @@ def clock_gate(body_text):
         out.update({'KK_JN_RELOGIO': 'true', 'KK_JN_DATA': 'true'})
     elif re.search(r'\bJNServerUnixTime\s*\(', body_text):
         out['KK_JN_RELOGIO'] = 'true'
+    if re.search(r'\bJNGetLocalUnixTime\s*\(', body_text):
+        out.update({'KK_JN_RELOGIO': 'true', 'KK_JN_RELOGIO_LOCAL': 'true'})
     return out
+
+
+RX_MIX = re.compile(r'\bJNGetModuleHandle[ \t]*\([ \t]*"([^"\r\n]*)"[ \t]*\)[ \t]*((?:[!=]=)[ \t]*0\b(?![.\w]))?')
+
+
+def mix_gate(body_text):
+    mix = [m for m in RX_MIX.finditer(body_text) if m.group(1).lower().endswith('.mix')]
+    if mix and all(m.group(2) for m in mix):
+        return {'KK_JN_MIX': 'true'}
+    return {}
 
 
 def jninit_gate(body_text):
@@ -421,21 +434,21 @@ def fdf_buttons(extract, body_text):
     return '|%s|' % '|'.join(in_use)
 
 
-def buttons_in_chunks(listing, chunks=8, byte_size=1000):
+def buttons_in_chunks(listing, chunks=8, byte_size=1000, hash_key='KK_UI_BOTOES_%d'):
     name_list = [n for n in listing.split('|') if n]
     out, current, i = {}, '|', 1
     for n in name_list:
         if len(current) + len(n) + 1 > byte_size:
-            out['KK_UI_BOTOES_%d' % i] = current
+            out[hash_key % i] = current
             i += 1
             current = '|'
             if i > chunks:
                 break
         current += n + '|'
     if i <= chunks:
-        out['KK_UI_BOTOES_%d' % i] = current
+        out[hash_key % i] = current
     for k in range(1, chunks + 1):
-        out.setdefault('KK_UI_BOTOES_%d' % k, '')
+        out.setdefault(hash_key % k, '')
     return out
 
 
@@ -593,6 +606,54 @@ def ui_hover_probe(body_text):
     )
 
 
+def ui_names(body_text):
+    from doctor.port import ui_local
+    return 'true' if ui_local.RX_NAME_LIT.search(body_text) else 'false'
+
+
+RX_HUD_POINT = re.compile(r'\bDzFrameSet(?:Point|AbsolutePoint)[ \t]*\(')
+RX_HUD_DETAIL = re.compile(r'"SimpleInfoPanel(?:Unit|Building|Item|Destructable|Cargo)Detail"')
+RX_HUD_FORWARDER = re.compile(
+    r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes[^\r\n]*[\r\n][\r\n\t ]*return[ \t]+(DzFrameGet\w+)[ \t]*'
+    r'\([^\r\n]*\)[ \t]*[\r\n][\r\n\t ]*endfunction\b'
+)
+
+
+def frame_uses(body_text, native):
+    forwards = dict((m.group(1), m.span()) for m in RX_HUD_FORWARDER.finditer(body_text) if m.group(2) == native)
+    gaps_found = list(forwards.values())
+    uses = []
+    for fname in [native] + sorted(forwards):
+        for m in re.finditer(r'\b%s[ \t]*\(' % re.escape(fname), body_text):
+            if any(a <= m.start() < b for a, b in gaps_found):
+                continue
+            begin = body_text.rfind('\n', 0, m.start()) + 1
+            if re.match(r'[ \t]*(?:(?:constant[ \t]+)?native|function)\b', body_text[begin:m.start()]):
+                continue
+            n, i = 1, m.end()
+            while i < len(body_text) and n and body_text[i] not in '\r\n':
+                n += {'(': 1, ')': -1}.get(body_text[i], 0)
+                i += 1
+            uses.append(body_text[m.end():i - 1].strip() if not n else body_text[m.end():i].strip())
+    return uses
+
+
+def ui_hud(body_text):
+    out = {}
+    if not RX_HUD_POINT.search(body_text):
+        return out
+    hero_ids = frame_uses(body_text, 'DzFrameGetHeroBarButton')
+    if (frame_uses(body_text, 'DzFrameGetPortrait') or frame_uses(body_text, 'DzFrameGetMinimapButton') or hero_ids
+            or RX_HUD_DETAIL.search(body_text)):
+        out['KK_UI_FORA'] = 'true'
+        out['KK_UI_FORA_HEROI'] = 'true' if hero_ids and all(h in ('0', '(0)') for h in hero_ids) else 'false'
+    if frame_uses(body_text, 'DzFrameGetCommandBarButton') and _call(body_text, 'DzFrameSetSize'):
+        out['KK_UI_COMANDO_ESCALA'] = 'true'
+    if frame_uses(body_text, 'DzFrameGetMinimap'):
+        out['KK_UI_MINI_TAMANHO'] = 'true'
+    return out
+
+
 def ui_requests(body_text, with_lua=False, wide=None):
     pair = {'KK_UI_FOCO_PEDIDO': 'false' if with_lua else ui_focus_requested(body_text),
             'KK_UI_RODA_PEDIDA': 'false' if with_lua else ui_wheel_requested(body_text),
@@ -701,6 +762,120 @@ def frame_gate(body_text):
     return 'true' if frame_b0_reads(body_text)[1] else 'false'
 
 
+RX_1D4 = re.compile(r'(?:0[xX]0*1[dD]4|\$0*1[dD]4)(?![0-9A-Za-z_])')
+RX_FDF_CHECKBOX = re.compile(r'(?<![\w"])Frame\s+"(?:GLUECHECKBOX|CHECKBOX)"\s+"([^"|\\]+)"', re.I)
+RX_QUOTED = re.compile(r'"([^"\\\r\n|]{1,120})"')
+RX_CHECKBOX_TYPE = re.compile(r'"(?:GLUE)?CHECKBOX"')
+
+
+def _opening_of(body_text, j, opens, on_close):
+    level = 0
+    for k in range(j, -1, -1):
+        c = body_text[k]
+        if c == on_close:
+            level += 1
+        elif c == opens:
+            level -= 1
+            if level == 0:
+                return k
+        elif c in '\r\n"':
+            return None
+    return None
+
+
+def _primary_before(body_text, p):
+    j = p - 1
+    while j >= 0 and body_text[j] in ' \t':
+        j -= 1
+    if j < 0:
+        return None
+    c = body_text[j]
+    if c in ')]':
+        k = _opening_of(body_text, j, '(' if c == ')' else '[', c)
+        if k is None:
+            return None
+        begin = k
+        while begin > 0 and (body_text[begin - 1].isalnum() or body_text[begin - 1] == '_'):
+            begin -= 1
+        return None if c == ']' and begin == k else begin
+    if c.isalnum() or c == '_':
+        begin = j
+        while begin > 0 and (body_text[begin - 1].isalnum() or body_text[begin - 1] == '_'):
+            begin -= 1
+        return None if body_text[begin].isdigit() else begin
+    return None
+
+
+def rewrite_checkbox_1d4(body_text):
+    pieces, i, n = [], 0, 0
+    for m in RX_1D4.finditer(body_text):
+        a, unclosed = m.start() - 1, 0
+        while a >= 0 and body_text[a] in ' \t(':
+            unclosed += body_text[a] == '('
+            a -= 1
+        if a < 0 or body_text[a] != '+':
+            continue
+        b = m.end()
+        while unclosed and b < len(body_text) and body_text[b] in ' \t)':
+            unclosed -= body_text[b] == ')'
+            b += 1
+        if unclosed:
+            continue
+        begin = _primary_before(body_text, a)
+        if begin is None or begin < i:
+            continue
+        k = begin - 1
+        while k >= 0 and body_text[k] in ' \t':
+            k -= 1
+        if k < 0 or not (body_text[k] in '(,=' or re.search(r'\breturn$', body_text[max(0, k - 6):k + 1])):
+            continue
+        ln = max(body_text.rfind('\n', 0, begin), body_text.rfind('\r', 0, begin)) + 1
+        if body_text.count('"', ln, begin) % 2 or '//' in body_text[ln:begin]:
+            continue
+        pieces.append(body_text[i:begin])
+        pieces.append('DB_caixa_1d4(%s)' % body_text[begin:a].strip())
+        i = b
+        n += 1
+    if not n:
+        return body_text, 0
+    pieces.append(body_text[i:])
+    return ''.join(pieces), n
+
+
+RX_LOCAL_WRAPPER = re.compile(r'(?m)^(function KK_loc_\w+ takes nothing returns (nothing|boolean)[ \t]*(\r?\n)'
+                              r'\tif GetTriggerPlayer\(\)==GetLocalPlayer\(\) then[ \t]*\r?\n)')
+
+
+def silence_checkbox(body_text):
+    def place(m):
+        nl = m.group(3)
+        goes_back = 'return false' if m.group(2) == 'boolean' else 'return'
+        return m.group(1) + '\t\tif DB_caixa_proprio() then' + nl + '\t\t\t' + goes_back + nl + '\t\tendif' + nl
+    return RX_LOCAL_WRAPPER.subn(place, body_text)
+
+
+def fdf_checkboxes(extract, body_text, cap=4000):
+    if not rewrite_checkbox_1d4(body_text)[1]:
+        return None
+    name_list = set()
+    if extract and os.path.isdir(extract):
+        for d, _ds, fs in os.walk(extract):
+            for f in fs:
+                if f.lower().endswith('.fdf'):
+                    t = open(os.path.join(d, f), 'rb').read().decode('latin-1')
+                    name_list.update(m.group(1) for m in RX_FDF_CHECKBOX.finditer(t))
+    if not name_list:
+        return '|' if RX_CHECKBOX_TYPE.search(body_text) else None
+    cited = set(RX_QUOTED.findall(body_text)) & name_list
+    listing, sz = [], 1
+    for fname in sorted(cited) + sorted(name_list - cited):
+        if sz + len(fname) + 1 > cap:
+            break
+        listing.append(fname)
+        sz += len(fname) + 1
+    return '|%s|' % '|'.join(listing)
+
+
 _LINE_START = r'(?:(?<=[\r\n])|\A)'
 RX_JASS_FUNCTION = re.compile(_LINE_START + r'([ \t]*function[ \t]+\w+[ \t]+takes\b[^\r\n]*(?:\r\n|\r|\n))(.*?)'
                               + _LINE_START + r'([ \t]*endfunction\b)', re.S)
@@ -739,6 +914,14 @@ def info_bar_1_28_calls(body_text):
 
 def info_bar_gate(body_text):
     return 'true' if info_bar_1_28_calls(body_text)[1] else 'false'
+
+
+def savecode_gate(body_text):
+    for m in re.finditer(r'\bJNSetSaveCode[ \t]*\(', body_text):
+        first_pos = max(body_text.rfind('\n', 0, m.start()), body_text.rfind('\r', 0, m.start())) + 1
+        if not re.match(r'[ \t]*native\b', body_text[first_pos:m.start()]):
+            return 'true'
+    return 'false'
 
 
 def covered_attack(extract):
