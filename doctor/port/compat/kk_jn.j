@@ -4361,6 +4361,27 @@ function KKJN_cb_calcula takes nothing returns nothing
 endfunction
 
 //{{KK_FIMSE:KK_JN_CARTAO}}
+//{{KK_SE:KK_JN_QUADRO}}
+function KKJN_quadro_b0 takes integer id returns integer
+    local framehandle f=DB_fh(id)
+    if f==null then
+        return 0
+    endif
+    if DB_simples_tipo(id)!=0 then
+        set f=null
+        if LoadBoolean(DB_frame_ht,id,2) then
+            return 1
+        endif
+        return 0
+    endif
+    if BlzFrameIsVisible(f) then
+        set f=null
+        return 0
+    endif
+    set f=null
+    return 1
+endfunction
+//{{KK_FIMSE:KK_JN_QUADRO}}
 function JNMemoryGetInteger takes integer offset returns integer
     //{{KK_SE:KK_JN_CARTAO}}
     local integer i
