@@ -965,6 +965,7 @@ def map_part(
             'KK_JN_REGEX': new.jnregex_gate(body_text),
             'KK_JN_CARTAO': new.card_gate(body_text),
             'KK_JN_QUADRO': new.frame_gate(body_text),
+            'KK_JN_INFO': new.info_bar_gate(body_text),
         })
         pair.update(new.clock_gate(body_text))
         pair.update(dict((k, v) for k, v in new.JN_PARAMETERS.items() if not k.startswith('_')))
@@ -2129,6 +2130,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             r.DEFERRED_MAIN = False
         r.COMMAND_CARD = _pair.get('KK_JN_CARTAO') == 'true'
         r.FRAME_READS = _pair.get('KK_JN_QUADRO') == 'true'
+        r.INFO_BAR_OFF = _pair.get('KK_JN_INFO') == 'true'
         r.HUD_LOL = new.ui_hud_lol(body_text) == 'true'
         sc_on, sc_summary = new.smartcast_enabled(body_text)
         if sc_on:
