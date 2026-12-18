@@ -3,6 +3,17 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.25 (2026-12-18)
+
+### Fixed
+
+- **Site (doctor.devoltz.party):** on a big map, an action could stop with "JsException: RangeError: invalid or out-of-range index". The site's fast native code asked the browser for more memory and kept going when the browser said no. Now that piece of work falls back to the slower Python code and the action goes on. Thanks to blizzardsuck5 for the report (#214).
+
+### Known limits
+
+- The map from #214 was not attached, so I reproduced the error by refusing the memory on purpose, not with that map. On a very big map the site can still run out of memory as a whole; the desktop program has no such limit.
+- Nothing in this release was tested in the game.
+
 ## 3.0.24 (2026-12-18)
 
 ### Fixed
