@@ -267,11 +267,17 @@ endfunction
 
 function DzFrameSetPriority takes integer frame,integer priority returns nothing
     local framehandle f=DB_fh(frame)
+    local integer a=255
     if DB_simples_tipo(frame)!=0 then
         return
     endif
     if f!=null then
+        set a=BlzFrameGetAlpha(f)
         call BlzFrameSetLevel(f, priority)
+        if a<255 then
+            call BlzFrameSetAlpha(f, a)
+        endif
+        set f=null
     endif
 endfunction
 
