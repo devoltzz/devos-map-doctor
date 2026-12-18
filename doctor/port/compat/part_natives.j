@@ -691,6 +691,11 @@ function DzGetGameUI takes nothing returns integer
 endfunction
 
 function DzFrameGetPortrait takes nothing returns integer
+    //{{KK_SE:KK_UI_FORA}}
+    if DB_ui_ht!=null then
+        call SaveInteger(DB_ui_ht, DB_origin(ORIGIN_FRAME_PORTRAIT, 0), DB_FORA_TIPO, 1)
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
     return DB_origin(ORIGIN_FRAME_PORTRAIT, 0)
 endfunction
 
@@ -850,10 +855,20 @@ function DB_comando_nome takes integer index returns integer
 endfunction
 
 function DzFrameGetCommandBarButton takes integer row,integer column returns integer
+    //{{KK_SE:KK_UI_COMANDO_ESCALA}}
+    if DB_ui_ht!=null and row>=0 and row<3 and column>=0 and column<4 then
+        call SaveInteger(DB_ui_ht, DB_comando_nome(row*4+column), DB_CMD_N, row*4+column+1)
+    endif
+    //{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
     return DB_comando_nome(row*4+column)
 endfunction
 
 function DzFrameGetHeroBarButton takes integer buttonId returns integer
+    //{{KK_SE:KK_UI_FORA}}
+    if DB_FORA_HEROI and buttonId==0 and DB_ui_ht!=null then
+        call SaveInteger(DB_ui_ht, DB_origin(ORIGIN_FRAME_HERO_BUTTON, 0), DB_FORA_TIPO, 2)
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
     //{{KK_SE:KK_UI_PAI}}
     return DB_pai_marca(DB_origin(ORIGIN_FRAME_HERO_BUTTON, buttonId))
     //{{KK_FIMSE:KK_UI_PAI}}
@@ -1276,6 +1291,386 @@ function DB_larga_pai takes integer parent,framehandle p returns framehandle
     return p
 endfunction
 //{{KK_FIMSE:KK_UI_LARGA}}
+//{{KK_SE:KK_UI_FORA}}
+constant integer DB_FORA_TIPO=331
+constant integer DB_FORA_ESCONDIDO=332
+constant boolean DB_FORA_HEROI={{KK_UI_FORA_HEROI}}
+integer DB_fora_passo=0
+framehandle DB_fora_barra=null
+boolean DB_fora_barra_on=false
+framehandle array DB_fora_det
+boolean array DB_fora_det_on
+real DB_fora_hw=0.038
+real DB_fora_hh=0.038
+integer DB_fora_hp=-1
+real DB_fora_hx=0.0
+real DB_fora_hy=0.0
+
+function DB_fora_marca takes integer id,integer tipo returns nothing
+    if id!=0 then
+        call SaveInteger(DB_ui_ht, id, DB_FORA_TIPO, tipo)
+    endif
+endfunction
+
+function DB_fora_prepara takes nothing returns nothing
+    local integer i=0
+    if DB_fora_passo!=0 then
+        return
+    endif
+    set DB_fora_passo=1
+    call DB_ui_ht_ok()
+    call DB_fora_marca(DzFrameGetPortrait(), 1)
+    if DB_FORA_HEROI then
+        call DB_fora_marca(DB_origin(ORIGIN_FRAME_HERO_BUTTON, 0), 2)
+        if DB_fora_barra==null then
+            set DB_fora_barra=BlzGetOriginFrame(ORIGIN_FRAME_HERO_BAR, 0)
+        endif
+    endif
+    loop
+        exitwhen i>4
+        call DB_fora_marca(DB_origin(ORIGIN_FRAME_MINIMAP_BUTTON, i), 3)
+        set i=i+1
+    endloop
+    set DB_fora_det[0]=BlzGetFrameByName("SimpleInfoPanelUnitDetail", 0)
+    set DB_fora_det[1]=BlzGetFrameByName("SimpleInfoPanelBuildingDetail", 0)
+    set DB_fora_det[2]=BlzGetFrameByName("SimpleInfoPanelItemDetail", 0)
+    set DB_fora_det[3]=BlzGetFrameByName("SimpleInfoPanelDestructableDetail", 0)
+    set DB_fora_det[4]=BlzGetFrameByName("SimpleInfoPanelCargoDetail", 0)
+    set i=0
+    loop
+        exitwhen i>4
+        if DB_fora_det[i]!=null then
+            call DB_fora_marca(DB_fid(DB_fora_det[i]), 10+i)
+        endif
+        set i=i+1
+    endloop
+endfunction
+
+function DB_fora_eh takes integer frame returns boolean
+    if frame==0 or DB_ui_ht==null then
+        return false
+    endif
+    return LoadInteger(DB_ui_ht, frame, DB_FORA_TIPO)!=0
+endfunction
+
+function DB_fora_teste takes integer point,real x,real y,real w,real h returns boolean
+    local real esq
+    local real topo
+    if point<0 or point>8 then
+        return false
+    endif
+    set esq=x-I2R(ModuloInteger(point, 3))*w*0.5
+    set topo=y+I2R(point/3)*h*0.5
+    return esq+w<=0.0005 or esq>=0.7995 or topo<=0.0005 or topo-h>=0.5995
+endfunction
+
+function DB_fora_barra_some takes nothing returns nothing
+    if DB_fora_barra!=null then
+        call BlzFrameClearAllPoints(DB_fora_barra)
+        call BlzFrameSetAbsPoint(DB_fora_barra, FRAMEPOINT_TOPLEFT, 0.0, -0.2)
+        call BlzFrameSetVisible(DB_fora_barra, false)
+    endif
+endfunction
+
+function DB_fora_tique takes nothing returns nothing
+    local integer i=0
+    if DB_fora_barra_on and DB_fora_barra!=null and BlzFrameIsVisible(DB_fora_barra) then
+        call DB_fora_barra_some()
+    endif
+    loop
+        exitwhen i>4
+        if DB_fora_det_on[i] and DB_fora_det[i]!=null and BlzFrameIsVisible(DB_fora_det[i]) then
+            call BlzFrameSetVisible(DB_fora_det[i], false)
+        endif
+        set i=i+1
+    endloop
+endfunction
+
+function DB_fora_ponto takes integer frame,framehandle f,integer point,real x,real y returns boolean
+    local integer t=LoadInteger(DB_ui_ht, frame, DB_FORA_TIPO)
+    if t==1 then
+        if DB_fora_teste(point, x, y, 0.09, 0.12) then
+            call BlzFrameClearAllPoints(f)
+            call BlzFrameSetAbsPoint(f, FRAMEPOINT_CENTER, -1.0, -1.0)
+            call BlzFrameSetSize(f, 0.0001, 0.0001)
+            return true
+        endif
+    elseif t==2 then
+        if DB_fora_teste(point, x, y, DB_fora_hw, DB_fora_hh) then
+            set DB_fora_hp=-1
+            set DB_fora_barra_on=true
+            call DB_fora_barra_some()
+            return true
+        endif
+    elseif t==3 then
+        if DB_fora_teste(point, x, y, 0.03, 0.03) then
+            call BlzFrameSetVisible(f, false)
+            call BlzFrameClearAllPoints(f)
+            call BlzFrameSetAbsPoint(f, FRAMEPOINT_CENTER, -1.0, -1.0)
+            call SaveBoolean(DB_ui_ht, frame, DB_FORA_ESCONDIDO, true)
+            return true
+        endif
+        if LoadBoolean(DB_ui_ht, frame, DB_FORA_ESCONDIDO) then
+            call RemoveSavedBoolean(DB_ui_ht, frame, DB_FORA_ESCONDIDO)
+            call BlzFrameClearAllPoints(f)
+            call BlzFrameSetVisible(f, true)
+        endif
+    elseif t>=10 and t<=14 then
+        if DB_fora_teste(point, x, y, 0.19, 0.115) then
+            set DB_fora_det_on[t-10]=true
+            call BlzFrameSetVisible(f, false)
+            return true
+        endif
+        if DB_fora_det_on[t-10] then
+            set DB_fora_det_on[t-10]=false
+            call BlzFrameSetVisible(f, true)
+        endif
+    endif
+    return false
+endfunction
+
+function DB_fora_heroi_aplica takes nothing returns nothing
+    if DB_fora_hp<0 or DB_fora_barra==null then
+        return
+    endif
+    if DB_fora_barra_on then
+        set DB_fora_barra_on=false
+        call BlzFrameSetVisible(DB_fora_barra, true)
+    endif
+    call BlzFrameClearAllPoints(DB_fora_barra)
+    call BlzFrameSetAbsPoint(DB_fora_barra, FRAMEPOINT_TOPLEFT, DB_fora_hx-I2R(ModuloInteger(DB_fora_hp, 3))*DB_fora_hw*0.5, DB_fora_hy+I2R(DB_fora_hp/3)*DB_fora_hh*0.5)
+endfunction
+
+function DB_fora_heroi takes integer frame,integer point,boolean absoluto,integer relativeFrame,integer relativePoint,real x,real y returns boolean
+    if frame==0 or DB_ui_ht==null or LoadInteger(DB_ui_ht, frame, DB_FORA_TIPO)!=2 or point<0 or point>8 then
+        return false
+    endif
+    if not absoluto then
+        if relativeFrame==0 or relativeFrame!=DzGetGameUI() then
+            return false
+        endif
+        set x=I2R(ModuloInteger(relativePoint, 3))*0.4+x
+        set y=0.6-I2R(relativePoint/3)*0.3+y
+    endif
+    set DB_fora_hp=point
+    set DB_fora_hx=x
+    set DB_fora_hy=y
+    call DB_fora_heroi_aplica()
+    return true
+endfunction
+
+function DB_fora_tamanho takes integer frame,real w,real h returns nothing
+    if frame!=0 and w>0.0 and h>0.0 and DB_ui_ht!=null and LoadInteger(DB_ui_ht, frame, DB_FORA_TIPO)==2 then
+        set DB_fora_hw=w
+        set DB_fora_hh=h
+        call DB_fora_heroi_aplica()
+    endif
+endfunction
+//{{KK_FIMSE:KK_UI_FORA}}
+//{{KK_SE:KK_UI_COMANDO_ESCALA}}
+constant integer DB_CMD_N=333
+framehandle array DB_cmd_ancora
+boolean array DB_cmd_tem
+integer array DB_cmd_p
+real array DB_cmd_x
+real array DB_cmd_y
+real array DB_cmd_w
+real array DB_cmd_h
+boolean DB_cmd_pronto=false
+
+function DB_cmd_marca takes nothing returns nothing
+    local integer i=0
+    local integer id
+    call DB_ui_ht_ok()
+    loop
+        exitwhen i>11
+        set id=DB_comando_nome(i)
+        if id!=0 then
+            call SaveInteger(DB_ui_ht, id, DB_CMD_N, i+1)
+        endif
+        set i=i+1
+    endloop
+endfunction
+
+function DB_cmd_aplica takes integer i returns nothing
+    local framehandle f
+    if not DB_cmd_pronto or DB_cmd_h[i]<=0.0 or DB_cmd_ancora[i]==null then
+        return
+    endif
+    set f=DB_fh(DB_comando_nome(i))
+    if f==null then
+        return
+    endif
+    call BlzFrameSetSize(f, 0.039, 0.039)
+    call BlzFrameSetScale(f, DB_cmd_h[i]/0.039)
+    if DB_cmd_tem[i] then
+        call BlzFrameClearAllPoints(DB_cmd_ancora[i])
+        call BlzFrameSetAbsPoint(DB_cmd_ancora[i], FRAMEPOINT_CENTER, DB_cmd_x[i]+(1.0-I2R(ModuloInteger(DB_cmd_p[i], 3)))*DB_cmd_w[i]*0.5, DB_cmd_y[i]-(1.0-I2R(DB_cmd_p[i]/3))*DB_cmd_h[i]*0.5)
+        call BlzFrameClearAllPoints(f)
+        call BlzFrameSetPoint(f, FRAMEPOINT_CENTER, DB_cmd_ancora[i], FRAMEPOINT_CENTER, 0.0, 0.0)
+    endif
+    set f=null
+endfunction
+
+function DB_cmd_prepara takes nothing returns nothing
+    local integer i=0
+    local framehandle pai=BlzGetOriginFrame(ORIGIN_FRAME_SIMPLE_UI_PARENT, 0)
+    call DB_cmd_marca()
+    loop
+        exitwhen i>11
+        set DB_cmd_ancora[i]=BlzCreateFrameByType("SIMPLEFRAME", "KKAncoraComando", pai, "", i)
+        if DB_cmd_ancora[i]!=null then
+            call BlzFrameSetSize(DB_cmd_ancora[i], 0.001, 0.001)
+        endif
+        set i=i+1
+    endloop
+    set DB_cmd_pronto=true
+    set i=0
+    loop
+        exitwhen i>11
+        call DB_cmd_aplica(i)
+        set i=i+1
+    endloop
+    set pai=null
+endfunction
+
+function DB_cmd_ponto takes integer frame,integer point,boolean absoluto,integer relativeFrame,integer relativePoint,real x,real y returns boolean
+    local integer i
+    if frame==0 or point<0 or point>8 or DB_ui_ht==null then
+        return false
+    endif
+    set i=LoadInteger(DB_ui_ht, frame, DB_CMD_N)-1
+    if i<0 then
+        return false
+    endif
+    if not absoluto then
+        if relativeFrame==0 or relativeFrame!=DzGetGameUI() then
+            set DB_cmd_tem[i]=false
+            return false
+        endif
+        set x=I2R(ModuloInteger(relativePoint, 3))*0.4+x
+        set y=0.6-I2R(relativePoint/3)*0.3+y
+    endif
+    set DB_cmd_tem[i]=true
+    set DB_cmd_p[i]=point
+    set DB_cmd_x[i]=x
+    set DB_cmd_y[i]=y
+    if DB_cmd_pronto and DB_cmd_h[i]>0.0 and DB_cmd_ancora[i]!=null then
+        call DB_cmd_aplica(i)
+        return true
+    endif
+    return false
+endfunction
+
+function DB_cmd_tamanho takes integer frame,real w,real h returns boolean
+    local integer i
+    if frame==0 or w<=0.0 or h<=0.0 or DB_ui_ht==null then
+        return false
+    endif
+    set i=LoadInteger(DB_ui_ht, frame, DB_CMD_N)-1
+    if i<0 then
+        return false
+    endif
+    set DB_cmd_w[i]=w
+    set DB_cmd_h[i]=h
+    if not DB_cmd_pronto or DB_cmd_ancora[i]==null then
+        return false
+    endif
+    call DB_cmd_aplica(i)
+    return true
+endfunction
+//{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
+//{{KK_SE:KK_UI_MINI_TAMANHO}}
+integer DB_mt_id=0
+framehandle DB_mt_fh=null
+boolean array DB_mt_tem
+real array DB_mt_x
+real array DB_mt_y
+real DB_mt_w=0.0
+real DB_mt_h=0.0
+real DB_mt_ex=0.0
+real DB_mt_ey=0.0
+integer DB_mt_voltas=0
+integer DB_mt_n=0
+
+function DB_mt_aplica takes nothing returns nothing
+    if DB_mt_fh==null or DB_mt_w<=0.0 or DB_mt_h<=0.0 then
+        return
+    endif
+    call BlzFrameClearAllPoints(DB_mt_fh)
+    call BlzFrameSetSize(DB_mt_fh, DB_mt_w, DB_mt_h)
+    call BlzFrameSetAbsPoint(DB_mt_fh, FRAMEPOINT_BOTTOMLEFT, DB_mt_ex, DB_mt_ey)
+    call BlzFrameSetAbsPoint(DB_mt_fh, FRAMEPOINT_TOPRIGHT, DB_mt_ex+DB_mt_w, DB_mt_ey+DB_mt_h)
+endfunction
+
+function DB_mt_confere takes nothing returns nothing
+    if DB_mt_fh==null or DB_mt_w<=0.0 or DB_mt_n>=60 then
+        return
+    endif
+    set DB_mt_voltas=DB_mt_voltas+1
+    if DB_mt_voltas<=4 or BlzFrameGetWidth(DB_mt_fh)>DB_mt_w+0.01 then
+        set DB_mt_n=DB_mt_n+1
+        call DB_mt_aplica()
+    endif
+endfunction
+
+function DB_mt_prepara takes nothing returns nothing
+    if DB_mt_id==0 then
+        set DB_mt_id=DB_origin(ORIGIN_FRAME_MINIMAP, 0)
+    endif
+    call TimerStart(CreateTimer(), 0.5, true, function DB_mt_confere)
+endfunction
+
+function DB_mt_limpa takes integer frame returns nothing
+    local integer i=0
+    if frame==0 or frame!=DB_mt_id then
+        return
+    endif
+    loop
+        exitwhen i>8
+        set DB_mt_tem[i]=false
+        set i=i+1
+    endloop
+    set DB_mt_w=0.0
+    set DB_mt_h=0.0
+endfunction
+
+function DB_mt_ponto takes integer frame,framehandle f,integer point,boolean absoluto,integer relativeFrame,integer relativePoint,real x,real y returns boolean
+    if frame==0 or point<0 or point>8 then
+        return false
+    endif
+    if frame!=DB_mt_id then
+        return false
+    endif
+    if not absoluto then
+        if relativeFrame==0 or relativeFrame!=DzGetGameUI() then
+            return false
+        endif
+        set x=I2R(ModuloInteger(relativePoint, 3))*0.4+x
+        set y=0.6-I2R(relativePoint/3)*0.3+y
+    endif
+    set DB_mt_fh=f
+    set DB_mt_tem[point]=true
+    set DB_mt_x[point]=x
+    set DB_mt_y[point]=y
+    if DB_mt_tem[6] and DB_mt_tem[2] and DB_mt_x[2]-DB_mt_x[6]>0.01 and DB_mt_y[2]-DB_mt_y[6]>0.01 then
+        set DB_mt_ex=DB_mt_x[6]
+        set DB_mt_ey=DB_mt_y[6]
+        set DB_mt_w=DB_mt_x[2]-DB_mt_x[6]
+        set DB_mt_h=DB_mt_y[2]-DB_mt_y[6]
+    elseif DB_mt_tem[0] and DB_mt_tem[8] and DB_mt_x[8]-DB_mt_x[0]>0.01 and DB_mt_y[0]-DB_mt_y[8]>0.01 then
+        set DB_mt_ex=DB_mt_x[0]
+        set DB_mt_ey=DB_mt_y[8]
+        set DB_mt_w=DB_mt_x[8]-DB_mt_x[0]
+        set DB_mt_h=DB_mt_y[0]-DB_mt_y[8]
+    else
+        return false
+    endif
+    set DB_mt_voltas=0
+    call DB_mt_aplica()
+    return true
+endfunction
+//{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
 function DzFrameSetSize takes integer frame,real w,real h returns nothing
     local framehandle f=DB_fh(frame)
     //{{KK_SE:KK_UI_MSG}}
@@ -1290,6 +1685,14 @@ function DzFrameSetSize takes integer frame,real w,real h returns nothing
         endif
         set w=w*DB_larga_f(frame)
         //{{KK_FIMSE:KK_UI_LARGA}}
+        //{{KK_SE:KK_UI_FORA}}
+        call DB_fora_tamanho(frame, w, h)
+        //{{KK_FIMSE:KK_UI_FORA}}
+        //{{KK_SE:KK_UI_COMANDO_ESCALA}}
+        if DB_cmd_tamanho(frame, w, h) then
+            return
+        endif
+        //{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
         //{{KK_SE:KK_UI_IGUAL}}
         if DB_ui_ht!=null and LoadBoolean(DB_ui_ht, frame, DB_UI_NOSSO) and w>0.0 and h>0.0 then
             if HaveSavedReal(DB_ui_ht, frame, DB_UI_IG_W) and DB_ui_ig_igual(LoadReal(DB_ui_ht, frame, DB_UI_IG_W), w) and DB_ui_ig_igual(LoadReal(DB_ui_ht, frame, DB_UI_IG_H), h) then
@@ -1671,6 +2074,11 @@ function DzFrameSetPoint takes integer frame,integer point,integer relativeFrame
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
+    //{{KK_SE:KK_UI_FORA}}
+    if DB_fora_eh(frame) and relativeFrame!=0 and relativeFrame==DzGetGameUI() and DB_fora_ponto(frame, f, point, I2R(ModuloInteger(relativePoint, 3))*0.4+x, 0.6-I2R(relativePoint/3)*0.3+y) then
+        return
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
     //{{KK_SE:KK_UI_PAI}}
     call DB_pai_mostra(frame)
     //{{KK_FIMSE:KK_UI_PAI}}
@@ -1710,6 +2118,21 @@ function DzFrameSetPoint takes integer frame,integer point,integer relativeFrame
     endif
     call DB_larga_f(frame)
     //{{KK_FIMSE:KK_UI_LARGA}}
+    //{{KK_SE:KK_UI_FORA}}
+    if DB_fora_heroi(frame, point, r==null, relativeFrame, relativePoint, x, y) then
+        return
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
+    //{{KK_SE:KK_UI_COMANDO_ESCALA}}
+    if DB_cmd_ponto(frame, point, r==null, relativeFrame, relativePoint, x, y) then
+        return
+    endif
+    //{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
+    //{{KK_SE:KK_UI_MINI_TAMANHO}}
+    if DB_mt_ponto(frame, f, point, r==null, relativeFrame, relativePoint, x, y) then
+        return
+    endif
+    //{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
     if (relativePoint==2 or relativePoint==5 or relativePoint==8) and relativeFrame!=0 and relativeFrame==DzGetGameUI() then
         set pad=DB_borda_direita()
         if pad>0.0 and DB_fundo_tela!=null and not LoadBoolean(DB_ui_ht, frame, 3) then
@@ -1748,6 +2171,11 @@ function DzFrameSetAbsolutePoint takes integer frame,integer point,real x,real y
         if frame==DB_dica_id or frame==DB_dica_id2 then
             return
         endif
+        //{{KK_SE:KK_UI_FORA}}
+        if DB_fora_eh(frame) and DB_fora_ponto(frame, f, point, x, y) then
+            return
+        endif
+        //{{KK_FIMSE:KK_UI_FORA}}
         //{{KK_SE:KK_UI_PAI}}
         call DB_pai_mostra(frame)
         //{{KK_FIMSE:KK_UI_PAI}}
@@ -1759,6 +2187,21 @@ function DzFrameSetAbsolutePoint takes integer frame,integer point,real x,real y
             set x=DB_lx(x)
         endif
         //{{KK_FIMSE:KK_UI_LARGA}}
+        //{{KK_SE:KK_UI_FORA}}
+        if DB_fora_heroi(frame, point, true, 0, 0, x, y) then
+            return
+        endif
+        //{{KK_FIMSE:KK_UI_FORA}}
+        //{{KK_SE:KK_UI_COMANDO_ESCALA}}
+        if DB_cmd_ponto(frame, point, true, 0, 0, x, y) then
+            return
+        endif
+        //{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
+        //{{KK_SE:KK_UI_MINI_TAMANHO}}
+        if DB_mt_ponto(frame, f, point, true, 0, 0, x, y) then
+            return
+        endif
+        //{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
         //{{KK_SE:KK_UI_CICLO}}
         call DB_anc_grava(frame, point, 0, point, x, y)
         //{{KK_FIMSE:KK_UI_CICLO}}
@@ -1781,6 +2224,9 @@ function DzFrameClearAllPoints takes integer frame returns nothing
         call DB_anc_limpa(frame)
         //{{KK_FIMSE:KK_UI_CICLO}}
         call BlzFrameClearAllPoints(f)
+        //{{KK_SE:KK_UI_MINI_TAMANHO}}
+        call DB_mt_limpa(frame)
+        //{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
         //{{KK_SE:KK_UI_RETRATO}}
         if frame==DzFrameGetPortrait() then
             call BlzFrameSetAbsPoint(f, FRAMEPOINT_CENTER, -1.0, -1.0)
@@ -1877,6 +2323,144 @@ constant integer DB_TXT_MOLDE=310
 constant real DB_TXT_ALTURA=0.010
 //{{KK_FIMSE:KK_UI_TEXTO}}
 
+//{{KK_SE:KK_UI_CAIXA}}
+//@GLOBALS
+hashtable DB_caixa_ht=InitHashtable()
+trigger DB_caixa_t=CreateTrigger()
+timer DB_caixa_rel=CreateTimer()
+boolean DB_caixa_ok=false
+boolean DB_caixa_lista=false
+integer DB_caixa_calado=0
+constant integer DB_CAIXA_E=100
+constant integer DB_CAIXA_P=101
+constant integer DB_CAIXA_T=102
+//@ENDGLOBALS
+
+function DB_caixa_nome takes string nome returns boolean
+    local string lista
+    local integer i=0
+    local integer n
+    local integer ini=0
+    if not DB_caixa_lista then
+        set DB_caixa_lista=true
+        set lista="{{KK_UI_CAIXA_1}}"+"{{KK_UI_CAIXA_2}}"+"{{KK_UI_CAIXA_3}}"+"{{KK_UI_CAIXA_4}}"
+        set n=StringLength(lista)
+        loop
+            exitwhen i>n
+            if i==n or SubString(lista, i, i+1)=="|" then
+                if i>ini then
+                    call SaveBoolean(DB_caixa_ht, 0, StringHash(SubString(lista, ini, i)), true)
+                endif
+                set ini=i+1
+            endif
+            set i=i+1
+        endloop
+    endif
+    return LoadBoolean(DB_caixa_ht, 0, StringHash(nome))
+endfunction
+
+function DB_caixa_pend takes integer id returns integer
+    local integer n=LoadInteger(DB_caixa_ht, id, DB_CAIXA_P)
+    if n>0 and TimerGetElapsed(DB_caixa_rel)-LoadReal(DB_caixa_ht, id, DB_CAIXA_T)>3.0 then
+        set n=0
+        call SaveInteger(DB_caixa_ht, id, DB_CAIXA_P, 0)
+    endif
+    return n
+endfunction
+
+function DB_caixa_evento takes nothing returns nothing
+    local integer id=GetHandleId(BlzGetTriggerFrame())
+    local integer n
+    call SaveBoolean(DB_caixa_ht, id, GetPlayerId(GetTriggerPlayer()), BlzGetTriggerFrameEvent()==FRAMEEVENT_CHECKBOX_CHECKED)
+    if GetTriggerPlayer()==GetLocalPlayer() then
+        set n=DB_caixa_pend(id)
+        if n>0 then
+            call SaveInteger(DB_caixa_ht, id, DB_CAIXA_P, n-1)
+            set DB_caixa_calado=id
+        else
+            set DB_caixa_calado=0
+        endif
+    endif
+endfunction
+
+function DB_caixa_proprio takes nothing returns boolean
+    local framehandle f
+    local boolean r
+    if DB_caixa_calado==0 then
+        return false
+    endif
+    set f=BlzGetTriggerFrame()
+    set r=f!=null and GetHandleId(f)==DB_caixa_calado and (BlzGetTriggerFrameEvent()==FRAMEEVENT_CHECKBOX_CHECKED or BlzGetTriggerFrameEvent()==FRAMEEVENT_CHECKBOX_UNCHECKED)
+    set f=null
+    return r
+endfunction
+
+function DB_caixa_registra takes framehandle f returns nothing
+    local integer id
+    if f==null then
+        return
+    endif
+    set id=GetHandleId(f)
+    if HaveSavedBoolean(DB_caixa_ht, id, DB_CAIXA_E) then
+        return
+    endif
+    call SaveBoolean(DB_caixa_ht, id, DB_CAIXA_E, true)
+    if not DB_caixa_ok then
+        set DB_caixa_ok=true
+        call TriggerAddAction(DB_caixa_t, function DB_caixa_evento)
+        call TimerStart(DB_caixa_rel, 1000000.0, false, null)
+    endif
+    call BlzTriggerRegisterFrameEvent(DB_caixa_t, f, FRAMEEVENT_CHECKBOX_CHECKED)
+    call BlzTriggerRegisterFrameEvent(DB_caixa_t, f, FRAMEEVENT_CHECKBOX_UNCHECKED)
+endfunction
+
+function DB_caixa_marcada takes integer id returns boolean
+    local boolean m=LoadBoolean(DB_caixa_ht, id, GetPlayerId(GetLocalPlayer()))
+    if BlzGetTriggerFrame()!=null and GetHandleId(BlzGetTriggerFrame())==id and GetTriggerPlayer()==GetLocalPlayer() then
+        if BlzGetTriggerFrameEvent()==FRAMEEVENT_CHECKBOX_CHECKED then
+            set m=true
+        elseif BlzGetTriggerFrameEvent()==FRAMEEVENT_CHECKBOX_UNCHECKED then
+            set m=false
+        endif
+    endif
+    if ModuloInteger(DB_caixa_pend(id), 2)==1 then
+        return not m
+    endif
+    return m
+endfunction
+
+function DB_caixa_1d4 takes integer id returns integer
+    if id>0 and HaveSavedBoolean(DB_caixa_ht, id, DB_CAIXA_E) then
+        return -id
+    endif
+    return id+468
+endfunction
+
+function DB_caixa_e takes integer endereco returns boolean
+    return endereco<0 and HaveSavedBoolean(DB_caixa_ht, -endereco, DB_CAIXA_E)
+endfunction
+
+function DB_caixa_le takes integer endereco returns integer
+    if DB_caixa_marcada(-endereco) then
+        return 32
+    endif
+    return 0
+endfunction
+
+function DB_caixa_poe takes integer endereco,integer valor returns nothing
+    local framehandle f
+    if (BlzBitAnd(valor, 32)!=0)!=DB_caixa_marcada(-endereco) then
+        set f=DB_fh(-endereco)
+        if f!=null then
+            call SaveInteger(DB_caixa_ht, -endereco, DB_CAIXA_P, DB_caixa_pend(-endereco)+1)
+            call SaveReal(DB_caixa_ht, -endereco, DB_CAIXA_T, TimerGetElapsed(DB_caixa_rel))
+            call BlzFrameClick(f)
+        endif
+        set f=null
+    endif
+endfunction
+
+//{{KK_FIMSE:KK_UI_CAIXA}}
 function DzCreateFrameByTagName takes string frameType,string name,integer parent,string template,integer id returns integer
     local framehandle p=DB_fh(parent)
     local framehandle f
@@ -1922,6 +2506,11 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
         return 0
     endif
     set nid=DB_ui_nosso(DB_fid(f))
+    //{{KK_SE:KK_UI_CAIXA}}
+    if frameType=="GLUECHECKBOX" or frameType=="CHECKBOX" then
+        call DB_caixa_registra(f)
+    endif
+    //{{KK_FIMSE:KK_UI_CAIXA}}
     //{{KK_SE:KK_UI_IGUAL}}
     if DB_ui_ht!=null then
         call SaveInteger(DB_ui_ht, nid, DB_UI_IG_PAI, parent)
@@ -2801,6 +3390,13 @@ function DB_nomes_resolve takes nothing returns nothing
         exitwhen i>=DB_nm_n
         set f=BlzGetFrameByName(DB_nm_nome[i], DB_nm_id[i])
         if f!=null then
+            //{{KK_FIMSE:KK_UI_NOMES}}
+            //{{KK_SE:KK_UI_CAIXA_NOMES}}
+            if not HaveSavedBoolean(DB_caixa_ht, GetHandleId(f), DB_CAIXA_E) and DB_caixa_nome(DB_nm_nome[i]) then
+                call DB_caixa_registra(f)
+            endif
+            //{{KK_FIMSE:KK_UI_CAIXA_NOMES}}
+            //{{KK_SE:KK_UI_NOMES}}
             call DB_fid(f)
         endif
         set i=i+1
@@ -2851,6 +3447,17 @@ function DB_ui_pos_init takes nothing returns nothing
         set i=i+1
     endloop
     set DB_fundo_tela=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    //{{KK_SE:KK_UI_FORA}}
+    call DB_fora_prepara()
+    call DB_fora_heroi_aplica()
+    call TimerStart(CreateTimer(), 0.03, true, function DB_fora_tique)
+    //{{KK_FIMSE:KK_UI_FORA}}
+    //{{KK_SE:KK_UI_COMANDO_ESCALA}}
+    call DB_cmd_prepara()
+    //{{KK_FIMSE:KK_UI_COMANDO_ESCALA}}
+    //{{KK_SE:KK_UI_MINI_TAMANHO}}
+    call DB_mt_prepara()
+    //{{KK_FIMSE:KK_UI_MINI_TAMANHO}}
     //{{KK_SE:KK_UI_BORDAS}}
     call DB_bordas_aplica()
     //{{KK_FIMSE:KK_UI_BORDAS}}
