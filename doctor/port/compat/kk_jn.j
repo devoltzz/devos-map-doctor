@@ -4252,6 +4252,11 @@ function JNR2I takes real r returns integer
 endfunction
 
 function JNGetModuleHandle takes string moduleName returns integer
+    //{{KK_SE:KK_JN_MIX}}
+    if StringLength(moduleName)>4 and StringCase(SubString(moduleName, StringLength(moduleName)-4, StringLength(moduleName)), false)==".mix" then
+        return 1
+    endif
+    //{{KK_FIMSE:KK_JN_MIX}}
     return 0
 endfunction
 
@@ -4438,10 +4443,20 @@ function JNMemoryGetInteger takes integer offset returns integer
         endif
     endif
     //{{KK_FIMSE:KK_JN_CARTAO}}
+    //{{KK_SE:KK_UI_CAIXA}}
+    if DB_caixa_e(offset) then
+        return DB_caixa_le(offset)
+    endif
+    //{{KK_FIMSE:KK_UI_CAIXA}}
     return 0
 endfunction
 
 function JNMemorySetInteger takes integer offset,integer value returns nothing
+    //{{KK_SE:KK_UI_CAIXA}}
+    if DB_caixa_e(offset) then
+        call DB_caixa_poe(offset, value)
+    endif
+    //{{KK_FIMSE:KK_UI_CAIXA}}
 endfunction
 
 function JNMemoryGetReal takes integer offset returns real
@@ -4501,6 +4516,11 @@ function JNGetLocalDateTime takes nothing returns string
 endfunction
 
 function JNGetLocalUnixTime takes nothing returns integer
+    //{{KK_SE:KK_JN_RELOGIO_LOCAL}}
+    if KKJN_relogio_base>0 then
+        return KKJN_relogio_base+R2I(TimerGetElapsed(KKJN_relogio))
+    endif
+    //{{KK_FIMSE:KK_JN_RELOGIO_LOCAL}}
     return 0
 endfunction
 
