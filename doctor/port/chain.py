@@ -307,6 +307,59 @@ def spreadsheet_translation(r):
     return {e['text']: tr[e['id']] for e in entries if e.get('src') == 'xlsx' and e['id'] in tr}
 
 
+def single_player_lock(r, t):
+    from doctor.fix import single_player
+    from doctor.data import object_names
+    ext = getattr(r, 'EXTRACT', None)
+
+    def read_data(fname):
+        if not ext or not fname:
+            return None
+        cpath = ext
+        for part in fname.replace('/', chr(92)).split(chr(92)):
+            if not part or not os.path.isdir(cpath):
+                return None
+            finding = next((f for f in os.listdir(cpath) if f.lower() == part.lower()), None)
+            if finding is None:
+                return None
+            cpath = os.path.join(cpath, finding)
+        return open(cpath, 'rb').read() if os.path.isfile(cpath) else None
+
+    wts = read_data('war3map.wts')
+    texts = object_names.strings(wts) if wts else None
+    details = single_player.unlock_text(to_utf8(t), 'jass', texts, read_data if ext else None)
+    new_t = t
+    folder = os.path.join(r.OUT, 'single_player_lock')
+    if os.path.isdir(folder):
+        import shutil
+        shutil.rmtree(folder)
+    if details['state'] == 'done':
+        new_t = from_utf8(details['text'])
+        for fname, (data_bytes, _how) in sorted(details['files'].items()):
+            tgt = os.path.join(folder, *fname.replace('/', chr(92)).split(chr(92)))
+            os.makedirs(os.path.dirname(tgt), exist_ok=True)
+            open(tgt, 'wb').write(data_bytes)
+        print(
+            '4s single player: %d change(s) (%s)'
+            % (
+                len(details['changes']),
+                '; '.join(
+                    '%s:%s %s' % (c.get('function'), c.get('line'), c.get('file') or 'condition')
+                    for c in details['changes'][:8]
+                ),
+            )
+        )
+    elif details['state'] == 'refused':
+        print('WARNING 4s single player: the lock was NOT opened (%s)' % details['reason'])
+    else:
+        print('4s single player: the map does not end the game in single player mode')
+    info = dict((k, v) for k, v in details.items() if k not in ('text', 'files'))
+    info['files'] = dict((n, how) for n, (_d, how) in details['files'].items())
+    info['folder'] = folder if details['state'] == 'done' and details['files'] else None
+    r.SINGLE_PLAYER_INFO = info
+    return new_t, info
+
+
 def assemble(r, argv=None):
     argv = sys.argv[1:] if argv is None else argv
     t0 = time.time()
@@ -363,6 +416,11 @@ def assemble(r, argv=None):
     typecast.report_data(info)
     verify('0d typecast', exp_len.get('typecast'), info['rewrites'])
     medidas['typecast'] = info['rewrites']
+    if getattr(r, 'END_HOOK', False):
+        t, n_hook = typecast.end_hook(t)
+        if n_hook:
+            print('0d end-game hook: the global EndGameHook_pCallbackCodeIndex starts at 0')
+        medidas['end_hook'] = n_hook
 
     job_progress.step_size('0e', 'Building the script: globals')
     t, info = shadowed.applies(t, version_num=getattr(r, 'MAP_VERSION', None))
@@ -418,6 +476,10 @@ def assemble(r, argv=None):
         from doctor.port import new as _new_module
         t, n_frame_reads = _new_module.frame_b0_reads(t)
         print('0i: %d frame memory read(s) (+0xB0) -> KKJN_quadro_b0' % n_frame_reads)
+    if getattr(r, 'KEY_BOX', False):
+        from doctor.port import new as _new_module
+        t, n_checkbox = _new_module.rewrite_checkbox_1d4(t)
+        print('0i: %d check box address(es) (+0x1D4) -> DB_caixa_1d4' % n_checkbox)
     if getattr(r, 'INFO_BAR_OFF', False):
         from doctor.port import new as _new_module
         t, n_info_bar = _new_module.info_bar_1_28_calls(t)
@@ -427,7 +489,8 @@ def assemble(r, argv=None):
     failures, _info, _pixel_data = field_table.run_action(r.TABLE_SOURCE, table, r.LEVEL_FIELDS,
                                                           controle=getattr(r, 'CONTROL_TABLE', True),
                                                           by_name=getattr(r, 'SLK_BY_NAME', False),
-                                                          units_w3u=getattr(r, 'EXTRACT', None))
+                                                          units_w3u=getattr(r, 'EXTRACT', None),
+                                                          w3u_model_carriers=getattr(r, 'W3U_CARRIERS', None))
     if failures:
         aborts('1 (3d table)', failures)
 
@@ -488,6 +551,13 @@ def assemble(r, argv=None):
     if hasattr(r, 'decisoes'):
         t, details = r.decisoes(t)
         print('user decisions and fixes of the original map: %s' % details)
+
+    if getattr(r, 'SINGLE_PLAYER', False):
+        job_progress.step_size('4s', 'Building the script: single player')
+        t, info = single_player_lock(r, t)
+        if 'single_player_lock' in exp_len or info['state'] != 'nothing':
+            verify('4s single player', exp_len.get('single_player_lock'), len(info['changes']))
+            medidas['single_player_lock'] = len(info['changes'])
 
     job_progress.step_size('4c', 'Building the script: chat commands')
     if getattr(r, 'CHAT_NORMAL', False):
@@ -568,6 +638,17 @@ def assemble(r, argv=None):
         print('8b fix: %d function(s) switched to %d copy(ies) without a trigger (%s)'
               % (info['replacements'], len(info['copies']), ', '.join(info['copies'][:8])))
         verify('8b fix', exp_len['thread_fix'], {'replacements': info['replacements'], 'copies': len(info['copies'])})
+    elif getattr(r, 'THREAD_FIX', False):
+        t_c, info = thread_local.fixable(t)
+        if info['failures']:
+            print('WARNING 8b fix: refused, the text stays as it was (%s)' % '; '.join(info['failures'][:4]))
+        else:
+            t = t_c
+            print('8b fix: %d function(s) switched to %d copy(ies) without a trigger (%s)'
+                  % (info['replacements'], len(info['copies']), ', '.join(info['copies'][:8])))
+        r.THREAD_INFO = {'replacements': 0 if info['failures'] else info['replacements'],
+                         'copies': 0 if info['failures'] else len(info['copies']), 'failures': list(info['failures'])}
+        medidas['thread_fix'] = dict((k, r.THREAD_INFO[k]) for k in ('replacements', 'copies'))
     branches = 'thread_fix' in exp_len
     roots_t, elseif_t = exp_len.get('thread_raizes'), bool(exp_len.get('thread_elseif'))
     found_t = thread_local.audit(t, branches=branches, roots=roots_t, elseif_local=elseif_t)
@@ -585,6 +666,10 @@ def assemble(r, argv=None):
         print('WARNING 8b: a thread in local code (it desyncs; `thread_local.py`): %s'
               % '; '.join('%s (%s)' % (a[0], ', '.join(a[1])) for a in found_t[:6]))
     bj_local(t, exp_len, branches, roots_t, elseif_t)
+    if getattr(r, 'KEY_BOX', False):
+        from doctor.port import new as _new_module
+        t, n_silenced = _new_module.silence_checkbox(t)
+        print('8c: %d local wrapper(s) skip the event of the layer click on a check box' % n_silenced)
 
     job_progress.step_size('9', 'Building the script: terrain and desync')
     cfg = {'ext': r.DESYNC_EXT, 'extract': r.EXTRACT, 'raw_data': r.CRU, 'copy': os.path.join(r.OUT, 'mapa_terreno.j'),
