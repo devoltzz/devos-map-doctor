@@ -701,6 +701,46 @@ def frame_gate(body_text):
     return 'true' if frame_b0_reads(body_text)[1] else 'false'
 
 
+_LINE_START = r'(?:(?<=[\r\n])|\A)'
+RX_JASS_FUNCTION = re.compile(_LINE_START + r'([ \t]*function[ \t]+\w+[ \t]+takes\b[^\r\n]*(?:\r\n|\r|\n))(.*?)'
+                              + _LINE_START + r'([ \t]*endfunction\b)', re.S)
+RX_GAMEUI_LOCAL = re.compile(_LINE_START + r'[ \t]*local[ \t]+integer[ \t]+(\w+)[ \t]*=[ \t]*\(?[ \t]*DzGetGameUI[ \t]*'
+                             r'\([ \t]*\)')
+
+
+def _reads_info_bar(body, var):
+    rx = (r'\bJNMemoryGetInteger[ \t]*\([ \t(]*%s[ \t)]*\+[ \t(]*(?:0[xX]0*3[cC]4|\$0*3[cC]4|964)\b'
+          % re.escape(var))
+    return re.search(rx, body) is not None
+
+
+def info_bar_1_28_calls(body_text):
+    pieces, i, n = [], 0, 0
+    for m in RX_JASS_FUNCTION.finditer(body_text):
+        body = m.group(2)
+        g = RX_GAMEUI_LOCAL.search(body)
+        if not g or not _reads_info_bar(body, g.group(1)) or 'KKJN_info_1_28' in body:
+            continue
+        line_end = re.search(r'\r\n|\r|\n', m.group(1)).group(0)
+        line_list = re.findall(r'[^\r\n]*(?:\r\n|\r|\n)', body)
+        k = 0
+        while k < len(line_list) and re.match(r'[ \t]*(?:local\b|$|//)', line_list[k]):
+            k += 1
+        pos = m.start(2) + sum(len(x) for x in line_list[:k])
+        pieces.append(body_text[i:pos])
+        pieces.append('call KKJN_info_1_28()' + line_end)
+        i = pos
+        n += 1
+    if not n:
+        return body_text, 0
+    pieces.append(body_text[i:])
+    return ''.join(pieces), n
+
+
+def info_bar_gate(body_text):
+    return 'true' if info_bar_1_28_calls(body_text)[1] else 'false'
+
+
 def covered_attack(extract):
     import contextlib
     import io
