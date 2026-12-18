@@ -9,6 +9,14 @@ NULL_CAST = 'KK_tc_nula'
 MARK = '// [framework KK] passo 0d'
 NEUTRAL = {'integer': 'return 0', 'real': 'return 0.', 'boolean': 'return false', 'string': 'return ""'}
 
+RX_END_HOOK = re.compile(r'(?m)^([ \t]*integer[ \t]+EndGameHook_{2,3}pCallbackCodeIndex)[ \t]*(\r?)$')
+
+
+def end_hook(body_text):
+    if len(RX_END_HOOK.findall(body_text)) != 1:
+        return body_text, 0
+    return RX_END_HOOK.sub(lambda m: m.group(1) + '=0' + m.group(2), body_text), 1
+
 
 def body(retorno, params):
     ps = [p.split() for p in params.split(',')] if params.strip() != 'nothing' else []
