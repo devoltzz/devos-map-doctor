@@ -101,6 +101,31 @@ def _fix_mdx_groups(data_bytes):
     return new, (detail.get('method'), max(detail.get('groups_before') or [0]), max(detail.get('groups_after') or [0]))
 
 
+def binary_mdl_models(extract, map_has_it):
+    output = []
+    if not os.path.isdir(extract):
+        return output
+    for base, _d, fs in os.walk(extract):
+        for f in sorted(fs):
+            if not f.lower().endswith('.mdl'):
+                continue
+            p = os.path.join(base, f)
+            try:
+                with open(p, 'rb') as h:
+                    data_bytes = h.read()
+            except OSError:
+                continue
+            if data_bytes[:4] != b'MDLX':
+                continue
+            fname = os.path.relpath(p, extract).replace(os.sep, '\\')
+            mdx = fname[:-4] + '.mdx'
+            if map_has_it(mdx) or os.path.exists(os.path.join(extract, *mdx.split('\\'))):
+                output.append((fname, None, data_bytes))
+            else:
+                output.append((fname, mdx, data_bytes))
+    return output
+
+
 def _no_retag(file_path):
     noted = NO_RETAG.get(os.path.normcase(file_path))
     if noted is None:
@@ -939,6 +964,7 @@ def map_part(
             'KK_JN_INIT2': 'true' if re.search(r'\bnative\s+JNObjectUserInit2\b', body_text) else 'false',
             'KK_JN_REGEX': new.jnregex_gate(body_text),
             'KK_JN_CARTAO': new.card_gate(body_text),
+            'KK_JN_QUADRO': new.frame_gate(body_text),
         })
         pair.update(new.clock_gate(body_text))
         pair.update(dict((k, v) for k, v in new.JN_PARAMETERS.items() if not k.startswith('_')))
@@ -2102,6 +2128,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if main_on_load:
             r.DEFERRED_MAIN = False
         r.COMMAND_CARD = _pair.get('KK_JN_CARTAO') == 'true'
+        r.FRAME_READS = _pair.get('KK_JN_QUADRO') == 'true'
         r.HUD_LOL = new.ui_hud_lol(body_text) == 'true'
         sc_on, sc_summary = new.smartcast_enabled(body_text)
         if sc_on:
@@ -2224,6 +2251,23 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 WARNINGS.extend(arte['warnings'][:20])
                 log('6. art from %d package(s): %d file(s) imported, %d left out of the map as loose files, %d still '
                     'missing' % (len(packages), arte['imported'], arte['local_vars'], len(arte['missing_items'])))
+        binary_mdls = binary_mdl_models(extract, lambda n: a.find(n) is not None)
+        for mdl_name, mdx_name, mdl_data in binary_mdls:
+            if mdx_name:
+                mdl_target = _destination(os.path.join(r.OUT, 'arte'), mdx_name)
+                if not os.path.exists(mdl_target):
+                    os.makedirs(os.path.dirname(mdl_target), exist_ok=True)
+                    with open(mdl_target, 'wb') as h:
+                        h.write(mdl_data)
+        if binary_mdls:
+            details['binary_mdl_models'] = [n for n, _x, _d in binary_mdls]
+            WARNINGS.append(
+                '%d binary model(s) stored under a .mdl name (Reforged reads a .mdl as a text model and fails, '
+                'e.g. the mouse cursor disappears) now go under the .mdx name: %s'
+                % (len(binary_mdls), ', '.join(n for n, _x, _d in binary_mdls[:6]))
+            )
+            log('6. %d binary model(s) under a .mdl name moved to .mdx: %s'
+                % (len(binary_mdls), ', '.join(n for n, _x, _d in binary_mdls[:6])))
         from doctor.models import model_check
         retagged = []
         mdx_groups, failed_groups = [], []
@@ -2342,6 +2386,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if ht and ht['dlls']:
             to_remove += ht['dlls']
             log('6. the platform DLL disguised as a texture removed: %s' % ', '.join(ht['dlls']))
+        to_remove += [n for n, _x, _d in binary_mdls if a.find(n) is not None and n not in to_remove]
         scripts_folder = scripts_folder_files(original, name_list)
         if scripts_folder:
             to_remove += scripts_folder
