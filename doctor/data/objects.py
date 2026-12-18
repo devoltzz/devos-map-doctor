@@ -403,6 +403,34 @@ def replace_texts(d, with_levels, function, fname='(bytes)'):
     return write_objects_bytes(ver, new_ones, with_levels), n
 
 
+ID_LIST_FIELDS = frozenset(('uabi', 'uhab', 'ubui', 'useu', 'usei', 'umki', 'utra', 'uupt', 'ureq', 'ures', 'iabi',
+                            'spb1', 'abuf', 'areq'))
+RX_ID_WITH_JUNK = re.compile(rb'^([A-Za-z0-9]{4})[^A-Za-z0-9,][^,]*$')
+
+
+def fix_id_lists(d, with_levels, fname='(bytes)'):
+    ver, objs, _ = read_objects_bytes(d, with_levels, fname=fname, with_end=True)
+    replacements = []
+    new_ones = []
+    for table, orig, new, mods in objs:
+        ms = []
+        for m in mods:
+            if m[1] == 3 and m[0] in ID_LIST_FIELDS:
+                pieces = m[4].split(b',')
+                fixed_tokens = [(RX_ID_WITH_JUNK.match(p.strip()).group(1) if RX_ID_WITH_JUNK.match(p.strip()) else p)
+                                for p in pieces]
+                if fixed_tokens != pieces:
+                    v = b','.join(fixed_tokens)
+                    replacements.append(((new if new.strip('\0') else orig), m[0], m[2],
+                                         m[4].decode('latin-1'), v.decode('latin-1')))
+                    m = m[:4] + (v,) + m[5:]
+            ms.append(m)
+        new_ones.append((table, orig, new, with_item_sets(ms, mods)))
+    if not replacements:
+        return d, []
+    return write_objects_bytes(ver, new_ones, with_levels), replacements
+
+
 def legacy_value(kind, val):
     if kind == 0:
         return str(val)
