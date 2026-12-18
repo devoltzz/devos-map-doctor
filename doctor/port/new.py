@@ -627,6 +627,80 @@ def card_gate(body_text):
     return 'false'
 
 
+RX_MEMORY_READ = re.compile(r'\bJNMemoryGetInteger[ \t]*\(')
+
+
+def _closing_paren(body_text, i):
+    level = 0
+    for k in range(i, len(body_text)):
+        c = body_text[k]
+        if c == '(':
+            level += 1
+        elif c == ')':
+            level -= 1
+            if level == 0:
+                return k + 1
+        elif c in '\r\n"':
+            return None
+    return None
+
+
+def _no_parens(s):
+    s = s.strip()
+    while s.startswith('(') and _closing_paren(s, 0) == len(s):
+        s = s[1:-1].strip()
+    return s
+
+
+def _b0_base(arg):
+    arg = _no_parens(arg)
+    level, more = 0, -1
+    for k, c in enumerate(arg):
+        if c == '(':
+            level += 1
+        elif c == ')':
+            level -= 1
+        elif c == '+' and level == 0:
+            more = k
+    if more <= 0:
+        return None
+    right_side = _no_parens(arg[more + 1:]).lower()
+    try:
+        field_value = int(right_side[1:], 16) if right_side.startswith('$') else int(right_side, 0)
+    except ValueError:
+        return None
+    base = arg[:more].strip()
+    return base if field_value == 0xB0 and base else None
+
+
+def frame_b0_reads(body_text):
+    pieces, i, n = [], 0, 0
+    for m in RX_MEMORY_READ.finditer(body_text):
+        if m.start() < i:
+            continue
+        end_pos = _closing_paren(body_text, m.end() - 1)
+        if end_pos is None:
+            continue
+        inside, n_inside = frame_b0_reads(body_text[m.end():end_pos - 1])
+        base = _b0_base(inside)
+        pieces.append(body_text[i:m.start()])
+        if base is not None:
+            pieces.append('KKJN_quadro_b0(%s)' % base)
+            n += 1
+        else:
+            pieces.append(body_text[m.start():m.end()] + inside + ')')
+        n += n_inside
+        i = end_pos
+    if not n:
+        return body_text, 0
+    pieces.append(body_text[i:])
+    return ''.join(pieces), n
+
+
+def frame_gate(body_text):
+    return 'true' if frame_b0_reads(body_text)[1] else 'false'
+
+
 def covered_attack(extract):
     import contextlib
     import io
