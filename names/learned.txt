@@ -24085,6 +24085,178 @@ ReplaceableTextures\CommandButtonsDisabled\DISATCLugia.blp
 ReplaceableTextures\CommandButtonsDisabled\DISATCStimPack.blp
 ReplaceableTextures\CommandButtonsDisabled\DISATC_Akainu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbqs1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 17.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Armor 18.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 17.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 18.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Bracelet 19.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 04.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Dan 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX AuraA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX AuraB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX RuneA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX RuneB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX TitleA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX TitleB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX WingA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Event VFX WingB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 04.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Glove 17.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 04.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Helmet 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Archer.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Bandit.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Blood.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Botamun.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Combater.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Hwasan.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Jegal.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Jinbupga.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Magyo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Moyong.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Mubangsan.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Namgung.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Sachen.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Sapa.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Snow.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Sorimsa.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Hero Swordsman.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Mailbox.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 17.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Necklace 18.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Raid EquipmentA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Raid EquipmentB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Raid MaterialA.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Raid MaterialB.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 04.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 17.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 18.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 19.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 20.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 21.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 22.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 23.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 24.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 25.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 26.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Ring 27.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Change Job.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Event Box.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Event Ticket.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Ghost Iron.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Heartbeat Magaphone.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Meteoric Iron.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Money Bag.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Relation Energy.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Use Treasure Bundle.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 05.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 08.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 09.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 10.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 12.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 13.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 14.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 16.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN Weapon 17.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN111D (1).blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN111D (2).blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN112DD (1).blp
@@ -26106,6 +26278,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNKakuzuLibeT.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_Lang.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_Shi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_ying.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNKey_Item.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNkuaisuchongneng.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNlbr.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNLumberBoxIcon.blp
