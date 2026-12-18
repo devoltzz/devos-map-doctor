@@ -429,7 +429,8 @@ def check_interface(file_path, fields, failures):
 
 
 def run_action(ext, output, fields, sitios=None, interface=None, texts=None, data_bytes=None, method='auto',
-               w3u=None, controle=False, total_label=None, extras=None, by_name=False, units_w3u=None):
+               w3u=None, controle=False, total_label=None, extras=None, by_name=False, units_w3u=None,
+               w3u_model_carriers=None):
     fields = normalize_fields(fields)
     print('source: %s' % ext)
     details = {}
@@ -438,7 +439,8 @@ def run_action(ext, output, fields, sitios=None, interface=None, texts=None, dat
         data_bytes = data_bytes()
     if data_bytes is None:
         mode_used, units, abils, items = slk_tables.build_auto_tables(
-            ext, method=method, extras=fields, stats=details, units_w3u=units_w3u, **(w3u or {}))
+            ext, method=method, extras=fields, stats=details, units_w3u=units_w3u,
+            **dict(w3u or {}, **({'w3u_model_carriers': w3u_model_carriers} if w3u_model_carriers else {})))
         data_bytes = {'unit': units, 'ability': abils, 'item': items}
         if mode_used == 'w3u':
             source = ('w3u mode: the game base through CASC %s, layer %s, language %s, with war3map.w3u/w3t/w3a '
@@ -452,6 +454,8 @@ def run_action(ext, output, fields, sitios=None, interface=None, texts=None, dat
                 print('   %-8s game base %5d | from the map: %d originals modified, %d new, %d modifications'
                       ' | no base in the game: %d %s' % (t, ro['game_base'], ro['originals'], ro['new_ones'],
                                                          ro['mods'], len(ro['no_base']), ro['no_base'][:4]))
+            if details.get('w3u_model_carriers'):
+                print('   unit: +%d model carrier(s) from the war3map.w3u of the data' % details['w3u_model_carriers'])
             print('   TRIGSTR resolved by the wts: %d; missing from the wts: %d %s; fields without metadata: %d %s'
                   % (details['count']['trigstr'], len(details['missing_trigstr']),
                      sorted(details['missing_trigstr'])[:6], sum(details['unknown_fields'].values()),
