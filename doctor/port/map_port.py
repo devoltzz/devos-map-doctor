@@ -920,6 +920,8 @@ def map_part(
     pair['KK_UI_RETRATO'] = new.ui_portrait(body_text)
     pair['KK_UI_MINI'] = new.ui_mini(body_text)
     pair['KK_UI_PAI'] = new.ui_parent(body_text)
+    pair['KK_UI_NOMES'] = new.ui_names(body_text)
+    pair.update(new.ui_hud(body_text))
     from doctor.mpq import xm_porta
     pair.update(xm_porta.ui_flags())
     pair.update(new.ui_requests(body_text, with_lua=bool(lua_modules) or xm_porta.ACTIVE, wide=pair.get('KK_UI_LARGA')))
@@ -941,6 +943,12 @@ def map_part(
     pair['KK_UI_BOTOES'] = 'true' if buttons else 'false'
     if buttons:
         pair.update((k, new._jass_text(v)) for k, v in new.buttons_in_chunks(buttons).items())
+    checkboxes = new.fdf_checkboxes(extract, body_text)
+    pair['KK_UI_CAIXA'] = 'true' if checkboxes else 'false'
+    pair['KK_UI_CAIXA_NOMES'] = 'true' if checkboxes and pair.get('KK_UI_NOMES') == 'true' else 'false'
+    if checkboxes:
+        pair.update((k, new._jass_text(v)) for k, v in
+                    new.buttons_in_chunks(checkboxes, chunks=4, hash_key='KK_UI_CAIXA_%d').items())
     hotkeys = new.fdf_hotkeys(extract, body_text)
     pair['KK_UI_ATALHOS'] = 'true' if hotkeys else 'false'
     if hotkeys:
@@ -966,8 +974,10 @@ def map_part(
             'KK_JN_CARTAO': new.card_gate(body_text),
             'KK_JN_QUADRO': new.frame_gate(body_text),
             'KK_JN_INFO': new.info_bar_gate(body_text),
+            'KK_JN_SAVECODE': new.savecode_gate(body_text),
         })
         pair.update(new.clock_gate(body_text))
+        pair.update(new.mix_gate(body_text))
         pair.update(dict((k, v) for k, v in new.JN_PARAMETERS.items() if not k.startswith('_')))
         if new.jnplugin_gate(body_text) is not None:
             pair['KK_JN_PLUGIN_VER'] = str(new.jnplugin_gate(body_text))
@@ -982,6 +992,37 @@ def map_part(
     log('4. the map part of the layer: %d natives of the engine, save folder %r%s'
         % (len(engine_lines), pair['KK_SAVE_RAIZ'], ' (M16 route)' if diag['jn'] else ''))
     return blz, pair
+
+
+RX_MODEL_SWAP = re.compile(r'\bDzSetUnitModel\s*\(')
+
+
+def w3u_model_carriers(r, extract, data_bytes, raw_data, added_models=()):
+    from doctor.port import model_carriers
+    from doctor.port import w3u_carrier
+    info = {'model_carriers': [], 'without_model': []}
+    body_text = open(raw_data, 'rb').read().decode('utf-8', 'surrogateescape')
+    if not (RX_MODEL_SWAP.search(body_text) or added_models):
+        return info
+    tgt = os.path.join(data_bytes, 'war3map.w3u')
+    source = tgt if os.path.isfile(tgt) else os.path.join(extract, 'war3map.w3u')
+    if os.path.isfile(tgt) and model_carriers.w3u_carriers(tgt):
+        os.remove(tgt)
+        source = os.path.join(extract, 'war3map.w3u')
+    if not os.path.isfile(source):
+        return info
+    if RX_MODEL_SWAP.search(body_text):
+        new_w3u, ids = w3u_carrier.applies(open(source, 'rb').read())
+        if ids:
+            _writes(tgt, new_w3u)
+            w3u_carrier.copy_mdx(data_bytes)
+            source = tgt
+            info['without_model'] = list(ids)
+    mc = model_carriers.add_w3u(data_bytes, source, body_text, extract=extract, extra_models=added_models)
+    info['model_carriers'] = list(mc['carriers'])
+    if info['model_carriers'] or info['without_model']:
+        r.W3U_CARRIERS = tgt
+    return info
 
 
 def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=(), carrier=False):
@@ -1029,7 +1070,16 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
                        classic_data.regras_padrao(extract, os.path.join(root, 'port', 'out', 'extract_en')))
 
         def _pixel_data():
-            return classic_data.applies(regras, root, data_bytes, expected_count=None, write_out=True)
+            f, info = classic_data.applies(regras, root, data_bytes, expected_count=None, write_out=True)
+            if not f:
+                try:
+                    r.W3U_INFO = w3u_model_carriers(r, extract, data_bytes, raw_data, added_models)
+                except Exception as e:
+                    r.W3U_INFO = None
+                    WARNINGS.append('the unit types that carry the models the script sets at run time (DzSetUnitModel) '
+                                    'could not be added to war3map.w3u (%s: %s): those units keep their own model'
+                                    % (type(e).__name__, e))
+            return f, info
         r.data_report = classic_data.report_data
     r.data_bytes = _pixel_data
     return r
@@ -1588,6 +1638,15 @@ def interface_font(r, extract, source, log):
     log('5. the game interface fonts (war3mapSkin.txt) set to %s' % source)
 
 
+HUD_NAMES = {'KK_UI_FORA': 'a game frame pushed off the screen is hidden',
+             'KK_UI_COMANDO_ESCALA': 'the size of a command button became its scale',
+             'KK_UI_MINI_TAMANHO': 'the two corners of the minimap became its size',
+             'KK_UI_CAIXA': 'the check boxes read through the game memory keep their state'}
+RX_RESOURCE_CAP = re.compile(
+    r'\bPLAYER_STATE_RESOURCE_(?:GOLD|LUMBER)[ \t]*,[ \t]*EQUAL[ \t]*,[ \t]*1000000(?:\.0*)?[ \t]*\)'
+)
+
+
 def report_text(details):
     L = ['Port to Reforged 3.0 - report', '=' * 30, '',
          'Map: %s' % details['map_path'], 'Result: %s' % details['result'], '']
@@ -1720,6 +1779,84 @@ def report_text(details):
         ]
         if len(li) > 12:
             L.append('  ... and %d more' % (len(li) - 12))
+    uj = details.get('single_player_lock')
+    if uj and uj.get('state') == 'done':
+        L += ['', 'Single player', '-' * 13,
+              '- the map ended the game (or defeated the player, or turned its save off) when played alone. Since '
+              'Reforged 3.0 there is no LAN, so playing alone is the single player mode: each check now gives the '
+              'answer of a multiplayer game (%d change(s)); with two or more players nothing changes:'
+              % len(uj.get('changes') or [])]
+        for c in (uj.get('changes') or [])[:12]:
+            L.append('  %s, line %s: %s' % (c.get('function') or '(top level)', c.get('line'),
+                                           ('%s -> %s' % (c.get('before'), c.get('after')))[:300]))
+        if len(uj.get('changes') or []) > 12:
+            L.append('  ... and %d more' % (len(uj['changes']) - 12))
+    th = details.get('thread_fix')
+    if th and th.get('replacements'):
+        L += [
+            '',
+            'Code that runs on one machine only',
+            '-' * 34,
+            '- %d function(s) the map runs for one player only (an interface click, a key) started a trigger from '
+            'there, which makes the game drop players in multiplayer. Each now calls a copy of the trigger\'s function '
+            'directly (%d copies); the synced code keeps the original.' % (th['replacements'], th['copies']),
+        ]
+    action_match = details.get('art_copies')
+    if isinstance(action_match, dict) and action_match.get('copies'):
+        L += [
+            '',
+            'Art found under another path',
+            '-' * 28,
+            '- %d file(s) the map asks for and does not carry (a model, a texture, an icon: green or white squares in '
+            'game) exist under another path, in the map or in the game installed on this PC. Each was copied into the '
+            'ported map under the path the map asks:' % len(action_match['copies']),
+        ]
+        L += ['  %s <- %s' % (c, o[:120]) for c, o in action_match['copies'][:20]]
+        if len(action_match['copies']) > 20:
+            L.append('  ... and %d more' % (len(action_match['copies']) - 20))
+        if action_match.get('missing_items'):
+            L.append('- %d other path(s) the map asks for were found nowhere (an art pack of the platform the map came '
+                     'from, given to the port, may have them)' % action_match['missing_items'])
+    pw = details.get('w3u_model_carriers')
+    if pw:
+        L += ['', 'Unit models set at run time', '-' * 27,
+              '- the map swaps unit models at run time (DzSetUnitModel), which Reforged cannot do: the port layer '
+              'borrows the skin of a unit type that has the model. %d unit type(s) were added to war3map.w3u for the '
+              'model(s) no type had%s' % (len(pw['model_carriers']), (': ' + ', '.join(
+                  '%s (%s)' % (i, m) for i, m in pw['model_carriers'][:8])) if pw['model_carriers'] else '')]
+        if pw['without_model']:
+            L.append('- %d unit type(s) with an empty model (%s) now use an invisible model with an origin point, so '
+                     'the model the script sets on them has where to hang'
+                     % (len(pw['without_model']), ', '.join(pw['without_model'][:8])))
+    hud = details.get('hud_1_28')
+    if isinstance(hud, dict) and hud.get('block_list'):
+        L += ['', 'Interface tricks of patch 1.28', '-' * 30,
+              '- the map arranges the game interface the way patch 1.28 allowed, and Reforged does not repeat it. The '
+              'port layer redoes each trick the map uses (only what happens in game can confirm the result):']
+        for k in hud['block_list']:
+            L.append(
+                '  %s'
+                % {
+                    'KK_UI_FORA': 'a game frame (the portrait, a minimap button, the unit details%s) that the map pushes off '
+                    'the screen with one point is hidden for real'
+                    % (
+                        '; the first hero button moved or pushed out moves or hides the hero bar'
+                        if hud.get('hero')
+                        else ''
+                    ),
+                    'KK_UI_COMANDO_ESCALA': 'the size the map gives a command button becomes its scale (in Reforged the '
+                    'icon and the cooldown follow only the scale)',
+                    'KK_UI_MINI_TAMANHO': 'the two corners the map gives the minimap become its size (Reforged obeys one '
+                    'point and a size)',
+                    'KK_UI_CAIXA': 'the check boxes the map reads and sets through the game memory (a window that acts on '
+                    'the boxes the player checked, a "check all" button) now use the state the game '
+                    'reports for each box',
+                }[k]
+            )
+    if details.get('mix'):
+        L += ['', 'Client plugin', '-' * 13,
+              '- the map checks that a plugin of the M16 client (a .mix file) is loaded before it lets the player save '
+              'or load. The port layer answers that it is, like every service of the platform.']
     tm = details.get('dead_type')
     if tm and tm.get('types'):
         L += ['', 'Removed (dead platform code)', '-' * 28,
@@ -2022,6 +2159,40 @@ def object_id_lists(r, extract):
     return replacements
 
 
+def art_from_another_path(r, original):
+    from doctor.models import art_audit
+    script = os.path.join(r.OUT, 'war3map_pre_injecao.j')
+    arte = os.path.join(r.OUT, 'arte')
+    tmp = os.path.join(r.OUT, 'art_copies')
+    shutil.rmtree(tmp, ignore_errors=True)
+    folders = [d for d in (r.DATA, arte) if os.path.isdir(d)]
+    try:
+        line_list, _res = art_audit.audit(original, script=script if os.path.isfile(script) else None, folders=folders,
+                                          copies=tmp, log=lambda *a, **k: None)
+    except (Exception, SystemExit):
+        shutil.rmtree(tmp, ignore_errors=True)
+        line_list, _res = art_audit.audit(original, script=script if os.path.isfile(script) else None, folders=folders,
+                                          copies=tmp, with_game=False, log=lambda *a, **k: None)
+    copies, missing_items = [], 0
+    for file_path, where, height, _warnings, _who in line_list:
+        if where != 'MISSING':
+            continue
+        if '[copied]' not in height or ':' in file_path:
+            missing_items += 1
+            continue
+        fname = file_path[:-4] + '.mdx' if file_path.lower().endswith('.mdl') else file_path
+        pieces = [x for x in fname.split(chr(92)) if x and x not in ('.', '..')]
+        origin = os.path.join(tmp, *pieces)
+        tgt = os.path.join(arte, *pieces)
+        if not os.path.isfile(origin) or os.path.exists(tgt) or os.path.exists(os.path.join(r.DATA, *pieces)):
+            continue
+        os.makedirs(os.path.dirname(tgt), exist_ok=True)
+        shutil.copyfile(origin, tgt)
+        copies.append((file_path, height.replace(' [copied]', '')))
+    shutil.rmtree(tmp, ignore_errors=True)
+    return {'copies': copies, 'missing_items': missing_items}
+
+
 def write_local_art(folder, output, log=print):
     import shutil
     base = os.path.splitext(output)[0]
@@ -2040,7 +2211,7 @@ def write_local_art(folder, output, log=print):
 def map_port(map_path, work, output=None, stats=None, heading=None, log=print, packages=(), shrink_large=True,
              memory_hacks='neutralize', balance_numbers=False, lua_translation=None, shrink_with_loss=False,
              sd_models=False, main_on_load=False, only_lua=False, wide_screen=False, mend_modules=None,
-             parameters=None, engine=None, multi_screen=None):
+             parameters=None, engine=None, multi_screen=None, single_player_lock=True):
     t0 = time.time()
     map_path = os.path.abspath(map_path)
     base = os.path.splitext(map_path)[0]
@@ -2168,6 +2339,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         r.COMMAND_CARD = _pair.get('KK_JN_CARTAO') == 'true'
         r.FRAME_READS = _pair.get('KK_JN_QUADRO') == 'true'
         r.INFO_BAR_OFF = _pair.get('KK_JN_INFO') == 'true'
+        r.KEY_BOX = _pair.get('KK_UI_CAIXA') == 'true'
         r.HUD_LOL = new.ui_hud_lol(body_text) == 'true'
         sc_on, sc_summary = new.smartcast_enabled(body_text)
         if sc_on:
@@ -2175,6 +2347,9 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             r.PARTS = list(r.PARTS) + ['KK:kk_smartcast.j']
         if sc_summary:
             log('4. SmartCastSystem (quick cast): %s' % sc_summary)
+        r.SINGLE_PLAYER = bool(single_player_lock)
+        r.THREAD_FIX = True
+        r.END_HOOK = True
         from doctor.port import shadowed
         r.MAP_VERSION = shadowed.RANGE_CAP.get((details.get('made_for') or {}).get('range'))
         log('5. the script chain (this is the long step)')
@@ -2210,6 +2385,51 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                       .replace('the if/loop blocks of main do not close', 'the if/loop blocks of main do not close'))
             WARNINGS.append("the map's start-up (its main function) still runs during the loading screen, as before: "
                             "it could not be moved past it (%s)" % reason[:200])
+        th_info = getattr(r, 'THREAD_INFO', None)
+        if th_info:
+            details['thread_fix'] = th_info
+            if th_info['replacements']:
+                log(
+                    '5. code that runs on one machine only: %d function(s) now call a copy directly instead of starting '
+                    'a trigger there (%d copies)' % (th_info['replacements'], th_info['copies'])
+                )
+        sp_info = getattr(r, 'SINGLE_PLAYER_INFO', None)
+        if sp_info:
+            details['single_player_lock'] = dict((k, sp_info.get(k)) for k in ('state', 'reason', 'changes', 'files'))
+            if sp_info['state'] == 'refused':
+                WARNINGS.append('the map seems to end the game in single player (in Reforged, playing alone is single '
+                                'player), and the lock could not be opened safely: %s' % sp_info['reason'])
+            elif sp_info['state'] == 'done':
+                if sp_info.get('folder'):
+                    for base_u, _d, fs_u in os.walk(sp_info['folder']):
+                        for f_u in fs_u:
+                            source_u = os.path.join(base_u, f_u)
+                            target_u = os.path.join(r.OUT, 'arte', os.path.relpath(source_u, sp_info['folder']))
+                            os.makedirs(os.path.dirname(target_u), exist_ok=True)
+                            shutil.copyfile(source_u, target_u)
+                log('5. single player: %d lock(s) of the map opened (it ended the game when played alone)'
+                    % len(sp_info['changes']))
+        w3u_info = getattr(r, 'W3U_INFO', None)
+        if w3u_info and (w3u_info['model_carriers'] or w3u_info['without_model']):
+            details['w3u_model_carriers'] = w3u_info
+            log('5. units reskinned at run time (DzSetUnitModel): %d unit type(s) added to war3map.w3u to carry the '
+                'model(s), %d unit type(s) with an empty model given the invisible carrier model'
+                % (len(w3u_info['model_carriers']), len(w3u_info['without_model'])))
+        hud = [k for k in ('KK_UI_FORA', 'KK_UI_COMANDO_ESCALA', 'KK_UI_MINI_TAMANHO', 'KK_UI_CAIXA')
+               if _pair.get(k) == 'true']
+        if hud:
+            details['hud_1_28'] = {'block_list': hud, 'hero': _pair.get('KK_UI_FORA_HEROI') == 'true'}
+            log('5. interface tricks of patch 1.28 redone for Reforged: %s' % ', '.join(HUD_NAMES[k] for k in hud))
+        if _pair.get('KK_JN_MIX') == 'true':
+            details['mix'] = True
+            log('5. the client plugin (.mix) the map requires answers as loaded')
+        n_cap = len(RX_RESOURCE_CAP.findall(body_text))
+        if n_cap:
+            WARNINGS.append(
+                '%d event(s) wait for gold or lumber to be EQUAL to 1000000, the cap of patch 1.2x. Reforged '
+                'lets the value go past it, so the event may never fire (an automatic gold exchange that '
+                'stops working)' % n_cap
+            )
         m0f = re.search(r'0f dead type: (\d+) type', chain_log)
         decl, order = __import__('doctor.port.layer', fromlist=['layer']).map_native_declarations(raw_data)
         details['dead_type'] = dead_type.applies(body_text, dead_type.engine_types(
@@ -2290,6 +2510,19 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 WARNINGS.extend(arte['warnings'][:20])
                 log('6. art from %d package(s): %d file(s) imported, %d left out of the map as loose files, %d still '
                     'missing' % (len(packages), arte['imported'], arte['local_vars'], len(arte['missing_items'])))
+        else:
+            try:
+                action_match, _s = _muted(art_from_another_path, r, original)
+            except Exception as e:
+                action_match = e
+            if not isinstance(action_match, dict):
+                WARNINGS.append('the art the map asks for and does not carry could not be looked up under another path '
+                                '(%s)' % (action_match,))
+            else:
+                details['art_copies'] = action_match
+                if action_match['copies']:
+                    log('6. %d file(s) of art the map asks for and does not carry, found under another path (the map '
+                        'or the game): copied under the path the map asks' % len(action_match['copies']))
         binary_mdls = binary_mdl_models(extract, lambda n: a.find(n) is not None)
         for mdl_name, mdx_name, mdl_data in binary_mdls:
             if mdx_name:
