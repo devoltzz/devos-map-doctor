@@ -3,6 +3,18 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.27 (2026-12-18)
+
+### Fixed
+
+- **Port to Reforged:** some maps have a broken ID in a list of their object data, with extra characters after the 4 letters: in the map from #218, the final-tier Night Lord's skill book is written `A0P0\` and the level-2000 unique item's shield `A1EI\`. Every other final-tier hero has its skill book written correctly in the same place, so the author meant the ID. I do not know how Reforged reads the broken form. The port now cuts each of these IDs back to its 4 letters and lists them in the report under "Object ID lists". Thanks to coldCht for the report (#218).
+- **Port to Reforged (KK maps):** when a ported hero changes unit type, the port gives its skills back after the swap. It gave them back in their old order, so a skill that lives inside a hidden spell book could come back before its book and show up loose on the command card. The port now gives the spell books back first, then the rest.
+
+### Known limits
+
+- I could not run the game, so I do not know yet if this is what crashed the final-tier character in #218. If it still crashes, the crash file from `Documents\Warcraft III\Errors` will tell me where.
+- Nothing in this release was tested in the game.
+
 ## 3.0.26 (2026-12-18)
 
 ### Fixed
