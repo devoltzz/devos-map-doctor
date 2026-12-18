@@ -3,6 +3,35 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.28 (2026-12-18)
+
+### New
+
+- **Port to Reforged, single player:** some maps end the game, defeat the player or turn the save off when only one person is playing. Reforged 3.0 has no LAN, so playing alone is always single player and these maps could not be played solo. The port now opens that check: the map gets the answer of a multiplayer game. With two or more players nothing changes. The report lists each change under "Single player".
+- **Port to Reforged, interface of patch 1.28:** some M16 maps arrange the game interface in ways the old game allowed and Reforged does not repeat. The port now redoes three of them, each one only on a map that uses it, and names them in the report under "Interface tricks of patch 1.28":
+  - a game frame (the portrait, a minimap button, the unit details) that the map pushes off the screen with a single point is now really hidden. When the map moves or pushes out the first hero button, the hero bar moves or hides with it;
+  - the size the map gives a command button becomes its scale, because in Reforged the icon and the cooldown only follow the scale;
+  - the two corners the map gives the minimap become its size.
+- **Port to Reforged, models set at run time:** on maps that keep their units in `war3map.w3u` and swap unit models while the game runs, the port now adds the unit types that carry those models, as it already did for maps with unit tables. A unit type with an empty model gets an invisible one, so the model has where to hang.
+- **Port to Reforged, missing art:** when the map asks for a model, a texture or an icon it does not carry (green or white squares in game) and the same file exists under another path, in the map or in the game installed on the PC, the port copies it to the path the map asks for. The report lists the files under "Art found under another path".
+
+### Fixed
+
+- **Port to Reforged (M16 maps):** some maps read their check boxes straight from the memory of the old game, which Reforged does not have, so no box ever counted as checked. In the map from #219 the bulk drop of the inventory did nothing: you check the item grades, press the button, and no item is dropped. The item grade options of its left menu, which use the same check boxes, never took effect either. The port now keeps the state the game reports for each check box and answers the map with it. Thanks to coldCht for the report (#219).
+- **Port to Reforged:** code that runs for one player only (an interface click, a key) and starts a trigger from there makes the game drop players in multiplayer. Until now the port only warned about it. It now calls a copy of the trigger's function directly where that is safe, and still warns about the cases it leaves alone.
+- **Port to Reforged (M16 maps):** a map that reads the PC clock got 0 and could stop at its start ("Localtime is being synced to null"). It now gets the same emulated clock the port already gave for the server time.
+- **Port to Reforged (M16 maps):** a map that stores its save code on the server and reads it back on `-load` received nothing. The code is now kept on disk and handed back.
+- **Port to Reforged (M16 maps):** a map that only lets the player save and load when a plugin of the M16 client is loaded now gets the answer that it is.
+
+### Changed
+
+- **Port to Reforged:** the report now warns when the map waits for gold or lumber to be exactly 1000000, the cap of the old game. Reforged lets the value go past it, so that event may never fire (an automatic gold exchange that stops working, for example). The port does not change it.
+
+### Known limits
+
+- In the map from #219, checking the boxes by hand is what I expect to work. The "check all" button and the boxes clearing when the window closes depend on the game accepting a click made by the script on a check box, which I could not confirm outside the game.
+- Nothing in this release was tested in the game. The three interface changes come from ports I fixed by hand, one map at a time; this is the first time they run as a general rule, so a map may behave differently from those. If the interface of a ported map looks worse than with 3.0.27, send me the map.
+
 ## 3.0.27 (2026-12-18)
 
 ### Fixed
