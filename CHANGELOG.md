@@ -3,6 +3,20 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.24 (2026-12-18)
+
+### Fixed
+
+- **Port to Reforged:** the mouse cursor disappeared in maps that store their own cursor model under a `.mdl` name (a binary model with the text model's extension). The classic game never read that file, but Reforged reads a `.mdl` as a text model, fails, and shows no cursor at all. The port now stores such a model under the `.mdx` name, and the port report lists it. Thanks to coldCht for the reports (#207, #209).
+- **Port to Reforged:** on Korean M16 maps that check whether their own windows are open by reading the old game's memory, every menu button closed its window instead of opening it. The hunting-ground and boss-room lists never showed, and choosing another character removed the hero without bringing back the character slots. The port now answers that check with the real state of the window. Thanks to coldCht for the report (#211).
+- **Port to Reforged:** on KK and M16 maps, a window the map had made see-through became fully opaque again when the map changed its draw order. The port now keeps its transparency.
+- **Diagnose (Load markers):** on a map made by Port to Reforged, the markers stopped when the script's `main` ended, but a ported map runs its own start only after the loading screen. The markers now follow that start to its end, so a diagnostic copy shows where a ported map hangs during or right after the load. Thanks to coldCht for the report (#208).
+
+### Known limits
+
+- I could not find, from the files alone, why the port of `Mapleoriginal[Final]0.57` stays at about 95% of the load. A diagnostic copy with the Load markers, played once, will show where it stops.
+- Nothing in this release was tested in the game.
+
 ## 3.0.23 (2026-12-17)
 
 ### Fixed
