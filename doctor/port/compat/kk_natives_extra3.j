@@ -93,9 +93,35 @@ function DzCreateSimpleFrame takes string frame,integer parent,integer id return
 endfunction
 
 function DzFrameFindByName takes string name,integer id returns integer
+    //{{KK_SE:KK_UI_FORA}}
+    local integer fora=0
+    //{{KK_FIMSE:KK_UI_FORA}}
     if name==null or name=="" then
         return 0
     endif
+    //{{KK_SE:KK_UI_FORA}}
+    if id==0 and DB_ui_ht!=null and SubString(name, 0, 15)=="SimpleInfoPanel" then
+        if name=="SimpleInfoPanelUnitDetail" then
+            set fora=10
+        elseif name=="SimpleInfoPanelBuildingDetail" then
+            set fora=11
+        elseif name=="SimpleInfoPanelItemDetail" then
+            set fora=12
+        elseif name=="SimpleInfoPanelDestructableDetail" then
+            set fora=13
+        elseif name=="SimpleInfoPanelCargoDetail" then
+            set fora=14
+        endif
+        if fora!=0 and DB_fid(BlzGetFrameByName(name, 0))!=0 then
+            call SaveInteger(DB_ui_ht, DB_fid(BlzGetFrameByName(name, 0)), DB_FORA_TIPO, fora)
+        endif
+    endif
+    //{{KK_FIMSE:KK_UI_FORA}}
+    //{{KK_SE:KK_UI_CAIXA}}
+    if DB_caixa_nome(name) then
+        call DB_caixa_registra(BlzGetFrameByName(name, id))
+    endif
+    //{{KK_FIMSE:KK_UI_CAIXA}}
     return DB_fid(BlzGetFrameByName(name, id))
 endfunction
 
