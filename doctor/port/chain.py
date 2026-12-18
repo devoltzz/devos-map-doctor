@@ -414,6 +414,10 @@ def assemble(r, argv=None):
             aborts('0i (available ability)', info['failures'])
         print('0i: %d SetPlayerAbilityAvailable(BJ) call(s) -> KKJN_disponivel(_bj)'
               % sum(info['by_native'].values()))
+    if getattr(r, 'FRAME_READS', False):
+        from doctor.port import new as _new_module
+        t, n_frame_reads = _new_module.frame_b0_reads(t)
+        print('0i: %d frame memory read(s) (+0xB0) -> KKJN_quadro_b0' % n_frame_reads)
 
     job_progress.step_size('1', 'Building the script: the field table')
     failures, _info, _pixel_data = field_table.run_action(r.TABLE_SOURCE, table, r.LEVEL_FIELDS,
