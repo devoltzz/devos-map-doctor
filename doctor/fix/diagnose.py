@@ -13,6 +13,8 @@ OPEN_MAX = 80
 SCAN_MAX = 4000
 INTERVAL = 1.0
 LEAF = 64
+RX_ADIA = re.compile(r'KK_adia_(?:gat_)?\d+$')
+RX_ADIA_N = re.compile(r'KK_adia_(\d+)$')
 INIT_FUNCTIONS = 500
 INIT_CALLS = 1500
 INIT_BUDGET = 3000
@@ -296,8 +298,8 @@ def _string_state(lines):
 
 def _init_plan(lines, funcs, sb):
     by = dict((f[0], f) for f in funcs)
-    roots = [n for n in ALWAYS if n in by] + sorted((n for n in by if n.startswith('InitTrig_')),
-                                                    key=lambda n: by[n][3])
+    roots = [n for n in ALWAYS if n in by] + sorted((n for n in by if RX_ADIA.match(n)), key=lambda n: by[n][3]) + \
+        sorted((n for n in by if n.startswith('InitTrig_')), key=lambda n: by[n][3])
     rootset = set(roots)
     hot = set()
     cache = {}
@@ -401,6 +403,8 @@ def instrument_jass(text, log_path, header, mode='entry', init_dir=None):
     sb, sa = _string_state(lines)
     plan = _init_plan(lines, funcs, sb) if init else None
     inits = dict((n, i) for i, n in enumerate(plan['funcs'])) if init else {}
+    deferred_steps = sorted((int(m.group(1)), n) for n in by for m in [RX_ADIA_N.match(n)] if m)
+    last_deferred_step = deferred_steps[-1][1] if deferred_steps else None
     work = dict((f[0], f) for f in chosen)
     for n in inits:
         work.setdefault(n, by[n])
@@ -417,8 +421,10 @@ def instrument_jass(text, log_path, header, mode='entry', init_dir=None):
                 x.append('%scall %sO(%d)' % (ind, p, n))
             if name == 'main':
                 x.append('%sset %smain_done = true' % (ind, p))
-                if init:
+                if init and not last_deferred_step:
                     x.append('%sset %slive = false' % (ind, p))
+            if init and name == last_deferred_step:
+                x.append('%sset %slive = false' % (ind, p))
             return x
 
         out = []
