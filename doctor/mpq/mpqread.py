@@ -231,8 +231,9 @@ def _native_keys():
 
 def _detect_all(enc0, enc1, d0, accept1):
     native = _NATIVE_KEYS[0] if _NATIVE_KEYS[0] is not None else _native_keys()
-    if native:
-        for saved, v in native(enc0, enc1, d0):
+    pairs = native(enc0, enc1, d0) if native else None
+    if pairs is not None:
+        for saved, v in pairs:
             if accept1(v):
                 yield saved
         return
