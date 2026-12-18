@@ -1041,13 +1041,13 @@ def _literal(lit):
     return re.sub(r'\\(.)', lambda m: {'n': '\n', 't': '\t', 'r': '\r'}.get(m.group(1), m.group(1)), lit)
 
 
-def _file_locks(a, text, strings=None):
+def _file_locks(a, text, strings=None, read=None):
     if 'Preloader' not in text:
         return []
     out = []
     for m in RX_PRELOADER.finditer(text):
         name = _literal(m.group(1))
-        raw = unprotect._read(a, name) if name else None
+        raw = (read(name) if read else unprotect._read(a, name)) if name else None
         if not raw or len(raw) > PRELOAD_FILE_MAX or b'\0' in raw[:1024]:
             continue
         ftext = raw.decode('utf-8', 'surrogateescape')
@@ -1415,6 +1415,45 @@ def neutralize_file(text, strings=None):
     if again['found'] or again['reason']:
         raise _Refused('The neutralized file still ends the game in single player.')
     return new, how
+
+
+def unlock_text(text, language='jass', strings=None, read=None):
+    rep = {'state': None, 'reason': None, 'text': None, 'sites': [], 'changes': [], 'proof': {}, 'notes': [],
+           'files': {}}
+
+    def stop(state, why):
+        rep['state'], rep['reason'] = state, why
+        return rep
+
+    res, sites, tree = _analyze(text, language, strings)
+    rep['notes'] = res['notes']
+    if res['reason']:
+        return stop('refused', res['reason'])
+    file_sites = _file_locks(None, text, strings, read) if read else []
+    rep['sites'] = sorted(res['sites'] + [dict((k, v) for k, v in x.items() if not k.startswith('_'))
+                                          for x in file_sites], key=lambda x: x['line'])
+    if not sites and not file_sites:
+        return stop('nothing', 'The map does not end the game in single player.')
+    new, changes, proof = text, [], {'parses': True, 'same_tree': True, 'sites_left': 0, 'terms': 0, 'cheat_codes': 0}
+    try:
+        if sites:
+            new, changes, proof = _change(text, language, sites, tree, strings)
+        for x in file_sites:
+            if x['file'] in rep['files']:
+                continue
+            ftext, how = neutralize_file(x['_file_text'], strings)
+            rep['files'][x['file']] = (ftext.encode('utf-8', 'surrogateescape'), how)
+            changes.append({'function': x['function'], 'line': x['line'], 'file': x['file'],
+                            'before': 'Preloader("%s") runs a file that %s in single player' % (x['file'], x['what']),
+                            'after': 'the file %s %s' % (x['file'], 'is an empty function' if how == 'emptied'
+                                                         else 'has its conditions wrapped')})
+    except _Refused as e:
+        rep['files'] = {}
+        return stop('refused', str(e))
+    if rep['files']:
+        proof['files'] = dict((n, h) for n, (_b, h) in rep['files'].items())
+    rep.update({'text': new, 'changes': changes, 'proof': proof})
+    return stop('done', None)
 
 
 def unlock(path_in, path_out, progress=None):
