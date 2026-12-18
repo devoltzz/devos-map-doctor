@@ -1709,6 +1709,17 @@ def report_text(details):
             % (len(types) - n_units, n_units),
         ]
         L += ['  %s -> %s' % (p, n) for p, n in sorted(ip['paths'].items())]
+    li = details.get('object_id_list_fixes')
+    if li:
+        L += ['', 'Object ID lists', '-' * 15,
+              '- %d list(s) of IDs in the object data had junk after an ID (Reforged may not read such an ID as the '
+              'old game did). Each ID is now its 4 letters:' % len(li)]
+        L += [
+            '  %s %s %s: %s -> %s' % (file_, obj, field_id, before, after_diag)
+            for file_, obj, field_id, _n, before, after_diag in li[:12]
+        ]
+        if len(li) > 12:
+            L.append('  ... and %d more' % (len(li) - 12))
     tm = details.get('dead_type')
     if tm and tm.get('types'):
         L += ['', 'Removed (dead platform code)', '-' * 28,
@@ -1983,6 +1994,32 @@ def clickable_items(r, extract, original, casc=None):
     for fname, data_bytes in details['models'].items():
         _writes(_destination(arte, fname), data_bytes)
     return details
+
+
+def object_id_lists(r, extract):
+    from doctor.port import int32_balance
+    from doctor.data import objects
+    folders = (r.DATA, os.path.join(r.ROOT, 'port', 'out', 'extract_en'), extract)
+    replacements = []
+    for ext in ('w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q'):
+        fname = 'war3map.' + ext
+        for folder in folders:
+            p = int32_balance._find_ci(folder, [fname]) if folder and os.path.isdir(folder) else None
+            if p:
+                break
+        if not p:
+            continue
+        with open(p, 'rb') as f:
+            d = f.read()
+        try:
+            d2, tr = objects.fix_id_lists(d, ext in ('w3a', 'w3d', 'w3q'), fname=fname)
+        except objects.ObjectError:
+            continue
+        if tr:
+            inside = os.path.normcase(os.path.abspath(r.DATA)) + os.sep
+            _writes(p if os.path.normcase(os.path.abspath(p)).startswith(inside) else _destination(r.DATA, fname), d2)
+            replacements += [(fname,) + t for t in tr]
+    return replacements
 
 
 def write_local_art(folder, output, log=print):
@@ -2357,6 +2394,15 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     'of %d model(s) copied under war3mapImported\\PickSD and their model fields pointed at it'
                     % (len(set((k, i) for k, _s, i, _p in ic['items'])), len(ic['paths']))
                 )
+        try:
+            li, _s = _muted(object_id_lists, r, extract)
+        except Exception as e:
+            li = e
+        if not isinstance(li, list):
+            WARNINGS.append('the object ID lists with junk after an ID could not be fixed: %s' % (li,))
+        elif li:
+            details['object_id_list_fixes'] = li
+            log('6. %d object ID list(s) with junk after an ID fixed' % len(li))
         try:
             from doctor.models import reforged_texture
             console_skin = None
