@@ -665,6 +665,7 @@ Arale2.mdx
 ArcaneMissileComplete3.mdx
 ArcaneMissileComplete4.mdx
 Archer Skill 07B.mdx
+ARED (14).mdx
 arenwu002_1.blp
 arenwu002_2.BLP
 arenwu002_3.BLP
@@ -29440,6 +29441,8 @@ ReplaceableTextures\zb5.blp
 ReplaceableTextures\zb6.blp
 rinv.blp
 RLPX.blp
+RME 2(1).mdx
+RME 3(1).mdx
 roarthunder3.mdx
 RongyanLIEHUO.blp
 RongYanShiZi_1.blp
