@@ -496,6 +496,38 @@ def empty_sync(body_text):
     return 'true' if re.search(r'\bDzSyncData(?:Immediately)?\s*\([^,()]+,\s*""\s*\)', body_text) else 'false'
 
 
+RX_SYNC_PIECE = re.compile(r'"(?:[^"\\\r\n]|\\.)*"|//[^\r\n]*|\b(function|endfunction|loop|endloop)\b|'
+                           r'\b(DzSyncData(?:Immediately)?)[ \t]*\(')
+SYNC_BURST_SITES = 8
+
+
+def sync_burst(body_text):
+    matches = []
+    fname, sitios, in_loop, laco = None, 0, False, 0
+    for m in RX_SYNC_PIECE.finditer(body_text):
+        hash_key, sync = m.group(1), m.group(2)
+        if hash_key == 'function':
+            r = re.match(r'[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]+takes\b', body_text[m.end():m.end() + 300])
+            if r:
+                fname, sitios, in_loop, laco = r.group(1), 0, False, 0
+        elif hash_key == 'endfunction':
+            if fname and sitios and (in_loop or sitios >= SYNC_BURST_SITES):
+                matches.append((fname, sitios, in_loop))
+            fname, sitios, in_loop, laco = None, 0, False, 0
+        elif hash_key == 'loop':
+            laco += 1
+        elif hash_key == 'endloop':
+            laco = max(0, laco - 1)
+        elif sync and fname:
+            begin = body_text.rfind('\n', 0, m.start()) + 1
+            if re.match(r'[ \t]*(?:constant[ \t]+)?native\b', body_text[begin:m.start()]):
+                continue
+            sitios += 1
+            in_loop = in_loop or laco > 0
+    matches.sort(key=lambda x: (-x[1], x[0]))
+    return ('true' if matches else 'false'), matches
+
+
 def _call(body_text, native, args=r'[^\n]*'):
     for m in re.finditer(r'\b%s[ \t]*\(%s' % (re.escape(native), args), body_text):
         begin = body_text.rfind('\n', 0, m.start()) + 1
@@ -609,6 +641,11 @@ def ui_hover_probe(body_text):
 def ui_names(body_text):
     from doctor.port import ui_local
     return 'true' if ui_local.RX_NAME_LIT.search(body_text) else 'false'
+
+
+def ui_names_ctx(body_text):
+    from doctor.port import ui_local
+    return 'true' if ui_names(body_text) == 'true' and ui_local.computed_names(body_text) else 'false'
 
 
 RX_HUD_POINT = re.compile(r'\bDzFrameSet(?:Point|AbsolutePoint)[ \t]*\(')
