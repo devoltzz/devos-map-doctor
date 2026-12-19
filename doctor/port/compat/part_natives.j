@@ -2468,6 +2468,9 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
     if p==null then
         return 0
     endif
+    //{{KK_SE:KK_UI_NOMES_CTX}}
+    call DB_nomes_ctx(id)
+    //{{KK_FIMSE:KK_UI_NOMES_CTX}}
     //{{KK_SE:KK_UI_NOMES}}
     call DB_nomes_arma()
     //{{KK_FIMSE:KK_UI_NOMES}}
@@ -3375,6 +3378,40 @@ function DB_bordas_aplica takes nothing returns nothing
 endfunction
 
 //{{KK_FIMSE:KK_UI_BORDAS}}
+//{{KK_SE:KK_UI_NOMES_CTX}}
+integer array DB_nmc_id
+integer DB_nmc_n=0
+
+function DB_nomes_ctx takes integer id returns nothing
+    local integer i=0
+    loop
+        exitwhen i>=DB_nmc_n
+        if DB_nmc_id[i]==id then
+            return
+        endif
+        set i=i+1
+    endloop
+    if DB_nmc_n<1024 then
+        set DB_nmc_id[DB_nmc_n]=id
+        set DB_nmc_n=DB_nmc_n+1
+    endif
+endfunction
+
+function DB_nomes_curinga takes string nome returns nothing
+    local integer i=0
+    local framehandle f
+    loop
+        exitwhen i>=DB_nmc_n
+        set f=BlzGetFrameByName(nome, DB_nmc_id[i])
+        if f!=null then
+            call DB_fid(f)
+        endif
+        set i=i+1
+    endloop
+    set f=null
+endfunction
+
+//{{KK_FIMSE:KK_UI_NOMES_CTX}}
 //{{KK_SE:KK_UI_NOMES}}
 string array DB_nm_nome
 integer array DB_nm_id
@@ -3388,6 +3425,13 @@ function DB_nomes_resolve takes nothing returns nothing
     set DB_nm_armado=false
     loop
         exitwhen i>=DB_nm_n
+        //{{KK_FIMSE:KK_UI_NOMES}}
+        //{{KK_SE:KK_UI_NOMES_CTX}}
+        if DB_nm_id[i]<0 then
+            call DB_nomes_curinga(DB_nm_nome[i])
+        endif
+        //{{KK_FIMSE:KK_UI_NOMES_CTX}}
+        //{{KK_SE:KK_UI_NOMES}}
         set f=BlzGetFrameByName(DB_nm_nome[i], DB_nm_id[i])
         if f!=null then
             //{{KK_FIMSE:KK_UI_NOMES}}
