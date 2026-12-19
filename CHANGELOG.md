@@ -3,6 +3,25 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.29 (2026-12-18)
+
+### Fixed
+
+- **Port to an older game (1.28 and older), fatal error while the game opens the map:** the script reader of the old game has a fixed amount of room, and a very long `if / elseif` chain goes past it: more than 115 `elseif` in one chain is enough. When that happens the game does not report an error, it crashes with an access violation. PumpkinTD v1.22 has two chains of 133 and 134. The port now splits such a chain in parts that run the same code in the same order, and does the same for a very long run of `or` or `and` on one line. The report says how many chains it split and where the first ones are.
+- **Port to an older game (a map made for 24 players, ported to a 12 player game), crash right after loading:** asking the old game for a player number it does not have (16 or more) makes it read past its player table and crash, where the newer game simply answers "no player". A loop that goes one player too far is enough, and PumpkinTD v1.22 has five of them. The port now answers "no player" for a number out of range, as the newer game does. The report says how many calls got this.
+- **Port to an older game (a map made for 24 players):** the player color numbers only the 24 player game has (12 to 27) are now written as the color the old game has in their place (0 to 15). The old game loads 16 team colors and has no check for a higher number.
+
+### Changed
+
+- **"Runs on 1.2x?":** the check now says when the script is too deep for the script reader of 1.28 and older, with the line and, when a long chain or a long run of `and`/`or` is behind it, its length. Until now it answered "probably" for a map that crashed the game.
+
+### Known limits
+
+- PumpkinTD v1.22 ported to 1.27a was tested in the game: it now opens and plays. No other map was tested in the game for this release.
+- I read the limit of the script reader in the game code of 1.26, 1.27a and 1.28. I did not check 1.29: the port splits the chains there too, and the check only warns.
+- A long run that mixes `and` with `or`, or a line that nests many calls, is not rewritten: the port warns about it in the report.
+- The color change was not tested by itself: the game code has no limit there, but I did not see it crash.
+
 ## 3.0.28 (2026-12-18)
 
 ### New
