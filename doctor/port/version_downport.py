@@ -331,6 +331,11 @@ def _replace_in_code(body_text, rx, fn):
 
 RX_PLAYER_CALL = re.compile(r'\b(Player|ConvertedPlayer)[ \t]*\([ \t]*(\d+)[ \t]*\)')
 NEUTRALS_24 = {24: 12, 25: 13, 26: 14, 27: 15}
+RX_COLOR = re.compile(r'\b(ConvertPlayerColor)[ \t]*\([ \t]*(\d+)[ \t]*\)')
+RX_PLAYER_VAR = re.compile(r'\bPlayer(?=[ \t]*\((?![ \t]*(?:\d|1[0-5]|PLAYER_NEUTRAL_PASSIVE|PLAYER_NEUTRAL_AGGRESSIVE'
+                           r'|bj_PLAYER_NEUTRAL_VICTIM|bj_PLAYER_NEUTRAL_EXTRA)[ \t]*\)))')
+PLAYER_GUARD = ('function %s takes integer i returns player', '    if i<0 or i>15 then', '        return null',
+                '    endif', '    return Player(i)', 'endfunction')
 RX_CAMERA_FIELD = re.compile(r'(?m)^[ \t]*(?:call[ \t]+)?CameraSetupSetField[ \t]*\([^\n]*?\b(CAMERA_FIELD_\w+)\b'
                              r'[^\n]*\n')
 
@@ -370,7 +375,7 @@ def layer(body_text, source_dir, target_dir, source_player_slots=24, target_slot
             if d not in tgt.name_list and d in origin.name_list and d not in defined and d not in missing:
                 pend.append(d)
     info = {'types': {}, 'emulated': [], 'neutrals': [], 'copied': [], 'w3p_constants': [], 'neutral_constants': [],
-            'n_players': 0, 'cameras': n_cam}
+            'n_players': 0, 'colors': 0, 'player_guard': 0, 'cameras': n_cam}
 
     own = set(t for t, _p in RX_TYPE_CHECK.findall(_without_comments(body_text)))
 
@@ -481,8 +486,35 @@ def layer(body_text, source_dir, target_dir, source_player_slots=24, target_slot
             info['n_players'] += 1
             return '%s(%d)' % (m.group(1), NEUTRALS_24[base] + (1 if m.group(1) == 'ConvertedPlayer' else 0))
         new = _replace_in_code(new, RX_PLAYER_CALL, remap_neutral)
+
+        def color(m):
+            n = int(m.group(2))
+            if not 12 <= n <= 27:
+                return m.group(0)
+            info['colors'] += 1
+            return '%s(%d)' % (m.group(1), n - 12)
+        new = _replace_in_code(new, RX_COLOR, color)
+        g_lines = [RX_COLOR.sub(color, g) for g in g_lines]
+        if target_slots <= 12:
+            saved, k = 'DvPlayer', 1
+            while saved in in_use or saved in defined or saved in tgt.name_list or saved in origin.name_list:
+                k += 1
+                saved = 'DvPlayer%d' % k
+
+            mg = re.search(r'(?m)^[ \t]*globals[ \t]*$', new)
+            fg = re.compile(r'(?m)^[ \t]*endglobals[ \t]*$').search(new, mg.end()) if mg else None
+            globals_start, globals_end = (mg.start(), fg.end()) if fg else (0, 0)
+
+            def stored_value(m):
+                if globals_start <= m.start() < globals_end:
+                    return m.group(0)
+                info['player_guard'] += 1
+                return saved
+            new = _replace_in_code(new, RX_PLAYER_VAR, stored_value)
+            if info['player_guard']:
+                f_lines += [PLAYER_GUARD[0] % saved] + list(PLAYER_GUARD[1:])
     if not g_lines and not f_lines:
-        if not (n_cam or declaradas or info['damage'] or info['n_players'] or types):
+        if not (n_cam or declaradas or info['damage'] or info['n_players'] or info['colors'] or types):
             return original, info
         return new.replace('\n', nl), info
     mark = '//' + ' Devo\'s Map Doctor: what this older game does not have (port to an older game)'
@@ -882,6 +914,18 @@ def port_down(map_path, tgt, output, an, log=print):
         if not game:
             from doctor.port import return_fixes
             new_text, _r = return_fixes.applies(new_text)
+            from doctor.port import classic_stack
+            new_text, stack = classic_stack.applies(new_text)
+            if stack['chains'] or stack['logic_runs']:
+                info['stack'] = stack
+            outside = [(l_, d_) for l_, d_ in stack['remaining'] if d_ > classic_stack.LIMITE - 40]
+            if outside:
+                warnings.append(
+                    'the script has %d line(s) that may be too deep for the script reader of the game up to '
+                    '1.28 (it holds %d entries and that game crashes past them; the first: line %d, about '
+                    '%d): they mix "and" and "or" or nest too many calls, and were left as they are'
+                    % (len(outside), classic_stack.LIMITE, outside[0][0], outside[0][1])
+                )
         chg['script'] = info
         new_b = new_text.encode('latin-1')
         pj = wc3_versions.pjass_check(new_b, tgt, own_blizzard=blizz)
