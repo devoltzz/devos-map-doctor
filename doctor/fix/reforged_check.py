@@ -646,6 +646,50 @@ def pjass_items(text, version, own_blizzard=None):
                                                % r['rc']), 'none', errors=errors[:30])]
 
 
+def parser_stack_items(text, version):
+    from doctor.port import classic_stack
+    known = classic_stack.reader_known(version)
+    if not known:
+        return []
+    m = classic_stack.measure(text)
+    over = m['above_cap'] or m['near_limit']
+    if not over:
+        return []
+    line, depth = max(over, key=lambda x: x[1])
+    why = ''
+    if m['chain'] and m['chain'][1] > 100:
+        why = ' An if/elseif chain of %d elseif starts at line %d (each one takes 5 entries).' % (m['chain'][1],
+                                                                                              m['chain'][0])
+    elif m['logic_run'] and m['logic_run'][1] > 150:
+        why = ' Line %d has a run of %d "and"/"or" (each one takes 3 entries).' % m['logic_run']
+    if known != 'read_value' or not m['above_cap']:
+        return [
+            _item(
+                'parser_stack',
+                'warning',
+                'The script may be too deep for the script reader of %s: the one of '
+                '1.28 and older holds 600 entries and line %d needs about %d (%d line(s) like this)%s.%s The '
+                'port to an older game rewrites them.'
+                % (
+                    _label(version),
+                    line,
+                    depth,
+                    len(over),
+                    '; 1.29 was not checked' if known != 'read_value' else '',
+                    why,
+                ),
+                'port',
+                line=line,
+                depth=depth,
+                lines=len(over),
+            )
+        ]
+    return [_item('parser_stack', 'blocker', 'The script is too deep for the script reader of %s: it holds 600 entries '
+                  'and line %d needs about %d, so the game crashes while it opens the map (%d line(s) like this).%s '
+                  'The port to an older game rewrites them.' % (_label(version), line, depth, len(m['above_cap']), why),
+                  'port', line=line, depth=depth, lines=len(m['above_cap']))]
+
+
 def model_items(path, progress=None, version=None):
     r = model_check.scan(path, progress, sanity=True, version=version)
     if r.get('error'):
@@ -1065,6 +1109,7 @@ def _script_items(src, diag, progress, version=None, extra=None):
         if version:
             p('Compiling the script with pjass')
             items += pjass_items(sc['bytes'], version, own)
+            items += parser_stack_items(text, version)
             try:
                 from doctor.fix import downgrade
                 items += downgrade.media_items(src, version, p)
