@@ -39,6 +39,9 @@ function DzCreateFrame takes string frame,integer parent,integer id returns inte
     if frame==null or p==null then
         return 0
     endif
+    //{{KK_SE:KK_UI_NOMES_CTX}}
+    call DB_nomes_ctx(id)
+    //{{KK_FIMSE:KK_UI_NOMES_CTX}}
     //{{KK_SE:KK_UI_NOMES}}
     call DB_nomes_arma()
     //{{KK_FIMSE:KK_UI_NOMES}}
@@ -79,6 +82,9 @@ function DzCreateSimpleFrame takes string frame,integer parent,integer id return
     if frame==null or p==null then
         return 0
     endif
+    //{{KK_SE:KK_UI_NOMES_CTX}}
+    call DB_nomes_ctx(id)
+    //{{KK_FIMSE:KK_UI_NOMES_CTX}}
     //{{KK_SE:KK_UI_NOMES}}
     call DB_nomes_arma()
     //{{KK_FIMSE:KK_UI_NOMES}}
