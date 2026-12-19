@@ -1,0 +1,31 @@
+# Hides a comment that asks to paste a download-and-run command, and warns the thread once.
+name: guard
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  guard:
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+                github.event.comment.author_association || github.event.issue.author_association)
+    runs-on: ubuntu-24.04
+    concurrency: guard-${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: deploy/comment_guard.py
+          sparse-checkout-cone-mode: false
+      - name: Check the text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 deploy/comment_guard.py "$GITHUB_EVENT_PATH"
