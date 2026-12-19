@@ -90,13 +90,18 @@ def verify(stage, expected_one, medida):
         aborts(stage, ['measured %s, expected %s' % (medida, expected_one)])
 
 
-def bj_local(t, exp_len, branches=False, roots=None, elseif_local=False):
+def bj_local(t, exp_len, branches=False, roots=None, elseif_local=False, warning=False):
     exempt_sites = exp_len.get('bj_exempt') or {}
     no_reason = sorted(f for f, m in exempt_sites.items() if not str(m or '').strip())
     if no_reason:
         aborts('8b (BJ in local code)', ["ESPERADAS['bj_exempt'] without a reason: %s" % ', '.join(no_reason)])
     bj_n = thread_local.bj_new(t, branches=branches, roots=roots, elseif_local=elseif_local)
     bj_open = [a for a in bj_n if a[0] not in exempt_sites]
+    if bj_open and warning:
+        for f, chain, _chain_path in bj_open:
+            print('WARNING 8b BJ in local code (the Doctor port goes on): %s calls %s' % (f, chain))
+        print('8b BJ: %d call(s) of a game BJ that creates something in local code, only warned' % len(bj_n))
+        return {'calls': len(bj_n), 'exempt_count': 0, 'warnings': [(f, chain) for f, chain, _chain_path in bj_open]}
     if bj_open:
         aborts('8b (BJ in local code)', ['%s calls %s  [%s]' % (f, chain, cpath[:200]) for f, chain, cpath in bj_open]
                + ["the game BJ creates on one machine only (it desyncs): fix the map or, until the fix, exempt the "
@@ -625,9 +630,13 @@ def assemble(r, argv=None):
         (k, info[k]) for k in ('local_vars', 'functions', 'synchronous_ones', 'quadro', 'boot_info')
     )
     params_file = os.path.join(r.ROOT, 'port', 'kk_parametros.json')
-    if os.path.isfile(params_file) and json.load(open(params_file, encoding='utf-8')).get('KK_UI_NOMES') == 'true':
-        t, n = ui_local.name_list(t)
-        print('3n names: %d frame name(s) converted on every machine (KK_UI_NOMES)' % n)
+    _names_params = json.load(open(params_file, encoding='utf-8')) if os.path.isfile(params_file) else {}
+    if _names_params.get('KK_UI_NOMES') == 'true':
+        _computed = _names_params.get('KK_UI_NOMES_CTX') == 'true'
+        t, n = ui_local.name_list(t, computed=_computed)
+        print('3n names: %d frame name(s) converted on every machine (KK_UI_NOMES)%s'
+              % (n, '; plus %d looked up with a computed number (KK_UI_NOMES_CTX)' % len(ui_local.computed_names(t))
+                 if _computed else ''))
         verify('8a names', exp_len.get('ui_names'), n)
     if 'thread_fix' in exp_len:
         t, info = thread_local.fixable(t, methods=bool(exp_len.get('thread_metodos')),
@@ -665,7 +674,7 @@ def assemble(r, argv=None):
     elif found_t:
         print('WARNING 8b: a thread in local code (it desyncs; `thread_local.py`): %s'
               % '; '.join('%s (%s)' % (a[0], ', '.join(a[1])) for a in found_t[:6]))
-    bj_local(t, exp_len, branches, roots_t, elseif_t)
+    r.BJ_INFO = bj_local(t, exp_len, branches, roots_t, elseif_t, warning=getattr(r, 'BJ_AVISO', False))
     if getattr(r, 'KEY_BOX', False):
         from doctor.port import new as _new_module
         t, n_silenced = _new_module.silence_checkbox(t)
