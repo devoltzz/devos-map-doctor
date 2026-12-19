@@ -3,6 +3,20 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.30 (2026-12-19)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), desync in multiplayer when the character window opens:** some maps look up a part of their own window by name with a number they compute, for example the icon of each save slot. In the old game that lookup cost nothing. In Reforged the first lookup of a window part creates a new game object, and these maps do it only on the computer of the player who opens the window. Martial Arts RPG 2.5I does it when its character window opens, for each slot that has a saved character. One computer then has an object the others do not have, and the game desyncs. The port already did these lookups in advance, on every computer, when the number was written in the script. It now does them for computed numbers too, for every number the map uses when it creates its windows.
+- **Port to Reforged (M16 maps), players dropped or desynced while a character loads:** many M16 maps send the whole save to the other players at once, one message per field and per item. Martial Arts RPG 2.5I sends about 65 messages in the same instant when its character window opens, and about 200 when a character is loaded. The M16 platform spaced those messages out, but Reforged sends them all in the same frame. The port now sends them a few at a time, in the same order, so the map gets the same data a moment later. It does this only for a map that sends such a burst, and the port report says so in a new "Multiplayer sync" section.
+- **Fix map and Port to Reforged, files that only the game reads were dropped:** some protected maps move the data of their main files away from where it normally starts. The game reads those files anyway, but the Doctor took them for fake files and left them out of the fixed map. PokemonRPG Ver0.62 lost its terrain, its unit data, its pathing and shadow maps, and its real script, so the port stopped at the terrain. The Doctor now reads such a file the way the game does, but only when the file has a known name and every part of it unpacks to the exact size. Fake files with the same trick are still removed.
+
+### Changed
+
+- **Port to Reforged:** when code that runs for one player only (an interface click, a key) calls a game function that creates something, the port no longer stops. It leaves that code as the map has it and lists the calls in the report, in a new "Multiplayer: code left as the map has it" section. On the old game that code desynced too. In PokemonRPG Ver0.62 it is the map's anti-cheat, which throws a cheater out of the game.
+
+Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.29 (2026-12-18)
 
 ### Fixed
