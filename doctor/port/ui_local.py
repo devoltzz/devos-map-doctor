@@ -529,7 +529,19 @@ RX_NAME_LIT = re.compile(r'\b(?:Dz(?:Simple)?(?:Frame|FontString|Texture)FindByN
                          r'"((?:[^"\\\r\n]|\\.)+)"\s*,\s*(\d+)\s*\)')
 
 
-def name_list(body_text):
+RX_NAME_EXPR = re.compile(r'\b(?:Dz(?:Simple)?(?:Frame|FontString|Texture)FindByName|BlzGetFrameByName)[ \t]*\(\s*'
+                          r'"((?:[^"\\\r\n]|\\.)+)"\s*,')
+
+
+def computed_names(body_text):
+    seen = []
+    for a in RX_NAME_EXPR.finditer(body_text):
+        if not re.match(r'\s*\d+\s*\)', body_text[a.end():a.end() + 40]) and a.group(1) not in seen:
+            seen.append(a.group(1))
+    return seen
+
+
+def name_list(body_text, computed=False):
     if 'call DB_nome_pendente(' in body_text:
         return body_text, 0
     m = re.search(r'(?m)^[ \t]*call DB_ui_boot\(\)[ \t]*(\r\n|\r|\n)', body_text)
@@ -540,9 +552,12 @@ def name_list(body_text):
         pair = (a.group(1), int(a.group(2)))
         if pair not in seen:
             seen.append(pair)
+    n = len(seen)
+    if computed:
+        seen += [(c, -1) for c in computed_names(body_text)]
     nl = m.group(1)
-    body = ''.join('\tcall DB_nome_pendente("%s", %d)%s' % (n, i, nl) for n, i in seen)
-    return body_text[:m.end()] + body + body_text[m.end():], len(seen)
+    body = ''.join('\tcall DB_nome_pendente("%s", %d)%s' % (c, i, nl) for c, i in seen)
+    return body_text[:m.end()] + body + body_text[m.end():], n
 
 
 def report_data(info):
