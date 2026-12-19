@@ -419,6 +419,26 @@ def downport_lines(d, tgt):
     if s.get('n_players'):
         L.append('- %d neutral player number(s) of the 24 player game (24 to 27) written as the 12 player ones (12 to '
                  '15)' % s['n_players'])
+    if s.get('colors'):
+        L.append(
+            '- %d player color number(s) of the 24 player game (12 to 27) written as the color %s has in their '
+            'place (0 to 15): it loads 16 team colors and reads past them for a higher number' % (s['colors'], tgt)
+        )
+    if s.get('player_guard'):
+        L.append('- %d call(s) of Player with a number the script computes go through a guard that answers null out '
+                 'of 0 to 15: %s reads its 16 player table with no bound and crashes on what it finds past it, while '
+                 'the 24 player game answers null (a loop that stops one player too late does that)'
+                 % (s['player_guard'], tgt))
+    p = s.get('stack') or {}
+    if p.get('chains'):
+        L.append('- %d if/elseif chain(s) too long for the script reader of the game up to 1.28 split in parts (it '
+                 'holds 600 entries, each elseif of a chain takes 5, and that game crashes while it opens the map '
+                 'when they run out): %s'
+                 % (len(p['chains']), ', '.join('line %d (%d elseif)' % c for c in sorted(p['chains'])[:8])))
+    if p.get('logic_runs'):
+        L.append('- %d line(s) with a run of "and" or "or" too long for the script reader of the game up to 1.28 '
+                 'grouped in parentheses (each one takes 3 of its 600 entries): %s'
+                 % (len(p['logic_runs']), ', '.join('line %d (%d)' % c for c in sorted(p['logic_runs'])[:8])))
     for fname, info in sorted((m.get('reforged_objects') or {}).items()):
         if info.get('fields'):
             L.append('- %s: %d modification(s) of field(s) only the newer game has taken out: %s' % (
