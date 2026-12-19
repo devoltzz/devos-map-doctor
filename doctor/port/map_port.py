@@ -921,6 +921,7 @@ def map_part(
     pair['KK_UI_MINI'] = new.ui_mini(body_text)
     pair['KK_UI_PAI'] = new.ui_parent(body_text)
     pair['KK_UI_NOMES'] = new.ui_names(body_text)
+    pair['KK_UI_NOMES_CTX'] = new.ui_names_ctx(body_text)
     pair.update(new.ui_hud(body_text))
     from doctor.mpq import xm_porta
     pair.update(xm_porta.ui_flags())
@@ -979,6 +980,7 @@ def map_part(
         pair.update(new.clock_gate(body_text))
         pair.update(new.mix_gate(body_text))
         pair.update(dict((k, v) for k, v in new.JN_PARAMETERS.items() if not k.startswith('_')))
+        pair['KK_SYNC_RITMO'] = new.sync_burst(body_text)[0]
         if new.jnplugin_gate(body_text) is not None:
             pair['KK_JN_PLUGIN_VER'] = str(new.jnplugin_gate(body_text))
         new.save(os.path.join(compat, 'kk_sv_prepara_tde.j'), '    call KKJN_init()\n')
@@ -1037,6 +1039,7 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
                EXPECTED=dict(new.EMPTY_EXPECTED),
                UI_FIXED=True, UI_TOLERANT=True, CLASS1_TOLERANT=True, SAVE_WIRING=not diag['jn'],
                MAIN_LOCALS=True,
+               BJ_AVISO=True,
                LAYER_GLOBALS_ON_TOP=blz,
                SLK_BY_NAME='EXExecuteScript' in diag['platform'] and 'EXExecuteScript' not in diag['implemented_count'])
     if os.path.normcase(raw_data) != os.path.normcase(os.path.join(extract, 'war3map.j')):
@@ -1791,6 +1794,18 @@ def report_text(details):
                                            ('%s -> %s' % (c.get('before'), c.get('after')))[:300]))
         if len(uj.get('changes') or []) > 12:
             L.append('  ... and %d more' % (len(uj['changes']) - 12))
+    bj = details.get('bj_local')
+    if bj:
+        L += [
+            '',
+            'Multiplayer: code left as the map has it',
+            '-' * 40,
+            '- %d function(s) the map runs for one player only (an interface click, a key) call a game function that '
+            'creates something (a trigger, a dialog) on that computer only. In multiplayer that desyncs the player, on '
+            '1.28 too, so the port leaves it as the map has it. Often this is an anti-cheat that throws a cheater out: '
+            'then it only runs for a cheater. Otherwise, avoid that feature in multiplayer: %s'
+            % (len(bj), '; '.join('%s calls %s' % (f, c.split('>')[0].lstrip('+')) for f, c in bj)),
+        ]
     th = details.get('thread_fix')
     if th and th.get('replacements'):
         L += [
@@ -1853,6 +1868,11 @@ def report_text(details):
                     'reports for each box',
                 }[k]
             )
+    if details.get('sync_pace'):
+        L += ['', 'Multiplayer sync', '-' * 16,
+              '- the map sends its save data to the other players in one burst (%s). The M16 platform paced those '
+              'messages and Reforged sends them all in the same frame, which drops or desyncs players. The port layer '
+              'sends them a few at a time, in the same order.' % ', '.join(details['sync_pace'])]
     if details.get('mix'):
         L += ['', 'Client plugin', '-' * 13,
               '- the map checks that a plugin of the M16 client (a .mix file) is loaded before it lets the player save '
@@ -2393,6 +2413,11 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     '5. code that runs on one machine only: %d function(s) now call a copy directly instead of starting '
                     'a trigger there (%d copies)' % (th_info['replacements'], th_info['copies'])
                 )
+        bj_info = getattr(r, 'BJ_INFO', None)
+        if bj_info and bj_info.get('warnings'):
+            details['bj_local'] = bj_info['warnings'][:8]
+            log('5. code that runs on one machine only calls a game function that creates something: %d call(s), '
+                'left as the map has them' % len(bj_info['warnings']))
         sp_info = getattr(r, 'SINGLE_PLAYER_INFO', None)
         if sp_info:
             details['single_player_lock'] = dict((k, sp_info.get(k)) for k in ('state', 'reason', 'changes', 'files'))
@@ -2423,6 +2448,9 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if _pair.get('KK_JN_MIX') == 'true':
             details['mix'] = True
             log('5. the client plugin (.mix) the map requires answers as loaded')
+        if _pair.get('KK_SYNC_RITMO') == 'true':
+            details['sync_pace'] = [fname for fname, _n, _l in new.sync_burst(body_text)[1][:6]]
+            log('5. the syncs the map sends in one burst go out paced: %s' % ', '.join(details['sync_pace']))
         n_cap = len(RX_RESOURCE_CAP.findall(body_text))
         if n_cap:
             WARNINGS.append(
