@@ -36,6 +36,7 @@
 #382-Kyogre-S.mdx
 #383-Groudon-S.mdx
 #392-Infernape-S.mdx
+#394-Prinplup2.mdx
 #395-Empoleon-S.mdx
 #405-Luxray-S.mdx
 #411-Bastiodon-S.mdx
@@ -80,6 +81,7 @@
 -1653921109_skin.mdx
 002_Warrior  (Artillery).mdx
 002_Warrior (Further).mdx
+03-5-Phoenixmon.blp
 053_skin2_Fjd_2.mdx
 096-skin6_a.blp
 096-skin6_b.blp
@@ -669,6 +671,7 @@ Arale2.mdx
 ArcaneMissileComplete3.mdx
 ArcaneMissileComplete4.mdx
 Archer Skill 07B.mdx
+archer_UBW.mdx
 ARED (14).mdx
 arenwu002_1.blp
 arenwu002_2.BLP
@@ -990,6 +993,20 @@ ASR1.blp
 ASSR1.blp
 ASSR2.blp
 AUR1.blp
+AuraDimensionUR.mdx
+AuraDimensionUR_fl.blp
+AuraDimensionUR_pa.blp
+AuraDimensionUR_pb.blp
+AuraDimensionUR_r1.blp
+AuraDimensionUR_r2.blp
+AuraDimensionUR_r3.blp
+AuraDimensionUR_th.blp
+AuraNebulaSSR.mdx
+AuraNebulaSSR_fl.blp
+AuraNebulaSSR_pil.blp
+AuraNebulaSSR_r1.blp
+AuraNebulaSSR_r2.blp
+AuraNebulaSSR_th.blp
 AutumnGlow_RED.blp
 AutumnStar_RED.blp
 AWZBS.MDX
@@ -1116,6 +1133,7 @@ BengHuaiMoLi.blp
 BengKuiZhiRen.blp
 BenYuanQiangHua.blp
 BE_FLOATINGLANTERN.BLP
+BFD_Deathwing.blp
 BF_MT1.blp
 BF_T1.blp
 BF_T2.blp
@@ -11988,6 +12006,8 @@ BTNbojack2.BLP
 BTNbrolylls4.blp
 BTNbrolyllsF.blp
 BTNBulkRoshi.blp
+BTNCardItem028.blp
+BTNCardItem030.blp
 BTNCellX.blp
 BTNCWTX-JILU.blp
 BTNDB_21_Candy.blp
@@ -12153,6 +12173,7 @@ BTNDB_Ozi_Ring.blp
 BTNDB_Ozi_Weapon.blp
 BTNDB_Ozi_Wrist.blp
 BTNDB_Potara.blp
+BTNDB_Q.blp
 BTNDB_Sil_Armor.blp
 BTNDB_Sil_Belt.blp
 BTNDB_Sil_Boots.blp
@@ -12176,6 +12197,13 @@ BTNDB_Stl_Ring.blp
 BTNDB_Stl_Weapon.blp
 BTNDB_Stl_Wrist.blp
 BTNDiscordSDB.blp
+BTNDLR14_Armor.blp
+BTNDLR14_Chip.blp
+BTNDLR14_Core.blp
+BTNDLR14_Scalpel.blp
+BTNDLR15_Core.blp
+BTNDLR15_Crown.blp
+BTNDLR15_Horn.blp
 BTNDR_BTN_ATT.blp
 BTNDR_BTN_BAG.blp
 BTNDR_BTN_BOOK.blp
@@ -12189,6 +12217,7 @@ BTNEcho_Q1.blp
 BTNEcho_R1.blp
 BTNEcho_R3.blp
 BTNEcho_W1.blp
+BTNFullArmor.blp
 BTNFWD12_Censer.blp
 BTNFWD12_PlagueKing.blp
 BTNFWD12_PlagueLord.blp
@@ -12245,6 +12274,9 @@ BTNFWD_SK2_Knight2.blp
 BTNFWD_SK2_Knight3.blp
 BTNFWD_SK2_Knight4.blp
 BTNFWD_SK2_Knight5.blp
+BTNGundamAGE.blp
+BTNGundamAGE2.blp
+BTNGundamAGE3.blp
 BTNHEIWUK-F.blp
 BTNHEIWUK-Q.blp
 BTNHEIWUK-Q2.blp
@@ -12352,6 +12384,10 @@ BTNSK2_Dawn.blp
 BTNSK2_Q.blp
 BTNSK2_R.blp
 BTNSK2_W.blp
+BTNSN_Item030.blp
+BTNSoliderF15_1.blp
+BTNSoliderP_015A.blp
+BTNSoliderP_487.blp
 BTNSPSkill1.blp
 BTNSuggestSDB.blp
 BTNS_Menu_Golem2.blp
@@ -12475,6 +12511,7 @@ BTNXPet_Rudolph.blp
 BTNXPet_Sleigh.blp
 BTNXPet_SleighGold.blp
 BTNXPet_Snowman.blp
+BTNZapdos145.blp
 btn\btnfmzj00001.blp
 btn\btnfmzj00002.blp
 btn\btnfmzj00003.blp
@@ -12661,6 +12698,12 @@ BTN_TF_TB_593.blp
 BTN_TF_TB_594.blp
 BTN_TF_TB_595.blp
 budongrushan.blp
+BuffAkashic.mdx
+BuffAkashic_fl.blp
+BuffAkashic_fv.blp
+BuffAkashic_r1.blp
+BuffAkashic_r2.blp
+BuffAkashic_th.blp
 BuMieJS.blp
 BuSiXQ.blp
 BUWENDINGWUZHIQIDIAN.mdx
@@ -14875,6 +14918,9 @@ c_Vector_slg_eye_d.blp
 c_Vector_slg_face_d.blp
 c_Vector_slg_hair_d.blp
 D-XRMS.mdx
+D144_skin.mdx
+D144_skin10_b.blp
+D144_skin10_c.blp
 d3a29ae3830be9f2935b8e3daf1bf2bf.mdx
 d5b2fa3fa265b528.mdx
 d6p (8).mdx
@@ -15283,6 +15329,50 @@ DI\tx_kk_lan_1.mdx
 DI\tx_kk_lv_1.mdx
 DI\tx_kk_zi_1.mdx
 dj_baoxiang_yingxiongka.mdx
+DLRdeco_1.blp
+DLRdeco_2.blp
+DLRdeco_3.blp
+DLRdeco_4.blp
+DLRdeco_5.blp
+DLRdeco_6.blp
+DLRdeco_7.blp
+DLRdeco_8.blp
+DLRevt_btn.blp
+DLRfx_FaBody.blp
+DLRfx_FaGlow.blp
+DLRfx_FaRays.blp
+DLRfx_FaRing.blp
+DLRfx_FaSmoke.blp
+DLRfx_FaStar.blp
+DLRfx_FaStreak.blp
+DLRfx_Fa_Boom.mdx
+DLRfx_Fa_BoomBig.mdx
+DLRfx_Fa_Burn.mdx
+DLRfx_Fa_Hit.mdx
+DLRfx_Fa_Missile.mdx
+DLRfx_Fa_Salvo.mdx
+DLRfx_ZpBolt.blp
+DLRfx_ZpBolt2.blp
+DLRfx_ZpGlow.blp
+DLRfx_ZpRays.blp
+DLRfx_ZpRing.blp
+DLRfx_ZpStar.blp
+DLRfx_ZpStreak.blp
+DLRfx_Zp_Bolt.mdx
+DLRfx_Zp_Chain.mdx
+DLRfx_Zp_Judge.mdx
+DLRfx_Zp_Orb.mdx
+DLRfx_Zp_Strike.mdx
+DLRfx_Zp_Zap.mdx
+DLRGuideBtn.blp
+DLRHudFusion.blp
+DLRHudShop.blp
+DLRHudStore.blp
+DLRHudUtil.blp
+DLRLock.blp
+DLRxm_1.blp
+DLRxm_2.blp
+DLRxm_3.blp
 DLZS.blp
 DLZY.blp
 doodads\7lg_legion_altar01.mdx
@@ -15456,6 +15546,7 @@ Do_Fansnv2.blp
 DragonFlameStrike.mdx
 DragonhawkRiderUndeadV1_00_13.mdx
 Drakedog_Portrait.blp
+dsd2.mdx
 dtbluenoringwhite2_new_fix.mdx
 DTX_1.blp
 DuanHunSanLian.blp
@@ -19074,6 +19165,33 @@ FVEGETASSGSSE2.blp
 FVEGETASSGSSE3.blp
 FVEGETASSGSSE_PORTRAIT.mdx
 FVEGETASSG_PORTRAIT.mdx
+FWD14Boss_t0.blp
+FWD14Boss_t2.blp
+FWD14Boss_team1.blp
+FWD14Crypt_t0.blp
+FWD14Crypt_t2.blp
+FWD14Crypt_t4.blp
+FWD14Crypt_team1.blp
+FWD14Ghoul_t0.blp
+FWD14Ghoul_t1.blp
+FWD14Ghoul_t3.blp
+FWD14Ghoul_team2.blp
+FWD14Golem_t0.blp
+FWD14Golem_t2.blp
+FWD14Golem_team1.blp
+FWD14Necro_t1.blp
+FWD14Necro_t3.blp
+FWD14Necro_team0.blp
+FWD14SolidGreen.blp
+FWD14SolidLime.blp
+FWD14SolidPurple.blp
+FWD14SolidTeal.blp
+FWD14SolidWhite.blp
+FWD14_Boss.mdx
+FWD14_Crypt.mdx
+FWD14_Ghoul.mdx
+FWD14_Golem.mdx
+FWD14_Necro.mdx
 FWD_DuskArmor.blp
 FWD_DuskCloth.blp
 FWD_DuskGuardian.mdx
@@ -19393,6 +19511,10 @@ grey container.blp
 Grip.mdx
 guangmingzhijian.blp
 GuiWangLL.blp
+Gundam_AGE.mdx
+Gundam_AGE2_Magnum.mdx
+Gundam_AGE2_Magnum_SSR.mdx
+Gundam_FullArmor.mdx
 GVD1.blp
 GVD2.blp
 gw243_0.blp
@@ -19558,6 +19680,20 @@ HongLongDX.blp
 hongxz.mdx
 Hoshimi Miyabi.mdx
 Hoshino_Swimsuit_11.mdx
+House_Hangar.mdx
+House_Hangar_fl.blp
+House_Hangar_pil.blp
+House_Hangar_red.blp
+House_Hangar_ring.blp
+House_Hangar_rune.blp
+House_Hangar_th.blp
+House_Shenlong.mdx
+House_Shenlong_ball.blp
+House_Shenlong_core.blp
+House_Shenlong_pil.blp
+House_Shenlong_ring.blp
+House_Shenlong_rune.blp
+House_Shenlong_th.blp
 hpbar_img.blp
 HSQT.blp
 HS\1HS1.blp
@@ -19680,6 +19816,8 @@ IC-RED.mdx
 ICE-02_EJ.blp
 ICE15_2.MDx
 ICE15_EJ.mdx
+ICHouseHangar.blp
+ICHouseShenlong.blp
 icon\beer\jiu (1).blp
 icon\beer\jiu (10).blp
 icon\beer\jiu (11).blp
@@ -22624,6 +22762,11 @@ minato-flskw1.mdx
 mingyunjinghua.blp
 MingYunZhiLian.blp
 MirrorWorld.mdx
+Mitsuna.mdx
+Mitsuna_body.blp
+Mitsuna_hair.blp
+Mitsuna_head.blp
+Mitsuna_sha.blp
 miyuan.blp
 miyuan2.blp
 MJTY.blp
@@ -22673,6 +22816,8 @@ MoLingTX.blp
 MoLiQiu.blp
 MoLiSuoLian.blp
 Momo_Shinigami_black.blp
+Mon006&010.blp
+Mon697.mdx
 MoNengShi.blp
 MoQiang.blp
 MoRiZuiNie.blp
@@ -22690,6 +22835,8 @@ MSKR_pingmu_NFS_Open169.mdx
 MSKR_unattack_hongping169.mdx
 MSKR_unattack_hudun169.mdx
 MSKR_unattack_judu169.mdx
+mthw_body.blp
+mthw_uh.blp
 mttlzd.mdx
 mttlzd_PORTRAIT.mdx
 MUFiTN5V5H1W.mdx
@@ -23071,6 +23218,7 @@ pangniuquanli7.blp
 pangniuquanli8.blp
 pangniuquanli9.blp
 PASAddItem019.blp
+PASAddItem077.blp
 PASAddItem265.blp
 PASBTNJNBD-DISIPO.blp
 PASBTNJNBD-HEIWUKONGSHENZHIXIN.blp
@@ -25301,6 +25449,23 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNCoolerV16R.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNCoolerV16W.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNCyberDance.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNdangu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDB_Q.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem001B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem002B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem003B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem004.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem004B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem005.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem005B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem006B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem007B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem008B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem009B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem010.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem010B.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem011.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem012.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem013.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier 1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier+1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNdy1.blp
@@ -30557,6 +30722,8 @@ S100007200.blp
 S100007200.mdx
 S12 (72).mdx
 SaberAlter9_2.mdx
+Sahur.blp
+Sahur.mdx
 SAKURA-NEW.mdx
 sandaihokage.mdx
 sandaihokage_PORTRAIT.mdx
@@ -31945,9 +32112,15 @@ TZ\03\cdboss42.blp
 TZ\03\cdboss43.blp
 TZ\03\cdboss44.blp
 tz_m.mdx
+T_AGa1nA1_001_D.blp
+T_AGa1nA1_002_D.blp
 T_ETaidaonvDaShenDaoMd10011_D.blp
 T_ETaidaonvGongMd10011_D.blp
 T_ETaidaonvShuzhiMd10011_D.blp
+T_GD629A1_001_D.blp
+T_GD629A1_001_S.blp
+T_GD629A1_002_D.blp
+T_GD629A1_002_S.blp
 T_R2T1TaidaonvMd10011Bangs01_D.blp
 T_R2T1TaidaonvMd10011Cloth01_D.blp
 T_R2T1TaidaonvMd10011Down01_D.blp
@@ -31956,6 +32129,9 @@ T_R2T1TaidaonvMd10011Face01_D.blp
 T_R2T1TaidaonvMd10011Hair01_D.blp
 T_R2T1TaidaonvMd10011Up01_D.blp
 T_R5Sword508Md20001_D.blp
+T_TBfagA1_001_D.blp
+T_TBfagA1_002_D.blp
+T_Zapdos145.blp
 u02WOWIceBoss.mdx
 u3oq0l1PL.mdx
 UIEffect\blink_0.blp
@@ -43137,6 +43313,18 @@ WHIS14.blp
 WHIS15.blp
 WH_PORTRAIT.mdx
 WindSerpentOutland1.mdx
+Wing_Apocalypse.mdx
+Wing_Apoc_f.blp
+Wing_Apoc_fl.blp
+Wing_Apoc_g.blp
+Wing_Apoc_hal2.blp
+Wing_Apoc_halo.blp
+Wing_Seraph.mdx
+Wing_Seraph_f.blp
+Wing_Seraph_fl.blp
+Wing_Seraph_g.blp
+Wing_Seraph_hal2.blp
+Wing_Seraph_halo.blp
 wing_xc.mdx
 wing_xh.mdx
 wing_yh.mdx
@@ -45686,6 +45874,7 @@ YXMOD\65931b277b9c32d6bb965647bf5a2ec9_5.blp
 YXMOD\65931b277b9c32d6bb965647bf5a2ec9_6.blp
 zam.blp
 zapblue.mdx
+Zapdos_145.mdx
 ZBtu\A (1).tga
 ZBtu\A (2).blp
 ZBtu\A (2).tga
