@@ -23028,6 +23028,13 @@ MilkFrog_PORTRAIT.mdx
 minato-flskw1.mdx
 mingyunjinghua.blp
 MingYunZhiLian.blp
+minimaps\minimaps2.blp
+minimaps\minimaps3.blp
+minimaps\minimaps4.blp
+minimaps\minimaps5.blp
+minimaps\minimaps6.blp
+minimaps\minimaps7.blp
+minimaps\minimaps9.blp
 MirrorWorld.mdx
 Mitsuna.mdx
 Mitsuna_body.blp
@@ -23428,6 +23435,20 @@ NDBX\4\SSR\9.blp
 NengLiangQH.blp
 new - Zeus_PORTRAIT.mdx
 NFS_Icon_number_9.blp
+NGUI\button\GUI\eql_1.blp
+NGUI\button\GUI\eql_2.blp
+NGUI\button\GUI\eql_3.blp
+NGUI\button\GUI\eql_4.blp
+NGUI\button\GUI\eql_5.blp
+NGUI\button\GUI\eql_6.blp
+NGUI\button\GUI\eql_7.blp
+NGUI\GUI\sx1.blp
+NGUI\GUI\sx2.blp
+NGUI\GUI\sx3.blp
+NGUI\GUI\sx4.blp
+NGUI\UI_TJ_chongzhu_fx_2.mdx
+NGUI\UI_TJ_chongzhu_fx_3.mdx
+NGUI\UI_TJ_chongzhu_fx_4.mdx
 nikkehuiguniang_PORTRAIT.mdx
 NLLevel.tga
 NLScoreFinalBack.tga
@@ -37895,6 +37916,50 @@ war3mapImported\d1bbe2ff96bd4f6b.mdx
 war3mapimported\d6p (8)1.blp
 war3mapImported\dadiao2.mdx
 war3mapImported\dainjuren2_PORTRAIT.mdx
+war3mapImported\damagetext00.mdx
+war3mapImported\damagetext01.mdx
+war3mapImported\damagetext02.mdx
+war3mapImported\damagetext03.mdx
+war3mapImported\damagetext04.mdx
+war3mapImported\damagetext05.mdx
+war3mapImported\damagetext06.mdx
+war3mapImported\damagetext07.mdx
+war3mapImported\damagetext08.mdx
+war3mapImported\damagetext09.mdx
+war3mapImported\damagetext10.mdx
+war3mapImported\damagetext11.mdx
+war3mapImported\damagetext12.mdx
+war3mapImported\damagetext13.mdx
+war3mapImported\damagetext14.mdx
+war3mapImported\damagetext15.mdx
+war3mapImported\damagetext16.mdx
+war3mapImported\damagetext17.mdx
+war3mapImported\damagetext18.mdx
+war3mapImported\damagetext19.mdx
+war3mapImported\damagetext20.mdx
+war3mapImported\damagetext21.mdx
+war3mapImported\damagetext22.mdx
+war3mapImported\damagetext23.mdx
+war3mapImported\damagetext24.mdx
+war3mapImported\damagetext25.mdx
+war3mapImported\damagetext26.mdx
+war3mapImported\damagetext27.mdx
+war3mapImported\damagetext28.mdx
+war3mapImported\damagetext29.mdx
+war3mapImported\damagetext30.mdx
+war3mapImported\damagetext31.mdx
+war3mapImported\damagetext32.mdx
+war3mapImported\damagetext33.mdx
+war3mapImported\damagetext34.mdx
+war3mapImported\damagetext35.mdx
+war3mapImported\damagetext36.mdx
+war3mapImported\damagetext37.mdx
+war3mapImported\damagetext38.mdx
+war3mapImported\damagetext39.mdx
+war3mapImported\damagetextfuhao01.mdx
+war3mapImported\damagetextfuhao11.mdx
+war3mapImported\damagetextfuhao21.mdx
+war3mapImported\damagetextfuhao31.mdx
 war3mapImported\danwei-dh.mdx
 war3mapImported\daoguang_blueR.blp
 war3mapImported\Dark_Elf_Witch_Hero_opt3.mdx
@@ -38713,6 +38778,13 @@ war3mapImported\DIStu039.blp
 war3mapImported\DISyueshen.blp
 war3mapImported\dj-z1.mp3
 war3mapImported\dj-z2.mp3
+war3mapimported\dl2.mdx
+war3mapimported\dl3.mdx
+war3mapimported\dl4.mdx
+war3mapimported\dlm1.mdx
+war3mapimported\dlm2.mdx
+war3mapimported\dlm3.mdx
+war3mapimported\dlm4.mdx
 war3mapImported\dm5.blp
 war3mapImported\dmbb_bing.mdx
 war3mapImported\DMB_shandian.blp
@@ -40156,6 +40228,8 @@ war3mapImported\hg.tga
 war3mapImported\HighMageTemplarPyromancerV11.mdx
 war3mapImported\hinata_pf.mdx
 war3mapImported\hinata_pf2.mdx
+war3mapImported\hit_blood_red100.mdx
+war3mapImported\hit_blood_red101.mdx
 war3mapImported\hm_aakk5_new_0.blp
 war3mapImported\hm_aakk5_new_2.blp
 war3mapImported\hm_aakk5_new_5.blp
@@ -40208,6 +40282,11 @@ war3mapImported\IceDeathKnight01.blp
 war3mapImported\IceDeathKnight02.blp
 war3mapImported\IceDeathKnight03.blp
 war3mapImported\iceicepentu.blp
+war3mapImported\ice_b2.mp3
+war3mapImported\ice_blz1.mp3
+war3mapImported\ice_b_f2.mp3
+war3mapImported\ice_t2.mp3
+war3mapImported\ice_x1.mp3
 war3mapImported\IChooseYou.mp3
 war3mapImported\ImpaleArea275.mdx
 war3mapImported\Indra animated_5_new.mdx
@@ -40721,6 +40800,7 @@ war3mapImported\Mana Necro Storm.mdx
 war3mapImported\Mana Sacred Storm.mdx
 war3mapImported\Mana Tidal Storm.mdx
 war3mapImported\ManaShieldCaster_Pray.mdx
+war3mapImported\man_damage1.mp3
 war3mapImported\Marine-FBP_chest_T_noweapon.mdx
 war3mapImported\Marine-FBP_foot_T.mdx
 war3mapImported\Marine-FBP_hua_noweapon.mdx
@@ -42630,6 +42710,7 @@ war3mapImported\Wolong_Cen1.mdx
 war3mapImported\Wolong_He1.mdx
 war3mapImported\Wolong_Lan1.mdx
 war3mapImported\Wolong_Zi1.mdx
+war3mapImported\women_damage3.mp3
 war3mapImported\Wood ladder.mdx
 war3mapimported\wp2100_sword_lod0_albd.blp
 war3mapimported\WQB (1).mdx
@@ -42890,6 +42971,7 @@ war3mapImported\yueshen.blp
 war3mapImported\Yunitss_Snake2.mdx
 war3mapImported\Yunitss_Snake3.mdx
 war3mapImported\Yunit_Snake5.mdx
+war3mapImported\yunshi1.mp3
 war3mapImported\YX001TX.blp
 war3mapImported\YX003ATX.blp
 war3mapImported\YX003TX.blp
