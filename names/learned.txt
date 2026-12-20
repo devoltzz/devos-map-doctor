@@ -12588,7 +12588,9 @@ btn\btnfmzj00110.blp
 btn\btnfmzj00111.blp
 btn\btnfmzj00112.blp
 BTN_CD_TB_HD_09.blp
+BTN_CD_TB_MWWY.blp
 BTN_hero_TB_KeDuoLi.blp
+BTN_hero_TB_SYML.blp
 BTN_hero_TB_YouLongWang.blp
 BTN_hero_TB_ZhiNai.blp
 BTN_hero_TB_ZQYFZ.blp
@@ -12604,6 +12606,7 @@ BTN_HOSHI3_ABILITY6.blp
 BTN_HOSHI3_ABILITY7.blp
 BTN_HOSHI3_ABILITY8.blp
 BTN_HOSHI3_ABILITY9-1.blp
+BTN_Item_TB_SJSDGS.blp
 BTN_Item_TB_Token.blp
 BTN_JB_S7_TB_01.blp
 BTN_JB_S7_TB_03.blp
@@ -39414,6 +39417,11 @@ war3mapImported\hero_ssr_10_7.blp
 war3mapImported\hero_ssr_10_8.blp
 war3mapImported\hero_ssr_10_9.blp
 war3mapImported\Hero_STormSpirit_N2S_Yellow_Glow4.blp
+war3mapImported\hero_SYML.mdx
+war3mapImported\hero_SYML01.blp
+war3mapImported\hero_SYML02.blp
+war3mapImported\hero_SYML03.blp
+war3mapImported\hero_SYML_PORTRAIT.mdx
 war3mapImported\Hero_tuongtinh-ride.mdx
 war3mapImported\Hero_xichhoa-ride.mdx
 war3mapImported\hero_YouNai.blp
