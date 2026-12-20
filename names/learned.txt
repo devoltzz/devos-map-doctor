@@ -41241,6 +41241,13 @@ war3mapImported\RelicTranscend_UI_R2_C2.blp
 war3mapImported\RelicTranscend_UI_R2_C3.blp
 war3mapImported\RelicTranscend_UI_R2_C4.blp
 war3mapImported\remi_dress.blp
+war3mapImported\remi_eye1.blp
+war3mapImported\remi_face.blp
+war3mapImported\remi_hada.blp
+war3mapImported\remi_hair.blp
+war3mapImported\remi_hat.blp
+war3mapImported\remi_red.blp
+war3mapImported\remi_wings.blp
 war3mapImported\reon.mdx
 war3mapImported\reon_dummy.mdx
 war3mapImported\reon_dummy_PORTRAIT.mdx
@@ -41539,6 +41546,7 @@ war3mapImported\SwordTiger3.mdx
 war3mapImported\SYG1.blp
 war3mapImported\SYG2.blp
 war3mapImported\SySsk_T5.blp
+war3mapImported\Taji2.blp
 war3mapImported\Talgath.blp
 war3mapImported\tamer_vfx\Flare_7a74a231aab8.blp
 war3mapImported\taoshalingshi.mdx
@@ -41764,6 +41772,8 @@ war3mapImported\tx-fire3.mdx
 war3mapImported\tx-fire4.mdx
 war3mapImported\tx-firemax.mdx
 war3mapImported\tx-Flag.mdx
+war3mapImported\TX-FS-HAZJ-1.blp
+war3mapImported\TX-FS-HAZJ-2.blp
 war3mapImported\tx-gara.blp
 war3mapImported\tx-GJ.blp
 war3mapImported\tx-HandOfDeath.mdx
@@ -42521,6 +42531,10 @@ war3mapImported\unit_xiaoying.mdx
 war3mapImported\upinhere louder.mp3
 war3mapImported\upinhere.mp3
 war3mapImported\uu jhxcom_20001.mdx
+war3mapImported\U_Varesa1.blp
+war3mapImported\U_Varesa2.blp
+war3mapImported\U_Varesa3.blp
+war3mapImported\U_Varesa4.blp
 war3mapImported\Valiant Charge Royal_Large.mdx
 war3mapimported\VendingMachine_Error.blp
 war3mapImported\VendingMachine_Large.mdx
@@ -44624,6 +44638,7 @@ YLCS\2\SSR\3.blp
 YLCS\2\SSR\4.blp
 YLCS\2\SSR\5.blp
 YLXL-SR.mdx
+YMA.mdx
 YMBZ.blp
 YMTB.blp
 YMXie.blp
@@ -44632,6 +44647,7 @@ YouDuHuangQuan.blp
 YouMing.blp
 YouMingZhiLong.blp
 YouXiDA.blp
+youyue.mdx
 YSda.blp
 yuandaoyihuhuaquanban_0.blp
 yuanfeirizhanhyE.blp
@@ -46412,6 +46428,7 @@ YXMOD\65931b277b9c32d6bb965647bf5a2ec9_3.blp
 YXMOD\65931b277b9c32d6bb965647bf5a2ec9_4.blp
 YXMOD\65931b277b9c32d6bb965647bf5a2ec9_5.blp
 YXMOD\65931b277b9c32d6bb965647bf5a2ec9_6.blp
+Y_Alice.mdx
 zam.blp
 zapblue.mdx
 Zapdos_145.mdx
