@@ -11690,6 +11690,18 @@ bolunjia6.blp
 bolunjia7.blp
 bolunjia8.blp
 bolunjia9.blp
+Boss Blue Dragon.mdx
+Boss Blue Dragon1.blp
+Boss Blue Dragon2.blp
+Boss Blue Dragon3.blp
+Boss Dragon Lord.mdx
+Boss Dragon Lord1.blp
+Boss Dragon Lord2.blp
+Boss Dragon Lord3.blp
+Boss Red Dragon.mdx
+Boss Red Dragon1.blp
+Boss Red Dragon2.blp
+Boss Red Dragon3.blp
 bossdpg.mdx
 bosslique_0.blp
 bosslique_1.blp
@@ -15008,6 +15020,11 @@ CJtu2\A (96).blp
 CJtu2\A (97).blp
 CJtu2\A (98).blp
 CJtu2\A (99).blp
+Class_Change_Zone_01.blp
+Class_Change_Zone_02.blp
+Class_Change_Zone_03.blp
+Class_Change_Zone_04.blp
+Class_Change_Zone_05.blp
 Clockwise2.BLP
 concrite and metal tube.blp
 concrite barier1.blp
@@ -15529,6 +15546,16 @@ DLRxm_2.blp
 DLRxm_3.blp
 DLZS.blp
 DLZY.blp
+Doodad Portal.mdx
+Doodad Portal1.blp
+Doodad Portal2.blp
+Doodad Portal3.blp
+Doodad Shop Display.blp
+Doodad Shop Display.mdx
+Doodad Shop Platform.blp
+Doodad Shop Platform.mdx
+Doodad Smith Main.mdx
+Doodad Transparent.mdx
 doodads\7lg_legion_altar01.mdx
 doodads\7lg_legion_book01.mdx
 doodads\7lg_legion_brazier01.mdx
@@ -18304,11 +18331,55 @@ Effect Boss12B.mdx
 Effect Boss12C.mdx
 Effect Boss13A.mdx
 Effect Boss13B.mdx
+Effect Common Dota War Stomp.mdx
+Effect Common Dota War Stomp1.blp
+Effect Common Dota War Stomp2.blp
+Effect Common Dota War Stomp3.blp
+Effect Common Dota War Stomp4.blp
+Effect Common Dota War Stomp5.blp
+Effect Hero Assassin01A.mdx
+Effect Hero Assassin01B.mdx
+Effect Hero Assassin01B1.blp
+Effect Hero Assassin01B2.blp
+Effect Hero Assassin01C.mdx
+Effect Hero Assassin01C1.blp
+Effect Hero Assassin01C2.blp
+Effect Hero Assassin02A.mdx
+Effect Hero Assassin02A1.blp
+Effect Hero Assassin02A2.blp
+Effect Hero Assassin02A3.blp
+Effect Hero Assassin02B.mdx
+Effect Hero Assassin03A.mdx
+Effect Hero Assassin03A1.blp
+Effect Hero Assassin03A2.blp
+Effect Hero Assassin03A3.blp
+Effect Hero Assassin03A4.blp
+Effect Hero Assassin03A5.blp
+Effect Hero Assassin03B.blp
+Effect Hero Assassin03B.mdx
 Effect Hero Botamun01A.mdx
 Effect Hero Botamun03A.mdx
 Effect Hero Botamun04A.mdx
 Effect Hero Botamun07A.mdx
 Effect Hero Jegal07A.mdx
+Effect Hero Mage01A.blp
+Effect Hero Mage01A.mdx
+Effect Hero Mage02A.mdx
+Effect Hero Mage02B.mdx
+Effect Hero Mage02C.mdx
+Effect Hero Mage03A.blp
+Effect Hero Mage03A.mdx
+Effect Hero Mage04A.mdx
+Effect Hero Mage04A1.blp
+Effect Hero Mage04A2.blp
+Effect Hero Mage04A3.blp
+Effect Hero Mage04B.mdx
+Effect Hero Mage04B1.blp
+Effect Hero Mage04B2.blp
+Effect Hero Mage04B3.blp
+Effect Hero Mage04B4.blp
+Effect Hero Mage04B5.blp
+Effect Hero Mage04B6.blp
 Effect Hero Magyo02A.mdx
 Effect Hero Magyo02B.mdx
 Effect Hero Magyo03A.mdx
@@ -18317,8 +18388,21 @@ Effect Hero Magyo04A.mdx
 Effect Hero Magyo06A.mdx
 Effect Hero Mubangsan07A.mdx
 Effect Hero Mubangsan07B.mdx
+Effect Hero Newbie01A.mdx
+Effect Hero Newbie01B.blp
+Effect Hero Newbie01B.mdx
+Effect Hero Newbie02A.mdx
 Effect Hero Sachen07A.mdx
 Effect Hero Sachen07B.mdx
+Effect Hero Samurai01A1.blp
+Effect Hero Samurai01A2.blp
+Effect Hero Samurai03A1.blp
+Effect Hero Samurai03A2.blp
+Effect Hero Samurai03A3.blp
+Effect Hero Samurai03A4.blp
+Effect Hero Samurai03A5.blp
+Effect Hero Samurai04A1.blp
+Effect Hero Samurai04A2.blp
 Effect Hero Sapa07B.mdx
 Effect Hero Snow02B.mdx
 Effect Hero Snow03A.mdx
@@ -18330,6 +18414,16 @@ Effect Hero Sorimsa02A.mdx
 Effect Hero Sorimsa03A.mdx
 Effect Hero Sorimsa05A.mdx
 Effect Hero Sorimsa07A.mdx
+Effect Hero Warrior01A.mdx
+Effect Hero Warrior04A.mdx
+Effect Hero Warrior04A1.blp
+Effect Hero Warrior04A2.blp
+Effect Hero Warrior04B.mdx
+Effect Hero Warrior04C.mdx
+Effect Hero Warrior04C1.blp
+Effect Hero Warrior04C2.blp
+Effect Hero Warrior04C3.blp
+Effect Hero Warrior04C4.blp
 Effect Special_Boss2A.mdx
 Effect Special_Boss2C.mdx
 Effect Special_Boss2D.mdx
@@ -19719,6 +19813,20 @@ heiqishiTX.blp
 HeiRenYiShan.blp
 HeiSeMF.blp
 HeiYuLv.blp
+Hero Assassin.mdx
+Hero Assassin1.blp
+Hero Assassin2.blp
+Hero Mage.mdx
+Hero Mage1.blp
+Hero Mage2.blp
+Hero Newbie.mdx
+Hero Newbie1.blp
+Hero Newbie2.blp
+Hero Samurai1.blp
+Hero Samurai2.blp
+Hero Samurai3.blp
+Hero Samurai4.blp
+Hero Warrior.blp
 herohighlordinquisitor_v2_new.mdx
 HeroModel\h314\Hm_Shea1.blp
 HeroModel\h314\Hm_Shea2.blp
@@ -19970,6 +20078,9 @@ IC-RED.mdx
 ICE-02_EJ.blp
 ICE15_2.MDx
 ICE15_EJ.mdx
+Ice_Wall.mdx
+Ice_Wall01.blp
+Ice_Wall02.blp
 ICHouseHangar.blp
 ICHouseShenlong.blp
 icon\beer\jiu (1).blp
@@ -20673,6 +20784,7 @@ itemAreaTextArtifact.mdx
 itemAreaTextArtifact.tga
 Items\Models\Sabre.mdx
 item\item09.mdx
+Item_Model01.blp
 iw_soft.tga
 iw_streak.tga
 Jaco1.blp
@@ -22622,6 +22734,7 @@ LastMR.mdx
 LASTZZ.mdx
 ldmds.mdx
 ldmr4.mdx
+LeafDrop_Effect.mdx
 LeiDianCB.blp
 LeiDianFW.blp
 leishenjianglin.blp
@@ -23322,6 +23435,14 @@ NLScoreHeroBar.tga
 NLScoreTakenBar.tga
 NLScoreTowerBar.tga
 NozdormuDragonForm.blp
+Npc Crash Game.mdx
+Npc Crash Game1.blp
+Npc Crash Game2.blp
+Npc Crash Game3.blp
+Npc Equipment.mdx
+Npc Equipment1.blp
+Npc Equipment2.blp
+Npc Equipment3.blp
 nu.mdx
 o5lOJTUv2N.mdx
 obj27_0.blp
@@ -28704,11 +28825,40 @@ ReplaceableTextures\CommandButtons\ATCLugia.blp
 ReplaceableTextures\CommandButtons\ATCStimPack.blp
 ReplaceableTextures\CommandButtons\b4081c1e-5a36-4551-9804-3163d629d94d.BLP
 ReplaceableTextures\CommandButtons\b4c483deb56c74e09bfc44846dd58d40.BLP
+ReplaceableTextures\CommandButtons\BTN Hero Assassin01.blp
+ReplaceableTextures\CommandButtons\BTN Hero Assassin02.blp
+ReplaceableTextures\CommandButtons\BTN Hero Assassin03.blp
+ReplaceableTextures\CommandButtons\BTN Hero Assassin04.blp
 ReplaceableTextures\CommandButtons\BTN Hero Blood 03B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Blood 05B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mage.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mage01.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mage02.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mage03.blp
+ReplaceableTextures\CommandButtons\BTN Hero Mage04.blp
 ReplaceableTextures\CommandButtons\BTN Hero Magyo 03B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Magyo 04B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Mubangsan 05B.blp
+ReplaceableTextures\CommandButtons\BTN Hero Newbie.blp
+ReplaceableTextures\CommandButtons\BTN Hero Newbie01.blp
+ReplaceableTextures\CommandButtons\BTN Hero Newbie02.blp
+ReplaceableTextures\CommandButtons\BTN Hero Newbie03.blp
+ReplaceableTextures\CommandButtons\BTN Hero Warrior01.blp
+ReplaceableTextures\CommandButtons\BTN Hero Warrior02.blp
+ReplaceableTextures\CommandButtons\BTN Hero Warrior03.blp
+ReplaceableTextures\CommandButtons\BTN Hero Warrior04.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory01.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory02.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory03.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory04.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory05.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory06.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory07.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory08.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory09.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory10.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory11.blp
+ReplaceableTextures\CommandButtons\BTN Item Accessory12.blp
 ReplaceableTextures\CommandButtons\BTN Orb 11.blp
 ReplaceableTextures\CommandButtons\BTN Orb 12.blp
 ReplaceableTextures\CommandButtons\BTN Rac 11.blp
