@@ -15177,6 +15177,10 @@ deco-yllmb.mdx
 deco-yllmo.mdx
 deco-zhenhun.mdx
 DECO-ZL.mdx
+Decorate Wing Raid 11.blp
+Decorate Wing Raid 11.mdx
+Decorate Wing Raid 12A.blp
+Decorate Wing Raid 12B.blp
 decorationmodel\ZS0061.mdx
 decorationmodel\ZS0062.mdx
 DefOmagan\building\alice1.blp
@@ -28705,6 +28709,18 @@ ReplaceableTextures\CommandButtons\BTN Hero Blood 05B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Magyo 03B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Magyo 04B.blp
 ReplaceableTextures\CommandButtons\BTN Hero Mubangsan 05B.blp
+ReplaceableTextures\CommandButtons\BTN Orb 11.blp
+ReplaceableTextures\CommandButtons\BTN Orb 12.blp
+ReplaceableTextures\CommandButtons\BTN Rac 11.blp
+ReplaceableTextures\CommandButtons\BTN Rac 12.blp
+ReplaceableTextures\CommandButtons\BTN Raid Boss 11.blp
+ReplaceableTextures\CommandButtons\BTN Raid Boss 12.blp
+ReplaceableTextures\CommandButtons\BTN Ram 11.blp
+ReplaceableTextures\CommandButtons\BTN Ram 12.blp
+ReplaceableTextures\CommandButtons\BTN Rma 11.blp
+ReplaceableTextures\CommandButtons\BTN Rma 12.blp
+ReplaceableTextures\CommandButtons\BTN Rwp 11.blp
+ReplaceableTextures\CommandButtons\BTN Rwp 12.blp
 ReplaceableTextures\CommandButtons\BTNAccumulatedColors.blp
 ReplaceableTextures\CommandButtons\BTNAliceSkillR.blp
 ReplaceableTextures\CommandButtons\BTNAltria2_Art.blp
@@ -32579,6 +32595,12 @@ ui\buff\num\6.tga
 ui\buff\num\7.tga
 ui\buff\num\8.tga
 ui\buff\num\9.tga
+UI\CashShop TitleDisable1.tga
+UI\CashShop TitleDisable2.tga
+UI\CashShop TitleDisable3.tga
+UI\CashShop TitleEnable1.tga
+UI\CashShop TitleEnable2.tga
+UI\CashShop TitleEnable3.tga
 ui\ccChallenge.blp
 ui\chest\btn-chance-hover.tga
 ui\chest\btn-chance.tga
@@ -32699,6 +32721,13 @@ ui\chest\total-draws-hover.tga
 ui\chest\total-draws.tga
 UI\chibang1.tga
 UI\chibang2.tga
+UI\ChosenUpgradeCenterPropertyList1.tga
+UI\ChosenUpgradeCenterPropertyList2.tga
+UI\ChosenUpgradeCenterPropertyList3.tga
+UI\ChosenUpgradeCenterPropertyList4.tga
+UI\ChosenUpgradeCenterPropertyList5.tga
+UI\ChosenUpgradeCenterPropertyList6.tga
+UI\ChosenUpgradeCenterPropertyList7.tga
 ui\common\black70.tga
 ui\console\1-1.tga
 ui\console\2-1.tga
@@ -32857,6 +32886,29 @@ ui\deck\icon\青龙 - 副本.tga
 ui\deck\icon\青龙.tga
 ui\deck\select.tga
 ui\deck\title.tga
+UI\DecorateMenu Close.tga
+UI\DecorateMenu Item Wing Raid01.tga
+UI\DecorateMenu Item Wing Raid02.tga
+UI\DecorateMenu Item Wing Raid03.tga
+UI\DecorateMenu Item Wing Raid04.tga
+UI\DecorateMenu Item Wing Raid05.tga
+UI\DecorateMenu Item Wing Raid06.tga
+UI\DecorateMenu Item Wing Raid07.tga
+UI\DecorateMenu Item Wing Raid08.tga
+UI\DecorateMenu Item Wing Raid09.tga
+UI\DecorateMenu Item Wing Raid10.tga
+UI\DecorateMenu Item Wing Raid11.tga
+UI\DecorateMenu Item Wing Raid12.tga
+UI\DecorateMenu Page Next.tga
+UI\DecorateMenu Page Previous.tga
+UI\DecorateMenu Tab AuraB.tga
+UI\DecorateMenu Tab RuneB.tga
+UI\DecorateMenu Tab TitleB.tga
+UI\DecorateMenu Tab WingB.tga
+UI\DecorateMenu Title Aura.tga
+UI\DecorateMenu Title Rune.tga
+UI\DecorateMenu Title Title.tga
+UI\DecorateMenu Title Wing.tga
 UI\DecorateMenu\PageExit.tga
 UI\DecorateMenu\PageNext.tga
 UI\DecorateMenu\PagePrevious.tga
@@ -33317,6 +33369,38 @@ ui\hex\icon\3-6.tga
 ui\hex\icon\3-7.tga
 ui\hex\icon\3-8.tga
 ui\hex\icon\3-9.tga
+UI\HuntingFieldEntrance List00.tga
+UI\HuntingFieldEntrance List01.tga
+UI\HuntingFieldEntrance List02.tga
+UI\HuntingFieldEntrance List03.tga
+UI\HuntingFieldEntrance List04.tga
+UI\HuntingFieldEntrance List05.tga
+UI\HuntingFieldEntrance List10.tga
+UI\HuntingFieldEntrance List11.tga
+UI\HuntingFieldEntrance List12.tga
+UI\HuntingFieldEntrance List13.tga
+UI\HuntingFieldEntrance List14.tga
+UI\HuntingFieldEntrance List15.tga
+UI\HuntingFieldEntrance List20.tga
+UI\HuntingFieldEntrance List21.tga
+UI\HuntingFieldEntrance List22.tga
+UI\HuntingFieldEntrance List23.tga
+UI\HuntingFieldEntrance List24.tga
+UI\HuntingFieldEntrance List25.tga
+UI\HuntingFieldEntrance List30.tga
+UI\HuntingFieldEntrance List31.tga
+UI\HuntingFieldEntrance List32.tga
+UI\HuntingFieldEntrance List33.tga
+UI\HuntingFieldEntrance List34.tga
+UI\HuntingFieldEntrance List35.tga
+UI\HuntingFieldEntrance List40.tga
+UI\HuntingFieldEntrance List41.tga
+UI\HuntingFieldEntrance List42.tga
+UI\HuntingFieldEntrance List43.tga
+UI\HuntingFieldEntrance List44.tga
+UI\HuntingFieldEntrance List45.tga
+UI\Inventory Raid Strong Energy Use Off.tga
+UI\Inventory Raid Strong Energy Use On.tga
 ui\itemFloor.blp
 ui\itemHero.blp
 ui\Itemshop01.blp
@@ -34268,6 +34352,12 @@ ui\signal\omw.tga
 ui\signal\panel1.tga
 ui\signal\panel2.tga
 ui\signal\pingwheel_retreatrender.tga
+UI\Status Equipment 19.tga
+UI\Status Equipment 20.tga
+UI\Status Equipment 21.tga
+UI\Status Equipment 22.tga
+UI\Status Equipment 23.tga
+UI\Status Equipment 24.tga
 ui\status\bg1.tga
 ui\status\bg2.tga
 ui\status\icon1.tga
