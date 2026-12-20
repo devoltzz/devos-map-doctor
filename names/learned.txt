@@ -17984,6 +17984,7 @@ dyspo2.blp
 dyspo3.blp
 dyspo4.blp
 dyspo5.blp
+dz67.mdx
 D_Soldier_M1.blp
 D_Soldier_M2.blp
 e3911ff24609f48e.mdx
@@ -19316,6 +19317,7 @@ GK\warn_r67.mdx
 GK\warn_r67_t.mdx
 GK\warn_sq.mdx
 GK\warn_sq_t.mdx
+GLava_m_hs30.blp
 glow_1559.blp
 gltex.mdx
 gmtt.mdx
@@ -20314,6 +20316,8 @@ ieyusanxing.mdx
 ifaUb5Kuxa.mdx
 IlluminaRing_navyglow.blp
 IlluminaRing_white.mdx
+image\fetters\eff\TS_EX2.blp
+image\shen.blp
 ImpaleTargetDust_05sec.mdx
 ImpaleTargetDust_1sec.mdx
 Ioc\RW_13.blp
@@ -22184,6 +22188,8 @@ m26001_texture_009.blp
 m26001_texture_010.blp
 m4803_texture_001.blp
 m7522_texture_001.blp
+M8 (38).mdx
+M8 (59).mdx
 m92889_texture_001.blp
 m92889_texture_002.blp
 m92889_texture_003.blp
@@ -22670,6 +22676,9 @@ Orb_Yellow_S.mdx
 oujingjing.blp
 Outis_Aura.blp
 Outis_Aura_blue.mdx
+P3 (19).mdx
+P3 (3).mdx
+P3 (9).mdx
 PABARREL01.blp
 PandarenBrewMaster01.blp
 pandarenbrewmaster01.mdx
@@ -29737,6 +29746,7 @@ RXHH.mdx
 RYY.wav
 S100007200.blp
 S100007200.mdx
+S12 (72).mdx
 SaberAlter9_2.mdx
 SAKURA-NEW.mdx
 sandaihokage.mdx
@@ -30234,6 +30244,7 @@ SX-BOSS-LRA02.blp
 SX-BOSS-LRA03.blp
 SX-BOSS-LRA04.blp
 SX-BOSS-LRA05.blp
+SYD-214-1.blp
 SYDZ.blp
 SYMJ.blp
 Sys_jisi.mdx
@@ -31723,6 +31734,7 @@ ui\dream-corridor\ssr.tga
 ui\dream-corridor\ticket-small.tga
 ui\dream-corridor\ticket.tga
 ui\dream-corridor\title.tga
+UI\dummy.mdx
 ui\equip\arrow-small.tga
 ui\equip\arrow.tga
 ui\equip\attr-hover.tga
@@ -33322,6 +33334,8 @@ UI_yujingquanF.mdx
 ultraman\dijia-4.blp
 ultraman\dijia-5.blp
 ultraman\dijia-6.blp
+ultraman\Tex_beiliyahuanghun_D.blp
+ultraman\Tex_zeta_dettz_D.blp
 UnholyAura2.mdx
 UnitMod\armor.mdx
 UnitMod\Assastant_DHD.mdx
