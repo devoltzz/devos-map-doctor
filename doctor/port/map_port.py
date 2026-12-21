@@ -164,7 +164,7 @@ HARMLESS_PROTECTIONS = ('fake_entries', 'scrambled_ids', 'fake_files')
 HEADER_ONLY_PROTECTIONS = ('read_only',)
 
 
-def unprotected_result(map_path, root, log):
+def unprotected_result(map_path, root, log, force_override=False):
     from doctor.fix import unprotect
     p = job_progress.call_expr()
     d, _s = _muted(unprotect.diagnose, map_path, p)
@@ -183,7 +183,7 @@ def unprotected_result(map_path, root, log):
         - set(getattr(unprotect, 'LUA_ROUTE_ONLY', ()))
     )
     mpq -= set(getattr(unprotect, 'LIMIT_ONLY', ()))
-    if not mpq - set(HARMLESS_PROTECTIONS):
+    if not force_override and not mpq - set(HARMLESS_PROTECTIONS):
         return map_path
     output = os.path.join(root, 'unprotected.w3x')
     options = dict((x['hash_key'], False) for x in unprotect.steps(d) if x['action_code'] == 'fix' and
@@ -2202,6 +2202,117 @@ def object_id_lists(r, extract):
     return replacements
 
 
+def doodads_30(r, original):
+    from doctor.fix import doodads
+    a = mpqread.Archive(original)
+    game = doodads.game_ids()
+    defined = game | doodads.defined_ids(a)
+    valid_ids = doodads.drop_legacy(game | doodads.map_ids(a), defined)
+    doo = a.read('war3map.doo')
+    if not doo:
+        return []
+    new, done = doodads.rename_ids(doo, valid_ids)
+    if not done:
+        return []
+    d = doodads.read_data(doo)
+    placed = set(x['id'] for x in d.get('regs', ())) if d.get('on_close') else set()
+    file_set = {}
+    for fname in doodads.DOODAD_OBJECT_FILES:
+        b = a.read(fname)
+        if b:
+            file_set[fname] = b
+    pais, _feitos_p, _stayed = doodads.rename_parents(file_set, valid_ids, placed)
+    _writes(_destination(r.DATA, 'war3map.doo'), new)
+    for fname, data_bytes in pais.items():
+        _writes(_destination(r.DATA, fname), data_bytes)
+    return [(k.decode('latin-1') if isinstance(k, bytes) else k,
+             n.decode('latin-1') if isinstance(n, bytes) else n, q) for k, n, q in done]
+
+
+def _args_create_unit(body_text, opens):
+    max_depth = 0
+    args = []
+    begin = opens + 1
+    i = opens
+    while i < len(body_text):
+        c = body_text[i]
+        if c == '(':
+            max_depth += 1
+        elif c == ')':
+            max_depth -= 1
+            if max_depth == 0:
+                args.append(body_text[begin:i])
+                return args
+        elif c == ',' and max_depth == 1:
+            args.append(body_text[begin:i])
+            begin = i + 1
+        i += 1
+    return args
+
+
+def without_avul_uabi(r, extract):
+    from doctor.port import int32_balance
+    from doctor.data import objects
+    try:
+        body_text = open(r.CRU, 'rb').read().decode('latin-1')
+    except OSError:
+        return []
+    body_text = body_text.replace('\r\n', '\n').replace('\r', '\n')
+    ids = set()
+    for body in re.findall(r'(?ms)^function\s+\w+.*?^endfunction', body_text):
+        if "'Avul'" not in body and 'KK_tira_avul' not in body:
+            continue
+        if 'CreateUnit' not in body:
+            continue
+        removed_ones = set(re.findall(r"UnitRemoveAbility\s*\(\s*([A-Za-z_]\w*)\s*,\s*'Avul'\s*\)", body))
+        removed_ones |= set(re.findall(r"KK_tira_avul\s*\(\s*([A-Za-z_]\w*)\s*\)", body))
+        if not removed_ones:
+            continue
+        for m in re.finditer(r'(?m)^[ \t]*(?:set\s+|local\s+(?:unit\s+)?)([A-Za-z_]\w*)\s*=\s*CreateUnit\s*\(', body):
+            pair = body.find('(', m.start())
+            args = _args_create_unit(body, pair)
+            if len(args) < 2 or m.group(1) not in removed_ones:
+                continue
+            lit = re.fullmatch(r"\s*'([A-Za-z0-9_]{4})'\s*", args[1])
+            if lit:
+                ids.add(lit.group(1))
+    if not ids:
+        return []
+    folders = (r.DATA, os.path.join(r.ROOT, 'port', 'out', 'extract_en'), extract)
+    p = next((int32_balance._find_ci(f, ['war3map.w3u']) for f in folders
+              if f and os.path.isdir(f) and int32_balance._find_ci(f, ['war3map.w3u'])), None)
+    if not p:
+        return []
+    d = open(p, 'rb').read()
+    try:
+        ver, objs, _n = objects.read_objects_bytes(d, False, fname='war3map.w3u', with_end=True)
+    except objects.ObjectError:
+        return []
+    replacements = []
+    new_ones = []
+    for table, orig, new_object_id, mods in objs:
+        oid = (new_object_id.strip('\0') if new_object_id.strip('\0') else orig)
+        ms = []
+        for m in mods:
+            if m[1] == 3 and m[0] == 'uabi' and oid in ids:
+                pieces = m[4].split(b',')
+                if b'Avul' in pieces:
+                    fixed_tokens = [x for x in pieces if x != b'Avul']
+                    v = b','.join(fixed_tokens)
+                    replacements.append((oid, m[4].decode('latin-1'), v.decode('latin-1')))
+                    m = m[:4] + (v,) + m[5:]
+            ms.append(m)
+        new_ones.append((table, orig, new_object_id, objects.with_item_sets(ms, mods)))
+    if not replacements:
+        return []
+    output = objects.write_objects_bytes(ver, new_ones, False)
+    inside = os.path.normcase(os.path.abspath(r.DATA)) + os.sep
+    _writes(
+        p if os.path.normcase(os.path.abspath(p)).startswith(inside) else _destination(r.DATA, 'war3map.w3u'), output
+    )
+    return replacements
+
+
 def art_from_another_path(r, original):
     from doctor.models import art_audit
     script = os.path.join(r.OUT, 'war3map_pre_injecao.j')
@@ -2297,8 +2408,11 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             details['xor_art'] = dict((k, v) for k, v in _rx.items() if k != 'sha256')
         job_progress.topo('protection', 'Removing the map protection')
         from doctor.mpq import mpqdoctor
-        sp, _m, _u = mpqdoctor.is_sprotect(mpqread.Archive(original))
-        if sp:
+        _a0 = mpqread.Archive(original)
+        sp, _m, _u = mpqdoctor.is_sprotect(_a0)
+        _h0 = getattr(_a0, 'h', None)
+        sprotect_header = _h0 is not None and getattr(_h0, 'header_size', None) == 0x6F725053
+        if sp or sprotect_header:
             from doctor.mpq import sprotect_fix
             sprotect_fix.CRYPT = sprotect_fix.init_crypt()
             original = os.path.join(root, 'sprotect_fix.w3x')
@@ -2306,6 +2420,8 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             if isinstance(v, SystemExit):
                 raise Aborts('SProtect: %s' % v.code)
             log('0. SProtect undone')
+            if sprotect_header and not sp:
+                original = unprotected_result(original, root, log, force_override=True)
         else:
             original = unprotected_result(original, root, log)
         if os.path.normcase(output) == os.path.normcase(map_path):
@@ -2708,6 +2824,26 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             details['object_id_list_fixes'] = li
             log('6. %d object ID list(s) with junk after an ID fixed' % len(li))
         try:
+            dd, _s = _muted(doodads_30, r, original)
+        except Exception as e:
+            dd = e
+        if not isinstance(dd, list):
+            WARNINGS.append('the old doodad IDs a 3.0 patch renamed could not be fixed: %s' % (dd,))
+        elif dd:
+            details['doodads_30'] = dd
+            log('6. %d old doodad ID(s) renamed to their 3.0 IDs: %s' % (
+                sum(q for _a, _b, q in dd), ', '.join('%s -> %s (%d)' % x for x in dd)))
+        try:
+            av, _s = _muted(without_avul_uabi, r, extract)
+        except Exception as e:
+            av = e
+        if not isinstance(av, list):
+            WARNINGS.append('the unit types whose script removes Avul could not be fixed: %s' % (av,))
+        elif av:
+            details['avul_uabi'] = av
+            log('6. %d unit type(s) with Avul in uabi made vulnerable from birth: %s' % (
+                len(av), ', '.join('%s' % x[0] for x in av)))
+        try:
             from doctor.models import reforged_texture
             console_skin = None
             for console_folder in (r.DATA, extract):
@@ -2778,6 +2914,11 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 )
         job_progress.topo('checks', 'Checking the ported map')
         port_checks(original, output, details)
+        if slack >= 0:
+            from doctor.data import map_size
+            _bnet = map_size.bnet_warning(sz)
+            if _bnet:
+                WARNINGS.append(_bnet)
         details.update(output=output, bytes=sz, slack=slack, file_set=entrou,
                        result='ported' if slack >= 0 else 'ported, but above the 512 MiB the game opens')
     except Aborts as e:
