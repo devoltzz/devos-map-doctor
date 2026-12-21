@@ -200,8 +200,22 @@ function DzFrameGetTopMessage takes nothing returns integer
 endfunction
 
 function DzFrameHideInterface takes nothing returns nothing
+    local framehandle ui
+    local framehandle dz
     set DB_ui_escondida=true
     call BlzHideOriginFrames(true)
+    set ui=BlzGetFrameByName("ConsoleUI", 0)
+    if ui!=null and BlzFrameGetChildrenCount(ui)>5 then
+        set dz=BlzFrameGetChild(ui, 5)
+        if dz!=null and BlzFrameGetChildrenCount(dz)==0 and BlzFrameGetWidth(dz)>0.15 and BlzFrameGetWidth(dz)<0.2 then
+            call BlzFrameSetVisible(dz, false)
+            call BlzFrameClearAllPoints(dz)
+            call BlzFrameSetSize(dz, 0.0001, 0.0001)
+            call BlzFrameSetAbsPoint(dz, FRAMEPOINT_TOPRIGHT, -0.5, -0.5)
+        endif
+    endif
+    set dz=null
+    set ui=null
 endfunction
 
 function DzFrameEditBlackBorders takes real upperHeight,real bottomHeight returns nothing
