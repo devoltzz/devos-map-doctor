@@ -781,10 +781,29 @@ def _write_map(output, item_entries, map_header, sector_shift=3, level=6, all_it
             data_bytes += len(body)
             hash_entries.append((fname, hashes, len(blocks_v) - 1))
         if all_items:
-            tab = [(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE)] * hm
-            for i, (_name, (h1, h2), bi) in enumerate(hash_entries):
-                tab[i] = (h1, h2, 0, bi)
-            hv = [v for t in tab for v in t]
+            tab = [None] * hm
+            pending_ones = []
+            for fname, (h1, h2), bi in hash_entries:
+                if fname.startswith('unknown_files\\'):
+                    pending_ones.append((h1, h2, bi))
+                    continue
+                i0 = M.hashstr(fname, 0) & (hm - 1)
+                for k in range(hm):
+                    i = (i0 + k) & (hm - 1)
+                    if tab[i] is None:
+                        tab[i] = (h1, h2, bi)
+                        break
+            pos = 0
+            for h1, h2, bi in pending_ones:
+                while pos < hm and tab[pos] is not None:
+                    pos += 1
+                if pos >= hm:
+                    break
+                tab[pos] = (h1, h2, bi)
+                pos += 1
+            hv = []
+            for t in tab:
+                hv += [0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE] if t is None else [t[0], t[1], 0, t[2]]
         else:
             tab = [None] * hm
             for _name, (h1, h2), bi in hash_entries:
