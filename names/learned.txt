@@ -632,6 +632,7 @@ Alice_GOLYAT.MDX
 AlisaEcho_Portrait.blp
 als-tx7.mdx
 Amagi chan.mdx
+AmaterasuOkami.blp
 AN3.blp
 Android18_01_Body_MASK.blp
 Android18_Face_MASK.blp
@@ -12908,6 +12909,7 @@ cb_ice.mdx
 cb_jtsy.mdx
 cb_leidianzhiyi.mdx
 cb_zise.mdx
+Ccreate.blp
 CCSJ.blp
 cdch003.mdx
 cdch004.mdx
@@ -14643,6 +14645,7 @@ CD\WG\ZS5.BLP
 CD\WG\ZS6.blp
 CD\WG\ZS7.blp
 CD\WG\ZS8.blp
+Cequip.blp
 CFW.mdx
 chain grenade blue_0.blp
 chain grenade blue_3.blp
@@ -14752,6 +14755,7 @@ ch_msdz.mdx
 ch_tank_16_01.blp
 ch_tank_16_01_table.blp
 ch_zgts.mdx
+Cindust.blp
 ciyuanzhan.blp
 cjb_yue.mdx
 cjcf.blp
@@ -15026,12 +15030,14 @@ Class_Change_Zone_03.blp
 Class_Change_Zone_04.blp
 Class_Change_Zone_05.blp
 Clockwise2.BLP
+Cmercery.blp
 concrite and metal tube.blp
 concrite barier1.blp
 ConflagrateBlue.mdx
 COOLAA_D_Projectile_small.mdx
 coolxpc.tga
 CosmicStarfield_HighView.mdx
+Cpotion.blp
 CQ123.blp
 cq15-zhenhong_0.blp
 cq15-zhenhong_1.blp
@@ -15048,6 +15054,7 @@ cs-05_6.blp
 cs-05_7.blp
 csdbird.mdx
 CsKwzzZjVXw0.mdx
+Cteleport.blp
 CTLAST.mdx
 Cutscene_Echo_R_Ve3_birth.mdx
 Cutscene_Echo_R_Ve3_death.mdx
@@ -24943,6 +24950,24 @@ ReplaceableTextures\CommandButtonsDisabled\DIS0_9_2.blp
 ReplaceableTextures\CommandButtonsDisabled\DIS12255.blp
 ReplaceableTextures\CommandButtonsDisabled\DIS2HS20.blp
 ReplaceableTextures\CommandButtonsDisabled\DIS3HS15.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa025.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa026.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa027.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa028.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa029.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa030.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa031.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa032.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa033.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa034.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa035.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa036.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa037.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa038.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa039.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa040.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa041.blp
+ReplaceableTextures\CommandButtonsDisabled\DISa042.blp
 ReplaceableTextures\CommandButtonsDisabled\DISALTN.blp
 ReplaceableTextures\CommandButtonsDisabled\DISATCLugia.blp
 ReplaceableTextures\CommandButtonsDisabled\DISATCStimPack.blp
@@ -28841,6 +28866,26 @@ ReplaceableTextures\CommandButtons\210260921_015638005.blp
 ReplaceableTextures\CommandButtons\39dc7137-705f-43bb-97d2-45f1e95b8504 (1).BLP
 ReplaceableTextures\CommandButtons\70857385-8a98-4bcd-980d-4c41f7ae926e (1).BLP
 ReplaceableTextures\CommandButtons\978b17c7-a228-4612-a203-10573cb44a54.blp
+ReplaceableTextures\CommandButtons\a023.blp
+ReplaceableTextures\CommandButtons\a024.blp
+ReplaceableTextures\CommandButtons\a025.blp
+ReplaceableTextures\CommandButtons\a026.blp
+ReplaceableTextures\CommandButtons\a027.blp
+ReplaceableTextures\CommandButtons\a028.blp
+ReplaceableTextures\CommandButtons\a029.blp
+ReplaceableTextures\CommandButtons\a030.blp
+ReplaceableTextures\CommandButtons\a031.blp
+ReplaceableTextures\CommandButtons\a032.blp
+ReplaceableTextures\CommandButtons\a033.blp
+ReplaceableTextures\CommandButtons\a034.blp
+ReplaceableTextures\CommandButtons\a035.blp
+ReplaceableTextures\CommandButtons\a036.blp
+ReplaceableTextures\CommandButtons\a037.blp
+ReplaceableTextures\CommandButtons\a038.blp
+ReplaceableTextures\CommandButtons\a039.blp
+ReplaceableTextures\CommandButtons\a040.blp
+ReplaceableTextures\CommandButtons\a041.blp
+ReplaceableTextures\CommandButtons\a042.blp
 ReplaceableTextures\CommandButtons\ALTN.blp
 ReplaceableTextures\CommandButtons\ATCLugia.blp
 ReplaceableTextures\CommandButtons\ATCStimPack.blp
@@ -35545,6 +35590,7 @@ war3mapImported\Alphamon Ouryuken4.blp
 war3mapImported\Alphamon Ouryuken5.blp
 war3mapImported\als-tx121.blp
 war3mapImported\AltarOfFathomsBelow.blp
+war3mapImported\AmaterasuOkami.mdx
 war3mapImported\Amis-farewell.mp3
 war3mapImported\Amis-final.mp3
 war3mapImported\Amis-heart.mp3
@@ -37561,6 +37607,7 @@ war3mapImported\cb_jtsy_8.blp
 war3mapImported\cb_ltzy_0.blp
 war3mapImported\cb_ltzy_1.blp
 war3mapImported\cb_ltzy_2.blp
+war3mapImported\Ccreatemodel.mdx
 war3mapImported\CDBS1-01.blp
 war3mapImported\CDBS1-02.blp
 war3mapImported\CDBS1-03.blp
@@ -37614,6 +37661,7 @@ war3mapimported\Cello.blp
 war3mapImported\CentralTower_Ceiling_TopRaised.mdx
 war3mapimported\CentralTower_Wall.blp
 war3mapImported\CentralTower_Wall_Unshaded.mdx
+war3mapImported\Cequipmodel.mdx
 war3mapImported\cff2954c38c3bf512b64562cc93239c53.mdx
 war3mapImported\ch 01.mdx
 war3mapImported\ch 02.mdx
@@ -37802,6 +37850,7 @@ war3mapImported\CH_ZSYW_06.blp
 war3mapImported\CH_ZSYW_07.blp
 war3mapImported\CH_ZSYW_08.blp
 war3mapImported\CH_ZSYW_09.blp
+war3mapImported\Cindustmodel.mdx
 war3mapImported\City_LowWall_TallEndCapWithLantern_Fire130_Death.mdx
 war3mapImported\CJCD01.blp
 war3mapImported\CJCD02.blp
@@ -37839,6 +37888,7 @@ war3mapimported\CL_06.blp
 war3mapimported\CL_07.blp
 war3mapimported\CL_08.blp
 war3mapimported\CL_09.blp
+war3mapImported\Cmercerymodel.mdx
 war3mapImported\cominginclearly louder.mp3
 war3mapImported\cominginclearly.mp3
 war3mapImported\ComputerVengeance.mdx
@@ -37862,6 +37912,7 @@ war3mapImported\core_prob_5.blp
 war3mapImported\core_prob_6.blp
 war3mapImported\core_prob_7.blp
 war3mapImported\core_prob_8.blp
+war3mapImported\Cpotionmodel.mdx
 war3mapImported\Creep_huyenthach.mdx
 war3mapImported\Creep_langcot.mdx
 war3mapImported\Creep_luyenngucquythu.mdx
@@ -37883,6 +37934,7 @@ war3mapImported\csm_gantanhao.MDX
 war3mapImported\CS_Baoxiang_RedRune.blp
 war3mapImported\CS_Baoxiang_RedRune.mdx
 war3mapImported\CS_DMCJI_SHOU3.mdx
+war3mapImported\Cteleportmodel.mdx
 war3mapImported\CWG8_3A76_BP01.mdx
 war3mapImported\CWG8_3A76_BP02.mdx
 war3mapImported\CWG8_3A76_BP04.mdx
@@ -38781,6 +38833,7 @@ war3mapImported\dj-z2.mp3
 war3mapimported\dl2.mdx
 war3mapimported\dl3.mdx
 war3mapimported\dl4.mdx
+war3mapImported\dld.mdx
 war3mapimported\dlm1.mdx
 war3mapimported\dlm2.mdx
 war3mapimported\dlm3.mdx
@@ -43012,6 +43065,7 @@ war3mapImported\zhendijptx02.mdx
 war3mapImported\zhenshou.blp
 war3mapImported\zhenshou.mdx
 war3mapImported\zhiwu007.mdx
+war3mapImported\zhonglic2.mdx
 war3mapImported\zhoufangzunmx.mdx
 war3mapImported\zhoufangzunmx_0.blp
 war3mapImported\zhoufangzunmx_1.blp
