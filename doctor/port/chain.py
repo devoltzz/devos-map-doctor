@@ -34,6 +34,7 @@ from doctor.app import job_progress
 from doctor.port import field_table
 from doctor.port import char_table
 from doctor.port import ui_local
+from doctor.port import ui_frames_local
 from doctor.port import thread_local
 
 
@@ -658,6 +659,10 @@ def assemble(r, argv=None):
         r.THREAD_INFO = {'replacements': 0 if info['failures'] else info['replacements'],
                          'copies': 0 if info['failures'] else len(info['copies']), 'failures': list(info['failures'])}
         medidas['thread_fix'] = dict((k, r.THREAD_INFO[k]) for k in ('replacements', 'copies'))
+    if getattr(r, 'THREAD_FIX', False):
+        t, info_lf = ui_frames_local.aplica(t)
+        ui_frames_local.relata(info_lf)
+        r.LOCAL_FRAMES_INFO = info_lf
     branches = 'thread_fix' in exp_len
     roots_t, elseif_t = exp_len.get('thread_raizes'), bool(exp_len.get('thread_elseif'))
     found_t = thread_local.audit(t, branches=branches, roots=roots_t, elseif_local=elseif_t)
