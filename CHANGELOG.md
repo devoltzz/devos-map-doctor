@@ -3,6 +3,24 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.32 (2026-12-21)
+
+### Fixed
+
+- **Diagnosis, Runs on Reforged? and Port report, maps above 256 MB (W3_MSA_RPG_1_0A #275 and PRKR131 #276):** a Reforged Battle.net lobby downloads the map from the host to the players who do not have it, and above about 256 MB that download fails: the host plays and the other players are dropped or never receive the map. Both reported maps are above that size after the port. The Doctor now warns in the Diagnosis, in the Port report and in the "Runs on Reforged?" check (warning `map_too_large_bnet`) that a map above 256 MB may not reach the players in a lobby. It tells you to make the map smaller, or to have every player copy the file into `Documents\Warcraft III\Maps\Download` under the same name before joining. The existing 512 MiB limit is still a blocker.
+- **Port to Reforged, character creation buttons that did not answer (W3_MSA_RPG_1_0A #275):** the map hides the game interface with `DzFrameHideInterface` and draws its own buttons in the bottom right corner. The game's command-button mouse area (child 5 of `ConsoleUI`, about 0.175 x 0.159) stayed in place over the hidden interface and swallowed the clicks on those buttons. `DzFrameHideInterface` now hides that area and moves it off screen, as the hand-made ports do.
+- **Port to Reforged, login and character selection that never started (Legend RPG #262):** some M16 maps turn a platform flag off (`JNUse()` is false) when the server session only starts through `JNObjectMapInit`, `JNObjectCharacter*` or `JNObjectUser*`; the port answered `false` for that flag and the map's login and character selection never ran. The port now answers `true` when the map gates those server calls with it.
+- **Port to Reforged, training units that stayed invulnerable (Martial Arts RPG 2.5I Event #267):** in Reforged, removing the `Avul` ability from a unit does not clear the invulnerable state that came from its unit type. The layer now removes the ability before turning invulnerability off, and the port also removes `Avul` from the ability list (`uabi`) of the unit types that the script creates and makes non-invulnerable, so those units are vulnerable from birth. The port report lists the changed unit types.
+- **Port to Reforged, SProtect maps with many fake entries (Soul of Demon RPG 3.50 #269):** the SProtect detection missed an archive whose real entries were outnumbered by 147 fake entries, so the ported map kept the scrambled file table. The port now recognizes the `SProtect` header mark and forces the unprotected copy, which also removes the fake entries and writes a real file list. The SLK-to-skin step now finds `UnitUI.slk` and `ItemData.slk` without caring about capital letters (on the Linux build the maps saved on Windows missed them). The single-player lock rewrite now also treats `PauseGameOn` and `PauseGame(true)` as a lock and rewrites the condition function behind a trigger as well as the `IsGameSinglePlayer` variable.
+- **Port to Reforged, old doodad IDs that Reforged does not draw (Story RPG v39.03 #271):** a few doodad IDs were renamed by a 3.0 patch (`ASbl` to `ASHB`, `NSra` to `NSr0`, `DTsb` to `DTs0`). A map that still places the old IDs gets no doodads (and the editor can close on them), which fits the black screen or freeze on load in Story RPG. The port now renames those IDs in the map's doodad file and object files, as Open in World Editor already did.
+- **Port to Reforged, multiplayer desync when selecting a save or creating a character (DSKR 1.51 #272):** a helper that creates its window frames inside a `GetLocalPlayer()` branch creates them on the computer of the player who clicked, spending handle numbers there only; Reforged then drops players or desyncs. A new port pass finds map functions that create and destroy frames behind a boolean flag, creates those frames at map start on every computer and hides or shows them instead of destroying them. In the two-machine test of DSKR the traces and handle numbers stay equal through the character screen.
+
+### Known limits
+
+- Nothing in this release was tested in the game. The fixes for #262, #267, #269, #271 and #272 pass the port checks on fresh ports of those maps; the fix for #272 also passes the two-machine simulator test; the fix for #275's buttons and the size warning were checked on a fresh port of W3_MSA_RPG_1_0A. Smoke, battery and binary tests were not run in the Linux server session.
+- The local-frame pass only rewrites a function taking one boolean whose branches create frames or destroy them. A map that creates frames locally in another shape is left as it is and listed in the port report.
+- Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.31 (2026-12-21)
 
 ### Fixed
