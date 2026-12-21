@@ -419,6 +419,7 @@ class _Analysis(object):
         self.inline = language == 'lua'
         self.alias_funcs, self.alias_vars = {}, {}
         self._triggers = None
+        self._trig_conds = None
         self._units_deep = {}
         self.sets = {}
         for f in self.units:
@@ -723,13 +724,69 @@ class _Analysis(object):
                             out.setdefault(x.kids[0].name, []).append(a)
         return out
 
+    @property
+    def trigger_conditions(self):
+        if self._trig_conds is None:
+            self._trig_conds = self._trigger_conditions()
+        return self._trig_conds
+
+    def _trigger_conditions(self):
+        out = {}
+        for f in self.units:
+            for s in self._deep_of(f):
+                for x in _flat(s):
+                    if x.op == 'call' and x.name == 'TriggerAddCondition' and len(x.kids) == 2 and \
+                            x.kids[0].op == 'name':
+                        c = x.kids[1]
+                        if c.op == 'call' and c.name == 'Condition' and len(c.kids) == 1:
+                            c = c.kids[0]
+                        if c.op in ('ref', 'name') and c.name in self.funcs:
+                            out.setdefault(x.kids[0].name, []).append(c.name)
+        return out
+
     def scan(self):
         sites, others = [], []
         for f in self.units:
             if f.name not in self.alias_funcs:
                 self._scan_body(f, f.body, [], sites, others)
         self._probes(sites)
+        self._trigger_locks(sites, others)
         return sites, others
+
+    def _trigger_locks(self, sites, others):
+        for t, conds in self.trigger_conditions.items():
+            acts = self.triggers.get(t) or []
+            labels = set()
+            for a in acts:
+                if isinstance(a, str):
+                    fa = self.funcs.get(a)
+                    if fa is not None:
+                        labels |= self._locks([fa.body], fa)
+                else:
+                    body = getattr(a, 'body', None)
+                    if body is not None:
+                        labels |= self._locks([body], F('', [], [], body, False, 0))
+            if not (labels & PUNISH):
+                continue
+            for cname in conds:
+                if self.alias_funcs.get(cname) is not False:
+                    continue
+                fc = self.funcs.get(cname)
+                if fc is None:
+                    continue
+                rets = [s for s in fc.body if s.op == 'return']
+                if len(rets) != 1 or not rets[0].exprs:
+                    others.append({'function': cname, 'line': fc.line, 'kind': 'unfollowed', 'detection': D_FLAG})
+                    continue
+                st = rets[0]
+                terms = self.terms_in(st.exprs[0], fc)
+                if not terms:
+                    continue
+                if any(site.get('_ret') is st and site.get('function') == cname for site in sites):
+                    continue
+                what = ', '.join(lb for lb in LABEL_ORDER if lb in labels)
+                sites.append({'function': cname, 'line': st.line, 'detection': ', '.join(self._detections(terms, fc)),
+                              'what': what, '_ret': st, '_term': terms})
 
     def _probes(self, sites):
         for f in self.units:
@@ -884,6 +941,9 @@ class _Analysis(object):
                                     visit(target.body, depth, fn)
                         elif x.name == 'ExecuteFunc' and x.kids and self._text(x.kids[0]):
                             follow(self._text(x.kids[0]), depth)
+                        elif x.name == 'PauseGameOn' or (x.name == 'PauseGame' and len(x.kids) == 1 and
+                                                          x.kids[0].op == 'bool' and x.kids[0].value):
+                            labels.add(FREEZE)
                         elif x.name in self.funcs and x.name not in fn.locals:
                             follow(x.name, depth)
                     elif x.op == 'ref' or (x.op == 'name' and self.lang == 'lua' and x.name not in fn.locals):
@@ -1220,6 +1280,23 @@ def _patch_jass(text, sites):
                 raise _Refused('The Cheat call at line %d could not be matched to its text.' % ln)
             edits.setdefault(ln - 1, (site['function'], []))[1].append((toks[args[0]][1], toks[args[1]][2], None))
             continue
+        if '_ret' in site:
+            st = site['_ret']
+            ln = st.line
+            toks = _jass_tokens(lines[ln - 1]) if 0 < ln <= len(lines) else None
+            words = [t for t, _s, _e in toks] if toks else []
+            if not toks or words[0] != 'return':
+                raise _Refused('The return at line %d could not be matched to its text.' % ln)
+            cur = 1
+            for x, mp in site['_term']:
+                seq = _jass_toks(x.node)
+                j = -1 if seq is None else _find_seq(toks, seq, cur, len(toks))
+                if j < 0:
+                    raise _Refused('The return at line %d could not be matched to its text.' % ln)
+                edits.setdefault(ln - 1, (site['function'], []))[1].append(
+                    (toks[j][1], toks[j + len(seq) - 1][2], mp))
+                cur = j + len(seq)
+            continue
         node = site['_stmt'].node
         for k, terms in site['_terms']:
             ln = node.branch_lines[k]
@@ -1280,6 +1357,22 @@ def _patch_lua(text, sites):
             if args is None or any(text[s:e] != t for t, s, e in toks[args[0]:args[1] + 1]):
                 raise _Refused('The Cheat call at line %d could not be matched to its text.' % node.line)
             edits.append((toks[args[0]][1], toks[args[1]][2], None, site['function'], lines[args[0]]))
+            continue
+        if '_ret' in site:
+            st = site['_ret']
+            node = st.node
+            a = bisect.bisect_left(offs, node.span[0]) if node.span else 0
+            b = bisect.bisect_left(offs, node.span[1]) if node.span else 0
+            if not node.span or a >= len(toks) or toks[a][0] != 'return':
+                raise _Refused('The return at line %d could not be matched to its text.' % node.line)
+            cur = a + 1
+            for x, mp in site['_term']:
+                seq = _lua_toks(x.node)
+                j = -1 if seq is None else _find_seq(toks, seq, cur, b)
+                if j < 0 or any(text[s:e] != t for t, s, e in toks[j:j + len(seq)]):
+                    raise _Refused('The return at line %d could not be matched to its text.' % node.line)
+                edits.append((toks[j][1], toks[j + len(seq) - 1][2], mp, site['function'], lines[a]))
+                cur = j + len(seq)
             continue
         node = site['_stmt'].node
         ranges = _lua_conditions(kinds, texts, offs, node.span[0], node.span[1]) if node.span else None
@@ -1377,6 +1470,14 @@ def _change(text, language, sites, tree, strings):
             call = site['_cheat'].node.call
             call.args[0] = _emptied_node(call.args[0], language)
             continue
+        if '_ret' in site:
+            node = site['_ret'].node
+            targets = dict((id(x.node), mp) for x, mp in site['_term'])
+            if language == 'jass':
+                node.value = _wrap_nodes(node.value, targets, language)
+            else:
+                node.values = [_wrap_nodes(v, targets, language) for v in node.values]
+            continue
         node = site['_stmt'].node
         targets = dict((id(x.node), mp) for _k, terms in site['_terms'] for x, mp in terms)
         node.branches[:] = [(c if c is None else _wrap_nodes(c, targets, language), b) for c, b in node.branches]
@@ -1387,7 +1488,8 @@ def _change(text, language, sites, tree, strings):
     if again['found'] or again['reason']:
         raise _Refused('The changed script still ends the game in single player.')
     proof = {'parses': True, 'same_tree': True, 'sites_left': 0,
-             'terms': sum(len(t) for s in sites for _k, t in s.get('_terms', ())),
+             'terms': sum(len(t) for s in sites for _k, t in s.get('_terms', ())) +
+                      sum(len(s.get('_term', ())) for s in sites if '_ret' in s),
              'cheat_codes': sum(1 for s in sites if '_cheat' in s)}
     if language == 'jass':
         old_lines, new_lines = re.split(r'\r\n|\r|\n', text), re.split(r'\r\n|\r|\n', new)
