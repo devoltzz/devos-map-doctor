@@ -685,6 +685,121 @@ function DB_eh_msg takes integer id returns boolean
     return id!=0 and LoadBoolean(DB_msg_ht, id, 0)
 endfunction
 
+framehandle DB_msg_console=null
+boolean DB_msg_console_escondido=false
+
+function DB_msg_lk takes nothing returns real
+    local integer w=BlzGetLocalClientWidth()
+    local integer h=BlzGetLocalClientHeight()
+    local real prop
+    if w<=0 or h<=0 then
+        return 1.0
+    endif
+    set prop=I2R(w)/I2R(h)
+    if prop>2.4 then
+        set prop=2.4
+    endif
+    if prop>4.0/3.0 then
+        return prop*0.6/0.8
+    endif
+    return 1.0
+endfunction
+
+function DB_msg_lx takes real x returns real
+    local integer w=BlzGetLocalClientWidth()
+    local integer h=BlzGetLocalClientHeight()
+    local real prop
+    if w<=0 or h<=0 then
+        return x
+    endif
+    set prop=I2R(w)/I2R(h)
+    if prop>2.4 then
+        set prop=2.4
+    endif
+    if prop<=4.0/3.0 then
+        return x
+    endif
+    return x*(prop*0.6/0.8)-(prop*0.6-0.8)/2.0
+endfunction
+
+function DB_msg_console_esconde takes nothing returns nothing
+    local framehandle ui=DB_msg_console
+    local framehandle barra=null
+    local framehandle cmd=null
+    local framehandle inv=null
+    local framehandle capa=null
+    local framehandle tip=null
+    local framehandle tip2=null
+    local framehandle rec=null
+    local framehandle menu=null
+    local framehandle dz=null
+    if DB_msg_console_escondido then
+        return
+    endif
+    if ui==null then
+        set ui=BlzGetFrameByName("ConsoleUI", 0)
+    endif
+    if ui==null then
+        return
+    endif
+    set DB_msg_console_escondido=true
+    call BlzEnableUIAutoPosition(false)
+    if BlzFrameGetChildrenCount(ui)>5 then
+        set dz=BlzFrameGetChild(ui, 5)
+        if dz!=null and BlzFrameGetChildrenCount(dz)==0 and BlzFrameGetWidth(dz)>0.15 and BlzFrameGetWidth(dz)<0.2 then
+            call BlzFrameSetVisible(dz, false)
+            call BlzFrameClearAllPoints(dz)
+            call BlzFrameSetSize(dz, 0.0001, 0.0001)
+            call BlzFrameSetAbsPoint(dz, FRAMEPOINT_TOPRIGHT, -0.5, -0.5)
+        endif
+        set dz=null
+    endif
+    set cmd=BlzGetFrameByName("CommandBarFrame", 0)
+    if cmd!=null then
+        call BlzFrameSetParent(cmd, ui)
+    endif
+    set inv=BlzGetFrameByName("SimpleInventoryBar", 0)
+    if inv!=null then
+        call BlzFrameSetParent(inv, ui)
+        call BlzFrameSetVisible(inv, true)
+    endif
+    set tip=BlzGetOriginFrame(ORIGIN_FRAME_UBERTOOLTIP, 0)
+    if tip!=null then
+        call BlzFrameSetParent(tip, ui)
+    endif
+    set tip2=BlzGetOriginFrame(ORIGIN_FRAME_TOOLTIP, 0)
+    if tip2!=null then
+        call BlzFrameSetParent(tip2, ui)
+    endif
+    set barra=BlzGetFrameByName("ConsoleBottomBar", 0)
+    if barra!=null then
+        call BlzFrameSetVisible(barra, false)
+    endif
+    set rec=BlzGetFrameByName("ResourceBarFrame", 0)
+    if rec!=null then
+        call BlzFrameSetVisible(rec, true)
+    endif
+    set menu=BlzGetFrameByName("UpperButtonBarFrame", 0)
+    if menu!=null then
+        call BlzFrameSetVisible(menu, true)
+    endif
+    set capa=BlzGetFrameByName("SimpleInventoryCover", 0)
+    if capa!=null then
+        call BlzFrameClearAllPoints(capa)
+        call BlzFrameSetAbsPoint(capa, FRAMEPOINT_BOTTOMLEFT, 0.0, -6.0)
+        call BlzFrameSetAbsPoint(capa, FRAMEPOINT_BOTTOMRIGHT, 0.1, -6.0)
+    endif
+    set ui=null
+    set barra=null
+    set cmd=null
+    set inv=null
+    set capa=null
+    set tip=null
+    set tip2=null
+    set rec=null
+    set menu=null
+endfunction
+
 //{{KK_FIMSE:KK_UI_MSG}}
 function DzGetGameUI takes nothing returns integer
     return DB_origin(ORIGIN_FRAME_GAME_UI, 0)
@@ -1675,6 +1790,10 @@ function DzFrameSetSize takes integer frame,real w,real h returns nothing
     local framehandle f=DB_fh(frame)
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
+        if w>=0.02 and w<=0.6 and h>=0.02 and h<=0.5 then
+            call SaveReal(DB_msg_ht, frame, 1, w)
+            call SaveReal(DB_msg_ht, frame, 2, h)
+        endif
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
@@ -2063,14 +2182,70 @@ function DzFrameSetPoint takes integer frame,integer point,integer relativeFrame
     local framehandle f=DB_fh(frame)
     local framehandle r=DB_fh(relativeFrame)
     local real pad
+    local real mx
+    local real my
+    local real mw
+    local real mh
+    local real fx
+    local real fw
     if f==null then
         return
     endif
+    //{{KK_SE:KK_UI_MSG}}
+    if DB_msg_console!=null and f==DB_msg_console then
+        if relativeFrame==0 or relativeFrame!=DzGetGameUI() then
+            return
+        endif
+        if x+I2R(ModuloInteger(relativePoint, 3))*0.4<0.0 or x+I2R(ModuloInteger(relativePoint, 3))*0.4>0.8 or y+0.6-I2R(relativePoint/3)*0.3<0.0 or y+0.6-I2R(relativePoint/3)*0.3>0.6 then
+            call DB_msg_console_esconde()
+            return
+        endif
+    endif
+    //{{KK_FIMSE:KK_UI_MSG}}
     if frame==DB_dica_id or frame==DB_dica_id2 then
         return
     endif
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
+        if relativeFrame==0 or relativeFrame!=DzGetGameUI() or not LoadBoolean(DB_msg_ht, frame, 3) then
+            return
+        endif
+        if point!=0 and point!=2 and point!=6 and point!=8 then
+            return
+        endif
+        call SaveReal(DB_msg_ht, frame, 10+point*2, I2R(ModuloInteger(relativePoint, 3))*0.4+x)
+        call SaveReal(DB_msg_ht, frame, 11+point*2, 0.6-I2R(relativePoint/3)*0.3+y)
+        if point==6 and HaveSavedReal(DB_msg_ht, frame, 14) and HaveSavedReal(DB_msg_ht, frame, 15) then
+            set mx=LoadReal(DB_msg_ht, frame, 22)
+            set my=LoadReal(DB_msg_ht, frame, 23)
+            set mw=LoadReal(DB_msg_ht, frame, 14)-mx
+            set mh=LoadReal(DB_msg_ht, frame, 15)-my
+        elseif point==2 and HaveSavedReal(DB_msg_ht, frame, 22) and HaveSavedReal(DB_msg_ht, frame, 23) then
+            set mx=LoadReal(DB_msg_ht, frame, 22)
+            set my=LoadReal(DB_msg_ht, frame, 23)
+            set mw=LoadReal(DB_msg_ht, frame, 14)-mx
+            set mh=LoadReal(DB_msg_ht, frame, 15)-my
+        elseif point==0 and HaveSavedReal(DB_msg_ht, frame, 26) and HaveSavedReal(DB_msg_ht, frame, 27) then
+            set mx=LoadReal(DB_msg_ht, frame, 10)
+            set my=LoadReal(DB_msg_ht, frame, 27)
+            set mw=LoadReal(DB_msg_ht, frame, 26)-mx
+            set mh=LoadReal(DB_msg_ht, frame, 11)-my
+        elseif point==8 and HaveSavedReal(DB_msg_ht, frame, 10) and HaveSavedReal(DB_msg_ht, frame, 11) then
+            set mx=LoadReal(DB_msg_ht, frame, 10)
+            set my=LoadReal(DB_msg_ht, frame, 27)
+            set mw=LoadReal(DB_msg_ht, frame, 26)-mx
+            set mh=LoadReal(DB_msg_ht, frame, 11)-my
+        else
+            return
+        endif
+        if mx>=0.0 and my>=0.0 and mx+mw<=0.8 and my+mh<=0.6 and mw>=0.05 and mw<=0.5 and mh>=0.05 and mh<=0.4 then
+            set fx=DB_msg_lx(mx)
+            set fw=mw*DB_msg_lk()
+            call BlzFrameClearAllPoints(f)
+            call BlzFrameSetSize(f, fw, mh)
+            call BlzFrameSetAbsPoint(f, FRAMEPOINT_BOTTOMLEFT, fx, my)
+            call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+        endif
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
@@ -2162,12 +2337,30 @@ endfunction
 
 function DzFrameSetAbsolutePoint takes integer frame,integer point,real x,real y returns nothing
     local framehandle f=DB_fh(frame)
+    local real fax=0.0
+    local real faw=0.0
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
+        if f!=null and point>=0 and point<=8 and x>=0.0 and x<=0.8 and y>=0.0 and y<=0.6 and LoadBoolean(DB_msg_ht, frame, 3) and HaveSavedReal(DB_msg_ht, frame, 1) and HaveSavedReal(DB_msg_ht, frame, 2) then
+            set fax=DB_msg_lx(x)
+            set faw=LoadReal(DB_msg_ht, frame, 1)*DB_msg_lk()
+            call BlzFrameClearAllPoints(f)
+            call BlzFrameSetSize(f, faw, LoadReal(DB_msg_ht, frame, 2))
+            call BlzFrameSetAbsPoint(f, DB_p(point), fax, y)
+            call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+        endif
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
     if f!=null then
+        //{{KK_SE:KK_UI_MSG}}
+        if DB_msg_console!=null and f==DB_msg_console then
+            if x<0.0 or x>0.8 or y<0.0 or y>0.6 then
+                call DB_msg_console_esconde()
+                return
+            endif
+        endif
+        //{{KK_FIMSE:KK_UI_MSG}}
         if frame==DB_dica_id or frame==DB_dica_id2 then
             return
         endif
@@ -2213,6 +2406,7 @@ function DzFrameClearAllPoints takes integer frame returns nothing
     local framehandle f=DB_fh(frame)
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
+        call SaveBoolean(DB_msg_ht, frame, 3, true)
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
@@ -3469,6 +3663,9 @@ endfunction
 function DB_ui_pos_init takes nothing returns nothing
     local integer i=0
     set DB_pos_init=true
+    //{{KK_SE:KK_UI_MSG}}
+    set DB_msg_console=BlzGetFrameByName("ConsoleUI", 0)
+    //{{KK_FIMSE:KK_UI_MSG}}
     call DzGetGameUI()
     call DzFrameGetPortrait()
     call DzFrameGetTooltip()
