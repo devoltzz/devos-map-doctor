@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.31'
+VERSION = '3.0.32'
 
 STAGES = {
     'read_map': 'Reading the map...',
@@ -519,6 +519,10 @@ def diagnosis_text(d):
             out.append(('info', 'File list: missing (%s without a name).' % pluralize(lf['file_set'], 'file', 'files')))
         else:
             out.append(('info', 'File list: %s of %s files are named.' % (num(lf['named']), num(lf['file_set']))))
+    from doctor.data import map_size
+    _bnet = map_size.bnet_warning(d.get('byte_size'))
+    if _bnet:
+        out.append(('warning', _bnet))
     out.append(('', ''))
     ed = d['editor']
     status = ed.get('status')
