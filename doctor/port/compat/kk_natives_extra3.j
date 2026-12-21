@@ -128,6 +128,11 @@ function DzFrameFindByName takes string name,integer id returns integer
         call DB_caixa_registra(BlzGetFrameByName(name, id))
     endif
     //{{KK_FIMSE:KK_UI_CAIXA}}
+    //{{KK_SE:KK_UI_MSG}}
+    if id==0 and name=="ConsoleUI" and DB_msg_console==null then
+        set DB_msg_console=BlzGetFrameByName(name, id)
+    endif
+    //{{KK_FIMSE:KK_UI_MSG}}
     return DB_fid(BlzGetFrameByName(name, id))
 endfunction
 
