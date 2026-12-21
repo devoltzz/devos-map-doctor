@@ -5,6 +5,7 @@ import re
 from doctor.fix import unprotect
 from doctor.script import jass_ast
 from doctor.script import lua_ast
+from doctor.data import map_size
 from doctor.models import model_check
 from doctor.mpq import mpqread
 from doctor.script import missing_natives
@@ -1189,9 +1190,14 @@ def check(path, progress=None, diag=None, version=None):
         items.append(_item('truncated', 'blocker', 'The file is cut short: the end of the archive, where its tables '
                            'are, is missing. Only a complete copy can run.', 'none'))
         return _finish(res, False)
-    if (res['size'] or 0) > MAX_MAP and not version:
-        items.append(_item('map_too_large', 'blocker', 'The map is %s; the game does not list maps above 512 MiB.'
-                           % _mb(res['size']), 'none', size=res['size']))
+    if not version:
+        if (res['size'] or 0) > MAX_MAP:
+            items.append(_item('map_too_large', 'blocker', 'The map is %s; the game does not list maps above 512 MiB.'
+                               % _mb(res['size']), 'none', size=res['size']))
+        else:
+            bw = map_size.bnet_warning(res['size'])
+            if bw:
+                items.append(_item('map_too_large_bnet', 'warning', bw, 'doctor', size=res['size']))
     prot = diag.get('protections') or []
     codes = [x['code'] for x in prot]
     for x in prot:
