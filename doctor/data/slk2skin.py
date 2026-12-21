@@ -62,6 +62,18 @@ def write_skin(dest, models, heading):
     return len(models)
 
 
+def _file(folder, fname):
+    p = os.path.join(folder, fname)
+    if os.path.isfile(p):
+        return p
+    if os.path.isdir(folder):
+        low = fname.lower()
+        for f in sorted(os.listdir(folder)):
+            if f.lower() == low:
+                return os.path.join(folder, f)
+    return None
+
+
 def main():
     global EN, ORIG_UNITS
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -72,16 +84,16 @@ def main():
     for slk, id_column, dest, heading in (
             ('unitui.slk', 'unitUIID', 'UnitSkin.txt', 'Unit models'),
             ('itemdata.slk', 'itemID', 'ItemSkin.txt', 'Item models')):
-        p_en = os.path.join(EN, slk)
-        p_orig = os.path.join(ORIG_UNITS, slk)
-        if not os.path.isfile(p_en) and not os.path.isfile(p_orig):
+        p_en = _file(EN, slk)
+        p_orig = _file(ORIG_UNITS, slk)
+        if not p_en and not p_orig:
             print('%-14s is not in the map: nothing to move' % slk)
             continue
-        source = p_en if os.path.isfile(p_en) else p_orig
+        source = p_en or p_orig
         if source == p_en:
             _, col = read_models(p_en, id_column, 'file')
             if 'file' not in [v.lower() for v in col.values()]:
-                source = p_orig
+                source = p_orig or p_en
             print('%s of extract_en already lacks the column; reading from port/extract' % slk)
         models, col = read_models(source, id_column, 'file')
         tgt = os.path.join(EN, dest)
@@ -94,7 +106,7 @@ def main():
         n = write_skin(tgt, models, heading)
         print('%-14s -> %-14s %d models' % (slk, dest, n))
         keep_names = set(v for v in col.values() if v.lower() != 'file')
-        cols = C.filter_columns(source, p_en, keep_names)
+        cols = C.filter_columns(source, p_en or os.path.join(EN, slk), keep_names)
         print('%-14s rewritten without the model column: %d columns' % (slk, cols))
         total += n
     print('total models moved:', total)
