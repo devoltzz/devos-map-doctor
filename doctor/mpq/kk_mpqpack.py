@@ -547,13 +547,20 @@ def pack_to_map(path, out, names=(), index=True, progress=None, every=False):
         r = extract(path, tmp, names, index, progress)
         if r['layout'] is None:
             raise ValueError('no hidden KK record stream in this map')
+        last_named = {}
+        for i, (_f, h, real) in enumerate(zip(r['files'], r['pairs'], r['names'])):
+            if real is not None:
+                last_named[h] = i
         items, used, unnamed = [], set(), 0
-        for (disk, _size), h, real in zip(r['files'], r['pairs'], r['names']):
-            if real is None or real.lower() in used:
+        for i, ((disk, _size), h, real) in enumerate(zip(r['files'], r['pairs'], r['names'])):
+            dup = real is not None and last_named.get(h) != i
+            if real is None or dup or real.lower() in used:
                 unnamed += 1
                 if not every:
                     continue
                 real = 'unknown_files\\' + disk.rsplit('\\', 1)[-1]
+                if dup:
+                    h = None
             used.add(real.lower())
             items.append((real, h, os.path.join(tmp, disk.replace('\\', os.sep))))
         r['unnamed'] = unnamed
