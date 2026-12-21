@@ -326,6 +326,9 @@ def jnuse_gate(body_text):
         if re.search(r'\bJNObject(?:Character|User)(?:Init|Save)[ \t]*\(', body) and any(
                 re.match(r'[ \t]*(?:if|elseif)\b', line) and rx_use.search(line) for line in body.split('\n')):
             return 'true'
+    for body in re.findall(r'(?ms)^[ \t]*function\s+\w+.*?^[ \t]*endfunction', t):
+        if rx.search(body) and re.search(r'\bJNObject(?:Map|Character|User)\w*[ \t]*\(', body):
+            return 'true'
     return 'false'
 
 
