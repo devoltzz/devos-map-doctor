@@ -648,7 +648,7 @@ def assemble(r, argv=None):
               % (info['replacements'], len(info['copies']), ', '.join(info['copies'][:8])))
         verify('8b fix', exp_len['thread_fix'], {'replacements': info['replacements'], 'copies': len(info['copies'])})
     elif getattr(r, 'THREAD_FIX', False):
-        t_c, info = thread_local.fixable(t)
+        t_c, info = thread_local.fixable(t, methods=True)
         if info['failures']:
             print('WARNING 8b fix: refused, the text stays as it was (%s)' % '; '.join(info['failures'][:4]))
         else:
