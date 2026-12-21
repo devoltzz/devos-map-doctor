@@ -73,11 +73,29 @@ def _write_extracted(file_path, data_bytes):
         return
     try:
         from doctor.models import model_check
-        if not model_check.retag_800_layout(data_bytes)[0] and not _groups_above(data_bytes):
+
+        if (
+            not model_check.retag_800_layout(data_bytes)[0]
+            and not _groups_above(data_bytes)
+            and not _box_defect(data_bytes)
+        ):
             st = os.stat(file_path)
             NO_RETAG[os.path.normcase(file_path)] = (st.st_size, st.st_mtime_ns)
     except Exception:
         pass
+
+
+def _box_defect(data_bytes):
+    try:
+        from doctor.models import model_check
+        v = model_check.model_version(data_bytes)
+        if v is None or v > 800:
+            return False
+        from doctor.models import mdx_boxes
+        _unused, info = mdx_boxes.fix(data_bytes)
+        return bool(info.get('mats') or info.get('geo_ext'))
+    except Exception:
+        return False
 
 
 def _groups_above(data_bytes):
@@ -171,7 +189,12 @@ def unprotected_result(map_path, root, log):
     options = dict((x['hash_key'], False) for x in unprotect.steps(d) if x['action_code'] == 'fix' and
                    x['hash_key'].startswith('data:'))
     if not mpq - set(HARMLESS_PROTECTIONS) - set(HEADER_ONLY_PROTECTIONS):
-        options = dict((x['hash_key'], x['hash_key'] == 'mpq') for x in unprotect.steps(d) if x['action_code'] == 'fix')
+        keep_names = {'mpq'}
+        if code_part & set(['fake_entries', 'fake_files']):
+            keep_names |= set(['fake_list', 'listing'])
+        options = dict(
+            (x['hash_key'], x['hash_key'] in keep_names) for x in unprotect.steps(d) if x['action_code'] == 'fix'
+        )
     r, _s = _muted(unprotect.unprotect, map_path, output, p, diag=d, options=options)
     if isinstance(r, dict) and r.get('status') in ('done', 'partial') and os.path.isfile(output):
         log('0. the map protection removed first (%s)' % ', '.join(sorted(mpq)))
@@ -2569,8 +2592,10 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             log('6. %d binary model(s) under a .mdl name moved to .mdx: %s'
                 % (len(binary_mdls), ', '.join(n for n, _x, _d in binary_mdls[:6])))
         from doctor.models import model_check
+        from doctor.models import mdx_boxes
         retagged = []
         mdx_groups, failed_groups = [], []
+        box_models = []
         for mdx_root in (extract, os.path.join(r.OUT, 'arte')):
           if not os.path.isdir(mdx_root):
             continue
@@ -2584,6 +2609,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 try:
                     with open(mdx_path, 'rb') as h:
                         mdx_data = h.read()
+                    version_orig = model_check.model_version(mdx_data)
                     new_mdx, mdx_version = model_check.retag_800_layout(mdx_data)
                 except Exception:
                     continue
@@ -2596,6 +2622,15 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                     mdx_groups.append((mdx_rel.replace(os.sep, '\\'),) + mdx_groups_info)
                 elif mdx_groups_info:
                     failed_groups.append('%s (%s)' % (mdx_rel.replace(os.sep, '\\'), mdx_groups_info))
+                if version_orig is not None and version_orig <= 800:
+                    try:
+                        fixed_box, box_info = mdx_boxes.fix(new_mdx or mdx_data)
+                    except Exception:
+                        fixed_box, box_info = None, None
+                    if fixed_box is not None and fixed_box != (new_mdx or mdx_data) and \
+                            (box_info.get('mats') or box_info.get('geo_ext')):
+                        new_mdx = fixed_box
+                        box_models.append((mdx_rel.replace(os.sep, '\\'), box_info))
                 if new_mdx:
                     mdx_target = os.path.join(r.OUT, 'arte', mdx_rel)
                     os.makedirs(os.path.dirname(mdx_target), exist_ok=True)
@@ -2622,6 +2657,14 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             )
             log('6. %d model(s) retagged 800 (version tag above 800 over the 800 layout): %s'
                 % (len(retagged), ', '.join(x[0] for x in retagged[:6])))
+        if box_models:
+            details['box_report'] = box_models
+            WARNINGS.append('%d model(s) had a geoset with a bone index that is not a node or an empty box (the game '
+                            'can crash on load): fixed: %s' % (len(box_models), ', '.join(
+                              '%s (%s)' % (n, ', '.join(k for k in ('mats', 'geo_ext', 'modl_ext', 'seqs')
+                                                       if i.get(k))) for n, i in box_models[:6])))
+            log('6. %d model(s) with a box or bone-index defect fixed: %s'
+                % (len(box_models), ', '.join(x[0] for x in box_models[:6])))
         if sd_models:
             job_progress.topo('classic', 'Keeping the classic look of the game effects')
             from doctor.port import sd_models as _sd
