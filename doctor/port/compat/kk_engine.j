@@ -35,3 +35,10 @@ function KK_dano_dado takes integer edd returns integer
     endif
     return EXGetEventDamageData(edd)
 endfunction
+
+function KK_tira_avul takes unit u returns nothing
+    if u!=null then
+        call SetUnitInvulnerable(u,false)
+        call UnitRemoveAbility(u,'Avul')
+    endif
+endfunction
