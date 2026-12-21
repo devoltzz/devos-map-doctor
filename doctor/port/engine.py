@@ -14,6 +14,7 @@ DAMAGE_KEYS = {
 
 RX_DESTROYS = re.compile(r'\bcall[ \t]+DestroyTimer[ \t]*\(')
 RX_TYPE_CHECK = re.compile(r'(?<![\w.])IsUnitType\s*\(')
+RX_AVUL = re.compile(r'(?<![\w.])(UnitRemoveAbility(?:BJ)?)\s*\(')
 RX_TEXT = re.compile(r'//[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\\n]|\\.){1,4}\'', re.S)
 
 
@@ -69,6 +70,35 @@ def dead_swap(body_text):
         if len(args) != 2 or core_part[args[1][0]:args[1][1]].strip() != 'UNIT_TYPE_DEAD':
             continue
         replacements.append((m.start(), end_pos + 1, 'KK_unid_morta(%s)' % core_part[args[0][0]:args[0][1]].strip()))
+    return ui_local.apply_replacements(body_text, replacements), len(replacements)
+
+
+def avul_swap(body_text):
+    if 'Avul' not in body_text:
+        return body_text, 0
+    outside = _outside_text(body_text)
+    replacements = []
+    for m in RX_AVUL.finditer(body_text):
+        if not outside(m.start()):
+            continue
+        opens = m.end() - 1
+        end_pos = ui_local.on_close(body_text, opens)
+        if end_pos < 0:
+            continue
+        core_part = body_text[opens + 1:end_pos]
+        if '\n' in core_part:
+            continue
+        args = ui_local.arguments(core_part)
+        if len(args) != 2:
+            continue
+        a, b = [core_part[x[0]:x[1]].strip() for x in args]
+        if m.group(1) == 'UnitRemoveAbilityBJ':
+            abil, u = a, b
+        else:
+            u, abil = a, b
+        if abil not in ("'Avul'", '"Avul"') or not u:
+            continue
+        replacements.append((m.start(), end_pos + 1, 'KK_tira_avul(%s)' % u))
     return ui_local.apply_replacements(body_text, replacements), len(replacements)
 
 
@@ -148,10 +178,12 @@ def applies(body_text, expected_count=None, to_report=False):
     line_list = body_text.count('\n')
     body_text, n_dt = swap_destroy(body_text)
     body_text, n_dead = dead_swap(body_text)
+    body_text, n_avul = avul_swap(body_text)
     body_text, info['file_hash_checks'] = strip_file_hash_checks(body_text)
     body_text, info['empty_quest_text'] = empty_quest_text(body_text)
     info['destroy_timer'] = n_dt
     info['dead_unit'] = n_dead
+    info['avul'] = n_avul
     body_text, i_damage = swap_calls.applies(body_text, DAMAGE_SWAPS)
     failures.extend(i_damage['failures'])
     for native, hash_key in DAMAGE_KEYS.items():
@@ -172,6 +204,9 @@ def report_data(info):
     print('  trigger damage (not physical): %d UnitDamageTarget -> KK_dano_alvo, %d UnitDamageTargetBJ -> '
           'KK_dano_alvo_bj, %d EXGetEventDamageData -> KK_dano_dado'
           % (info.get('damage_target', 0), info.get('target_damage_bj', 0), info.get('damage_dealt', 0)))
+    if info.get('avul'):
+        print('  invulnerable: %d UnitRemoveAbility(u, \'Avul\') -> KK_tira_avul(u) (takes the invulnerable state off)'
+              % info['avul'])
     if info.get('empty_quest_text'):
         print('  quest: %d empty title/description literal(s) -> " " (the F9 quest log reads the empty text as a null '
               'pointer and closes the game)' % info['empty_quest_text'])
