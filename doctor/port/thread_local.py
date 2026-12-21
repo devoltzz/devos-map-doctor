@@ -321,6 +321,7 @@ RX_SC_M = re.compile(r'\bsc__([A-Za-z]\w*)[ \t]*\(')
 RX_REF = re.compile(r'\bfunction[ \t]+(\w+)')
 RX_EXEC_LIT = re.compile(r'\bExecuteFunc[ \t]*\([ \t]*"(\w+)"[ \t]*\)')
 COPY = 'KKH_'
+COPY_CODE = 'KKHC_'
 WAITS = re.compile(r'\b(TriggerSleepAction|PolledWait|TriggerWaitOnSleeps|GetTriggeringTrigger|GetTriggerEvalCount|'
                    r'GetTriggerExecCount)[ \t]*\(')
 
@@ -497,10 +498,42 @@ def fixable(body_text, turns_done=8, methods=False, calls=None, roots=None, else
         if info['failures']:
             return body_text, info
         order, done_names = [], set()
+        globals_block = []
         deps = dict((n, set(d for d in rx_kkh.findall(c) if d != n and (d in copies))) for n, c in copies.items())
         pending_ones = set(copies)
         while pending_ones:
             ready_ones = sorted(n for n in pending_ones if deps[n] <= done_names)
+            if not ready_ones and not globals_block:
+                for n in sorted(pending_ones):
+                    for d in sorted(set(RX_REF.findall(copies[n]))):
+                        g = d[len(COPY):]
+                        if (
+                            d in pending_ones
+                            and d != n
+                            and d.startswith(COPY)
+                            and g in gaps_found
+                            and d not in moved_ones
+                        ):
+                            copies[n] = re.sub(r'\bfunction[ \t]+%s\b' % re.escape(d), COPY_CODE + g, copies[n])
+                            if g not in globals_block:
+                                globals_block.append(g)
+                if globals_block:
+                    live_ones, work_queue = (
+                        set(),
+                        [d for c in replacements.values() for d in rx_kkh.findall(c) if d in copies],
+                    )
+                    work_queue += [n for n in copies if n in moved_ones]
+                    while work_queue:
+                        n = work_queue.pop()
+                        if n not in live_ones:
+                            live_ones.add(n)
+                            work_queue.extend(d for d in rx_kkh.findall(copies[n]) if d in copies and d != n)
+                    for n in [n for n in copies if n not in live_ones]:
+                        del copies[n]
+                    deps = dict((n, set(d for d in rx_kkh.findall(c) if d != n and (d in copies)))
+                                for n, c in copies.items())
+                    order, done_names, pending_ones = [], set(), set(copies)
+                    continue
             if not ready_ones:
                 info['failures'].append('cycle between copies: %s' % ', '.join(sorted(pending_ones)[:6]))
                 return body_text, info
@@ -509,6 +542,31 @@ def fixable(body_text, turns_done=8, methods=False, calls=None, roots=None, else
             pending_ones.difference_update(ready_ones)
         edits_made = [(gaps_found[f][0], gaps_found[f][1], c) for f, c in replacements.items()]
         edits_made += [(gaps_found[n][0], gaps_found[n][1], '') for n in moved_ones]
+        if globals_block:
+            globals_end_pos = re.search(r'(?m)^[ \t]*endglobals\b', body_text)
+            main_header = re.search(
+                r'(?m)^[ \t]*function[ \t]+main[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*'
+                r'(?:\r\n|\r|\n)(?:[ \t]*local\b[^\r\n]*(?:\r\n|\r|\n))*',
+                body_text,
+            )
+            late_ones = [g for g in globals_block if not main_header or gaps_found[g][0] > main_header.start()]
+            if (
+                not globals_end_pos
+                or not main_header
+                or late_ones
+                or globals_end_pos.start() > point
+                or main_header.start() < point
+                or 'main' in replacements
+            ):
+                info['failures'].append('ciclo entre copias pela referencia de %s: sem `globals`/`main` para o global '
+                                        '`code`' % ', '.join((late_ones or globals_block)[:4]))
+                return body_text, info
+            added = [
+                g for g in globals_block if not re.search(r'\bcode[ \t]+%s%s\b' % (COPY_CODE, re.escape(g)), body_text)
+            ]
+            edits_made.append((main_header.end(), main_header.end(), ''.join(
+                '\tset %s%s=function %s%s' % (COPY_CODE, g, g, nl) for g in added)))
+            info.setdefault('codes', []).extend(added)
         for a, b, c in sorted(edits_made, reverse=True):
             body_text = body_text[:a] + c + body_text[b:]
         info['replacements'] += len(replacements)
@@ -517,6 +575,12 @@ def fixable(body_text, turns_done=8, methods=False, calls=None, roots=None, else
             'synchronized code)' + nl + ''.join(copies[n].rstrip('\r\n') + nl for n in order)
         )
         body_text = body_text[:point] + block_entry + body_text[point:]
+        if globals_block and added:
+            body_text = (
+                body_text[: globals_end_pos.start()]
+                + ''.join('code %s%s=null%s' % (COPY_CODE, g, nl) for g in added)
+                + body_text[globals_end_pos.start() :]
+            )
         info['copies'] += [n for n in order if n not in moved_ones]
     return body_text, info
 
