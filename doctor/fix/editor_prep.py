@@ -1189,9 +1189,10 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
         _game = (doodads.game_ids(version_num=tgt['base']) if tgt is not None else doodads.game_ids()) \
             if _bd else set()
         if _bd and _game:
-            _valid = _game | doodads.map_ids(a) | set(extra_ids)
+            _definidos = doodads.defined_ids(a) | set(extra_ids)
+            _valid = _game | doodads.map_ids(a) | _definidos
             if _valid:
-                _valid = doodads.drop_legacy(_valid, _game | doodads.defined_ids(a) | set(extra_ids))
+                _valid = doodads.drop_legacy(_valid, _game | _definidos)
                 _placed = set(doodads.ids(_bd))
                 _bd, _renamed = doodads.rename_ids(_bd, _valid)
                 if _renamed:
