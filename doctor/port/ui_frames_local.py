@@ -16,6 +16,9 @@ RX_ENDIF = re.compile(r'^[ \t]*endif\b')
 RX_INITCT = re.compile(
     r'(?ms)^([ \t]*)function[ \t]+InitCustomTriggers[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\n(.*?)^\1endfunction\b'
 )
+RX_MAIN = re.compile(
+    r'(?ms)^([ \t]*)function[ \t]+main[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\n(.*?)^\1endfunction\b'
+)
 RX_LOCAL = re.compile(r'(?m)^[ \t]*local\b')
 RX_COMENTARIO = re.compile(r'//[^\n]*')
 RX_DESTROI_CHAMADA = re.compile(r'^[ \t]*call[ \t]+([A-Za-z_]\w*)[ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*\)[ \t]*$')
@@ -181,42 +184,85 @@ def aplica(texto):
         if not else_ok or not destroi:
             info['outside'].append('%s: ramo else nao e\' so\' destruicao dos quadros' % nome)
             continue
-        def _troca_local(linha):
-            for g, ng in novos_globais.items():
-                linha = re.sub(r'\b%s\b' % re.escape(g), ng, linha)
-            return linha
+        def _troca_local(linha, mapa):
+            out, i, n = [], 0, len(linha)
+            while i < n:
+                c = linha[i]
+                if c == '"':
+                    j = i + 1
+                    while j < n:
+                        if linha[j] == '\\':
+                            j += 2
+                            continue
+                        if linha[j] == '"':
+                            j += 1
+                            break
+                        j += 1
+                    out.append(linha[i:j])
+                    i = j
+                    continue
+                if c == "'":
+                    j = i + 1
+                    while j < n:
+                        if linha[j] == '\\':
+                            j += 2
+                            continue
+                        if linha[j] == "'":
+                            j += 1
+                            break
+                        j += 1
+                    out.append(linha[i:j])
+                    i = j
+                    continue
+                if c == '/' and i + 1 < n and linha[i + 1] == '/':
+                    out.append(linha[i:])
+                    break
+                if c.isalpha() or c == '_':
+                    j = i + 1
+                    while j < n and (linha[j].isalnum() or linha[j] == '_'):
+                        j += 1
+                    w = linha[i:j]
+                    out.append(mapa.get(w, w))
+                    i = j
+                    continue
+                out.append(c)
+                i += 1
+            return ''.join(out)
+        corpo_ren = [l if re.match(r'^[ \t]*local\b', l) else _troca_local(l, alvo) for l in linhas]
+        then_ren = corpo_ren[ini_then:ini_else]
+        else_ren = corpo_ren[ini_else2:fim_else]
         ini_linhas = []
-        for l in then_linhas:
-            l2 = _troca_local(l)
-            if RX_DZSHOW.match(l2):
+        for l in then_ren:
+            if RX_DZSHOW.match(l):
                 continue
-            ini_linhas.append(l2)
+            ini_linhas.append(l)
+        esconde = []
         for g in globais:
             g = alvo[g]
-            ini_linhas.append('if %s!=0 then' % g)
-            ini_linhas.append('call DzFrameShow(%s,false)' % g)
-            ini_linhas.append('endif')
+            esconde.append('if %s!=0 then' % g)
+            esconde.append('call DzFrameShow(%s,false)' % g)
+            esconde.append('endif')
+        ini_linhas = ['if %s==0 then' % alvo[globais[0]]] + ini_linhas + esconde + ['endif']
         ini_nome = 'KK_ui_ini_' + nome
         novo_then = []
-        for l in then_linhas:
-            mc = RX_SET_CRIA.match(l.strip())
+        for l in then_ren:
+            mc = RX_SET_CRIA.match(l)
             if mc:
                 g = mc.group(1)
-                if g in novos_globais:
-                    novo_then.append('set %s=%s' % (g, alvo[g]))
-                    novo_then.append('if %s==0 then' % g)
-                    novo_then.append(l)
-                    novo_then.append('endif')
-                else:
-                    novo_then.append('if %s==0 then' % g)
-                    novo_then.append(l)
-                    novo_then.append('endif')
+                novo_then.append('if %s==0 then' % g)
+                novo_then.append(l)
+                novo_then.append('endif')
             else:
                 novo_then.append(l)
-        dg = alvo[destroi[0][1]]
-        novo_else = ['if %s!=0 then' % dg, 'call DzFrameShow(%s,false)' % dg, 'endif']
-        novo_corpo = '\n'.join(linhas[:ini_then] + novo_then + linhas[ini_else:ini_else2] + novo_else +
-                               linhas[fim_else:])
+        novo_else, vistos = [], []
+        for _fn, old in destroi:
+            dg = alvo[old]
+            if dg in vistos:
+                continue
+            vistos.append(dg)
+            novo_else.extend(('if %s!=0 then' % dg, 'call DzFrameShow(%s,false)' % dg, 'endif'))
+        novo_corpo = '\n'.join(corpo_ren[:ini_then] + novo_then + corpo_ren[ini_else:ini_else2] + novo_else +
+                               corpo_ren[fim_else:])
         achados.append((f, nome, ini_nome, globais, novos_globais, ini_linhas, novo_corpo))
 
     if not achados:
@@ -228,7 +274,7 @@ def aplica(texto):
         ind = f['indent']
         for g in sorted(novos_globais):
             globais_novos.append('%s %s=0' % ('integer', novos_globais[g]))
-        helper = [ind + MARCA + ' ' + nome + ' nasce em toda maquina (InitCustomTriggers)',
+        helper = [ind + MARCA + ' ' + nome + ' nasce em toda maquina (fim do main)',
                   ind + 'function ' + ini_nome + ' takes nothing returns nothing'] + ini_linhas + \
                  [ind + 'endfunction', '']
         novo = (
@@ -238,20 +284,29 @@ def aplica(texto):
         info['functions'].append(
             {'fname': nome, 'begin': ini_nome, 'globals_block': globais, 'replacements': len(globais)}
         )
+    ordem = [x[1] for x in achados]
+    info['functions'].sort(key=lambda x: ordem.index(x['fname']))
     if globais_novos:
         mg = re.search(r'(?m)^[ \t]*endglobals\b', norm)
         if mg:
             norm = norm[:mg.start()] + '\n'.join(globais_novos) + '\n' + norm[mg.start():]
-    m = RX_INITCT.search(norm)
+    m = RX_MAIN.search(norm)
     if m:
         ind = m.group(1)
         chamadas = [ind + '    call ' + x['begin'] + '()' for x in info['functions']]
         pos = m.end() - len('endfunction') - len(ind)
         norm = norm[:pos] + '\n'.join(chamadas) + '\n' + norm[pos:]
     else:
-        for x in info['functions']:
-            norm = norm.replace(x['begin'] + ' takes nothing returns nothing\n',
-                                x['begin'] + ' takes nothing returns nothing\n', 1)
+        m = RX_INITCT.search(norm)
+        if m:
+            ind = m.group(1)
+            chamadas = [ind + '    call ' + x['begin'] + '()' for x in info['functions']]
+            pos = m.end() - len('endfunction') - len(ind)
+            norm = norm[:pos] + '\n'.join(chamadas) + '\n' + norm[pos:]
+        else:
+            for x in info['functions']:
+                norm = norm.replace(x['begin'] + ' takes nothing returns nothing\n',
+                                    x['begin'] + ' takes nothing returns nothing\n', 1)
     return norm.replace('\n', nl), info
 
 
