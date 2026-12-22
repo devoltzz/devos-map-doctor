@@ -1,6 +1,7 @@
 # The viewers: the files of a map with a preview, the script, and the trigger tree.
 import base64
 import io
+import json
 import math
 import os
 import re
@@ -38,7 +39,7 @@ CAMPAIGN_SEEDS = tuple('war3campaign.' + e for e in ('w3f', 'w3u', 'w3t', 'w3a',
                                                       'imp')) + ('war3campaignSkin.txt', 'war3campaignMisc.txt')
 
 IMAGE_EXT = tuple(mpqnames.IMAGE_EXT) + ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp')
-MODEL_EXT = tuple(mpqnames.MODEL_EXT)
+MODEL_EXT = tuple(mpqnames.MODEL_EXT) + ('.mdxs',)
 SOUND_MIME = {'.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac'}
 SCRIPT_EXT = {'.j': 'jass', '.ai': 'jass', '.lua': 'lua'}
 TEXT_EXT = tuple(sorted(set(mpqnames.EXT_TEXT) - set(SCRIPT_EXT))) + ('.wts',)
@@ -55,6 +56,7 @@ _NAMES = {}
 _INDEX = []
 _MHEC = {}
 _D7RS = {}
+_MDX2 = {}
 _BASE = {}
 _SNIFF = []
 
@@ -83,6 +85,7 @@ def forget():
     _NAMES.clear()
     _MHEC.clear()
     _D7RS.clear()
+    _MDX2.clear()
     _BASE.clear()
     del _SNIFF[:]
     mpqread.clear_cache()
@@ -140,6 +143,13 @@ def _game_block(a, name):
     return r[1]
 
 
+def _existe(a, name):
+    if _game_block(a, name) is not None:
+        return True
+    from doctor.mpq import mpqplus
+    return mpqplus.present(a, name)
+
+
 def kind_of(name):
     ext = os.path.splitext(name)[1].lower()
     if name.lower() == '(listfile)':
@@ -189,6 +199,8 @@ def _sniff_content(data):
         return 'other', '.bin'
     if data[:4] == b'MHEC':
         return 'model', '.mdx'
+    if data[:4] == b'MDXS':
+        return 'model', '.mdxs'
     if _webp(data):
         return 'image', '.webp'
     for magic, e in PLUGIN_MAGIC:
@@ -269,6 +281,61 @@ def _plain_model(path, data, out=None):
     count = out.setdefault('mhec', {'decoded': 0, 'failed': 0}) if out is not None else {'decoded': 0, 'failed': 0}
     try:
         plain = mhec.decode_mhec(data, _mhec_key(path, data))
+    except Exception:
+        count['failed'] += 1
+        return data
+    count['decoded'] += 1
+    return plain
+
+
+def _mdx2_key(path):
+    k = _key(path)
+    if k not in _MDX2:
+        chave = None
+        try:
+            from doctor.models import mdx2_release
+            from doctor.mpq import mpqplus
+            a, _notes = _open(path)
+            r = a.find(mdx2_release.index_name())
+            if r:
+                indice = bytes(a.read(mdx2_release.index_name(), bi=r[1]) or b'')
+                dlls = []
+                for n in unprotect.map_names(a):
+                    if not n.lower().endswith('.dll'):
+                        continue
+                    try:
+                        bi = _game_block(a, n)
+                        if bi is not None and a.blocks[bi][2] >= 4096:
+                            dlls.append(bytes(a.read(n, bi=bi) or b''))
+                    except Exception:
+                        pass
+                t = mpqplus.opens(a)
+                if t:
+                    for te in t.hash_entries():
+                        if te['name'].lower().endswith('.dll') and te['size'] >= 4096:
+                            try:
+                                dlls.append(t.read_data(te['name']))
+                            except Exception:
+                                pass
+                if dlls:
+                    chave = mdx2_release.release_key(indice, dlls)
+        except Exception:
+            chave = None
+        _MDX2.clear()
+        _MDX2[k] = chave
+    return _MDX2[k]
+
+
+def _plain_mdx2(path, name, data, out=None):
+    if bytes(data[:4]) != b'MDX2':
+        return data
+    count = out.setdefault('mdx2', {'decoded': 0, 'failed': 0}) if out is not None else {'decoded': 0, 'failed': 0}
+    from doctor.models import mdx2_release
+    try:
+        key = _mdx2_key(path)
+        if key is None:
+            raise ValueError('no release key')
+        plain, _undone = mdx2_release.unprotect(data, key)
     except Exception:
         count['failed'] += 1
         return data
@@ -405,6 +472,20 @@ def list_files(path, progress=None, dictionary=True, classify=False):
             known.setdefault(n, bi)
             out['files'].append({'name': n, 'size': a.blocks[bi][2], 'stored': _stored(a, bi, n), 'kind': kind_of(n),
                                  'known_name': True, 'block': bi, 'about': _about(n)})
+        try:
+            from doctor.mpq import mpqplus
+            tail = mpqplus.opens(a)
+        except Exception:
+            tail = None
+        if tail:
+            have = set(f['name'].upper() for f in out['files'])
+            for te in tail.hash_entries():
+                n = te['name']
+                if n.upper() in have:
+                    continue
+                have.add(n.upper())
+                out['files'].append({'name': n, 'size': te['size'], 'stored': None, 'kind': kind_of(n),
+                                     'known_name': True, 'block': None, 'about': _about(n), 'tail': True})
         unnamed = mpqnames.unnamed_blocks(a, set(known.values()))
         if dictionary and unnamed:
             say('Looking up the unnamed files in the name list')
@@ -480,6 +561,13 @@ def _read(a, name):
     name = name.replace('/', '\\')
     bi = _game_block(a, name)
     if bi is None:
+        from doctor.mpq import mpqplus
+        t = mpqplus.opens(a)
+        e = t.entry(name) if t else None
+        if e is not None:
+            if e['size'] > READ_MAX:
+                raise ValueError('too large to read (%d bytes)' % e['size'])
+            return t.read_data(name), None
         raise LookupError('the map has no file named %s' % name)
     if a.blocks[bi][2] > READ_MAX:
         raise ValueError('too large to read (%d bytes)' % a.blocks[bi][2])
@@ -737,7 +825,49 @@ NODE_NAMES = {'BONE': 'bones', 'HELP': 'helpers', 'ATCH': 'attachments', 'CLID':
 def model_info(data, has_file=None):
     if data[:4] == b'MDLX':
         return _mdx_info(data, has_file)
+    if data[:4] == b'MDXS':
+        return _mdxs_info(data, has_file)
     return _mdl_info(data, has_file)
+
+
+def _mdxs_info(data, has_file=None):
+    import json
+    info = {'format': 'MDXS', 'version': None, 'name': '', 'textures': [], 'sequences': [], 'geosets': 0,
+            'vertices': 0, 'materials': 0, 'nodes': {}, 'chunks': ['glTF', 'JSON'], 'problem': None}
+    try:
+        if len(data) < 40:
+            raise ValueError('MDXS shorter than its header')
+        info['version'] = struct.unpack_from('<I', data, 4)[0]
+        if data[20:24] == b'glTF' and data[36:40] == b'JSON':
+            jlen = struct.unpack_from('<I', data, 32)[0]
+            js = json.loads(data[40:40 + jlen].decode('utf-8'))
+        else:
+            p = data.find(b'JSON')
+            if p < 0:
+                raise ValueError('no JSON chunk')
+            js = json.loads(data[p + 4:].decode('utf-8', 'ignore').split('\x00', 1)[0])
+        meshes = js.get('meshes') or []
+        accessors = js.get('accessors') or []
+        verts = 0
+        for m in meshes:
+            for pr in m.get('primitives') or []:
+                ai = (pr.get('attributes') or {}).get('POSITION')
+                if isinstance(ai, int) and 0 <= ai < len(accessors):
+                    verts += int(accessors[ai].get('count') or 0)
+        info['geosets'] = len(meshes)
+        info['vertices'] = verts
+        info['materials'] = len(js.get('materials') or [])
+        info['nodes'] = {'nodes': len(js.get('nodes') or []), 'skins': len(js.get('skins') or [])}
+        for a in js.get('animations') or []:
+            info['sequences'].append({'name': a.get('name') or '', 'start': 0, 'end': 0, 'looping': True})
+        for img in js.get('images') or []:
+            uri = img.get('uri')
+            if uri:
+                info['textures'].append(_texture(uri, 0, has_file))
+        info['name'] = (js.get('scenes') or [{}])[0].get('name') or ''
+    except Exception as e:
+        info['problem'] = '%s: %s' % (type(e).__name__, e)
+    return info
 
 
 def _texture(path, rid, has_file):
@@ -835,6 +965,8 @@ def _content_kind(name, data):
         return 'other', ext
     if kind == 'model' and ext == '.mdx' and not data.startswith(b'MDLX'):
         return 'other', ext
+    if kind == 'model' and ext == '.mdxs' and not data.startswith(b'MDXS'):
+        return 'other', ext
     if kind == 'sound' and not data.startswith(tuple(m for m, _e in SOUND_MAGIC)):
         return 'other', ext
     return kind, ext
@@ -845,7 +977,7 @@ def preview(path, name, max_bytes=PREVIEW_MAX, max_side=MAX_SIDE, image_format='
     try:
         a, _notes = _open(path)
         data, out['block'] = _read(a, name)
-        data = _plain_model(path, _plain_d7rs(path, name, data))
+        data = _plain_model(path, _plain_mdx2(path, name, _plain_d7rs(path, name, data)))
     except (Exception, SystemExit) as e:
         out['error'] = _error(e)
         return out
@@ -863,7 +995,7 @@ def preview(path, name, max_bytes=PREVIEW_MAX, max_side=MAX_SIDE, image_format='
             mime = next((SOUND_MIME[e] for m, e in SOUND_MAGIC if data.startswith(m)), SOUND_MIME.get(ext))
             out.update(data=_b64(data[:max_bytes]), mime=mime, truncated=len(data) > max_bytes)
         elif kind == 'model':
-            out['info'] = model_info(data, lambda p: _game_block(a, p.replace('/', '\\')) is not None)
+            out['info'] = model_info(data, lambda p: _existe(a, p.replace('/', '\\')))
         else:
             out.update(_hex(data))
             out['kind'] = kind
@@ -957,7 +1089,8 @@ def extract(path, names, out_dir, progress=None, overwrite=False):
         try:
             data, _bi = _read(a, name)
             ext = _sniff(data)[1] if name.startswith('#') else ''
-            data = _plain_texture(name, _plain_model(path, _plain_d7rs(path, name, data, out), out), out)
+            data = _plain_texture(name, _plain_model(path, _plain_mdx2(path, name, _plain_d7rs(
+                path, name, data, out), out), out), out)
             _write(root, name, safe_path(name, ext), data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -975,6 +1108,8 @@ def model_refs(data):
         from doctor.models import art_audit
         from doctor.models import mdxtex
         refs = list(mdxtex.mdx_textures(data)) + art_audit.emitters(data)
+    elif data[:4] == b'MDXS':
+        refs = []
     else:
         text = decode_text(data, len(data))['text']
         refs = RX_MDL_IMAGE.findall(text) + RX_MDL_EMITTED.findall(text)
@@ -994,7 +1129,7 @@ def _resolve(a, ref, model_rel, by_base):
     if folder and '\\' not in ref:
         cands += [folder.replace('/', '\\') + '\\' + c for c in list(cands)]
     for c in cands:
-        if _game_block(a, c) is not None:
+        if _existe(a, c):
             return c, safe_path(c)
     base_name = ref.rsplit('\\', 1)[-1]
     hits = by_base.get(base_name.upper()) or []
@@ -1083,7 +1218,8 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             if rel.upper() in done:
                 continue
             done.add(rel.upper())
-            data = _plain_texture(name, _plain_model(path, _plain_d7rs(path, name, data, out), out), out)
+            data = _plain_texture(name, _plain_model(path, _plain_mdx2(path, name, _plain_d7rs(
+                path, name, data, out), out), out), out)
             _write(root, name, rel, data, overwrite, out, folders)
         except (Exception, SystemExit) as e:
             out['failed'].append({'name': name, 'reason': _error(e)})
@@ -1109,7 +1245,8 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             try:
                 ref_data, _bi = _read(a, ref_name)
                 done.add(ref_rel.upper())
-                ref_data = _plain_texture(ref_name, _plain_d7rs(path, ref_name, ref_data, out), out)
+                ref_data = _plain_texture(ref_name, _plain_mdx2(path, ref_name, _plain_d7rs(
+                    path, ref_name, ref_data, out), out), out)
                 _write(root, ref_name, ref_rel, ref_data, overwrite, out, folders)
                 out['textures'] += 1
             except (Exception, SystemExit) as e:
