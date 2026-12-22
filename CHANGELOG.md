@@ -3,6 +3,26 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.33 (2026-12-22)
+
+### Fixed
+
+- **Diagnosis, Port report and "Runs on Reforged?" check, Battle.net lobby download warning (TOFRPG B20.2 #295):** the warning now starts at 128 MB instead of 256 MB, so a ported map above about 128 MB (such as the 165.2 MiB ported TOFRPG) is flagged before players fail to download it or get disconnected in a Battle.net lobby. The advice stays the same: make the map smaller, or have every player copy the file into `Documents\Warcraft III\Maps\Download` under the same name before joining.
+- **Doodad IDs written by optimizers (LoDRPGN1.41G #297):** some tools leave doodad IDs that start with `.` or `\` (such as `.D03`, `.D01`, `\D0K`). The Doctor now reads those IDs from the map's object files and SLK tables, counts the objects the map itself defines as valid, and no longer reports or rejects them in Fix map, Open in World Editor and Port. The Port also removes placed doodads whose object ID does not exist, so the editor and Reforged do not stumble on them.
+- **Local interface frames created at map start (LoDRPGN1.41G #297, Last Third Story RPG S2 1.2f #300):** the pass that moves frames created inside local UI code to map start now runs its helper at the end of `main`, after the map's initialization triggers, TOC and parent frames exist. It stores the global handle when the fallback creation runs and hides every frame it creates, so frames are not duplicated and their parents are present.
+- **UI files that replace the game's own (Story RPG v39.03 #283, DSKR 1.51 #286, Last Third Story RPG S2 1.2f #300):** the Port removes the map's `UI\` files whose path belongs to the game (14 on Last Third Story, 2 on Story RPG, 3 on DSKR). These replacements can leave the loading screen black or crash Reforged. The Port report lists the files it removed.
+- **Classic object inheritance on SLK-profile maps (Martial Arts RPG 2.5I Event #278):** the Port now runs the classic object data pass on SLK-profile maps as well, so inherited fields such as empty ability requirements (`areq`) in the ported `war3map.w3a` and `war3map.w3t` come out right (the reported map's A002, A016 and A017 no longer end with an empty `areq`).
+- **CzDoLib packed Lua modules (射完这支箭就下班 #282):** the module reader now understands `CzDoLib` packed containers (`_PACK_`) and exposes their Lua modules. The Lua route is kept when packed Lua modules carry the game, and `motor.lua` starts `package.searchers` with the four standard slots. The port and the simulator load the map's 398 modules.
+- **KKWE decompiler, negative approximate reals (神庙生存 #285):** the decompiler caches the magnitude of a negative approximate real instead of rebuilding it for every comparison, so the restored script proof no longer reports a false literal difference (`POP` against `NEGATE`).
+- **M16/JN save cost and success reply (DSKR 1.51 #286):** `kk_jn` caches Base64 conversions and takes a direct path for the standard Base64 regex (a 400 B save drops from about 271k to 91k operations), and the reply reader finds a success word contained in the result, such as `JNStringContains(result,"성공")`.
+- **JNGetLocalDateTime emulated clock (W3_MSA_RPG_1_0A #288):** the native now reads the emulated clock and keeps its return on one line; maps that use it get the clock enabled by the port.
+- **Heavy interface frame builders split across threads (Blc1.013_Fix1 #291):** a new `ops_chunks` pass and Port step 9d split functions that assemble interface frames in one call into sequential chunks and loop helpers, so no thread passes the game's operation limit. On Blc1 this splits 11 functions that the port report listed as local triggers.
+- **war3-map-framework archives (issue #234):** the Doctor reads the signed `war3-license.bin` manifest (`W3LC0001`) to name MPQ files when the map has no `(listfile)`, and reads the `mpq-plus-tail-v2` archive after the MPQ. Files lists, extraction and model export now cover those archives, including MDXS preview and the MDX2 models decrypted with the map's own release.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+
 ## 3.0.32 (2026-12-21)
 
 ### Fixed
