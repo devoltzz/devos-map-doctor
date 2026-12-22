@@ -11748,6 +11748,8 @@ Boss Red Dragon.mdx
 Boss Red Dragon1.blp
 Boss Red Dragon2.blp
 Boss Red Dragon3.blp
+Boss Sonic Boom Crassimor.blp
+Boss Sonic Boom Crassimor.mdx
 bossdpg.mdx
 bosslique_0.blp
 bosslique_1.blp
@@ -30032,6 +30034,7 @@ ReplaceableTextures\CommandButtons\ATCLugia.blp
 ReplaceableTextures\CommandButtons\ATCStimPack.blp
 ReplaceableTextures\CommandButtons\b4081c1e-5a36-4551-9804-3163d629d94d.BLP
 ReplaceableTextures\CommandButtons\b4c483deb56c74e09bfc44846dd58d40.BLP
+ReplaceableTextures\CommandButtons\BTN Boss28.blp
 ReplaceableTextures\CommandButtons\BTN Hero Assassin01.blp
 ReplaceableTextures\CommandButtons\BTN Hero Assassin02.blp
 ReplaceableTextures\CommandButtons\BTN Hero Assassin03.blp
@@ -30078,6 +30081,11 @@ ReplaceableTextures\CommandButtons\BTN Rma 11.blp
 ReplaceableTextures\CommandButtons\BTN Rma 12.blp
 ReplaceableTextures\CommandButtons\BTN Rwp 11.blp
 ReplaceableTextures\CommandButtons\BTN Rwp 12.blp
+ReplaceableTextures\CommandButtons\BTN Weapon185.blp
+ReplaceableTextures\CommandButtons\BTN Weapon186.blp
+ReplaceableTextures\CommandButtons\BTN Weapon187.blp
+ReplaceableTextures\CommandButtons\BTN Weapon188.blp
+ReplaceableTextures\CommandButtons\BTN Weapon189.blp
 ReplaceableTextures\CommandButtons\BTNAccumulatedColors.blp
 ReplaceableTextures\CommandButtons\BTNAliceSkillR.blp
 ReplaceableTextures\CommandButtons\BTNAltria2_Art.blp
@@ -34806,10 +34814,12 @@ UI\DecorateMenu Page Previous.tga
 UI\DecorateMenu Tab AuraB.tga
 UI\DecorateMenu Tab RuneB.tga
 UI\DecorateMenu Tab TitleB.tga
+UI\DecorateMenu Tab WeaponB.tga
 UI\DecorateMenu Tab WingB.tga
 UI\DecorateMenu Title Aura.tga
 UI\DecorateMenu Title Rune.tga
 UI\DecorateMenu Title Title.tga
+UI\DecorateMenu Title Weapon.tga
 UI\DecorateMenu Title Wing.tga
 UI\DecorateMenu\PageExit.tga
 UI\DecorateMenu\PageNext.tga
