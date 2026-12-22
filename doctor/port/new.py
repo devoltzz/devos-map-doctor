@@ -237,6 +237,14 @@ def return_literal(body_text, natives):
                         matches += [x.group(1) for x in re.finditer(r'(?<![\w\]])' + re.escape(c.group(1)) + RX_LITERAL,
                                                                      t)]
                 matches.sort(key=lambda s: bool(re.match(r'^-?\d*$', s)))
+            if a:
+                _ach286 = [x.group(1) for x in re.finditer(
+                    r'\bJNStringContains\s*\(\s*%s\s*,\s*"((?:[^"\\\n]|\\.)*)"\s*\)' % re.escape(a.group(1)), t)]
+                _ach286 = [x for x in _ach286
+                           if '성공' in _jass_text(x) or 'success' in _jass_text(x).lower()]
+                if _ach286:
+                    _ach286.sort(key=lambda s: bool(re.match(r'^-?\d*$', s)))
+                    matches = _ach286 + matches
             if not matches:
                 matches = _literal_over_network(t, m.start(), a.group(1) if a else None)
             matches = [x for x in matches if _jass_text(x) not in JN_FAILURE_REPLIES]
@@ -334,11 +342,11 @@ def jnuse_gate(body_text):
 
 def clock_gate(body_text):
     out = {}
-    if re.search(r'\bJNServerTime\s*\(', body_text):
+    if re.search(r'\b(?:JNServerTime|JNGetLocalDateTime)\s*\(', body_text):
         out.update({'KK_JN_RELOGIO': 'true', 'KK_JN_DATA': 'true'})
     elif re.search(r'\bJNServerUnixTime\s*\(', body_text):
         out['KK_JN_RELOGIO'] = 'true'
-    if re.search(r'\bJNGetLocalUnixTime\s*\(', body_text):
+    if re.search(r'\b(?:JNGetLocalUnixTime|JNGetLocalDateTime)\s*\(', body_text):
         out.update({'KK_JN_RELOGIO': 'true', 'KK_JN_RELOGIO_LOCAL': 'true'})
     return out
 
