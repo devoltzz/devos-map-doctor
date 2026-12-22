@@ -100,7 +100,7 @@ def ids(b, d=None):
 
 
 SLK_TABLES = ('Doodads\\Doodads.slk', 'Units\\DestructableData.slk')
-RX_ID_SLK = (re.compile(rb'K"([A-Za-z][A-Za-z0-9_]{3})"'), re.compile(rb'(?m)^([A-Za-z][A-Za-z0-9_]{3});'))
+RX_ID_SLK = (re.compile(rb'K"([A-Za-z.\\][A-Za-z0-9_.\\]{3})"'), re.compile(rb'(?m)^([A-Za-z.\\][A-Za-z0-9_.\\]{3});'))
 
 
 def map_ids(a, name_list=('war3map.w3d', 'war3map.w3b'), slk=SLK_TABLES):
@@ -112,7 +112,7 @@ def map_ids(a, name_list=('war3map.w3d', 'war3map.w3b'), slk=SLK_TABLES):
             b = None
         if not b:
             continue
-        for m in re.finditer(rb'[A-Za-z][A-Za-z0-9_]{3}', b):
+        for m in re.finditer(rb'[A-Za-z.\\][A-Za-z0-9_.\\]{3}', b):
             out.add(m.group(0))
     for fname in slk:
         try:
@@ -273,7 +273,7 @@ def defined_ids(a, name_list=('war3map.w3d', 'war3map.w3b'), slk=SLK_TABLES):
         try:
             _v, objs, _p = objects.read_objects_bytes(b, objects.uses_levels(fname), fname=fname)
         except objects.ObjectError:
-            out.update(m.group(0) for m in re.finditer(rb'[A-Za-z][A-Za-z0-9_]{3}', b))
+            out.update(m.group(0) for m in re.finditer(rb'[A-Za-z.\\][A-Za-z0-9_.\\]{3}', b))
             continue
         out.update(n.encode('latin-1') for t, _o, n, _m in objs if t == 1)
     for fname in slk:
