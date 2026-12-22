@@ -28,12 +28,13 @@ README = (
     "The paths inside each model point to war3mapImported\\<folder>\\<file>: in the World Editor's Import Manager\r\n"
     "import the folder's files with that path (keep the folder name).\r\n\r\n"
     "Target: {target}\r\n\r\n"
+    "war3-map-framework MDXS models (glTF 2.0) are written as GLB, with their .tex textures as PNG.\r\n"
     "Textures the game already has (its own files) are not included: MANIFEST.json lists them per model.\r\n"
     "\"Compatible\" means the strict model readers accept the file; it was not tested in the game.\r\n\r\n"
     "These models belong to their authors. They are free of protection here, not licensed: ask the author\r\n"
     "before using them in your own map.\r\n")
 
-MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3, MAGIC_MDX2 = b'MDLX', b'EMAM', b'MDB3', b'MDX2'
+MAGIC_MDLX, MAGIC_EMAM, MAGIC_MDB3, MAGIC_MDX2, MAGIC_MDXS = b'MDLX', b'EMAM', b'MDB3', b'MDX2', b'MDXS'
 MAGIC_BLP1, MAGIC_EBAM, MAGIC_BLX1 = b'BLP1', b'EBAM', b'BLX1'
 MAGIC_D7RS = b'D7RSC001'
 
@@ -48,7 +49,7 @@ def _d7rs(data, name, src):
     return plain
 RX_PORTRAIT = re.compile(r'_portrait(?=\.md[lx]$)', re.I)
 RX_FOLDER_BAD = re.compile(r'[^A-Za-z0-9_\-]+')
-RX_KNOWN_EXT = re.compile(r'\.(mdx|mdl|blp|tga|dds|png|jpe?g|bmp|tif|tiff|webp)$', re.I)
+RX_KNOWN_EXT = re.compile(r'\.(mdx|mdl|mdxs|blp|tga|dds|png|jpe?g|bmp|tif|tiff|webp|tex)$', re.I)
 
 
 def _quiet(*_a, **_k):
@@ -142,10 +143,10 @@ class MapSource(object):
     def models(self):
         out = []
         for f in self.listing.get('files') or []:
-            if f.get('kind') == 'model' and not str(f.get('name')).lower().endswith('.mdxs'):
+            if f.get('kind') == 'model':
                 out.append(f['name'])
         for u in self.listing.get('unnamed') or []:
-            if u.get('kind') == 'model' and (u.get('ext') or '') != '.mdxs':
+            if u.get('kind') == 'model':
                 out.append(u['name'])
         return out
 
@@ -348,7 +349,7 @@ def folder_name(name):
     base = name.rsplit('\\', 1)[-1]
     if base.startswith('#'):
         base = 'block_' + base[1:]
-    base = re.sub(r'\.(mdx|mdl)$', '', base, flags=re.I)
+    base = re.sub(r'\.(mdx|mdl|mdxs)$', '', base, flags=re.I)
     base = RX_PORTRAIT.sub('', base + '.mdx')[:-4]
     try:
         from doctor.fix import model_names
@@ -455,6 +456,8 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     except (Exception, SystemExit) as e:
         rec.update(state='unreadable' if name.startswith('#') else 'failed', reason=_error(e))
         return out
+    if raw[:4] == MAGIC_MDXS:
+        return _mdxs_model(src, name, folder, raw, rec, out)
     try:
         rec['size'] = len(raw)
         data, undone = unprotect_model(raw, name, src)
@@ -684,6 +687,47 @@ def process(src, name, target=DEFAULT_TARGET, folder=None, _seen=None):
     return out
 
 
+def _mdxs_model(src, name, folder, raw, rec, out):
+    try:
+        glb = map_files.mdxs_glb(raw)
+        _js, _bin, version = map_files.mdxs_parts(raw)
+    except Exception as e:
+        rec.update(state='failed', version_in='MDXS', reason='MDXS model that cannot be read: %s' % _error(e))
+        return out
+    rec['size'] = len(raw)
+    rec['version_in'] = 'MDXS %s' % (version or '?')
+    rec['version_out'] = 'GLB'
+    rec['notes'].append('war3-map-framework MDXS model (glTF 2.0) written as a standard GLB; its .tex textures '
+                        'written as PNG')
+    out['files'][folder + '/' + _out_name(name, '.glb')] = glb
+    listing = getattr(src, 'listing', None) or {}
+    names = [f['name'] for f in listing.get('files') or []] + [u['name'] for u in listing.get('unnamed') or []]
+    used = {}
+    memo = getattr(src, 'memo', None)
+    for ref_name in map_files.mdxs_assets(name, names):
+        tex = {'ref': ref_name, 'file': None, 'state': 'ok', 'steps': []}
+        try:
+            tdata = src.read(ref_name)
+            tdata, _tundone = unprotect_texture(tdata, ref_name, src)
+            png = map_files.tex_png(tdata)
+            if png is None:
+                raise ValueError('not a PNG .tex texture')
+            tdata = png
+            bad = texture_problem(tdata, '.png', memo)
+            if bad:
+                tex['state'] = 'unreadable'
+                rec['warnings'].append('texture %s does not decode: %s' % (ref_name, bad))
+            fname = _unique(_out_name(ref_name, '.png'), used, tdata)
+            out['files'][folder + '/' + fname] = tdata
+            tex['file'] = fname
+        except (Exception, SystemExit) as e:
+            tex['state'] = 'failed'
+            rec['warnings'].append('texture %s: %s' % (ref_name, _error(e)))
+        rec['textures'].append(tex)
+    rec['state'] = 'warning' if rec['warnings'] else 'clean'
+    return out
+
+
 def _parse(data):
     try:
         from doctor.fix import mdx_struct
@@ -786,10 +830,10 @@ def preview(path, name, target=DEFAULT_TARGET, original=False):
             src.close()
     rec, files = r['record'], r['files']
     file_list = [{'path': k, 'size': len(v)} for k, v in sorted(files.items())]
-    main_file = r['folder'] + '/' + _out_name(name, '.mdx')
+    main_file = r['folder'] + '/' + _out_name(name, '.glb' if name.lower().endswith('.mdxs') else '.mdx')
     model = files.get(main_file)
     if model is None:
-        cands = [k for k in files if k.lower().endswith(('.mdx', '.mdl'))]
+        cands = [k for k in files if k.lower().endswith(('.mdx', '.mdl', '.glb', '.mdxs'))]
         model = files[cands[-1]] if cands else None
     if rec['state'] == 'failed' or model is None:
         return {'name': name, 'error': None, 'reason': rec.get('reason') or 'nothing was written', 'record': rec,
@@ -797,7 +841,7 @@ def preview(path, name, target=DEFAULT_TARGET, original=False):
     tex = []
     for k, v in files.items():
         ext = os.path.splitext(k)[1].lower()
-        if ext in ('.mdx', '.mdl'):
+        if ext in ('.mdx', '.mdl', '.glb', '.mdxs'):
             continue
         tex.append((PREFIX + '\\' + k.replace('/', '\\'), v, ext))
     out = model_3d.payload_bytes(name, model, tex, rec['outside'])
