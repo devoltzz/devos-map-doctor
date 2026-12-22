@@ -3,6 +3,17 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.34 (2026-12-22)
+
+### Fixed
+
+- **Export models and Files, war3-map-framework models and textures (issue #234):** a map from the war3-map-framework (such as 星塔少女 `1.w3x`) stores its 3D models as `.mdxs` (glTF 2.0 inside the framework's own wrapper) and its textures as `.tex` (a PNG behind a short header). The Files tab now previews `.tex` as images and lists the files with their real content. Export models now lists all 59 models of that map: it writes each `.mdxs` as a standard `.glb` and converts its `.tex` textures to `.png` beside it, and keeps exporting the 2 `.mdx` (`MDX2`) models with their textures as before. The 3D preview explains that an MDXS or GLB model is not drawn there, and points to Export models for the GLB with its textures. `.mesh`, `.shader`, `.skel` and `.atlas` are pieces of the framework's renderer, not models, and stay as plain files.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- The 3D preview draws Warcraft MDX models only. An `.mdxs` or `.glb` model is exported for viewing in a glTF viewer or 3D editor.
+
 ## 3.0.33 (2026-12-22)
 
 ### Fixed
