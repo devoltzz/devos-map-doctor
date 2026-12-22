@@ -35,6 +35,7 @@ from doctor.port import field_table
 from doctor.port import char_table
 from doctor.port import ui_local
 from doctor.port import ui_frames_local
+from doctor.port import ops_chunks
 from doctor.port import thread_local
 
 
@@ -722,6 +723,12 @@ def assemble(r, argv=None):
                 'slices': info['slices'],
                 'trigger_list': info['trigger_list'],
             }
+
+    if getattr(r, 'OPS_CHUNKS', False):
+        t, info_ops = ops_chunks.applies(t)
+        ops_chunks.report_data(info_ops)
+        r.OPS_INFO = info_ops
+        medidas['ops_chunks'] = {'functions': len(info_ops.get('functions') or [])}
 
     job_progress.step_size('10-12', 'Building the script: the port layer')
     source = ['--source=' + r.NATIVES_SOURCE] if getattr(r, 'NATIVES_SOURCE', None) else []
