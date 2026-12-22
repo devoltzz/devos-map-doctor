@@ -258,8 +258,15 @@ LENV.io = { open = function(nome, modo)
 
 
 
+
+
+
 local package = { loaded = {}, preload = {}, path = "?.lua;?\\init.lua", cpath = "", config = "\\\n;\n?\n!\n-\n",
-                  searchers = {} }
+                  searchers = {
+                    function(n) return "\n\tno file '" .. tostring(n) .. "'" end,
+                    function(n) return "\n\tno file '" .. tostring(n) .. "'" end,
+                    function(n) return "\n\tno file '" .. tostring(n) .. "'" end,
+                    function(n) return "\n\tno file '" .. tostring(n) .. "'" end } }
 LENV.package = package
 
 local function acha(nome)
