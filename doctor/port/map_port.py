@@ -260,7 +260,8 @@ def lua_route(a, raw_data, body_text, scripts_dir, log):
         WARNINGS.append(msg + '; the rest of the map (its JASS) runs')
         return None, raw_data, body_text
     largest_dll = max([len(d) for _b, d in col['dll']] or [0])
-    if finding['all_lua'] and len(col['lua_modules']) <= 3 and largest_dll >= (1 << 20):
+    lua_bytes = sum(len(m.get('data_bytes') or b'') for m in col['lua_modules'].values())
+    if finding['all_lua'] and largest_dll >= (1 << 20) and lua_bytes < (256 << 10):
         raise Aborts('the game of this map is native code in a DLL the map ships (%.1f MB), loaded by its Lua (%s): '
                      'Reforged cannot load a DLL, so the ported map would start and nothing would happen'
                      % (largest_dll / 1048576.0, ', '.join(sorted(col['lua_modules'])[:3])))
@@ -1067,12 +1068,30 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
                SLK_BY_NAME='EXExecuteScript' in diag['platform'] and 'EXExecuteScript' not in diag['implemented_count'])
     if os.path.normcase(raw_data) != os.path.normcase(os.path.join(extract, 'war3map.j')):
         r.NATIVES_SOURCE = raw_data
+    from doctor.port import classic_data
+    regras = tuple((file_, entry, obj_kind, dict((c, None) for c in locks))
+                   for file_, entry, obj_kind, locks in
+                   classic_data.regras_padrao(extract, os.path.join(root, 'port', 'out', 'extract_en')))
+
+    def _classic_rules():
+        if not regras:
+            return [], {}
+        return classic_data.applies(regras, root, data_bytes, expected_count=None, write_out=True)
+
     if diag['slk']:
         from doctor.port import slk_data
 
         def _pixel_data():
             f, info = _slk_data()
             WARNINGS.extend(info.get('warnings') or [])
+            fc, ic = _classic_rules()
+            if fc:
+                f = list(f) + list(fc)
+            if ic and ic.get('regras'):
+                info['classic_rules'] = ic
+                medidas = dict(info.get('medidas') or {})
+                medidas.update(ic.get('medidas') or {})
+                info['medidas'] = medidas
             return f, info
 
         def _slk_data():
@@ -1088,13 +1107,14 @@ def recipe(root, raw_data, diag, blz, no_dot_name_list, heading, added_models=()
                 added_models=added_models,
                 carrier=carrier,
             )
-        r.data_report = slk_data.report_data
-    else:
-        from doctor.port import classic_data
-        regras = tuple((file_, entry, obj_kind, dict((c, None) for c in locks))
-                       for file_, entry, obj_kind, locks in
-                       classic_data.regras_padrao(extract, os.path.join(root, 'port', 'out', 'extract_en')))
 
+        def _custom_report_data(info):
+            slk_data.report_data(info)
+            if info.get('classic_rules'):
+                classic_data.report_data(info['classic_rules'])
+
+        r.data_report = _custom_report_data
+    else:
         def _pixel_data():
             f, info = classic_data.applies(regras, root, data_bytes, expected_count=None, write_out=True)
             if not f:
@@ -1839,6 +1859,13 @@ def report_text(details):
             'there, which makes the game drop players in multiplayer. Each now calls a copy of the trigger\'s function '
             'directly (%d copies); the synced code keeps the original.' % (th['replacements'], th['copies']),
         ]
+    ops_oc = details.get('ops_chunks')
+    if ops_oc and ops_oc.get('functions'):
+        L += ['', 'Interface builders split across threads', '-' * 41,
+              '- %d function(s) that assemble interface frames in one call did more work than the game lets one JASS '
+              'thread run (the port layer calls cost more operations than the original natives); each was split into '
+              'sequential chunks and its loops into one helper per iteration, so no chunk passes the limit: %s'
+              % (len(ops_oc['functions']), ', '.join(f['fname'] for f in ops_oc['functions'][:12]))]
     action_match = details.get('art_copies')
     if isinstance(action_match, dict) and action_match.get('copies'):
         L += [
@@ -2207,7 +2234,7 @@ def doodads_30(r, original):
     a = mpqread.Archive(original)
     game = doodads.game_ids()
     defined = game | doodads.defined_ids(a)
-    valid_ids = doodads.drop_legacy(game | doodads.map_ids(a), defined)
+    valid_ids = doodads.drop_legacy(game | doodads.map_ids(a) | defined, defined)
     doo = a.read('war3map.doo')
     if not doo:
         return []
@@ -2227,6 +2254,34 @@ def doodads_30(r, original):
         _writes(_destination(r.DATA, fname), data_bytes)
     return [(k.decode('latin-1') if isinstance(k, bytes) else k,
              n.decode('latin-1') if isinstance(n, bytes) else n, q) for k, n, q in done]
+
+
+def doodads_invalidos_30(r, original):
+    from doctor.fix import doodads
+    a = mpqread.Archive(original)
+    game = doodads.game_ids()
+    if not game:
+        return []
+    defined = game | doodads.defined_ids(a)
+    valid_ids = doodads.drop_legacy(game | doodads.map_ids(a) | defined, defined)
+    if not valid_ids:
+        return []
+    p = _destination(r.DATA, 'war3map.doo')
+    doo = a.read('war3map.doo')
+    if os.path.isfile(p):
+        doo = open(p, 'rb').read()
+    if not doo:
+        return []
+    new, bad_ones = doodads.without_invalid_ids(doo, valid_ids)
+    if not bad_ones:
+        return []
+    _writes(p, new)
+    return [(k.decode('latin-1') if isinstance(k, bytes) else k, v) for k, v in bad_ones]
+
+
+def ui_game_files(a):
+    from doctor.port import game_files
+    return [n for n in game_files.shadowed(a) if game_files.classe(n) == 'ui']
 
 
 def _args_create_unit(body_text, opens):
@@ -2507,6 +2562,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if sc_summary:
             log('4. SmartCastSystem (quick cast): %s' % sc_summary)
         r.SINGLE_PLAYER = bool(single_player_lock)
+        r.OPS_CHUNKS = True
         r.THREAD_FIX = True
         r.END_HOOK = True
         from doctor.port import shadowed
@@ -2544,6 +2600,12 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                       .replace('the if/loop blocks of main do not close', 'the if/loop blocks of main do not close'))
             WARNINGS.append("the map's start-up (its main function) still runs during the loading screen, as before: "
                             "it could not be moved past it (%s)" % reason[:200])
+        ops_info = getattr(r, 'OPS_INFO', None)
+        if ops_info and ops_info.get('functions'):
+            details['ops_chunks'] = ops_info
+            log('5. functions that assemble frames split across sequential threads (per-thread operation limit): %d '
+                '(%s)' % (len(ops_info['functions']), ', '.join('%s: %d chunk(s), %d loop helper(s)' % (
+                    f['fname'], len(f['chunks']), len(f['helpers'])) for f in ops_info['functions'][:6])))
         th_info = getattr(r, 'THREAD_INFO', None)
         if th_info:
             details['thread_fix'] = th_info
@@ -2834,6 +2896,16 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             log('6. %d old doodad ID(s) renamed to their 3.0 IDs: %s' % (
                 sum(q for _a, _b, q in dd), ', '.join('%s -> %s (%d)' % x for x in dd)))
         try:
+            _fora, _s = _muted(doodads_invalidos_30, r, original)
+        except Exception as e:
+            _fora = e
+        if not isinstance(_fora, list):
+            WARNINGS.append('the doodads whose object ID does not exist could not be removed: %s' % (_fora,))
+        elif _fora:
+            details['doodads_outside'] = _fora
+            log('6. %d doodad(s) with an object ID that does not exist removed: %s' % (
+                sum(q for _i, q in _fora), ', '.join('%s (%d)' % x for x in _fora[:12])))
+        try:
             av, _s = _muted(without_avul_uabi, r, extract)
         except Exception as e:
             av = e
@@ -2875,6 +2947,20 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             to_remove += ht['dlls']
             log('6. the platform DLL disguised as a texture removed: %s' % ', '.join(ht['dlls']))
         to_remove += [n for n, _x, _d in binary_mdls if a.find(n) is not None and n not in to_remove]
+        try:
+            _ui = ui_game_files(a)
+            if _ui:
+                to_remove += [n for n in _ui if n not in to_remove]
+                details['sombra_ui'] = _ui
+                WARNINGS.append(
+                    '%d interface file(s) of the map replaced the game\'s own and were removed (they can close '
+                    'Reforged 3.0 or leave the loading screen black): %s'
+                    % (len(_ui), ', '.join(n.replace('\\', '/') for n in _ui[:6]))
+                )
+                log('6. %d interface file(s) that replace the game\'s own removed: %s'
+                    % (len(_ui), ', '.join(_ui)))
+        except Exception:
+            pass
         scripts_folder = scripts_folder_files(original, name_list)
         if scripts_folder:
             to_remove += scripts_folder
