@@ -1146,6 +1146,8 @@ def real_text(bits):
         if abs(float(s) - v) > abs(v) * 1e-3 or KC.CLASSIC_APPROX_REALS.get(s, bits) != bits:
             raise DecompileError('real without a text the classic game reads back: %08x' % (bits & 0xFFFFFFFF))
         KC.CLASSIC_APPROX_REALS[s] = bits
+        if v < 0 and s.startswith('-'):
+            KC.CLASSIC_APPROX_REALS[s[1:]] = bits ^ -0x80000000
         return s
     for d in range(1, 80):
         s = '%.*f' % (d, v)
