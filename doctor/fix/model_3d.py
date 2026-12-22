@@ -27,6 +27,10 @@ def payload(path, name, max_side=SIDES[0]):
         if map_files._content_kind(name, data)[0] != 'model':
             out['error'] = '%s is not a model' % name
             return out
+        if data[:4] == b'MDXS':
+            out['reason'] = ('MDXS model (the war3-map-framework glTF format): the 3D preview draws Warcraft MDX '
+                             'models; Extract models saves the .mdxs file')
+            return out
         if len(data) > MODEL_MAX:
             out['reason'] = 'the model is larger than %d MB' % (MODEL_MAX >> 20)
             return out
