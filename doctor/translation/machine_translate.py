@@ -1605,7 +1605,7 @@ def present_devices(guid):
     if os.name != 'nt':
         return []
     import ctypes
-    import uuid
+    import release_uuid
     from ctypes import wintypes
 
     class _Guid(ctypes.Structure):
@@ -1626,7 +1626,7 @@ def present_devices(guid):
                                                      ctypes.POINTER(wintypes.DWORD))
     sa.SetupDiDestroyDeviceInfoList.argtypes = (ctypes.c_void_p,)
     g = _Guid()
-    g.b[:] = list(uuid.UUID(guid).bytes_le)
+    g.b[:] = list(release_uuid.UUID(guid).bytes_le)
     h = sa.SetupDiGetClassDevsW(ctypes.byref(g), None, None, 0x2)
     if not h or h == ctypes.c_void_p(-1).value:
         return []
