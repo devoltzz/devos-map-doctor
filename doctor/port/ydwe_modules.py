@@ -11,6 +11,7 @@ ENGINE_TEMPLATES = ('?.lua', '?\\init.lua', 'scripts\\?.lua', 'scripts\\?\\init.
 RX_TEXT = re.compile(rb'^(?:\xef\xbb\xbf)?\s*(?:--|local\s|require\s*[\(\'"]|function\s|return\s|if\s|for\s|'
                      rb'[A-Za-z_\x80-\xff][\w.\x80-\xff]*\s*[=(:\[\'"{])')
 RX_NAME_TOKEN = re.compile(r'^[^\s\\/:*?"<>|\x00-\x1f]{1,80}$')
+RX_PACKED_NAME = re.compile(r'^[A-Za-z_][A-Za-z0-9_.]{0,40}$')
 DATA_EXTS = ('.ini', '.txt', '.json', '.lni', '.xml', '.slk', '.cfg', '.csv', '.lua', '.dat')
 RX_CITED_FILE = re.compile(r'[\\/][^\\/]*\.[A-Za-z]\w{1,11}$')
 EXT_MEDIA = ('.mdx', '.mdl', '.blp', '.tga', '.dds', '.png', '.jpg', '.mp3', '.wav', '.ogg', '.flac', '.mpq', '.w3x',
@@ -302,6 +303,80 @@ def open_ttp2(block_list, log=None):
     return {}
 
 
+def pack_entries(data_bytes):
+    try:
+        fn, whole = lua_bytecode.load(data_bytes)
+    except Exception:
+        return []
+    if not whole:
+        return []
+    consts = lua_bytecode.strings(fn)
+    if len(consts) < 6 or consts[0] not in (b'_PACK_', '_PACK_'):
+        return []
+    b = lambda x: x.encode('latin-1') if isinstance(x, str) else bytes(x)
+    out = []
+    if not (len(consts) > 5 and b(consts[2]) == b'a' and b(consts[4]) == b'd'):
+        return []
+    pairs = [(b(consts[1]), b(consts[3]), b(consts[5]))]
+    i = 6
+    while i + 2 < len(consts):
+        al = b(consts[i + 1])
+        dt = b(consts[i + 2])
+        if len(al) != 64:
+            break
+        try:
+            header = pack_decode(al, dt[:16])
+        except Exception:
+            break
+        if not header or (not header.startswith(b'\x1bLua') and not header[:1].isalpha() and header[:1] not in b'-('):
+            break
+        pairs.append((b(consts[i]), al, dt))
+        i += 3
+    for nm, al, dt in pairs:
+        try:
+            out.append((nm.decode('utf-8', 'surrogateescape'), al, dt))
+        except Exception:
+            pass
+    return out
+
+
+def _b64_translate(alpha):
+    global _B64_TABLE
+    try:
+        return _B64_TABLE[alpha]
+    except KeyError:
+        pass
+    std = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+    tab = bytearray(range(256))
+    for i, c in enumerate(alpha):
+        tab[c] = std[i]
+    for i, c in enumerate(std):
+        if c not in alpha:
+            tab[c] = 61
+    t = bytes(tab)
+    _B64_TABLE[alpha] = t
+    return t
+
+
+_B64_TABLE = {}
+
+
+def pack_decode(alpha, data):
+    import base64
+    if isinstance(alpha, str):
+        alpha = alpha.encode('latin-1')
+    if isinstance(data, str):
+        data = data.encode('latin-1')
+    tab = _b64_translate(alpha)
+    try:
+        return base64.b64decode(data.translate(tab), validate=False)
+    except Exception:
+        data = data[:data.find(b'=') if b'=' in data else None]
+        data = bytes(c for c in data if c in alpha)
+        data += b'=' * (-len(data) % 4)
+        return base64.b64decode(data.translate(tab), validate=False)
+
+
 def _may_be_module(a, bi):
     from doctor.mpq import mpqread
     try:
@@ -376,6 +451,7 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
         block_list[bi] = (_classify(d) if d else 'body_text') or 'body_text', d
     name_list = {}
     origin = {}
+    packed = {}
     cited = set(hash_entries)
     paths = set()
     templates = list(ENGINE_TEMPLATES)
@@ -390,6 +466,44 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
                 log('   block %d: bytecode that does not load (%s)' % (bi, e))
                 continue
             consts = lua_bytecode.strings(fn)
+            if consts and consts[0] in (b'_PACK_', '_PACK_'):
+                for _nm, _al, _dt in pack_entries(d):
+                    _dec = pack_decode(_al, _dt)
+                    _path_of = _nm.replace('/', '\\')
+                    if not _path_of.lower().endswith('.lua'):
+                        _path_of = _path_of.replace('.', '\\') + '.lua'
+                    if _path_of not in packed:
+                        packed[_path_of] = {
+                            'block_entry': bi, 'data_bytes': _dec, 'origin': 'pack',
+                            'forma': 'bytecode' if _dec[:4] == b'\x1bLua' else 'body_text'}
+                    if _dec[:5] != b'\x1bLuaS':
+                        continue
+                    try:
+                        _pfn, _ = lua_bytecode.load(_dec)
+                        for _c in lua_bytecode.strings(_pfn):
+                            _pt = _decode_name(_c)
+                            if RX_PACKED_NAME.match(_pt):
+                                cited.add(_pt)
+                    except Exception:
+                        pass
+                    _p = 0
+                    while True:
+                        _p = _dec.find(b'CzDoLib', _p)
+                        if _p < 0:
+                            break
+                        _q = _p + 7
+                        _p = _q
+                        if _q + 1 < len(_dec) and _dec[_q] == 4:
+                            _n = _dec[_q + 1] - 1
+                            if 1 <= _n <= 80:
+                                _nx = _dec[_q + 2:_q + 2 + _n]
+                                try:
+                                    _nx = _nx.decode('utf-8', 'surrogateescape')
+                                except Exception:
+                                    continue
+                                if RX_NAME_TOKEN.match(_nx) and not _nx.lower().endswith(
+                                        ('.lua', '.mdx', '.mdl', '.blp', '.tga')):
+                                    cited.add(_nx)
             n = name_from_source(fn.get('source'))
             if n:
                 name_list.setdefault(bi, n)
@@ -447,6 +561,8 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
         for m in templates:
             cands.append(m.replace('?', base))
             cands.append(m.replace('?', c))
+        if not c.lower().endswith(('.lua', '.luac', '.mdx', '.mdl', '.blp', '.tga', '.png', '.jpg', '.mp3', '.wav')):
+            cands.append(c)
     try_batch(cands)
     file_set = _storm_data(a, cited, block_list, paths, templates)
     from_data = set()
@@ -504,19 +620,14 @@ def collect(a, hash_entries=(), log=None, ttp2=False):
         if hash_key.lower() in (k.lower() for k in lua_modules):
             continue
         lua_modules[hash_key] = {'block_entry': bi, 'data_bytes': d, 'forma': forma, 'origin': origin.get(bi, '?')}
+    for _name, _m in packed.items():
+        lua_modules[_name] = _m
     unnamed = sorted(bi for bi in block_list if bi not in from_block and block_list[bi][1])
-    log(
-        '   Lua modules: %d named (%d by debug info, %d by the MPQ hash), %d without a name; %d DLL(s); %d data '
-        'file(s) for jass.storm'
-        % (
-            len(lua_modules),
-            sum(1 for m in lua_modules.values() if m['origin'].startswith('debug')),
-            sum(1 for m in lua_modules.values() if m['origin'] == 'hash'),
-            len(unnamed),
-            len(dll),
-            len(file_set),
-        )
-    )
+    log('   Lua modules: %d named (%d by debug info, %d by the MPQ hash, %d packed), %d without a name; %d DLL(s); '
+        '%d data file(s) for jass.storm'
+        % (len(lua_modules), sum(1 for m in lua_modules.values() if m['origin'].startswith('debug')),
+           sum(1 for m in lua_modules.values() if m['origin'] == 'hash'),
+           sum(1 for m in lua_modules.values() if m['origin'] == 'pack'), len(unnamed), len(dll), len(file_set)))
     return {'lua_modules': lua_modules, 'unnamed': unnamed, 'dll': dll, 'templates': templates, 'file_set': file_set,
             'encrypted_count': len(unclosed), 'ttp2': dict((bi, (pr, s)) for bi, (_d, pr, s) in opened_ttp2.items())}
 
