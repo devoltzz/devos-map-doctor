@@ -38,8 +38,9 @@ INCOMPLETE = ('unexpected end of data', 'incomplete multibyte sequence')
 CAMPAIGN_SEEDS = tuple('war3campaign.' + e for e in ('w3f', 'w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q', 'wts',
                                                       'imp')) + ('war3campaignSkin.txt', 'war3campaignMisc.txt')
 
-IMAGE_EXT = tuple(mpqnames.IMAGE_EXT) + ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp')
+IMAGE_EXT = tuple(mpqnames.IMAGE_EXT) + ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.tex')
 MODEL_EXT = tuple(mpqnames.MODEL_EXT) + ('.mdxs',)
+PNG_SIG = b'\x89PNG\r\n\x1a\n'
 SOUND_MIME = {'.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.flac': 'audio/flac'}
 SCRIPT_EXT = {'.j': 'jass', '.ai': 'jass', '.lua': 'lua'}
 TEXT_EXT = tuple(sorted(set(mpqnames.EXT_TEXT) - set(SCRIPT_EXT))) + ('.wts',)
@@ -194,6 +195,53 @@ def _sniff(data):
     return r
 
 
+def tex_png(data):
+    if not data:
+        return None
+    if bytes(data[:8]) == PNG_SIG:
+        return bytes(data)
+    i = bytes(data[:64]).find(PNG_SIG)
+    if i > 0 and bytes(data[i + 12:i + 16]) == b'IHDR':
+        return bytes(data[i:])
+    return None
+
+
+def mdxs_parts(data):
+    if bytes(data[:4]) != b'MDXS' or len(data) < 40:
+        raise ValueError('not an MDXS model')
+    version = struct.unpack_from('<I', data, 4)[0]
+    js, bin_ = None, b''
+    if data[20:24] == b'glTF' and data[36:40] == b'JSON':
+        jlen = struct.unpack_from('<I', data, 32)[0]
+        if 40 + jlen <= len(data):
+            js = bytes(data[40:40 + jlen])
+            p = 40 + jlen
+            if p + 8 <= len(data) and data[p + 4:p + 8] == b'BIN\x00':
+                blen = struct.unpack_from('<I', data, p)[0]
+                if p + 8 + blen <= len(data):
+                    bin_ = bytes(data[p + 8:p + 8 + blen])
+    if js is None:
+        p = data.find(b'JSON')
+        if p < 0:
+            raise ValueError('MDXS without its JSON chunk')
+        js = bytes(data[p + 4:]).split(b'\x00', 1)[0]
+    return js, bin_, version
+
+
+def mdxs_glb(data):
+    import json
+    js, bin_, _version = mdxs_parts(data)
+    json.loads(js.decode('utf-8'))
+    jp = js + b' ' * ((4 - len(js) % 4) % 4)
+    bp = bin_ + b'\x00' * ((4 - len(bin_) % 4) % 4)
+    total = 12 + 8 + len(jp) + ((8 + len(bp)) if bin_ else 0)
+    out = bytearray(b'glTF' + struct.pack('<II', 2, total))
+    out += struct.pack('<II', len(jp), 0x4E4F534A) + jp
+    if bin_:
+        out += struct.pack('<II', len(bp), 0x004E4942) + bp
+    return bytes(out)
+
+
 def _sniff_content(data):
     if not data:
         return 'other', '.bin'
@@ -201,6 +249,8 @@ def _sniff_content(data):
         return 'model', '.mdx'
     if data[:4] == b'MDXS':
         return 'model', '.mdxs'
+    if data[:8] != PNG_SIG and tex_png(data[:64]) is not None:
+        return 'image', '.tex'
     if _webp(data):
         return 'image', '.webp'
     for magic, e in PLUGIN_MAGIC:
@@ -771,6 +821,13 @@ def _pixels(im, max_side, image_format):
 
 def _image(data, ext, max_bytes, max_side, image_format):
     from PIL import Image
+    if ext == '.tex':
+        png = tex_png(data)
+        if png is None:
+            raise ValueError('not a PNG texture')
+        out = _image(png, '.png', max_bytes, max_side, image_format)
+        out['format'] = 'TEX (PNG)'
+        return out
     if data[:4] in (b'BLP1', b'BLP2', b'BLX1'):
         from doctor.models import blpread
         info = blpread.header_bytes(data)
@@ -963,6 +1020,8 @@ def _content_kind(name, data):
         return 'other', ext
     if kind == 'image' and ext == '.dds' and not data.startswith(b'DDS '):
         return 'other', ext
+    if kind == 'image' and ext == '.tex' and tex_png(data) is None:
+        return 'other', ext
     if kind == 'model' and ext == '.mdx' and not data.startswith(b'MDLX'):
         return 'other', ext
     if kind == 'model' and ext == '.mdxs' and not data.startswith(b'MDXS'):
@@ -1103,6 +1162,32 @@ RX_MDL_EMITTED = re.compile(r'\bPath\s+"([^"]+\.md[lx])"', re.I)
 EXTRACT_KINDS = ('image', 'model', 'sound', 'text', 'script', 'map data', 'other')
 
 
+def mdxs_assets(model_name, names):
+    model_name = str(model_name).replace('/', '\\')
+    folder, base = model_name.rsplit('\\', 1) if '\\' in model_name else ('', model_name)
+    stem = os.path.splitext(base)[0].lower()
+    stems = set()
+    texs = []
+    for n in names or ():
+        nn = str(n).replace('/', '\\')
+        f2, b2 = nn.rsplit('\\', 1) if '\\' in nn else ('', nn)
+        if f2.lower() != folder.lower():
+            continue
+        bl = b2.lower()
+        if bl.endswith(('.mdxs', '.mdx', '.mdl')):
+            stems.add(os.path.splitext(bl)[0])
+        elif bl.endswith('.tex'):
+            texs.append((nn, os.path.splitext(bl)[0]))
+    other = sorted(stems - {stem}, key=len, reverse=True)
+    out = []
+    for nn, bst in texs:
+        if (bst == stem or bst.startswith(stem + '_') or bst.startswith(stem + '-')
+                or bst.startswith('texture_') or bst in ('white', 'palette')
+                or not any(bst.startswith(o) for o in other)):
+            out.append(nn)
+    return out
+
+
 def model_refs(data):
     if data[:4] == b'MDLX':
         from doctor.models import art_audit
@@ -1228,7 +1313,11 @@ def extract_all(path, out_dir, progress=None, kind=None, overwrite=False, game_d
             continue
         out['models'] += 1
         try:
-            refs = model_refs(data)
+            if data[:4] == b'MDXS':
+                refs = mdxs_assets(name, [f['name'] for f in listing.get('files') or []]
+                                   + [u['name'] for u in listing.get('unnamed') or []])
+            else:
+                refs = model_refs(data)
         except Exception:
             refs = []
         for ref in refs:
