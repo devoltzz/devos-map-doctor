@@ -1301,6 +1301,8 @@ a[tx]t_stormboltmissile1_3.blp
 a[tx]t_stormboltmissile1_4.blp
 a[tx]t_stormboltmissile1_5.blp
 a[tx]t_stormboltmissile1_6.blp
+A_CowBrown.blp
+A_CowWhite.blp
 b5408a1fa9472563.mdx
 b5c2d995f5c6723e514562c2e564c2e8_0.blp
 b5c2d995f5c6723e514562c2e564c2e8_1.blp
@@ -13118,7 +13120,13 @@ BWTZ_3.mdx
 BX-PINK.mdx
 BY_Wood_Effect_Order_Integration_Flow_1_orange.mdx
 BY_Wood_Eff_Odr_DBZ_Int_Imp_2_jnt.mdx
+B_Church BaseStone.blp
+B_Church Door.blp
+B_Church Roof.blp
+B_Church Skin.blp
+B_Church Window.blp
 B_Kingdn0.mdx
+B_TradingTray.blp
 c113602f8d9202b3.mdx
 c366ebbb52cffa9f.mdx
 c66a0c8e5165bbb4.mdx
@@ -16062,6 +16070,7 @@ DOO_tietu\T_BEDEXTRAS.tga
 DoroW.mdx
 Do_Fansnv1.blp
 Do_Fansnv2.blp
+DragonClow.BLP
 DragonFlameStrike.mdx
 DragonhawkRiderUndeadV1_00_13.mdx
 Drakedog_Portrait.blp
@@ -19470,6 +19479,7 @@ Etc Boss AOE Straight 200x100 Immediately.mdx
 Etc Boss AOE Straight 240 Immediately.mdx
 Etc Boss AOE Straight 500 Immediately.mdx
 Etc Boss AOE Straight H512 V3008.mdx
+Etc_HP_Bar.mdx
 Eula_body.blp
 eula_weapon.blp
 Eve\Eve_jmy_hxsjA.blp
@@ -19508,6 +19518,7 @@ EXgalibang.blp
 EYY.wav
 EZF.blp
 E_BuffYellow2a.mdx
+E_Darkness.blp
 f45137fa288ee3b8.mdx
 fa3581db0c8a2712.mdx
 facade\mall4301\demon_wings.mdx
@@ -19620,6 +19631,8 @@ FengShang.blp
 fenhongzhanji_0.blp
 fenhongzhanji_1.blp
 fenmo.blp
+FigherBody.blp
+FigherHead.blp
 file  .mdx
 file .mdx
 File00001189.mdx
@@ -19723,6 +19736,16 @@ fllgwtt.blp
 fllrwtt.blp
 FM3.blp
 FM4.blp
+FMi_Gage.mdx
+FMi_IconBase.mdx
+FMi_Ui_D.mdx
+FMi_Ui_DL.mdx
+FMi_Ui_DR.mdx
+FMi_Ui_L.mdx
+FMi_Ui_R.mdx
+FMi_Ui_U.mdx
+FMi_Ui_UL.mdx
+FMi_Ui_UR.mdx
 fm_hzycb2_0.blp
 fm_hzycb2_1.blp
 fm_hzycb2_2.blp
@@ -20278,6 +20301,18 @@ hero\npc\sunnv.mdx
 hero\ptheropfzdy034.mdx
 hero\shengnv.mdx
 hero\xiaoniao_lingzhan3.mdx
+Hero_BloodElfFemale_1.blp
+Hero_BloodElfFemale_2.blp
+Hero_BloodElfFemale_3.blp
+Hero_BloodElfFemale_4.blp
+Hero_BloodElfFemale_5.blp
+Hero_BloodElfMale_1.blp
+Hero_BloodElfMale_2.blp
+Hero_BloodElfMale_3.blp
+Hero_BloodElfMale_4.blp
+Hero_BloodElfMale_5.blp
+Hero_BloodElfMale_6.blp
+Hero_BloodElfMale_7.blp
 Hero_Butcher_N5_Body.blp
 Hero_Butcher_N5_Weapon.blp
 Hero_Butcher_N5_Weapon2.blp
@@ -20289,6 +20324,17 @@ Hero_Cleo_Vari02_Weapon_D.blp
 Hero_CrystalMaiden_N2_Flare.blp
 hero_data\UI_HERO_DATA_75.blp
 Hero_DwarvenSniper_N6S_star.blp
+Hero_FlamingRaven.blp
+Hero_HumanFemale_1.blp
+Hero_HumanFemale_10.blp
+Hero_HumanFemale_2.BLP
+Hero_HumanFemale_3.BLP
+Hero_HumanFemale_4.BLP
+Hero_HumanFemale_5.blp
+Hero_HumanFemale_6.blp
+Hero_HumanFemale_7.BLP
+Hero_HumanFemale_8.BLP
+Hero_HumanFemale_9.blp
 Hero_Jane_Cos17Halloween_Body_D(RGB).blp
 hero_JingLingRenOu.mdx
 hero_JingLingRenOu1.blp
@@ -20303,11 +20349,21 @@ hero_JingLingRenOu9.blp
 hero_kevin_cleaver.mdx
 hero_kokkoro.mdx
 hero_kotori_PORTRAIT.mdx
+Hero_Mirjana.BLP
 hero_shijie_0.blp
 hero_shijie_1.blp
 hero_shijie_2.blp
+Hero_SunwellGuard_1.blp
+Hero_SunwellGuard_2.blp
+Hero_SunwellGuard_3.blp
+Hero_SunwellGuard_4.BLP
+Hero_SunwellGuard_5.blp
 hero_tlbk_PORTRAIT.mdx
 Hero_Undying_N2.mdx
+Hero_Warrior_1.blp
+Hero_Warrior_2.blp
+Hero_Warrior_3.blp
+Hero_Warrior_4.blp
 hero_ying.mdx
 hero_ying1.blp
 hero_ying2.blp
@@ -21193,6 +21249,38 @@ Icon\UI\UI_PASSCOUNT_TIME2.blp
 Icon\UI\UI_TIMEEND_1.blp
 Icon\UI\UI_TIMEEND_2.blp
 Icon\UI\UnitTianMo.blp
+ICON_00 Bag.blp
+ICON_01 Comadium.blp
+ICON_02 Cansle.blp
+ICON_04 Party.blp
+ICON_05 Helper.blp
+ICON_07 Quest.blp
+ICON_08 Move.blp
+ICON_41 PartyTaste1.blp
+ICON_41 PartyTaste2.blp
+ICON_41 PartyTaste3.blp
+ICON_44 PartyInfo.blp
+ICON_45 PartyInvite.blp
+ICON_47 PartyMake.blp
+ICON_48 PartyBoom.blp
+ICON_51 SaveZzz.blp
+ICON_54 InfoSkill.blp
+ICON_55 InfoMap.blp
+ICON_57 NoobScroll.blp
+ICON_58 InfoTown.blp
+ICON_74 Questlist.blp
+ICON_75 QuestSpd1.blp
+ICON_75 QuestSpd2.blp
+ICON_75 QuestSpd3.blp
+ICON_77 Questing.blp
+ICON_78 QuestNavi.blp
+ICON_81 GoM.Circle.blp
+ICON_84 GoINN.blp
+ICON_85 HorseCar.blp
+ICON_87 GoTown.blp
+ICON_88 GoTownEx.blp
+ICON_BookGreen.blp
+ICON_mildabal3.blp
 ieyusanxing.mdx
 ifaUb5Kuxa.mdx
 IlluminaRing_navyglow.blp
@@ -23205,6 +23293,7 @@ LASTZZ.mdx
 ldmds.mdx
 ldmr4.mdx
 LeafDrop_Effect.mdx
+Leech_All.blp
 LeiDianCB.blp
 LeiDianFW.blp
 leishenjianglin.blp
@@ -24343,6 +24432,9 @@ Mon697.mdx
 MoNengShi.blp
 MoQiang.blp
 MoRiZuiNie.blp
+Moth_Alpha.blp
+Moth_Ball.blp
+Moth_Skin.blp
 MoZuZhanQ.blp
 mr.war3-sssz.mdx
 mr.war3_3dhy.mdx
@@ -24767,6 +24859,10 @@ ornament_yinghuashu01_3.tga
 oujingjing.blp
 Outis_Aura.blp
 Outis_Aura_blue.mdx
+O_Bridge.blp
+O_Statue Female.blp
+O_Statue Female2.blp
+O_WestFallFence.blp
 P3 (19).mdx
 P3 (3).mdx
 P3 (9).mdx
@@ -24878,6 +24974,10 @@ pf\Alakir  3.blp
 PhoenixKnight.blp
 PhoenixKnight.mdx
 PiaoXueTX.blp
+Pierce_Baoci01.blp
+Pierce_leaf_2x2.blp
+Pierce_Smoke1E2.blp
+Pierce_Splast13.blp
 pifu22_0.blp
 pj0110.blp
 PlaguerGoblinUndeadV1_02.mdx
@@ -32745,6 +32845,7 @@ ReplaceableTextures\LJF8.blp
 ReplaceableTextures\LJF9.blp
 ReplaceableTextures\mrhy.blp
 ReplaceableTextures\nn1.blp
+ReplaceableTextures\PassiveButtonsdisabled\DISBTNSurikersHead.blp
 ReplaceableTextures\PassiveButtons\BTNBTN[HERO]1124DDZY.blp
 ReplaceableTextures\PassiveButtons\BTNBTN[HERO]1124lyhy.blp
 ReplaceableTextures\PassiveButtons\BTNClownGiftBox.blp
@@ -33529,6 +33630,7 @@ Super17_01_Body_ID.blp
 Super17_Face_ID.blp
 Super17_Hair_ID.blp
 SuQing.blp
+SurikersHead.blp
 Swordsman Skill 07B.mdx
 SX-BOSS-LR.mdx
 SX-BOSS-LRA01.blp
@@ -34235,6 +34337,16 @@ tlhx_8.blp
 tlhx_9.blp
 tl_b.blp
 tl_jt.blp
+TMi_Ui_Drop.mdx
+TMi_Ui_Inchant.mdx
+TMi_Ui_Out.mdx
+TMi_Ui_Sale.mdx
+TMi_Ui_Selector.mdx
+TMi_Ui_Slot.blp
+TMi_Ui_Slot.mdx
+TMi_Ui_Stop.mdx
+TMi_Ui_Turn.mdx
+TMi_Ui_unInchant.mdx
 TongKuZhiYuan.blp
 tr1_0.blp
 tr1_1.blp
@@ -34437,6 +34549,7 @@ T_TBfagA1_002_D.blp
 T_Zapdos145.blp
 u02WOWIceBoss.mdx
 u3oq0l1PL.mdx
+UI-ModalButtonOn2.mdx
 UIcd\shangcheng\BT_N2.tga
 UIcd\shangcheng\BT_R2.tga
 UIcd\shangcheng\BT_SC2.tga
@@ -37257,6 +37370,11 @@ ui_pet_all.tga
 ui_player_bagSlot.tga
 ui_player_petSlot.tga
 ui_QuestBar.mdx
+UI_Quest_Compt.mdx
+UI_Quest_Compt2.mdx
+UI_Quest_Ing.mdx
+UI_Quest_Low.mdx
+UI_Quest_NOT.mdx
 ui_shop_slot.tga
 ui_skin_arrowL.tga
 ui_skin_arrowL_disabled.tga
@@ -50412,8 +50530,40 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [zs][1109]ornament_tree02.mdx
 [zs][1109]ornament_tree03.mdx
 [zs][1109]ornament_yinghuashu01.mdx
+_ama.blp
+_coma.blp
+_concen.blp
+_crather.blp
+_curo.blp
+_dalma.blp
+_dara.blp
+_death.blp
+_devcra.blp
 _frame\plugin\zlib1.tga
+_gooyang.blp
+_hcurano.blp
+_hdragon.blp
+_holybolt2.blp
+_jump2.blp
+_lagna.blp
+_mad-j3.blp
+_megaa.blp
+_meteor.blp
+_ms.blp
+_pinix.blp
+_pyoho.blp
+_raid.blp
+_reberato.blp
+_reflecto.blp
+_runbl.blp
+_rush.blp
+_semel.blp
 _sl_tex\doodad\z_solar_tt_dijiang_tt5_egemna421.blp
 _sl_tex\doodad\z_solar_tt_fxhit015_tt2_egemna4320.blp
 _sl_tex\doodad\z_solar_tt_sem_ji_dong_lie_pian_tt1_egemna4545.blp
 _sl_tex\doodad\z_solar_tt_sl_tssj_0101_vh_tt1_egemna4241.blp
+_smallbuff.blp
+_soomma.blp
+_stomb.blp
+_XCuranera.blp
+_XCurano.blp
