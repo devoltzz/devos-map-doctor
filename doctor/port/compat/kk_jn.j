@@ -53,6 +53,10 @@ constant string KKJN_GRAU="°"
 constant string KKJN_HANGUL="가각갂갃간갅갆갇갈갉갊갋갌갍갎갏감갑값갓갔강갖갗갘같갚갛개객갞갟갠갡갢갣갤갥갦갧갨갩갪갫갬갭갮갯갰갱갲갳갴갵갶갷갸갹갺갻갼갽갾갿"
 constant string KKJN_B64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 integer array KKJN_b64i
+hashtable KKJN_b64to=null
+hashtable KKJN_b64fr=null
+integer KKJN_b64n=0
+constant string KKJN_B64RX="^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
 constant string KKJN_LATIN1=" ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ"
 constant string KKJN_NBSP=" "
 real KKJN_vel_ataque=5.0
@@ -748,6 +752,8 @@ function KKJN_init takes nothing returns nothing
     set KKJN_dbt=InitHashtable()
     set KKJN_dbf=InitHashtable()
     set KKJN_cont=InitHashtable()
+    set KKJN_b64to=InitHashtable()
+    set KKJN_b64fr=InitHashtable()
     loop
         exitwhen i>=64
         call SaveBoolean(KKJN_cont, 0, StringHash(SubString(KKJN_GRAU, 0, 1)+SubString(KKJN_HANGUL, i*3+2, i*3+3)), true)
@@ -3937,6 +3943,18 @@ function JNStringReplace takes string str,string old,string newstr returns strin
 endfunction
 
 function JNStringRegex takes string str,string regex,integer index returns string
+    if index==0 and regex==KKJN_B64RX then
+        if str==null then
+            return ""
+        endif
+        if KKJN_B64Le(KKJN_b64fr, str)!=null then
+            return str
+        endif
+        if not KKJN_B64Valida(str) then
+            return ""
+        endif
+        return str
+    endif
     //{{KK_SE:KK_JN_REGEX}}
     return KKRX_Regex(str, regex, index)
     //{{KK_FIMSE:KK_JN_REGEX}}
@@ -4066,7 +4084,61 @@ function KKJN_B64Val takes string ch returns integer
     return KKJN_b64i[k]-1
 endfunction
 
-function JNStringToBase64 takes string str returns string
+function KKJN_B64Le takes hashtable ht,string de returns string
+    local integer h
+    if ht==null or de==null then
+        return null
+    endif
+    set h=StringHash(de)
+    if HaveSavedString(ht, 0, h) and LoadStr(ht, 0, h)==de then
+        return LoadStr(ht, 1, h)
+    endif
+    return null
+endfunction
+
+function KKJN_B64Poe takes hashtable ht,string de,string para returns nothing
+    local integer h
+    if ht==null or de==null or para==null or KKJN_b64n>=8192 then
+        return
+    endif
+    set h=StringHash(de)
+    if not HaveSavedString(ht, 0, h) or LoadStr(ht, 0, h)!=de then
+        set KKJN_b64n=KKJN_b64n+1
+    endif
+    call SaveStr(ht, 0, h, de)
+    call SaveStr(ht, 1, h, para)
+endfunction
+
+function KKJN_B64Valida takes string s returns boolean
+    local integer n=StringLength(s)
+    local integer i=0
+    if n==0 then
+        return true
+    endif
+    if n-(n/4)*4!=0 then
+        return false
+    endif
+    if SubString(s, n-1, n)=="=" then
+        if SubString(s, n-2, n-1)=="=" then
+            if n<4 then
+                return false
+            endif
+            set n=n-2
+        else
+            set n=n-1
+        endif
+    endif
+    loop
+        exitwhen i>=n
+        if KKJN_B64Val(SubString(s, i, i+1))<0 then
+            return false
+        endif
+        set i=i+1
+    endloop
+    return true
+endfunction
+
+function KKJN_B64Enc takes string str returns string
     local integer n
     local integer i=0
     local integer a
@@ -4110,7 +4182,24 @@ function JNStringToBase64 takes string str returns string
     return r
 endfunction
 
-function JNStringFromBase64 takes string str returns string
+function JNStringToBase64 takes string str returns string
+    local string r
+    if str==null or str=="" then
+        return ""
+    endif
+    set r=KKJN_B64Le(KKJN_b64to, str)
+    if r!=null then
+        return r
+    endif
+    set r=KKJN_B64Enc(str)
+    call KKJN_B64Poe(KKJN_b64to, str, r)
+    if r!=str then
+        call KKJN_B64Poe(KKJN_b64fr, r, str)
+    endif
+    return r
+endfunction
+
+function KKJN_B64Dec takes string str returns string
     local integer n
     local integer i=0
     local integer a
@@ -4162,6 +4251,23 @@ function JNStringFromBase64 takes string str returns string
         endif
         set i=i+4
     endloop
+    return r
+endfunction
+
+function JNStringFromBase64 takes string str returns string
+    local string r
+    if str==null or str=="" then
+        return ""
+    endif
+    set r=KKJN_B64Le(KKJN_b64fr, str)
+    if r!=null then
+        return r
+    endif
+    set r=KKJN_B64Dec(str)
+    if r!=str then
+        call KKJN_B64Poe(KKJN_b64fr, str, r)
+        call KKJN_B64Poe(KKJN_b64to, r, str)
+    endif
     return r
 endfunction
 
@@ -4512,6 +4618,11 @@ function JNWriteLogReal takes real r returns nothing
 endfunction
 
 function JNGetLocalDateTime takes nothing returns string
+    //{{KK_SE:KK_JN_DATA}}
+    if KKJN_relogio_base>0 then
+        return KKJN_DataFormata("yyyy-MM-dd ", KKJN_relogio_base+R2I(TimerGetElapsed(KKJN_relogio)))+KKJN_DataHoraLocal(KKJN_relogio_base+R2I(TimerGetElapsed(KKJN_relogio)))
+    endif
+    //{{KK_FIMSE:KK_JN_DATA}}
     return ""
 endfunction
 
@@ -4625,6 +4736,21 @@ function KKJN_DataFormata takes string fmt, integer t returns string
         set i=j
     endloop
     return s
+endfunction
+
+function KKJN_DataHoraLocal takes integer t returns string
+    local integer h=S2I(KKJN_DataFormata("H", t))
+    local string s
+    if h<12 then
+        set s="오전 "
+    else
+        set s="오후 "
+    endif
+    set h=h-(h/12)*12
+    if h==0 then
+        set h=12
+    endif
+    return s+I2S(h)+KKJN_DataFormata(":mm:ss", t)
 endfunction
 //{{KK_FIMSE:KK_JN_DATA}}
 
