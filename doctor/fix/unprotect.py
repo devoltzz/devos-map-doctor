@@ -1040,8 +1040,9 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         _game = (doodads.game_ids(version_num=doodads_version) if doodads_version else doodads.game_ids()) \
             if _bd else set()
         if _bd and _game:
-            _valid = _game | doodads.map_ids(a) | set(extra_ids)
-            _valid = doodads.drop_legacy(_valid, _game | doodads.defined_ids(a) | set(extra_ids))
+            _definidos = doodads.defined_ids(a) | set(extra_ids)
+            _valid = _game | doodads.map_ids(a) | _definidos
+            _valid = doodads.drop_legacy(_valid, _game | _definidos)
             if _valid:
                 _bad = doodads.invalid_ids(_bd, _valid)
                 if _bad:
@@ -1356,7 +1357,7 @@ def map_names(a):
     if not hash_key:
         return _map_names(a)
     from doctor.data import memo
-    return memo.once('names2', hash_key, lambda: _map_names(a), lambda v: isinstance(v, list))
+    return memo.once('names3', hash_key, lambda: _map_names(a), lambda v: isinstance(v, list))
 
 
 def _unnamed_left(a, name_list):
@@ -1408,6 +1409,13 @@ def _map_names(a):
                             name_list[n.upper()] = n
                 except Exception:
                     pass
+    try:
+        with quiet(), job_progress.stage('w3lc', 'Reading the framework file list'):
+            from doctor.mpq import w3lc
+            for n in w3lc.map_names(a):
+                name_list.setdefault(n.upper(), n)
+    except Exception:
+        pass
     try:
         with quiet(), job_progress.stage('derived', 'Finding names by rule'):
             derived = mpqnames.derived_names(a, sorted(name_list.values()))
