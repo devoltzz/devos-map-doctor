@@ -637,6 +637,8 @@ Aegis_EvRune.blp
 Aegis_EvStreak.blp
 aerTX.blp
 AFBRimuru11.blp
+AG.blp
+AG2.blp
 aggro.blp
 aggro_Aura.mdx
 Agnilasa.mdx
@@ -1178,6 +1180,74 @@ art2.blp
 art3.blp
 art4.blp
 art5.blp
+Artifact_Aura_1_1.mdx
+Artifact_Aura_1_2.mdx
+Artifact_Aura_1_3.mdx
+Artifact_Aura_2_1.mdx
+Artifact_Aura_2_2.mdx
+Artifact_Aura_2_3.mdx
+Artifact_Aura_Blue Rune.mdx
+Artifact_Aura_Blue Rune1.blp
+Artifact_Aura_Blue Rune2.blp
+Artifact_Aura_Blue Rune3.blp
+Artifact_Aura_Blue.mdx
+Artifact_Aura_Blue1.blp
+Artifact_Aura_Blue2.blp
+Artifact_Aura_Clover.blp
+Artifact_Aura_Clover.mdx
+Artifact_Aura_DJ.mdx
+Artifact_Aura_DJ1.blp
+Artifact_Aura_DJ2.blp
+Artifact_Aura_DJ3.blp
+Artifact_Aura_DJ4.blp
+Artifact_Aura_DJ5.blp
+Artifact_Aura_DJ6.blp
+Artifact_Aura_MoonRider.mdx
+Artifact_Aura_Sakura.mdx
+Artifact_Aura_Sakura1.blp
+Artifact_Aura_Sakura2.blp
+Artifact_Aura_Sakura2.mdx
+Artifact_Aura_Sakura2_1.blp
+Artifact_Aura_Sakura2_2.blp
+Artifact_Aura_Sakura2_3.blp
+Artifact_Aura_Sakura2_4.blp
+Artifact_Aura_Sakura2_5.blp
+Artifact_Aura_Sakura2_6.blp
+Artifact_Aura_Sakura3.blp
+Artifact_Aura_Sakura4.blp
+Artifact_Aura_Shield.mdx
+Artifact_Aura_Shield1.blp
+Artifact_Aura_Shield2.blp
+Artifact_Aura_Shield3.blp
+Artifact_Aura_Stage.mdx
+Artifact_Aura_Stage1.blp
+Artifact_Aura_Stage2.blp
+Artifact_Aura_Stage3.blp
+Artifact_Aura_Stage4.blp
+Artifact_Aura_Stage5.blp
+Artifact_Aura_Star.blp
+Artifact_Aura_Star.mdx
+Artifact_Aura_StormShield.blp
+Artifact_Aura_StormShield.mdx
+Artifact_Wing_1_1.mdx
+Artifact_Wing_1_2.mdx
+Artifact_Wing_1_3.mdx
+Artifact_Wing_2_1.mdx
+Artifact_Wing_2_1_1.blp
+Artifact_Wing_2_1_2.blp
+Artifact_Wing_2_2.mdx
+Artifact_Wing_2_3.mdx
+Artifact_Wing_Angel.mdx
+Artifact_Wing_Angel1.blp
+Artifact_Wing_Angel2.blp
+Artifact_Wing_Angel3.blp
+Artifact_Wing_Dark Angel.mdx
+Artifact_Wing_Dark Angel1.blp
+Artifact_Wing_Dark Angel2.blp
+Artifact_Wing_Dark Angel3.blp
+Artifact_Wing_Fire.blp
+Artifact_Wing_Fire.mdx
+Artifact_Wing_Particle Puple.mdx
 ASCJ.blp
 ASR1.blp
 ASSR1.blp
@@ -1293,6 +1363,7 @@ Bardock_Xeno_ss37.blp
 Bardock_Xeno_ss38.blp
 Bardock_Xeno_ss39.blp
 barrel1.blp
+baseblock3.blp
 bazhongying111.mdx
 bb-11_0.blp
 bb-11_1.blp
@@ -1348,6 +1419,7 @@ BF_MT1.blp
 BF_T1.blp
 BF_T2.blp
 BF_T3.blp
+BGM_TOF.mp3
 bgsj\fuli\arrow_l.tga
 bgsj\fuli\arrow_r.tga
 bgsj\fuli\card_doom.tga
@@ -14915,11 +14987,88 @@ ch\tz.mdx
 ch\tz.tga
 ch_001_003.blp
 ch_001_005_weapon.blp
+CH_Akame.mdx
+CH_Akame1.blp
+CH_Akame2.blp
+CH_Akame3.blp
+CH_Akame4.blp
+CH_Ako1.blp
+CH_Ako2.blp
+CH_Alice.mdx
+CH_Alice1.blp
+CH_Alice2.blp
+CH_Angel_Maple.mdx
+CH_Anna.mdx
+CH_Anna1.blp
+CH_Anna2.blp
 ch_bug.mdx
+CH_Elaina.blp
+CH_Elaina.mdx
+CH_ElfArcher1.blp
+CH_Elf_Archer.mdx
+CH_Elysia Body.blp
+CH_Elysia Cloth.blp
+CH_Elysia Effect.blp
+CH_Elysia Face.blp
+CH_Elysia Hair.blp
+CH_Elysia Weapon.blp
+CH_Elysia.mdx
+CH_Esdead.mdx
+CH_Esdead1.blp
+CH_Esdead2.blp
+CH_Fuka.mdx
+CH_GawrGura1.blp
+CH_GawrGura2.blp
+CH_GawrGura3.blp
+CH_GawrGura4.blp
+CH_GawrGura5.blp
+CH_Gawr_Gura.mdx
+CH_GoblinSlayer1.blp
+CH_GoblinSlayer2.blp
+CH_Goblin_Slayer.mdx
+CH_Hiruko_Kohina.blp
+CH_Hiruko_Kohina.mdx
+CH_Honjo KaedeWing1.blp
+CH_Honjo KaedeWing2.blp
+CH_Honjo KaedeWing3.blp
+CH_Hua1.blp
+CH_Hua2.blp
+CH_Hua3.blp
+CH_Hua4.blp
+CH_Hua5.blp
+CH_Ikaros.mdx
+CH_Ikaros1.blp
+CH_Ikaros2.blp
+CH_Ikaros3.blp
+CH_Ikaros4.blp
+CH_Ikaros5.blp
+CH_Ikaros6.blp
+CH_Inferno.mdx
+CH_Inferno1.blp
+CH_Inferno2.blp
+CH_Iriya_Fairy.blp
 ch_jsws.mdx
+CH_Jue_Violace.mdx
+CH_Jue_violace01.blp
+CH_Jue_violace02.blp
 ch_jyzz.mdx
+CH_Kotori.mdx
+CH_Kotori_1.blp
+CH_Kotori_2.blp
+CH_Kotori_3.blp
+CH_Krul_Tepes.mdx
+CH_KuroUsagi1.blp
+CH_Kuro_Usagi.mdx
+CH_Kururu.blp
+CH_Loire.mdx
+CH_Loire1.BLP
+CH_Loire2.BLP
+CH_Loire3.blp
 CH_MHXL.blp
 ch_mhxl.mdx
+CH_Micalela.mdx
+CH_Micalela01.blp
+CH_Micalela02.blp
 ch_msdz.mdx
 ch_tank_16_01.blp
 ch_tank_16_01_table.blp
@@ -49909,6 +50058,7 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [festival_decoration]Carrot2.mdx
 [festival_decoration]HDshroomRed.mdx
 [festival_decoration]Hot_Air_Baloon.mdx
+[Forest]Plants1.blp
 [found]rock-barren.mdx
 [GH]0207DominationAura.mdx
 [GH]0527ring3.MDX
