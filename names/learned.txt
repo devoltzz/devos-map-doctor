@@ -552,6 +552,15 @@
 @12-B-2.blp
 @12-B-3.blp
 @12-B-4.blp
+@1_0.blp
+@2_0.blp
+@3_0.blp
+@4_0.blp
+@5_0.blp
+@6_0.blp
+@7_0.blp
+@8_0.blp
+@9_0.blp
 @C_wakamo.mdx
 @narudo_rasengan-01_0.blp
 @narudo_rasengan-01_1.blp
@@ -642,6 +651,9 @@ Agnilasa7.blp
 Agnilasa8.blp
 Agnilasa9.blp
 AHJZ.blp
+ailusha_0.blp
+ailusha_1.blp
+ailusha_2.blp
 air-stamp.mdx
 AirElementalSpell.mdx
 AirStrikeRWW4.mdx
@@ -1209,6 +1221,7 @@ AZ_Sil_C1 (Orange).mdx
 Az_SlowBar_01.blp
 az_tormentedsoul_t1red2a.mdx
 az_tormentedsoul_t1red2a_skin.mdx
+az_wp_gzbx_caihong.mdx
 AZ_Z007 - 2500.MDX
 a[tx]t_stormboltmissile1.mdx
 a[tx]t_stormboltmissile1_0.blp
@@ -1227,6 +1240,7 @@ b5c2d995f5c6723e514562c2e564c2e8_4.blp
 b5c2d995f5c6723e514562c2e564c2e8_5.blp
 b5fa74becc85b36c.mdx
 b946bd4e350bb1c6.mdx
+babysaurolophus.blp
 BAH_Dragon.mdx
 BAH_D_SN_Crown.blp
 BAH_D_SN_SkyDragon.blp
@@ -15285,6 +15299,7 @@ daojian.blp
 darenTX.blp
 darkgreen container.blp
 DarkMageFire2.mdx
+datatransfer.lua
 data\.iniConfig
 data\.xmlConfig
 data\ini\father\item.ini
@@ -19559,6 +19574,10 @@ fllgwtt.blp
 fllrwtt.blp
 FM3.blp
 FM4.blp
+fm_hzycb2_0.blp
+fm_hzycb2_1.blp
+fm_hzycb2_2.blp
+fm_hzycb2_3.blp
 fonts\fontyx.TTF
 Fonts\HarmonyOS_Sans_SC_Medium.ttf
 fonts\text.ttf
@@ -19720,6 +19739,8 @@ gedougongji.blp
 geleiE.blp
 geleiQ.blp
 geleitx.blp
+gelei_0.blp
+gelei_2.blp
 Genji_Slash_Red_Tilt.mdx
 Gerolabfloorbig.mdx
 Gerolabfloorbig1.blp
@@ -19959,6 +19980,10 @@ GongFangYT.blp
 GongZhuJS.blp
 GongZhuTX.blp
 GPF-New_PORTRAIT.mdx
+grave_0.blp
+grave_1.blp
+grave_2.blp
+grave_3.blp
 Gray Lord Ell ME loi.mdx
 Gray Lord Ell ME loi_PORTRAIT.mdx
 green cistern.blp
@@ -19981,6 +20006,12 @@ gxweapon.blp
 GZ.mdx
 g_26-03_0.blp
 g_26-03_1.blp
+h030_1.blp
+h030_2.blp
+h030_3.blp
+h030_4.blp
+h030_5.blp
+h030_6.blp
 h961.mdx
 HAENDL~1.mdl
 HairMurozond.blp
@@ -20011,6 +20042,9 @@ hd_summertreewall.blp
 hehelxh.blp
 HeiAnGYP.blp
 HeiAnLieSha.blp
+heianluqiya111_0.blp
+heianluqiya111_1.blp
+heianluqiya111_2.blp
 HeiAnSP.blp
 HeiAnYZ.blp
 heianzhixing.blp
@@ -21018,6 +21052,7 @@ image\fetters\eff\TS_EX2.blp
 image\shen.blp
 ImpaleTargetDust_05sec.mdx
 ImpaleTargetDust_1sec.mdx
+Inouezj1.blp
 Ioc\RW_13.blp
 Ioc\RW_14.blp
 Ioc\RW_15.blp
@@ -21062,6 +21097,12 @@ JD-2020_zw111.blp
 JD-AMLY0_PORTRAIT.mdx
 JD-fire.mdx
 JD-jingdian-boss_216.blp
+jd-jingdian_0.blp
+jd-jingdian_1.blp
+jd-jingdian_2.blp
+jd-jingdian_3.blp
+jd-jingdian_4.blp
+jd-jingdian_5.blp
 JD-longguanghuan.mdx
 JD-windyahai.mdx
 JDBS.blp
@@ -22636,6 +22677,13 @@ kafka_ult2.mp3
 kafukaE.blp
 kafukatx.blp
 kafukaW.blp
+kagome_0.blp
+kagome_1.blp
+kagome_2.blp
+kagome_ver2_0.blp
+kagome_ver2_1.blp
+kagome_ver2_2.blp
+kagome_ver2_3.blp
 KAI-HD.mdx
 KaiLuoDMW.blp
 KaiLuoJi.blp
@@ -23016,12 +23064,14 @@ LeiYu.mdx
 leleyu1.blp
 leleyu2.blp
 leleyu3.blp
+lfei.mdx
 LHBS.blp
 LHJF.blp
 LHZH.blp
 LiangGui.mdx
 LianGunJP.blp
 LiangXiuQingShe.blp
+liangzijijia.mdx
 LieHuoFB.blp
 LIEHUOSHENHUO_0.blp
 LIEHUOSHENHUO_1.blp
@@ -23043,6 +23093,7 @@ Lightning\lightning_13.blp
 LiLiangQH.blp
 LILIANGTUBIAO.blp
 lilygeras.blp
+limulv_0.blp
 linghunpanzui.blp
 LingHunShiFang.blp
 LingHunZhiPing.blp
@@ -23057,6 +23108,18 @@ liuqin4_PORTRAIT.mdx
 LLLZ.blp
 LLZhuanJing.blp
 ln2.mdx
+longevity aura autumn_0.blp
+longevity aura autumn_2.blp
+longevity aura bleu_0.blp
+longevity aura bleu_2.blp
+longevity aura crimson_0.blp
+longevity aura crimson_2.blp
+Longevity Aura Lime.mdx
+longevity aura lime_0.blp
+longevity aura lime_2.blp
+longevity aura lime_3.blp
+longevity aura void_0.blp
+longevity aura void_2.blp
 longjuanfeng_loop_p.mdx
 longqixinE.blp
 longqixinR.blp
@@ -23077,6 +23140,7 @@ LuaTipsToIndexAttr.lua
 lua_attr.lua
 lua_btny.lua
 lua_timejie.lua
+lucyv2_1.BLP
 LueYing.blp
 LUI\BlackBanner.tga
 LUI\LearningBackdrop.tga
@@ -23276,6 +23340,7 @@ Mari Sportswear Bag.blp
 Mari Sportswear Body.blp
 MarineFBP.blp
 mary2.mdx
+master19_0.blp
 Material\SaberAlter9_2_01.blp
 Material\SaberAlter9_2_02.blp
 mbws.mdx
@@ -23294,6 +23359,7 @@ mengmengtx (1).mdx
 mengmengtx.blp
 mengmengW.blp
 mengyingguiyuhechu.blp
+metalslime_0.blp
 MFJ.blp
 MianJuFZ.blp
 MieFaZhiJie.blp
@@ -23303,6 +23369,7 @@ mieshishenfa.blp
 MilkFrog.mdx
 MilkFrog_PORTRAIT.mdx
 minato-flskw1.mdx
+mingwangboss.mdx
 mingyunjinghua.blp
 MingYunZhiLian.blp
 minimaps\minimaps2.blp
@@ -24251,6 +24318,7 @@ myui\warehouse_slate\scroll_thumb_20.tga
 myui\warehouse_slate\scroll_track_20.tga
 naiwatx.blp
 NaJiaYuanHun.blp
+nazi_0.blp
 ncow_model_sasukems_PORTRAIT.mdx
 NDBX\1\N\1.blp
 NDBX\1\N\10.blp
@@ -24471,6 +24539,8 @@ NDBX\4\SSR\6.blp
 NDBX\4\SSR\7.blp
 NDBX\4\SSR\8.blp
 NDBX\4\SSR\9.blp
+neliel_0.blp
+neliel_1.blp
 NengLiangQH.blp
 new - Zeus_PORTRAIT.mdx
 NFS_Icon_number_9.blp
@@ -24503,6 +24573,7 @@ Npc Equipment.mdx
 Npc Equipment1.blp
 Npc Equipment2.blp
 Npc Equipment3.blp
+npc_zhiji_0.blp
 nu.mdx
 o5lOJTUv2N.mdx
 obj27_0.blp
@@ -24518,8 +24589,32 @@ Oolong_ox2.mdx
 Oolong_ox21.blp
 oooW.blp
 oooxintx.blp
+orangecat - neliel tu odelschwanck gamuza_0.blp
+orangecat - neliel tu odelschwanck gamuza_1.blp
+orangecat - sihoin yoruichi_0.blp
+orangecat - sihoin yoruichi_4.blp
+orangecat - sihoin yoruichi_5.blp
 Orb_Red_S.mdx
 Orb_Yellow_S.mdx
+ornament_building01_0.blp
+ornament_building01_1.blp
+ornament_building01_2.blp
+ornament_building07_0.blp
+ornament_gonggaoban_0.blp
+ornament_huacao02_0.blp
+ornament_huacao05_0.blp
+ornament_huacao08_0.blp
+ornament_langan01_0.blp
+ornament_langan02_0.blp
+ornament_langan03_0.blp
+ornament_langan04_0.blp
+ornament_tree01_0.blp
+ornament_tree02_0.blp
+ornament_tree03_0.blp
+ornament_yinghuashu01_0.blp
+ornament_yinghuashu01_1.blp
+ornament_yinghuashu01_2.tga
+ornament_yinghuashu01_3.tga
 oujingjing.blp
 Outis_Aura.blp
 Outis_Aura_blue.mdx
@@ -24634,6 +24729,7 @@ pf\Alakir  3.blp
 PhoenixKnight.blp
 PhoenixKnight.mdx
 PiaoXueTX.blp
+pifu22_0.blp
 pj0110.blp
 PlaguerGoblinUndeadV1_02.mdx
 Plant\Desktop.ini
@@ -24655,6 +24751,7 @@ POINT-3-P.mdx
 POINT-4-P.mdx
 POJ.blp
 pojie.blp
+poly_0.blp
 PoM.blp
 Pose0.mdx
 Pose1.mdx
@@ -24695,6 +24792,11 @@ qidanghuangsezigai01_0.blp
 qidanghuangsezigai01_1.blp
 QIGONGJI.blp
 qinglin.mdx
+qingyi_0.blp
+qingyi_1.blp
+qingyi_2.blp
+qingyi_3.blp
+qingyi_4.blp
 qionghuashengnv.blp
 QIS.blp
 QiSha.mdx
@@ -26776,6 +26878,11 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNBingwang.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNblizzardkeks.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNboxswap.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNbtnkeluoai.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNBTN[HERO]1121HSY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNBTN[HERO]1124BFSM.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNBTN[HERO]1124CSLW.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNBTN[HERO]1124DDZY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNBTN[HERO]1124lyhy.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbtnbuff_phuphep_dangvan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbtnbutton_autonhat.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNButton_luyendon.blp
@@ -26798,6 +26905,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNButton_phupheptrangbi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbtnbutton_tuidopet.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNChuancisijizhiqiang.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNCiyuankoudai.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNClownGiftBox.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNColors2INFO.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNColorsINFO.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNCoolerV16E.blp
@@ -26826,8 +26934,14 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem010B.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem011.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem012.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDigimonSpItem013.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNdongxie.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier 1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier+1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon01.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon02.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon03.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon04.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNdugujian.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNdy1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNdy2.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNenshimo.blp
@@ -26991,6 +27105,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_XuChu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_XuQiAn.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_ZhanChuiXiaoJie.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_ZhanHuo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNhuangrong.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHYDTJN011.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHYDTJN012.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHYDTJN013.blp
@@ -28267,6 +28382,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNJNSYS7.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNJNSYS8.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNJNSYS9.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbtnjsxr.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNJZ_BSZY.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKakuzuLibeT.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNkalian.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_Lang.blp
@@ -28276,8 +28392,12 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNKey_Item.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNkuaisuchongneng.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNlbr.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNLockedWing.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNLTBOX0606.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNlufei_skin.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNLumberBoxIcon.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNLumberGeneratorUpgrade.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNmingren_skin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNmingwangboss.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNMingyunkaobei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNmiyuan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNmiyuan2.blp
@@ -28291,6 +28411,10 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNMSRPGWarrior.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNNanaChiSkillR.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNNarutoESC.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNnenglianghongxi.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNnvdi_skin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNPET06.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNPET07.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNPET08.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNPresent01.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNPresent02.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNPresent03.blp
@@ -29205,6 +29329,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNZB08-15.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNZB08-16.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNzhiliao.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNzhongxingkoujing.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNzhousi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNzhuanshubing.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNzhuanshumeng.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNZhuquebaoyu.blp
@@ -29218,6 +29343,80 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNZSWP6.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNZSWP7.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNZSWP8.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNZSWP9.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[BOSS]BO0516.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[BOSS]FLS0516.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[BOSS]SL0516.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[CB]0527WYW-2.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[CHTB]1219DTDG.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[DJ]1204MSZD.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[DWJZ]1121JTAY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[DWJZ]1121JTNJ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[DWJZ]1121JTRZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[DWJZ]1121JTSZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[GH]0527ring3.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HDWP]BBT0516.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]0207lqy.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]0207nlal.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121AZWEG.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121DMWGS1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121DMWGS2.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121LML1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121LML2.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121XTY1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121XTY2.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121YEBD1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1121YEBD2.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]1204ct.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]1204zj.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1207cmnk.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1207LDMR.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1207QPND.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[HERO]1207SFYY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]1218hjss.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]1218jjtt.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]bjt1229.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[hero]BLL1229.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon-xitong]CW_BBHC_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon-xitong]CW_DMHC_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon-xitong]CZ_TJRW_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon-xitong]SD_GMZB_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon]DBLB0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][Dare]0322JBTZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][Dare]0322JYTZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][Dare]0322MTTZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon][jz]SFLS_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon][jz]XIAOWU_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][Npc]0322DJCD.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][Npc]0322GWTZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon][NPC]JBML_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon][NPC]TFXG_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[icon][NPC]ZBKJ_0513.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322JBBZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322MCBZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322RKBZ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322SQGW.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322WZSCJ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322XZGL.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322ZYGL.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0322ZYLD.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashifeng.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashihuo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashijin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashimu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashishui.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401dashitu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizhefeng.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizhehuo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizhejin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizhemu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizheshui.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401shizhetu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetufeng.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetuhuo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetujin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetumu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetushui.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[Icon][talent]0401xuetutu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X1_01.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X1_02.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X1_03.blp
@@ -29262,6 +29461,45 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X4_08.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X4_09.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X4_10.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN[Item]Equipment_X4_11.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]0130fz.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]0130gj.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_feng.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_huo.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_jin.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_mu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_shui.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[jzzs]JB_tu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]0401hytxz.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]0401tqdj.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]0402lqgz.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]0409ZXJ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]0409ZXSJ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207CBPF.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207CTHY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207CWPF.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207HPJL.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207hygh.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207HYJL.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207JQJL.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207JZPF1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207SNLS.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207SXJC1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1207WJJL1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1215CHML.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST]1215HYCH.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[list]1219hjss.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[list]1219jjtt.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST][CB]0401YSZJ.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST][GH]0401LCXW.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[LIST][HERO]0401CJX.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[NPCWP]0108CKN.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[NPCWP]0108CKR.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[NPCWP]0108CKSR.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[NPCWP]0108CKSSR.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[PF]0527LN-8.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[PF]0527ML-4.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[xttb]GDSJ0528.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTN[XTTB]SJSJ0528.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN_A1E1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN_A1P1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN_A1P2.blp
@@ -29614,6 +29852,8 @@ ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSystem_Source2.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNZhangheng.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNZhanlan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNZidanshijian.blp
+ReplaceableTextures\CommandButtonsDisabled\DISPASBTN[LIST]1207hygh.blp
+ReplaceableTextures\CommandButtonsDisabled\DISPASBTN[LIST]1207SNLS.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASChainsOfTorment.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASChaosWings4.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPAScharizard.blp
@@ -30100,6 +30340,11 @@ ReplaceableTextures\CommandButtons\BTNBETA.blp
 ReplaceableTextures\CommandButtons\BTNBingwang.blp
 ReplaceableTextures\CommandButtons\BTNblizzardkeks.blp
 ReplaceableTextures\CommandButtons\BTNboxswap.blp
+ReplaceableTextures\CommandButtons\BTNBTN[HERO]1121HSY.blp
+ReplaceableTextures\CommandButtons\BTNBTN[HERO]1124BFSM.blp
+ReplaceableTextures\CommandButtons\BTNBTN[HERO]1124CSLW.blp
+ReplaceableTextures\CommandButtons\BTNBTN[HERO]1124DDZY.blp
+ReplaceableTextures\CommandButtons\BTNBTN[HERO]1124lyhy.blp
 ReplaceableTextures\commandbuttons\btnbz1.png
 ReplaceableTextures\commandbuttons\btnbz2.png
 ReplaceableTextures\commandbuttons\btnbz3.png
@@ -30107,6 +30352,7 @@ ReplaceableTextures\commandbuttons\btnbz4.png
 ReplaceableTextures\commandbuttons\btnbz5.png
 ReplaceableTextures\CommandButtons\BTNChuancisijizhiqiang.blp
 ReplaceableTextures\CommandButtons\BTNCiyuankoudai.blp
+ReplaceableTextures\CommandButtons\BTNClownGiftBox.blp
 ReplaceableTextures\CommandButtons\BTNColors2INFO.blp
 ReplaceableTextures\CommandButtons\BTNColorsINFO.blp
 ReplaceableTextures\CommandButtons\BTNCoolerV16E.blp
@@ -30119,6 +30365,7 @@ ReplaceableTextures\CommandButtons\BTNCyberDance.blp
 ReplaceableTextures\CommandButtons\BTNDaxiaodegaosishouqiang.blp
 ReplaceableTextures\CommandButtons\BTNDeathRevenant.dds
 ReplaceableTextures\CommandButtons\BTNDetheroc.dds
+ReplaceableTextures\CommandButtons\BTNdongxie.blp
 ReplaceableTextures\CommandButtons\BTNDownTier 1.blp
 ReplaceableTextures\CommandButtons\BTNdy1.blp
 ReplaceableTextures\CommandButtons\BTNdy2.blp
@@ -30233,9 +30480,12 @@ replaceabletextures\CommandButtons\BTNF4-43.blp
 replaceabletextures\CommandButtons\BTNF4-44.blp
 replaceabletextures\CommandButtons\BTNF4-45.blp
 replaceabletextures\CommandButtons\BTNF4-46.blp
+ReplaceableTextures\CommandButtons\BTNfgbox.blp
 ReplaceableTextures\CommandButtons\BTNForkedlightningRED.tga
+ReplaceableTextures\CommandButtons\BTNfriendshipON.blp
 ReplaceableTextures\CommandButtons\BTNGojoSatoru_D2.tga
 ReplaceableTextures\CommandButtons\BTNGoldGeneratorUpgrade.blp
+ReplaceableTextures\CommandButtons\BTNgugu.blp
 ReplaceableTextures\CommandButtons\BTNH08Q_VenomNova.blp
 ReplaceableTextures\CommandButtons\BTNH08R_PlagueEruption.blp
 ReplaceableTextures\CommandButtons\BTNH08W_ToxicTrap.blp
@@ -30249,6 +30499,7 @@ ReplaceableTextures\CommandButtons\BTNheroDante_TX.blp
 ReplaceableTextures\CommandButtons\BTNheroDante_w.blp
 ReplaceableTextures\CommandButtons\BTNheroMurasame_G.blp
 ReplaceableTextures\CommandButtons\BTNHLM_EX.blp
+ReplaceableTextures\CommandButtons\BTNhuangrong.blp
 ReplaceableTextures\CommandButtons\BTNHyoumu_Q1.blp
 ReplaceableTextures\CommandButtons\BTNHyoumu_R22.blp
 ReplaceableTextures\CommandButtons\BTNHyoumu_W1.blp
@@ -30375,6 +30626,7 @@ ReplaceableTextures\CommandButtons\BTNj03.blp
 ReplaceableTextures\CommandButtons\BTNj09.blp
 ReplaceableTextures\CommandButtons\BTNj27.blp
 ReplaceableTextures\CommandButtons\BTNj31.blp
+ReplaceableTextures\CommandButtons\BTNjcx.blp
 ReplaceableTextures\CommandButtons\BTNJinaSkillR.blp
 ReplaceableTextures\CommandButtons\BTNJinfadajiejie.blp
 ReplaceableTextures\CommandButtons\BTNJN206GRADE0000.blp
@@ -31181,14 +31433,21 @@ ReplaceableTextures\commandbuttons\btnjn_sqsr.png
 ReplaceableTextures\commandbuttons\btnjn_sqst.png
 ReplaceableTextures\commandbuttons\btnjn_sqsv.png
 ReplaceableTextures\commandbuttons\btnjn_sqsw.png
+ReplaceableTextures\CommandButtons\BTNjzbx.blp
+ReplaceableTextures\CommandButtons\BTNJZ_BSZY.blp
 ReplaceableTextures\CommandButtons\BTNKakuzuLibeT.blp
 ReplaceableTextures\CommandButtons\BTNkalian.blp
+ReplaceableTextures\CommandButtons\BTNkjq.blp
 ReplaceableTextures\CommandButtons\BTNLKR_EX.blp
 ReplaceableTextures\CommandButtons\BTNLockedWing.blp
+ReplaceableTextures\CommandButtons\BTNLTBOX0606.blp
+ReplaceableTextures\CommandButtons\BTNlufei_skin.blp
 ReplaceableTextures\CommandButtons\BTNLumberBoxIcon.blp
 ReplaceableTextures\CommandButtons\BTNLumberGeneratorUpgrade.blp
 ReplaceableTextures\CommandButtons\BTNmako2_art.blp
 ReplaceableTextures\CommandButtons\BTNminato_art.blp
+ReplaceableTextures\CommandButtons\BTNmingren_skin.blp
+ReplaceableTextures\CommandButtons\BTNmingwangboss.blp
 ReplaceableTextures\CommandButtons\BTNMingyunkaobei.blp
 ReplaceableTextures\CommandButtons\BTNmokou_art.blp
 ReplaceableTextures\CommandButtons\BTNMomiji2_Art.blp
@@ -31205,6 +31464,7 @@ ReplaceableTextures\CommandButtons\BTNnadeshiko_g.blp
 ReplaceableTextures\CommandButtons\BTNnadeshiko_q.blp
 ReplaceableTextures\CommandButtons\BTNNanaChiSkillR.blp
 ReplaceableTextures\CommandButtons\BTNNarutoESC.blp
+ReplaceableTextures\CommandButtons\BTNnvdi_skin.blp
 ReplaceableTextures\CommandButtons\BTNPresent01.blp
 ReplaceableTextures\CommandButtons\BTNPresent02.blp
 ReplaceableTextures\CommandButtons\BTNPresent03.blp
@@ -31213,6 +31473,7 @@ ReplaceableTextures\CommandButtons\BTNQiannianjimu.blp
 ReplaceableTextures\CommandButtons\BTNQilunuo9debakashoulei.blp
 ReplaceableTextures\CommandButtons\BTNQinglongbaoyu.blp
 ReplaceableTextures\CommandButtons\BTNQizhijiangshi.blp
+ReplaceableTextures\CommandButtons\BTNQlvbu.blp
 ReplaceableTextures\CommandButtons\BTNRaid8Potion00001.blp
 ReplaceableTextures\CommandButtons\BTNRaid8Potion00002.blp
 ReplaceableTextures\CommandButtons\BTNRaid8Potion00003.blp
@@ -31441,11 +31702,15 @@ ReplaceableTextures\CommandButtons\BTNS73Hero.blp
 ReplaceableTextures\CommandButtons\BTNS73Q.blp
 ReplaceableTextures\CommandButtons\BTNS73R.blp
 ReplaceableTextures\CommandButtons\BTNS73W.blp
+ReplaceableTextures\CommandButtons\BTNshadowLvbu.blp
 ReplaceableTextures\CommandButtons\BTNSIcon1239.blp
+ReplaceableTextures\CommandButtons\BTNsjhb.blp
+ReplaceableTextures\CommandButtons\BTNskingg.blp
 ReplaceableTextures\CommandButtons\BTNSkinShowcase.blp
 ReplaceableTextures\CommandButtons\BTNSkinsTitles3.blp
 ReplaceableTextures\CommandButtons\BTNSkinsTitles4.blp
 ReplaceableTextures\CommandButtons\BTNSkinsTitles5.blp
+ReplaceableTextures\CommandButtons\BTNtcbox.blp
 ReplaceableTextures\CommandButtons\BTNTempleAngelWing.blp
 replaceabletextures\CommandButtons\BTNTFSJ1.blp
 ReplaceableTextures\CommandButtons\BTNTheEmperor2.blp
@@ -31553,6 +31818,10 @@ ReplaceableTextures\CommandButtons\BTNXV4H.blp
 ReplaceableTextures\CommandButtons\BTNXV4Q.blp
 ReplaceableTextures\CommandButtons\BTNXV4R.blp
 ReplaceableTextures\CommandButtons\BTNXV4W.blp
+ReplaceableTextures\CommandButtons\BTNxybox.blp
+ReplaceableTextures\CommandButtons\BTNynjf.blp
+ReplaceableTextures\CommandButtons\BTNynsxj.blp
+ReplaceableTextures\CommandButtons\BTNynxj.blp
 ReplaceableTextures\CommandButtons\BTNYuxiebanji.blp
 ReplaceableTextures\CommandButtons\BTNYXTX (0).tga
 ReplaceableTextures\CommandButtons\BTNYXTX (1).tga
@@ -31576,6 +31845,7 @@ ReplaceableTextures\CommandButtons\BTNYXTX (6).tga
 ReplaceableTextures\CommandButtons\BTNYXTX (7).tga
 ReplaceableTextures\CommandButtons\BTNYXTX (8).tga
 ReplaceableTextures\CommandButtons\BTNYXTX (9).tga
+ReplaceableTextures\CommandButtons\BTNzhousi.blp
 ReplaceableTextures\CommandButtons\BTNZhuquebaoyu.blp
 replaceabletextures\CommandButtons\BTNZSWP1.blp
 replaceabletextures\CommandButtons\BTNZSWP10.blp
@@ -31587,6 +31857,80 @@ replaceabletextures\CommandButtons\BTNZSWP6.blp
 replaceabletextures\CommandButtons\BTNZSWP7.blp
 replaceabletextures\CommandButtons\BTNZSWP8.blp
 replaceabletextures\CommandButtons\BTNZSWP9.blp
+ReplaceableTextures\CommandButtons\BTN[BOSS]BO0516.blp
+ReplaceableTextures\CommandButtons\BTN[BOSS]FLS0516.blp
+ReplaceableTextures\CommandButtons\BTN[BOSS]SL0516.blp
+ReplaceableTextures\CommandButtons\BTN[CB]0527WYW-2.blp
+ReplaceableTextures\CommandButtons\BTN[CHTB]1219DTDG.blp
+ReplaceableTextures\CommandButtons\BTN[DJ]1204MSZD.blp
+ReplaceableTextures\CommandButtons\BTN[DWJZ]1121JTAY.blp
+ReplaceableTextures\CommandButtons\BTN[DWJZ]1121JTNJ.blp
+ReplaceableTextures\CommandButtons\BTN[DWJZ]1121JTRZ.blp
+ReplaceableTextures\CommandButtons\BTN[DWJZ]1121JTSZ.blp
+ReplaceableTextures\CommandButtons\BTN[GH]0527ring3.blp
+ReplaceableTextures\CommandButtons\BTN[HDWP]BBT0516.blp
+ReplaceableTextures\CommandButtons\BTN[hero]0207lqy.blp
+ReplaceableTextures\CommandButtons\BTN[hero]0207nlal.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121AZWEG.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121DMWGS1.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121DMWGS2.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121LML1.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121LML2.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121XTY1.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121XTY2.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121YEBD1.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1121YEBD2.blp
+ReplaceableTextures\CommandButtons\BTN[hero]1204ct.blp
+ReplaceableTextures\CommandButtons\BTN[hero]1204zj.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1207cmnk.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1207LDMR.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1207QPND.blp
+ReplaceableTextures\CommandButtons\BTN[HERO]1207SFYY.blp
+ReplaceableTextures\CommandButtons\BTN[hero]1218hjss.blp
+ReplaceableTextures\CommandButtons\BTN[hero]1218jjtt.blp
+ReplaceableTextures\CommandButtons\BTN[hero]bjt1229.blp
+ReplaceableTextures\CommandButtons\BTN[hero]BLL1229.blp
+ReplaceableTextures\CommandButtons\BTN[icon-xitong]CW_BBHC_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon-xitong]CW_DMHC_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon-xitong]CZ_TJRW_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon-xitong]SD_GMZB_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon]DBLB0513.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][Dare]0322JBTZ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][Dare]0322JYTZ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][Dare]0322MTTZ.blp
+ReplaceableTextures\CommandButtons\BTN[icon][jz]SFLS_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon][jz]XIAOWU_0513.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][Npc]0322DJCD.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][Npc]0322GWTZ.blp
+ReplaceableTextures\CommandButtons\BTN[icon][NPC]JBML_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon][NPC]TFXG_0513.blp
+ReplaceableTextures\CommandButtons\BTN[icon][NPC]ZBKJ_0513.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322JBBZ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322MCBZ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322RKBZ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322SQGW.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322WZSCJ.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322XZGL.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322ZYGL.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0322ZYLD.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashifeng.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashihuo.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashijin.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashimu.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashishui.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401dashitu.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizhefeng.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizhehuo.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizhejin.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizhemu.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizheshui.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401shizhetu.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetufeng.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetuhuo.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetujin.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetumu.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetushui.blp
+ReplaceableTextures\CommandButtons\BTN[Icon][talent]0401xuetutu.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X1_01.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X1_02.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X1_03.blp
@@ -31631,6 +31975,40 @@ ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X4_08.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X4_09.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X4_10.blp
 ReplaceableTextures\CommandButtons\BTN[Item]Equipment_X4_11.blp
+ReplaceableTextures\CommandButtons\BTN[jzzs]0130fz.blp
+ReplaceableTextures\CommandButtons\BTN[jzzs]0130gj.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]0401hytxz.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]0401tqdj.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]0402lqgz.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]0409ZXJ.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]0409ZXSJ.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207CBPF.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207CTHY.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207CWPF.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207GHPF.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207HPJL.blp
+ReplaceableTextures\commandbuttons\BTN[LIST]1207hygh.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207HYJL.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207JQJL.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207JZPF1.blp
+ReplaceableTextures\commandbuttons\BTN[LIST]1207SNLS.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207SXJC1.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1207WJJL1.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1215CHML.blp
+ReplaceableTextures\CommandButtons\BTN[LIST]1215HYCH.blp
+ReplaceableTextures\CommandButtons\BTN[list]1219hjss.blp
+ReplaceableTextures\CommandButtons\BTN[list]1219jjtt.blp
+ReplaceableTextures\CommandButtons\BTN[LIST][CB]0401YSZJ.blp
+ReplaceableTextures\CommandButtons\BTN[LIST][GH]0401LCXW.blp
+ReplaceableTextures\CommandButtons\BTN[LIST][HERO]0401CJX.blp
+ReplaceableTextures\CommandButtons\BTN[NPCWP]0108CKN.blp
+ReplaceableTextures\CommandButtons\BTN[NPCWP]0108CKR.blp
+ReplaceableTextures\CommandButtons\BTN[NPCWP]0108CKSR.blp
+ReplaceableTextures\CommandButtons\BTN[NPCWP]0108CKSSR.blp
+ReplaceableTextures\CommandButtons\BTN[PF]0527LN-8.blp
+ReplaceableTextures\CommandButtons\BTN[PF]0527ML-4.blp
+ReplaceableTextures\CommandButtons\BTN[xttb]GDSJ0528.blp
+ReplaceableTextures\CommandButtons\BTN[XTTB]SJSJ0528.blp
 ReplaceableTextures\CommandButtons\BTN_A1E1.blp
 ReplaceableTextures\CommandButtons\BTN_A1P1.blp
 ReplaceableTextures\CommandButtons\BTN_A1P2.blp
@@ -31834,6 +32212,9 @@ ReplaceableTextures\CommandButtons\BTN_XLE1.blp
 ReplaceableTextures\CommandButtons\BTN_XLF1.blp
 ReplaceableTextures\CommandButtons\BTN_XLQ1.blp
 replaceabletextures\commandbuttons\DISBTNsizhaojian.blp
+ReplaceableTextures\commandbuttons\Dragon02.blp
+ReplaceableTextures\commandbuttons\Dragon03.blp
+ReplaceableTextures\commandbuttons\Dragon04.blp
 ReplaceableTextures\CommandButtons\HXJ.blp
 replaceabletextures\commandbuttons\icon_tj_10_on.blp
 replaceabletextures\commandbuttons\icon_tj_11_on.blp
@@ -31984,6 +32365,9 @@ ReplaceableTextures\CommandButtons\PASZeppelinIcon.blp
 ReplaceableTextures\CommandButtons\PASZeus.blp
 ReplaceableTextures\CommandButtons\PAS_DicesGGambling.blp
 ReplaceableTextures\CommandButtons\PAS_DicesLumberGambling.blp
+ReplaceableTextures\commandbuttons\PET06.blp
+ReplaceableTextures\commandbuttons\PET07.blp
+ReplaceableTextures\commandbuttons\PET08.blp
 ReplaceableTextures\CommandButtons\tb_1_2.blp
 ReplaceableTextures\CommandButtons\tb_2_2.blp
 ReplaceableTextures\CommandButtons\tb_3_2.blp
@@ -31993,6 +32377,7 @@ ReplaceableTextures\CommandButtons\tb_6_2.blp
 ReplaceableTextures\CommandButtons\tb_7_2.blp
 ReplaceableTextures\CommandButtons\tb_8_2.blp
 ReplaceableTextures\CommandButtons\wenleisa.blp
+ReplaceableTextures\commandbuttons\Wing08.blp
 ReplaceableTextures\CommandButtons\xjzf.blp
 replaceabletextures\commandbuttons\yueDD-1.blp
 replaceabletextures\commandbuttons\yueDD-10.blp
@@ -32211,6 +32596,72 @@ ReplaceableTextures\LJF8.blp
 ReplaceableTextures\LJF9.blp
 ReplaceableTextures\mrhy.blp
 ReplaceableTextures\nn1.blp
+ReplaceableTextures\PassiveButtons\BTNBTN[HERO]1124DDZY.blp
+ReplaceableTextures\PassiveButtons\BTNBTN[HERO]1124lyhy.blp
+ReplaceableTextures\PassiveButtons\BTNClownGiftBox.blp
+ReplaceableTextures\PassiveButtons\BTNdongxie.blp
+ReplaceableTextures\PassiveButtons\BTNhuangrong.blp
+ReplaceableTextures\PassiveButtons\BTNlufei_skin.blp
+ReplaceableTextures\PassiveButtons\BTNmingren_skin.blp
+ReplaceableTextures\PassiveButtons\BTNmingwangboss.blp
+ReplaceableTextures\PassiveButtons\BTNnvdi_skin.blp
+ReplaceableTextures\PassiveButtons\BTNPaladinsSword.blp
+ReplaceableTextures\PassiveButtons\BTNResourceSupply.blp
+ReplaceableTextures\PassiveButtons\BTNshe.blp
+ReplaceableTextures\PassiveButtons\BTNzhousi.blp
+ReplaceableTextures\PassiveButtons\BTN[HERO]1207cmnk.blp
+ReplaceableTextures\PassiveButtons\BTN[HERO]1207LDMR.blp
+ReplaceableTextures\PassiveButtons\BTN[HERO]1207QPND.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][Dare]0322JBTZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][Dare]0322JYTZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][Dare]0322MTTZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][Npc]0322DJCD.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][Npc]0322GWTZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322JBBZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322MCBZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322RKBZ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322SQGW.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322WZSCJ.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322XZGL.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322ZYGL.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0322ZYLD.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashifeng.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashihuo.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashijin.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashimu.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashishui.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401dashitu.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizhefeng.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizhehuo.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizhejin.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizhemu.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizheshui.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401shizhetu.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetufeng.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetuhuo.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetujin.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetumu.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetushui.blp
+ReplaceableTextures\PassiveButtons\BTN[Icon][talent]0401xuetutu.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_feng.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_huo.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_jin.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_mu.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_shui.blp
+ReplaceableTextures\PassiveButtons\BTN[jzzs]JB_tu.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]0401hytxz.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]0401tqdj.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1207CTHY.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1207hygh.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1207SLHY (2).blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1207SNLS.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1215CHML.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST]1215HYCH.blp
+ReplaceableTextures\PassiveButtons\BTN[list]1219hjss.blp
+ReplaceableTextures\PassiveButtons\BTN[list]1219jjtt.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST][CB]0401YSZJ.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST][GH]0401LCXW.blp
+ReplaceableTextures\PassiveButtons\BTN[LIST][HERO]0401CJX.blp
 ReplaceableTextures\PassiveButtons\PASArticuno.blp
 ReplaceableTextures\PassiveButtons\PASBTNChuxuan.blp
 ReplaceableTextures\PassiveButtons\PASBTNH08D_Neurotoxin.blp
@@ -32340,6 +32791,7 @@ RLPX.blp
 RME 2(1).mdx
 RME 3(1).mdx
 roarthunder3.mdx
+rojia.mdx
 RONGHEWUDAO1.blp
 RongyanLIEHUO.blp
 RongYanShiZi_1.blp
@@ -32351,6 +32803,8 @@ RotkP-Tournament-sign5.blp
 RotkP-Tournament-sign6.blp
 RotkP-Tournament-sign7.blp
 routihujia.blp
+rs_nl_0.blp
+rs_nl_1.blp
 RuoDianDJ.blp
 RuYingSuiXing.blp
 rw\furbolg.mdx
@@ -32361,6 +32815,12 @@ S100007200.blp
 S100007200.mdx
 S12 (72).mdx
 SaberAlter9_2.mdx
+sacred exile_0.blp
+sacred exile_1.blp
+sacred exile_2.blp
+sacred exile_3.blp
+sacred exile_4.blp
+sacred exile_5.blp
 Sahur.blp
 Sahur.mdx
 SAKURA-NEW.mdx
@@ -33153,6 +33613,13 @@ TA\UR\25\[TX][JN]dadizhiji-8.blp
 TA\UR\25\[TX][JN]dadizhiji-9.blp
 TDC-HD.mdx
 TDYMZ.blp
+terinnilu_0.blp
+terinnilu_1.blp
+terinnilu_2.blp
+terinnilu_3.blp
+terinnilu_4.blp
+terinnilu_5.blp
+terinnilu_6.blp
 Terminator2.mdx
 TeXiao\00.tga
 TeXiao\11.tga
@@ -33448,6 +33915,9 @@ Textures\ZK_light_50_gai.blp
 Tex_Par_JueLang00_Body_D.blp
 Tex_Par_JueLang00_Hair_D.blp
 Tex_Par_JueLang00_Head_D.blp
+theme2\Albedo.blp
+theme2\Albedo2.blp
+theme2\SatanS1.blp
 theme5\HUAJIA1.blp
 theme5\HUAJIA2.blp
 TianJi.mdx
@@ -33591,12 +34061,56 @@ TitleMod\zxxy4_00000.mdx
 title_rygz.mdx
 title_zgts.mdx
 tjkpstlykp.tga
+tlhx_0.blp
+tlhx_1.blp
+tlhx_10.blp
+tlhx_11.blp
+tlhx_12.blp
+tlhx_13.blp
+tlhx_14.blp
+tlhx_15.blp
+tlhx_16.blp
+tlhx_17.blp
+tlhx_18.blp
+tlhx_19.blp
+tlhx_20.blp
+tlhx_21.blp
+tlhx_22.blp
+tlhx_23.blp
+tlhx_3.blp
+tlhx_4.blp
+tlhx_5.blp
+tlhx_6.blp
+tlhx_7.blp
+tlhx_8.blp
+tlhx_9.blp
 tl_b.blp
 tl_jt.blp
 TongKuZhiYuan.blp
 tr1_0.blp
 tr1_1.blp
 tr1_2.blp
+treasurechest_b_0.blp
+treasurechest_b_1.blp
+treasurechest_b_2.blp
+treasurechest_b_3.blp
+treasurechest_b_4.blp
+treasurechest_b_5.blp
+treasurechest_b_6.blp
+treasurechest_p_0.blp
+treasurechest_p_1.blp
+treasurechest_p_2.blp
+treasurechest_p_3.blp
+treasurechest_p_4.blp
+treasurechest_p_5.blp
+treasurechest_p_6.blp
+treasurechest_r_0.blp
+treasurechest_r_1.blp
+treasurechest_r_2.blp
+treasurechest_r_3.blp
+treasurechest_r_4.blp
+treasurechest_r_5.blp
+treasurechest_r_6.blp
 treasure_box_cyllinder.mdx
 tr_b.blp
 tr_jt.blp
@@ -36602,6 +37116,21 @@ ui_skin_arrowR_disabled.tga
 ui_ValueBar.mdx
 UI_yujingquanD.mdx
 UI_yujingquanF.mdx
+ulquiorrahq_0.blp
+ulquiorrahq_1.blp
+ulquiorrahq_10.blp
+ulquiorrahq_11.blp
+ulquiorrahq_12.blp
+ulquiorrahq_13.blp
+ulquiorrahq_14.blp
+ulquiorrahq_15.blp
+ulquiorrahq_16.blp
+ulquiorrahq_2.blp
+ulquiorrahq_4.blp
+ulquiorrahq_6.blp
+ulquiorrahq_7.blp
+ulquiorrahq_8.blp
+ulquiorrahq_9.blp
 ultraman\dijia-4.blp
 ultraman\dijia-5.blp
 ultraman\dijia-6.blp
@@ -37077,6 +37606,7 @@ venomancer_jaw_color.blp
 venomancer_tail_color.blp
 venomancer_wing_color.blp
 VFX_ququ_YXSY_yueliang.blp
+void rain missile_1.blp
 WA0502.blp
 WaiLuo.blp
 WangJie.blp
@@ -37507,9 +38037,18 @@ war3mapImported\ArtPainting_WLXN.mdx
 war3mapImported\asCA4.mdx
 war3mapImported\AsT18.mdx
 war3mapImported\ATCJNTB10.blp
+war3mapimported\aura09_0.blp
+war3mapimported\aura09_1.blp
+war3mapimported\aura09_2.blp
+war3mapimported\aura09_3.blp
+war3mapimported\aura09_4.blp
+war3mapimported\aura09_5.blp
+war3mapimported\aura09_6.blp
+war3mapimported\aura09_7.blp
 war3mapimported\aura_boss1.mdx
 war3mapimported\aura_boss2.mdx
 war3mapimported\aura_boss3.mdx
+war3mapImported\australiaflag.blp
 war3mapImported\AutumnField_SilverReeds.blp
 war3mapImported\AutumnField_SilverReeds.mdx
 war3mapImported\AvatarsaoGold_ForwardPoint.mdx
@@ -37626,6 +38165,8 @@ war3mapImported\az_x0056.mdx
 war3mapImported\az_xiaonajia01_d2.mdx
 war3mapImported\AZ_xuzuo_zhanjiBan.mdx
 war3mapImported\az_youlongtuci2.mdx
+war3mapimported\az_yujianshouhu02_0.blp
+war3mapimported\az_yujianshouhu02_2.blp
 war3mapImported\az_zise_toushewu2.mdx
 war3mapImported\b0922c7a82e22f00de838c9f25e235a7.mdx
 war3mapImported\BabyBuilt.mp3
@@ -37746,6 +38287,7 @@ war3mapImported\bGnollRunt_Fixed.mdx
 war3mapImported\bHero_DeathKnight.mdx
 war3mapImported\bhllxxx.mdx
 war3mapImported\bICEWOLF.mdx
+war3mapImported\binghecc0.blp
 war3mapImported\BingLongWang.mdx
 war3mapImported\Bingwang\Bingwang.blp
 war3mapImported\Bingwang\Bingwang.mdx
@@ -37789,6 +38331,11 @@ war3mapImported\Blizzard110_PurpleCrystal.blp
 war3mapImported\Blizzard110_PurpleGlow.blp
 war3mapImported\BlizzardII_Missile_FrostBoltSound.mdx
 war3mapImported\Blizzard_II_Missile_110_Purple.mdx
+war3mapimported\bll3_0.blp
+war3mapimported\bll3_1.blp
+war3mapimported\bll3_2.blp
+war3mapimported\bll3_3.blp
+war3mapimported\bll3_4.blp
 war3mapImported\bloo-bqyx.mp3
 war3mapImported\bloo-bsyx.mp3
 war3mapImported\bloo-bsyx2.mp3
@@ -38005,6 +38552,16 @@ war3mapImported\Broly_yinxiao_jineng (5).mp3
 war3mapImported\Broly_yinxiao_jineng (6).mp3
 war3mapImported\Broly_yinxiao_jineng (7).mp3
 war3mapImported\Broly_yinxiao_jineng (8).mp3
+war3mapimported\brol_0.blp
+war3mapimported\brol_1.blp
+war3mapimported\brol_2.blp
+war3mapimported\brol_3.blp
+war3mapimported\brol_4.blp
+war3mapimported\brol_5.blp
+war3mapimported\brol_6.blp
+war3mapimported\brol_7.blp
+war3mapimported\brol_8.blp
+war3mapimported\brol_9.blp
 war3mapImported\BronzeDragon9.BLP
 war3mapImported\bSeaShop.mdx
 war3mapImported\bShanoox.mdx
@@ -39621,6 +40178,7 @@ war3mapImported\CDBS8-04.blp
 war3mapImported\CDBS8-05.blp
 war3mapImported\CDBS8-06.blp
 war3mapImported\cdj3.wav
+war3mapimported\cell3_normal.blp
 war3mapimported\Cello.blp
 war3mapImported\CentralTower_Ceiling_TopRaised.mdx
 war3mapimported\CentralTower_Wall.blp
@@ -40011,6 +40569,12 @@ war3mapImported\CWG_LinkFrame_R3_C3.blp
 war3mapImported\CWG_LinkFrame_R3_C4.blp
 war3mapImported\CyberNinja_BlackRed_SharedAttachments_YXMOD.mdx
 war3mapImported\CycloneHelp.mdx
+war3mapImported\cyt-zzsn(1)_0.blp
+war3mapImported\cyt-zzsn(1)_1.blp
+war3mapImported\cyt-zzsn(1)_2.blp
+war3mapImported\cyt-zzsn(2)_0.blp
+war3mapImported\cyt-zzsn(2)_1.blp
+war3mapImported\cyt-zzsn(2)_2.blp
 war3mapImported\C_BLP saoppl A1.blp
 war3mapImported\C_BLP saoppl A2.blp
 war3mapImported\C_BLP saoppl A3.blp
@@ -41074,6 +41638,7 @@ war3mapimported\EagleSoulSeal_Halo.blp
 war3mapimported\ebh_poisontarget.mdx
 war3mapImported\ed90b26779b004f9503279ed06b7fca7.mdx
 war3mapImported\effect2_lueshizhe.mdx
+war3mapImported\effectspecial_00002.mdx
 war3mapImported\effects\me_ts16q_TreeOfLife1.blp
 war3mapImported\effects\me_ts16q_TreeOfLife2.blp
 war3mapImported\effects\me_ts16q_TreeOfLife3.blp
@@ -41509,6 +42074,9 @@ war3mapimported\FragrantPeach.blp
 war3mapimported\FramedPainting.blp
 war3mapImported\FreshApple.blp
 war3mapimported\FreshApple_Green.blp
+war3mapimported\frieza_y_0.blp
+war3mapimported\frieza_y_1.blp
+war3mapimported\frieza_y_2.blp
 war3mapimported\FruitBasket.blp
 war3mapImported\ftlnb.mdx
 war3mapImported\ftlnb_PORTRAIT.mdx
@@ -42054,6 +42622,11 @@ war3mapImported\FWD_XPet_Fur.blp
 war3mapImported\FWD_XPet_PengRobe.blp
 war3mapImported\FWD_XPet_Rudolph.blp
 war3mapImported\fx-gaoji2.mdx
+war3mapImported\g58_dj001_tyg.blp
+war3mapImported\g58_dj005_ggt.blp
+war3mapImported\g58_dj006_ggt.blp
+war3mapImported\g58_jz018_tyg.blp
+war3mapImported\g58_zw002_ggt.blp
 war3mapImported\Gai_Fire2x2Alv.tga
 war3mapImported\Gai_LavaLump2Alv.tga
 war3mapImported\Gai_LavaLumpAlv.tga
@@ -42226,6 +42799,7 @@ war3mapImported\Hayase_Yuuka_Face.blp
 war3mapImported\Hayase_Yuuka_Hair.blp
 war3mapImported\Hayase_Yuuka_Weapon.blp
 war3mapImported\hbj.tga
+war3mapimported\HDshroomRed.blp
 war3mapimported\Heal_Uniform_Cyan.blp
 war3mapImported\HeavyRain.blp
 war3mapImported\Heishi_wupin10.blp
@@ -42250,6 +42824,7 @@ war3mapImported\hero14_4.blp
 war3mapImported\hero14_5.blp
 war3mapImported\HeroBloodElf-bai.mdx
 war3mapImported\HeroBloodElf-bai_PORTRAIT.mdx
+war3mapimported\herobuu_0.blp
 war3mapImported\hero_AiSiTe.blp
 war3mapImported\hero_AiSiTe.mdx
 war3mapImported\hero_AiSiTe_PORTRAIT.mdx
@@ -42433,6 +43008,7 @@ war3mapImported\huajiashaonv.mdx
 war3mapImported\HuangJinCB.mdx
 war3mapImported\huangsezigaibaoqixiaoguo01samllsypeAltertoBLUE.MDX
 war3mapImported\huanjing_quan_7.mdx
+war3mapImported\huijia_0.blp
 war3mapImported\human soul 3.mdx
 war3mapImported\Human_Male_Hair_Yellow.blp
 war3mapImported\hunter_vfx\Flare_7a74a231aab8.blp
@@ -42627,6 +43203,19 @@ war3mapImported\JuexingTF_tb021.blp
 war3mapImported\JuexingTF_tb022.blp
 war3mapImported\JuexingTF_tb023.blp
 war3mapImported\juyuanbeibi_PORTRAIT.mdx
+war3mapImported\jyyz_00.blp
+war3mapImported\jyyz_01.blp
+war3mapImported\jyyz_02.blp
+war3mapImported\jyyz_03.blp
+war3mapImported\jyyz_04.blp
+war3mapImported\jyyz_05.blp
+war3mapImported\jyyz_06.blp
+war3mapImported\jyyz_07.blp
+war3mapImported\jyyz_08.blp
+war3mapImported\jyyz_09.blp
+war3mapImported\jyyz_10.blp
+war3mapImported\jyyz_11.blp
+war3mapImported\jyyz_12.blp
 war3mapImported\jzt.mdx
 war3mapImported\jzt.tga
 war3mapImported\JZZ000TX.blp
@@ -42980,6 +43569,7 @@ war3mapImported\Mary_other.blp
 war3mapImported\Mary_ring.blp
 war3mapImported\Mary_ring_acc.blp
 war3mapImported\MasterZuluhedBrown.mdx
+war3mapImported\matdim.blp
 war3mapImported\Matros_Attachments.mdx
 war3mapImported\MBPpL2NNmap3.mdx
 war3mapImported\mcfldlswq8.blp
@@ -43089,6 +43679,7 @@ war3mapimported\MuzzleFlash_M (0;00;00;00).blp
 war3mapImported\mwc.mdx
 war3mapImported\mwc.tga
 war3mapImported\Myrddraal_1211_RedSwordFix01.mdx
+war3mapImported\mz_heartflower.blp
 war3mapImported\NagaSummoner - Dead.mdx
 war3mapImported\NaginataSamurai3.mdx
 war3mapImported\Naruto7.mdx
@@ -43117,6 +43708,7 @@ war3mapImported\NiceSoundEffect.mp3
 war3mapImported\Night Elf VillagerWoman.mdx
 war3mapImported\nishou.blp
 war3mapImported\nishou.mdx
+war3mapImported\nitu.blp
 war3mapImported\NL_UI_JL_mapsVIP25.blp
 war3mapImported\nm2.mdx
 war3mapImported\nmsl01.blp
@@ -43294,6 +43886,26 @@ war3mapimported\Pet_636_abisi_peishi.blp
 war3mapimported\Pet_636_abisi_tex.blp
 war3mapimported\Pet_636_abisi_tm.blp
 war3mapImported\pet_conbangthanhthu.mdx
+war3mapimported\pf_ch_(1)_0.blp
+war3mapimported\pf_ch_(1)_1.blp
+war3mapimported\pf_ch_(1)_2.blp
+war3mapimported\pf_ch_(1)_3.blp
+war3mapimported\pf_ch_(1)_4.blp
+war3mapimported\pf_ch_(1)_5.blp
+war3mapimported\pf_ch_(1)_6.blp
+war3mapimported\pf_ch_(1)_7.blp
+war3mapimported\pf_ch_(1)_8.blp
+war3mapimported\pf_ch_(1)_9.blp
+war3mapImported\pf_ch_(5)_0.blp
+war3mapImported\pf_ch_(5)_1.blp
+war3mapImported\pf_ch_(5)_2.blp
+war3mapImported\pf_ch_(5)_3.blp
+war3mapImported\pf_ch_(5)_4.blp
+war3mapImported\pf_ch_(5)_5.blp
+war3mapImported\pf_ch_(5)_6.blp
+war3mapImported\pf_ch_(5)_7.blp
+war3mapImported\pf_ch_(5)_8.blp
+war3mapImported\pf_ch_(5)_9.blp
 war3mapImported\pf_dzw3.mdx
 war3mapImported\pf_gjs1_0.blp
 war3mapImported\pf_jtxn_0.blp
@@ -43584,6 +44196,19 @@ war3mapImported\Sandbag_Guardian.mdx
 war3mapImported\saruke_naruto_xuzuoweizhuang.mdx
 war3mapImported\Sasuke Wandering Ninja Storm animation11.mdx
 war3mapImported\Sasuke Wandering Ninja Storm animation22.mdx
+war3mapimported\scaaaaa3_0.blp
+war3mapimported\scaaaaa3_1.blp
+war3mapimported\scaaaaa3_10.blp
+war3mapimported\scaaaaa3_11.blp
+war3mapimported\scaaaaa3_12.blp
+war3mapimported\scaaaaa3_2.blp
+war3mapimported\scaaaaa3_3.blp
+war3mapimported\scaaaaa3_4.blp
+war3mapimported\scaaaaa3_5.blp
+war3mapimported\scaaaaa3_6.blp
+war3mapimported\scaaaaa3_7.blp
+war3mapimported\scaaaaa3_8.blp
+war3mapimported\scaaaaa3_9.blp
 war3mapImported\SCDJ41.blp
 war3mapImported\SCDJ42.blp
 war3mapImported\SCDJ43.blp
@@ -43613,7 +44238,12 @@ war3mapImported\SCDJ66.blp
 war3mapImported\ScrFifactory2.mdx
 war3mapImported\ScrFifactory22_Connections_Fixed.mdx
 war3mapImported\sd-stone01.mdx
+war3mapimported\SDbag.blp
 war3mapImported\SDF11.mdx
+war3mapimported\SDsantman.blp
+war3mapimported\SDtree1.blp
+war3mapimported\SDtree2.blp
+war3mapimported\SDtree3.blp
 war3mapImported\SeaGiantEmperor22_Imported.mdx
 war3mapImported\SearingArrow_PoisonGreen.mdx
 war3mapimported\sein_tex_1.blp
@@ -45362,9 +45992,31 @@ war3mapImported\zz_wq_sj_xz.mdx
 war3mapImported\ZZ_XT_ZF_MINGJIAO_FENG_Knife_light1M.blp
 war3mapImported\ZZ_XT_ZF_MINGJIAO_FENG_lightning1.blp
 war3mapImported\ZZ_XT_ZF_MINGJIAO_FENG_ShadowWalk3p.blp
+war3mapimported\z_bll4_0.blp
+war3mapimported\z_bll4_1.blp
+war3mapimported\z_bll4_10.blp
+war3mapimported\z_bll4_11.blp
+war3mapimported\z_bll4_12.blp
+war3mapimported\z_bll4_2.blp
+war3mapimported\z_bll4_3.blp
+war3mapimported\z_bll4_4.blp
+war3mapimported\z_bll4_5.blp
+war3mapimported\z_bll4_6.blp
+war3mapimported\z_bll4_7.blp
+war3mapimported\z_bll4_8.blp
+war3mapimported\z_bll4_9.blp
 war3mapImported\z_heduim_qq_qun_650151236_tt_ji_yin_ku_lv_se_genesaur_tt1.blp
 war3mapImported\z_heduim_qq_qun_650151236_tt_ji_yin_ku_lv_se_genesaur_tt2.blp
 war3mapImported\z_solar_tt_zhiwu007_tt1.blp
+war3mapImported\[0513]bae07_0.blp
+war3mapImported\[0513]ggl_0.BLP
+war3mapImported\[0513]hd_city_fountain_0.blp
+war3mapImported\[0513]hd_city_fountain_1.blp
+war3mapImported\[0513]hd_city_fountain_2.blp
+war3mapImported\[0513]hd_city_fountain_3.blp
+war3mapImported\[0513]hd_city_fountain_4.blp
+war3mapImported\[0513]shu222_0.blp
+war3mapImported\[0513]stt4_0.blp
 war3mapImported\[A1]Westhead1_PORTRAIT.mdx
 war3mapImported\[ake]76.mdx
 war3mapImported\[ake]war3ake.com - 5727081790362501190898653_0.blp
@@ -45390,6 +46042,46 @@ war3mapImported\[BossRPG.com]t11753E.blp
 war3mapImported\[BossRPG.com]t11753F.blp
 war3mapImported\[BossRPG.com]t11753G.blp
 war3mapImported\[BossRPG.com]t11753H.blp
+war3mapImported\[boss]0130_hy_20.blp
+war3mapImported\[boss]0130_hy_30a.blp
+war3mapImported\[boss]0130_hy_30b.blp
+war3mapImported\[boss]0130_hy_30c.blp
+war3mapImported\[boss]0130_hy_40.blp
+war3mapImported\[boss]0130_hy_50a.blp
+war3mapImported\[boss]0130_hy_50b.blp
+war3mapImported\[boss]0130_hz_10_0.blp
+war3mapImported\[boss]0130_hz_10_1.blp
+war3mapImported\[boss]0130_hz_10_2.blp
+war3mapImported\[boss]0130_hz_20_0.blp
+war3mapImported\[boss]0130_hz_20_2.blp
+war3mapImported\[boss]0130_hz_20_3.blp
+war3mapImported\[boss]0130_hz_20_4.blp
+war3mapImported\[boss]0130_hz_30_0.blp
+war3mapImported\[boss]0130_hz_30_1.blp
+war3mapImported\[boss]0130_hz_40_a.blp
+war3mapImported\[boss]0130_hz_40_b.blp
+war3mapImported\[boss]0130_hz_50_0.blp
+war3mapImported\[boss]0130_hz_50_1.blp
+war3mapImported\[boss]0130_hz_50_2.blp
+war3mapImported\[boss]0130_hz_50_3.blp
+war3mapImported\[boss]0130_hz_50_4.blp
+war3mapImported\[boss]0130_hz_50_5.blp
+war3mapImported\[boss]0130_hz_50_6.blp
+war3mapImported\[boss]0130_hz_50_7.blp
+war3mapImported\[boss]0130_xu_10.blp
+war3mapImported\[boss]0130_xu_20.blp
+war3mapImported\[boss]0130_xu_30_0.blp
+war3mapImported\[boss]0130_xu_30_1.blp
+war3mapImported\[boss]0130_xu_30_2.blp
+war3mapImported\[boss]0130_xu_30_3.blp
+war3mapImported\[boss]0130_xu_30_4.blp
+war3mapImported\[boss]0130_xu_30_5.blp
+war3mapImported\[boss]0130_xu_30_6.blp
+war3mapImported\[boss]0130_xu_40_0.blp
+war3mapImported\[boss]0130_xu_40_1.blp
+war3mapImported\[boss]0130_xu_50_0.blp
+war3mapImported\[boss]0130_xu_50_1.blp
+war3mapImported\[boss]0130_xu_50_2.blp
 war3mapImported\[B]017.mdx
 war3mapImported\[B]023.MDX
 war3mapImported\[B]024.mdx
@@ -45417,6 +46109,10 @@ war3mapImported\[B]052.MDX
 war3mapImported\[B]054.mdx
 war3mapImported\[B]057.mdx
 war3mapImported\[B]059.MDX
+war3mapImported\[CB]052703_001p1.blp
+war3mapImported\[CB]052703_001p2.blp
+war3mapImported\[CB]052703_001p3.blp
+war3mapImported\[CH]0207_BOSS.blp
 war3mapImported\[Crystals]_Purple.mdx
 war3mapImported\[C]001.MDX
 war3mapImported\[C]002-1.blp
@@ -45455,6 +46151,21 @@ war3mapImported\[eff]huanyingcike_1113_4.blp
 war3mapImported\[eff]huanyingcike_1113_5.blp
 war3mapImported\[fence]Fence_Spiked_var7.mdx
 war3mapImported\[fence]Fence_Spiked_var7_door.mdx
+war3mapimported\[HERO]huajiasansan1.blp
+war3mapimported\[HERO]huajiasansan2.blp
+war3mapimported\[HERO]huajiasansan3.blp
+war3mapimported\[HERO]huajiasansan4.blp
+war3mapimported\[HERO]huajiasansan5.blp
+war3mapimported\[HERO]huajiasansan6.blp
+war3mapimported\[HERO]huajiasansan7.blp
+war3mapimported\[HERO]huajiasansan8.blp
+war3mapimported\[HERO]KSjiao TJedit.blp
+war3mapimported\[HERO]KSlian TJedit.blp
+war3mapimported\[HERO]KSqiang.blp
+war3mapimported\[HERO]KSqunzi TJedit1.blp
+war3mapimported\[HERO]KSshou TJedit1.blp
+war3mapimported\[HERO]KStoufa TJedit1.blp
+war3mapimported\[HERO]KSyifu TJedit1.blp
 war3mapImported\[hit]saw_ring_red_0.blp
 war3mapImported\[hit]saw_ring_red_1.blp
 war3mapImported\[hit]saw_ring_red_2.blp
@@ -45463,6 +46174,12 @@ war3mapImported\[hit]saw_ring_red_4.blp
 war3mapImported\[hit]saw_ring_red_5.blp
 war3mapImported\[HREO]emR.MDX
 war3mapImported\[JX3t]normal_18_a.blp
+war3mapImported\[jzzs]0130guanghuan1.blp
+war3mapImported\[jzzs]0130star01_0.blp
+war3mapImported\[jzzs]0130star02_0.blp
+war3mapImported\[jzzs]0130star03_0.blp
+war3mapImported\[jzzs]0130star04_0.blp
+war3mapImported\[jzzs]0130star05_0.blp
 war3mapImported\[J]LL01.MDX
 war3mapImported\[J]LL02.mdx
 war3mapImported\[J]LL04.mdx
@@ -45499,10 +46216,42 @@ war3mapImported\[N26]TX0A.mdx
 war3mapImported\[N26]TX0A_PORTRAIT.mdx
 war3mapImported\[N27]TX02.mdx
 war3mapImported\[new]Dresser32.mdx
+war3mapImported\[NPCjz]bd_captainTF.mdx
+war3mapImported\[NPCjz]bd_captainTF_PORTRAIT.mdx
 war3mapImported\[ornament]muzhuang.mdx
+war3mapImported\[PF]LN_bihailongjun_b_02.blp
+war3mapImported\[PF]LN_bihailongwz.blp
+war3mapImported\[PF]LN_fsguangxian.blp
+war3mapImported\[PF]LN_jyanhuo4X4.blp
+war3mapImported\[PF]LN_lhshndian3x2.blp
+war3mapImported\[PF]LN_lhshndian4x4.blp
+war3mapImported\[PF]LN_longfujaiguangyun.blp
+war3mapImported\[PF]LN_sslizifag4x4.blp
+war3mapImported\[PF]MLlong_1.BLP
+war3mapImported\[PF]MLlong_2.BLP
+war3mapImported\[PF]MLlong_3.BLP
+war3mapImported\[PF]MLlong_4.BLP
+war3mapImported\[PF]MLlong_5.BLP
+war3mapImported\[PF]MLlong_6.BLP
+war3mapImported\[PF]MLlong_7.BLP
+war3mapImported\[PF]MLlong_8.BLP
+war3mapImported\[PF]MLlong_9.BLP
 war3mapImported\[plant-bush]cartoon.mdx
 war3mapImported\[st]jinkuang55.mdx
 war3mapImported\[st]jinkuang55_0.blp
+war3mapImported\[Summon]0130_hy_10.blp
+war3mapImported\[Summon]0130_hy_30.blp
+war3mapImported\[Summon]0130_hy_40.blp
+war3mapImported\[Summon]0130_hy_50_pa1.blp
+war3mapImported\[Summon]0130_hy_50_pa2.blp
+war3mapImported\[Summon]0130_hy_50_pa3.blp
+war3mapImported\[Summon]0130_hy_50_pa4.blp
+war3mapImported\[Summon]0130_hy_50_pb.blp
+war3mapImported\[Summon]0130_hy_50_xl0.BLP
+war3mapImported\[Summon]0130_hy_50_xl1.blp
+war3mapImported\[Summon]0130_hy_50_xl2.blp
+war3mapImported\[Summon]0130_hy_50_xl3.blp
+war3mapImported\[Summon]0130_hy_50_xl4.blp
 war3mapImported\[TP] (1).blp
 war3mapImported\[TP] (2).blp
 war3mapImported\[TP] (4).blp
@@ -45538,6 +46287,23 @@ war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_3.blp
 war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_4.BLP
 war3mapImported\[tx]_tongyong_gaojidaoqi_qingzuo_5.blp
 war3mapImported\[unit]0014.mdx
+war3mapImported\[unit]0130_hy_10.blp
+war3mapImported\[unit]0130_hy_20.blp
+war3mapImported\[unit]0130_hy_30A.blp
+war3mapImported\[unit]0130_hy_30B.blp
+war3mapImported\[unit]0130_hy_40.BLP
+war3mapImported\[unit]0130_hy_50.blp
+war3mapImported\[unit]0130_hz_10.blp
+war3mapImported\[unit]0130_hz_20.blp
+war3mapImported\[unit]0130_hz_30.blp
+war3mapImported\[unit]0130_hz_40.blp
+war3mapImported\[unit]0130_hz_50.blp
+war3mapImported\[unit]0130_xu_10.blp
+war3mapImported\[unit]0130_xu_20.blp
+war3mapImported\[unit]0130_xu_30_0.blp
+war3mapImported\[unit]0130_xu_30_5.blp
+war3mapImported\[unit]0130_xu_40.blp
+war3mapImported\[unit]0130_xu_50.blp
 war3mapImported\[unit]chongwu12.mdx
 war3mapImported\[unit]chongwu14.mdx
 war3mapImported\[unit]chongwu15.mdx
@@ -45547,6 +46313,7 @@ war3mapImported\[unit]chongwu19.mdx
 war3mapImported\[unit]chongwu20.mdx
 war3mapImported\[unit]chongwu21.mdx
 war3mapImported\[zgf]tai_1.mdx
+war3mapImported\[ZS][1222]xmas.mdx
 war3\BTN111D (1).blp
 war3\BTN111D (2).blp
 war3\BTN112DD (1).blp
@@ -46165,6 +46932,7 @@ weapon_juji_diyuhuo.mdx
 weapon_prime.blp
 weapon_xuanfeng.blp
 weapon_xuanfeng.mdx
+wendi_0.blp
 wenlu.blp
 wenlu.mdx
 WenYiJia.blp
@@ -46186,6 +46954,7 @@ Wing_Apoc_fl.blp
 Wing_Apoc_g.blp
 Wing_Apoc_hal2.blp
 Wing_Apoc_halo.blp
+wing_huancailiuguang.mdx
 Wing_Seraph.mdx
 Wing_Seraph_f.blp
 Wing_Seraph_fl.blp
@@ -46287,6 +47056,12 @@ wp_SSR.blp
 WQ_T1.blp
 WuCangQiong.blp
 WuDuZhanJia.blp
+wuer_bengyu_0.blp
+wuer_bengyu_1.blp
+wuer_bengyu_2.blp
+wuer_bengyu_3.blp
+wuer_bengyu_4.blp
+wuer_bengyu_5.blp
 WuHuiYaoJi.blp
 WuHuiZhiPing.blp
 WuJianShu.blp
@@ -46383,6 +47158,7 @@ Xeno_Trunks_ssg_Key7.blp
 Xeno_Trunks_ssg_Key8.blp
 Xeno_Trunks_ssg_Key9.blp
 Xeno_Trunks_ssg_Key_PORTRAIT.mdx
+xf_0.blp
 XG_JAPI\Lua\Const.lua
 XG_JAPI\Lua\EventPool.lua
 XG_JAPI\Lua\Mouse.lua
@@ -46430,12 +47206,25 @@ XiaKe_1.blp
 XianXueJian.blp
 XianXueKuangChao.blp
 xianxueqiangwei.blp
+xiaobingquan_0.blp
+xiaobingquan_1.blp
+xiaobingquan_10.blp
+xiaobingquan_3.blp
+xiaobingquan_5.blp
+xiaobingquan_7.blp
+xiaobingquan_8.blp
+xiaobingquan_9.blp
 XiaoChouXF.blp
 XiaoDaoTong_0.blp
 xiaotiqin.blp
+xiaowugr_0.blp
+xiaowugr_1.blp
+xiaowugr_2.blp
 XiaoXiongMao_4.blp
 XiaoXiongMao_5.blp
 xinbanxinbade.mdx
+xindaoxuanzhenren_0.blp
+xindaoxuanzhenren_2.blp
 xingbaoqiliu.blp
 XingHongZY.blp
 XINGKONGZISEZHUANSHIWUIMIANWENLI.mdx
@@ -46821,7 +47610,15 @@ XYBX\3\UR\6.blp
 XYBX\3\UR\7.blp
 XYBX\3\UR\8.blp
 XYBX\3\UR\9.blp
+xy_0.blp
+xy_1.blp
+xy_2.blp
+xy_3.blp
+xy_4.blp
+xy_5.blp
 XZBH1.blp
+yangjian_0.blp
+yangjian_1.blp
 YangLingZi_0.blp
 yanmo-diyupaoxiao.blp
 YaoGuang.mdx
@@ -48852,6 +49649,14 @@ ZMSY.blp
 ZombieSword0.mdx
 ZRBY.blp
 ZRHD.blp
+zsghero60_0.blp
+zsgxuhuang_0.blp
+zsgxuhuang_1.blp
+zsgyuanshao_0.blp
+zsgyuanshao_1.blp
+zsgzhouyuS.mdx
+zsgzhouyuS_5.blp
+zsgzhouyuS_6.blp
 zsw02.mdx
 zsw03.mdx
 zsw05.mdx
@@ -48887,6 +49692,9 @@ ZZQZ.blp
 z_heduim_qq_qun_650151236_tt_deathwing_3_tt1.blp
 z_heduim_qq_qun_650151236_tt_deathwing_3_tt2.blp
 z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
+[0513]bae07.mdx
+[0513]hd_city_fountain.mdx
+[0513]shu222.mdx
 [Aff]_001.mdx
 [Aff]_002.mdx
 [Aff]_003.mdx
@@ -48964,6 +49772,20 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [Awing]_1303.mdx
 [Awing]_1304.mdx
 [BossRPG.com]t11481A.blp
+[boss]0130_hy_20.mdx
+[boss]0130_hy_30.mdx
+[boss]0130_hy_40.mdx
+[boss]0130_hy_50.mdx
+[boss]0130_hz_10.mdx
+[boss]0130_hz_30.mdx
+[boss]0130_hz_50.mdx
+[boss]0130_xu_10.mdx
+[boss]0130_xu_20.mdx
+[boss]0130_xu_30.mdx
+[boss]0130_xu_40.mdx
+[boss]0130_xu_50.mdx
+[BOSS]cell3_normal.mdx
+[BOSS]frieza_y.mdx
 [Boss]_Acidwire.blp
 [Boss]_Acidwire.mdx
 [Boss]_Demi.blp
@@ -48995,6 +49817,10 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [building]7sr_boundarywall_pillar_broken01.mdx
 [building]7sr_boundarywall_pillar_broken02.mdx
 [building]ti_chamberportal_red01.mdx
+[CB]0527WYW-2.mdx
+[CB][0401]az_yujianshouhu02.mdx
+[CH]0207_BOSS.mdx
+[CH]1219_1.mdx
 [CH]aoshiqunxiong.mdx
 [CH]moyugonghui.mdx
 [crystal]7hm_icecrystal_c04.mdx
@@ -49062,6 +49888,7 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [Doodad]_N007A_Shadow.blp
 [Doodad]_N007B.mdx
 [Doodad]_N007B_Shadow.blp
+[Dragon]Luna.mdx
 [dz_spell]006.mdx
 [effect-lightning]laser2_zi.blp
 [effect]airt - darkblue.mdx
@@ -49077,12 +49904,41 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [Effect]_Argus.mdx
 [eff]extra_eff39.mdx
 [e]fense-heart-buff2.mdx
+[festival_decoration]Apfel.mdx
+[festival_decoration]Balloon_TC.mdx
+[festival_decoration]Carrot2.mdx
+[festival_decoration]HDshroomRed.mdx
+[festival_decoration]Hot_Air_Baloon.mdx
 [found]rock-barren.mdx
+[GH]0207DominationAura.mdx
+[GH]0527ring3.MDX
+[GH][0401]aura09.mdx
 [gh]_JD-TUOWEI1.blp
 [gh]_jd-tuowei1.mdx
 [gh]_JD-TUOWEI2.blp
 [gh]_JD-TUOWEI3.blp
+[guaiwu]0325piedmon.mdx
+[HERO-JZ]sephiroth.mdx
+[hero]0207luqiya_xf.mdx
+[hero]0207neliel.mdx
+[hero]0207ulquiorrahq.mdx
+[hero]ainz ooal gown.mdx
+[hero]brol.mdx
+[HERO]chutief.mdx
+[hero]dmwgs.mdx
+[hero]file-xrty.mdx
 [hero]gin ichimaru.mdx
+[hero]hsy.mdx
+[HERO]huajiasansan.mdx
+[hero]Inouezj1.mdx
+[hero]jinji22.mdx
+[hero]limulu.mdx
+[hero]limulv.mdx
+[hero]xty-123.mdx
+[hero]yebd.mdx
+[hero]yebd1146.mdx
+[hero]z_bll4.mdx
+[jzzs]0130guanghuan1.mdx
 [lb] (1).blp
 [lb] (2).blp
 [lb] (3).blp
@@ -49092,6 +49948,10 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [light]lightcircle45g.mdx
 [light]light_blue.mdx
 [light]light_white.mdx
+[model][figure]24.mdx
+[model][hero][acg] (8).mdx
+[model][hero][acg] (80).mdx
+[model][hero][acg] (84).mdx
 [model]\doodads\[doodads]2013-zxcao1_soft.mdx
 [model]\effect\lxf_cross_flash\lxf_cross_flash_0.blp
 [model]\effect\lxf_cross_flash\lxf_cross_flash_1.blp
@@ -49217,7 +50077,14 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [MX][YX]wuyaofashi.mdx
 [MX][YX]xuemofashi.mdx
 [MX][YX]yaojiwushi.mdx
+[NPC_CW]babybeholder.mdx
+[NPC_CW]babysaurolophus.mdx
+[NPC_CW]gushenbaobao01.mdx
+[NPC_CW]xiaofeixiang01.mdx
+[PF]0527LN-8.mdx
+[PF]0527ML-4.mdx
 [plant]mz_lilypad03.mdx
+[PZGQ]@5.mdx
 [rock]6fw_spire_a05.mdx
 [rock]6fw_spire_a07.mdx
 [rock]6fw_spire_b01.mdx
@@ -49230,6 +50097,9 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [skin]ch13.mdx
 [special]shadowassault.mdx
 [stage08]acolyte.mdx
+[Summon]0130_hy_10.mdx
+[Summon]0130_hy_30.mdx
+[Summon]0130_hy_40.mdx
 [TB][BS]fadanshi-1.blp
 [TB][BS]fadanshi-2.blp
 [TB][BS]falishi-4.blp
@@ -49317,6 +50187,23 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [tx]s429_1.mdx
 [tx]_shougezhe.mdx
 [UI]SpellBar30.mdx
+[units]pet07.mdx
+[unit]0130_hy_10.mdx
+[unit]0130_hy_20.mdx
+[unit]0130_hy_30.mdx
+[unit]0130_hy_40.mdx
+[unit]0130_hy_50.mdx
+[unit]0130_hz_10.mdx
+[unit]0130_hz_20.mdx
+[unit]0130_hz_30.mdx
+[unit]0130_hz_40.mdx
+[unit]0130_hz_50.mdx
+[unit]0130_xu_10.mdx
+[unit]0130_xu_20.mdx
+[unit]0130_xu_30.mdx
+[unit]0130_xu_40.mdx
+[unit]0130_xu_50.mdx
+[UNIT]DragonSkin02.mdx
 [unit]monster_flyingchest_0.blp
 [unit]monster_flyingchest_1.blp
 [unit]monster_flyingchest_10.blp
@@ -49341,8 +50228,11 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [unit]monster_jinbidijing_3.blp
 [unit]monster_jinbidijing_4.blp
 [unit]monster_jinbidijing_7.blp
+[UNIT]NPC02.mdx
+[UNIT]PET06.mdx
 [water]lostwaterfv2.mdx
 [Wind]FlowerAura1.mdx
+[WQ][0401]scaaaaa3.mdx
 [xz]xinshouzhiyue_0.blp
 [XZ][0001][1].blp
 [XZ][0002][1].blp
@@ -49361,6 +50251,17 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [zsw]-tree_tm2.mdx
 [zsw]-tree_tm3.mdx
 [zsw]-tree_tm4.mdx
+[zs][1109]ornament_huacao02.mdx
+[zs][1109]ornament_huacao05.mdx
+[zs][1109]ornament_huacao08.mdx
+[zs][1109]ornament_langan01.mdx
+[zs][1109]ornament_langan02.mdx
+[zs][1109]ornament_langan03.mdx
+[zs][1109]ornament_langan04.mdx
+[zs][1109]ornament_tree01.mdx
+[zs][1109]ornament_tree02.mdx
+[zs][1109]ornament_tree03.mdx
+[zs][1109]ornament_yinghuashu01.mdx
 _frame\plugin\zlib1.tga
 _sl_tex\doodad\z_solar_tt_dijiang_tt5_egemna421.blp
 _sl_tex\doodad\z_solar_tt_fxhit015_tt2_egemna4320.blp
