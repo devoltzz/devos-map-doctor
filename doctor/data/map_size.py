@@ -3,7 +3,7 @@
 MIB = 1024 * 1024
 STEPS = (((1, 24, 1), 8 * MIB), ((1, 27, 2), 128 * MIB))
 OLD, NEW = STEPS[0][1], STEPS[-1][1]
-BNET = 256 * MIB
+BNET = 128 * MIB
 def for_key(key):
     out = STEPS[0][1]
     for first, limit in STEPS:
@@ -28,7 +28,7 @@ def version_warning(size, version, limit):
 def bnet_warning(size):
     if not size or size <= BNET:
         return None
-    return ('The map is %.1f MB: above about 256 MB players who do not have the map may fail to download it, or be '
+    return ('The map is %.1f MB: above about 128 MB players who do not have the map may fail to download it, or be '
             'disconnected joining, in a Reforged Battle.net lobby. Make the map smaller, or have every player copy '
             'the file into Documents\\Warcraft III\\Maps\\Download under the same name before joining.' % _mb(size))
 
