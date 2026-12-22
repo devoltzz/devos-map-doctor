@@ -142,10 +142,10 @@ class MapSource(object):
     def models(self):
         out = []
         for f in self.listing.get('files') or []:
-            if f.get('kind') == 'model':
+            if f.get('kind') == 'model' and not str(f.get('name')).lower().endswith('.mdxs'):
                 out.append(f['name'])
         for u in self.listing.get('unnamed') or []:
-            if u.get('kind') == 'model':
+            if u.get('kind') == 'model' and (u.get('ext') or '') != '.mdxs':
                 out.append(u['name'])
         return out
 
