@@ -29,7 +29,8 @@ def payload(path, name, max_side=SIDES[0]):
             return out
         if data[:4] == b'MDXS':
             out['reason'] = ('MDXS model (the war3-map-framework glTF format): the 3D preview draws Warcraft MDX '
-                             'models; Extract models saves the .mdxs file')
+                             'models; Extract models saves the .mdxs file and Export models writes it as GLB with '
+                             'its textures')
             return out
         if len(data) > MODEL_MAX:
             out['reason'] = 'the model is larger than %d MB' % (MODEL_MAX >> 20)
@@ -82,6 +83,11 @@ def payload_bytes(name, data, textures, outside=()):
     out = {'name': name, 'size': len(data), 'version': _version(data), 'drawable': False, 'reason': None,
            'model': None, 'textures': {}, 'outside': list(outside), 'error': None, 'note': None}
     try:
+        if data[:4] in (b'MDXS', b'glTF'):
+            out['reason'] = ('MDXS model (the war3-map-framework glTF format): the 3D preview draws Warcraft MDX '
+                             'models; Export models saves it as GLB with its textures beside it')
+            _rgba(out, list(textures))
+            return out
         if len(data) > MODEL_MAX:
             out['reason'] = 'the model is larger than %d MB' % (MODEL_MAX >> 20)
             return out
