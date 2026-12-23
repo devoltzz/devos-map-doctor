@@ -964,6 +964,7 @@ def map_part(
     pair['KK_TECLAS'] = 'true' if key_codes else 'false'
     if key_codes:
         pair['KK_TECLAS_LISTA'] = key_codes
+    pair['KK_EX_CD'] = new.ex_cooldown_gate(body_text)
     buttons = new.fdf_buttons(extract, body_text)
     pair['KK_UI_BOTOES'] = 'true' if buttons else 'false'
     if buttons:
