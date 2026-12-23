@@ -368,7 +368,7 @@ function DzStringInsert takes string s,integer whichPosition,string whichString 
 endfunction
 
 function DzBitXor takes integer a,integer b returns integer
-    return DB_bit_op(a,b,3)
+    return BlzBitXor(a,b)
 endfunction
 
 function DzBitNot takes integer i returns integer
@@ -407,7 +407,7 @@ endfunction
 function DzBitSetByte takes integer i,integer byteIndex,integer byteValue returns integer
     local integer d=ModuloInteger(byteIndex*8,32)
     set i=i-DzBitShiftLeft(DzBitGetByte(i,byteIndex),d)
-    return DB_bit_op(i,DzBitShiftLeft(byteValue,d),2)
+    return BlzBitOr(i,DzBitShiftLeft(byteValue,d))
 endfunction
 
 function DzBitToInt takes integer b1,integer b2,integer b3,integer b4 returns integer
