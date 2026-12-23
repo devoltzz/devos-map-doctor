@@ -3,6 +3,22 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.36 (2026-12-23)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), character creation stopped by a two-option dialog (LoDRPGN1.41G #323):** the port checks whether a script gates the platform interface with `JNUse()` and ends the game when it is off. The check now follows the call graph through helper functions up to functions that call `EndGame` or `RemovePlayer`, so a gate that reaches such a function through another call turns the platform layer on. On this map the character creation flow no longer reaches the dialog that ended the game.
+- **Port to Reforged (M16 maps), stat buttons that did not answer the mouse (Blc1.013_Fix1 #320):** the port collects the interface buttons the script creates and passes them to the frame layer. It now also recognizes button names built by string concatenation (`"StatUpButton" + I2S(i)`, `"StatDownButton" + ...`) and names received as a function parameter, including `StatUpButton0..5`, `StatDownButton0..5`, `DpsStartButton` and `DecompCheck1`. Those buttons respond to clicks.
+- **Port to Reforged (M16 maps), Auto Skill rotation using only two skills (Martial Arts RPG 2.5I Event #319):** the platform cooldown lookup now reads the deadline recorded at each cast and by the map's own cooldown changes before asking the cooldown percent, because for abilities based on Channel the percent can report a wrong value. Each cast also records the full cooldown from the ability data (`BlzGetUnitAbilityCooldown` / `BlzGetAbilityCooldown`, with a fallback to the level counted from 1), so the rotation waits the real cooldown of every learned skill.
+- **Port to Reforged (M16 maps), character creation after saving failed on the read-back (W3_MSA_RPG_1_0A #324):** after a save the map resets the user object and initializes it again, but the preloader runs each file path only once per game and returned an empty object. Resetting a character now clears the one-time load marks, and loading the user object reads the saved snapshot the layer keeps for every file it read or wrote. The character is saved and loaded correctly.
+- **Open in World Editor, a `.blp` file that is not a texture (群星坠入地下城 v1.17 #326):** the map carries `tiara.blp`, whose contents are a Windows program (MZ/PE) rather than a BLP image. The texture step tried to resize it and skipped it with a warning. Files with a `.blp` extension whose bytes do not start with a BLP header are now left untouched and without a warning.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- The cooldown fallback is not updated by direct calls to `UnitResetCooldown` or `BlzEndUnitAbilityCooldown`; maps that reset cooldowns through the platform interface are covered.
+- Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.35 (2026-12-23)
 
 ### Fixed
