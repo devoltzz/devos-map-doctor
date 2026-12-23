@@ -4702,8 +4702,8 @@ function DB_ex_cd_cast takes nothing returns nothing
     local integer aid=GetSpellAbilityId()
     local integer h
     local integer lv
+    local integer lv1
     local real dur
-    local real pct
     local real total
     if DB_exab_ht==null or DB_ui_relogio==null or u==null or aid==0 then
         set u=null
@@ -4714,18 +4714,23 @@ function DB_ex_cd_cast takes nothing returns nothing
     if lv<0 then
         set lv=0
     endif
-    set dur=BlzGetUnitAbilityCooldownRemaining(u, aid)
-    if dur<=0.0 then
-        set pct=BlzGetUnitAbilityCooldownPercent(u, aid)
-        if pct>0.0 then
-            set total=BlzGetUnitAbilityCooldown(u, aid, lv)
-            if total>0.0 then
-                set dur=pct*total/100.0
-            endif
+    set total=BlzGetUnitAbilityCooldown(u, aid, lv)
+    if total<=0.0 then
+        set total=BlzGetAbilityCooldown(aid, lv)
+    endif
+    if total<=0.0 then
+        set lv1=GetUnitAbilityLevel(u, aid)
+        if lv1<1 then
+            set lv1=1
+        endif
+        set total=BlzGetAbilityCooldown(aid, lv1)
+        if total<=0.0 then
+            set total=BlzGetUnitAbilityCooldown(u, aid, lv1)
         endif
     endif
+    set dur=BlzGetUnitAbilityCooldownRemaining(u, aid)
     if dur<=0.0 then
-        set dur=BlzGetUnitAbilityCooldown(u, aid, lv)
+        set dur=total
     endif
     if dur>0.0 then
         call SaveReal(DB_exab_ht, h, aid, TimerGetElapsed(DB_ui_relogio)+dur)
@@ -5280,6 +5285,9 @@ function EXGetAbilityState takes ability abil,integer state_type returns real
         if id!=0 then
             set r=BlzGetUnitAbilityCooldownRemaining(dono,id)
             if r<=0.0 then
+                set r=DB_ex_cd_resta(dono,id)
+            endif
+            if r<=0.0 then
                 set pct=BlzGetUnitAbilityCooldownPercent(dono,id)
                 if pct>0.0 then
                     set lv=GetUnitAbilityLevel(dono,id)-1
@@ -5287,13 +5295,13 @@ function EXGetAbilityState takes ability abil,integer state_type returns real
                         set lv=0
                     endif
                     set total=BlzGetUnitAbilityCooldown(dono,id,lv)
+                    if total<=0.0 then
+                        set total=BlzGetAbilityCooldown(id,lv)
+                    endif
                     if total>0.0 then
                         set r=pct*total/100.0
                     endif
                 endif
-            endif
-            if r<=0.0 then
-                set r=DB_ex_cd_resta(dono,id)
             endif
         endif
     endif
