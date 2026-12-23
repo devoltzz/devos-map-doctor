@@ -2719,9 +2719,9 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
         call SaveInteger(DB_ui_ht, parent, DB_MUNDO_FILHO, nid)
     endif
     if frameType=="BUTTON" or frameType=="GLUEBUTTON" or frameType=="GLUETEXTBUTTON" then
+        call DB_ui_ht_ok()
         call SaveBoolean(DB_ui_ht, nid, 2, true)
         //{{KK_SE:KK_UI_HOVER_SONDA}}
-        call DB_ui_ht_ok()
         call SaveBoolean(DB_ui_ht, nid, DB_UI_SD_PODE, true)
         //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
         call DB_ui_foco(f, nid)
@@ -3776,53 +3776,20 @@ function DB_bit takes integer i,integer indice returns integer
 endfunction
 
 function DB_bit_op takes integer a,integer b,integer op returns integer
-    local integer r=0
-    local integer p=1
-    local integer k=0
-    local integer ba
-    local integer bb
-    local boolean sa=a<0
-    local boolean sb=b<0
-    local boolean s
-    if sa then
-        set a=a+2147483647+1
-    endif
-    if sb then
-        set b=b+2147483647+1
-    endif
-    loop
-        exitwhen k>=31
-        set ba=a-(a/2)*2
-        set bb=b-(b/2)*2
-        if (op==1 and ba==1 and bb==1) or (op==2 and (ba==1 or bb==1)) or (op==3 and ba!=bb) then
-            set r=r+p
-        endif
-        set a=a/2
-        set b=b/2
-        if k<30 then
-            set p=p*2
-        endif
-        set k=k+1
-    endloop
     if op==1 then
-        set s=sa and sb
+        return BlzBitAnd(a, b)
     elseif op==2 then
-        set s=sa or sb
-    else
-        set s=sa!=sb
+        return BlzBitOr(a, b)
     endif
-    if s then
-        set r=r-2147483647-1
-    endif
-    return r
+    return BlzBitXor(a, b)
 endfunction
 
 function DzBitAnd takes integer a,integer b returns integer
-    return DB_bit_op(a, b, 1)
+    return BlzBitAnd(a, b)
 endfunction
 
 function DzBitOr takes integer a,integer b returns integer
-    return DB_bit_op(a, b, 2)
+    return BlzBitOr(a, b)
 endfunction
 
 function DzBitShiftLeft takes integer i,integer bitsToShift returns integer
@@ -3855,7 +3822,7 @@ function DzBitSet takes integer i,integer byteIndex,integer byteValue returns in
     if DB_bit(i, byteIndex)==quero then
         return i
     endif
-    return DB_bit_op(i, DzBitShiftLeft(1, byteIndex), 3)
+    return BlzBitXor(i, DzBitShiftLeft(1, byteIndex))
 endfunction
 
 function DzGetWindowWidth takes nothing returns integer
@@ -4032,12 +3999,15 @@ endfunction
 
 function DB_ui_cond_botao takes nothing returns boolean
     local integer b=LoadInteger(DB_ui_ht, GetHandleId(GetTriggeringTrigger()), 2)
-    if b==1 then
-        return BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_LEFT
-    elseif b==2 then
-        return BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_RIGHT
-    elseif b==3 then
-        return BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_MIDDLE
+    if b==0 or b==7 or b<0 or b>7 then
+        return true
+    endif
+    if BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_LEFT then
+        return BlzBitAnd(b, 1)!=0
+    elseif BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_RIGHT then
+        return BlzBitAnd(b, 2)!=0
+    elseif BlzGetTriggerPlayerMouseButton()==MOUSE_BUTTON_TYPE_MIDDLE then
+        return BlzBitAnd(b, 4)!=0
     endif
     return true
 endfunction
@@ -4045,24 +4015,44 @@ endfunction
 function DzTriggerRegisterMouseEventByCode takes trigger trig,integer btn,integer status,boolean sync,code funcHandle returns nothing
     local playerevent ev=EVENT_PLAYER_MOUSE_UP
     local integer i=0
+    local integer tid
+    local integer st=2
+    local integer b
     if trig==null or funcHandle!=null then
         set trig=CreateTrigger()
     endif
     call DB_ui_ht_ok()
     if status==1 then
         set ev=EVENT_PLAYER_MOUSE_DOWN
+        set st=1
     endif
-    loop
-        exitwhen i>=bj_MAX_PLAYERS
-        call TriggerRegisterPlayerEvent(trig, Player(i), ev)
-        set i=i+1
-    endloop
-    call SaveInteger(DB_ui_ht, GetHandleId(trig), 2, btn)
-    call TriggerAddCondition(trig, Condition(function DB_ui_cond_botao))
+    set tid=GetHandleId(trig)
+    if BlzBitAnd(LoadInteger(DB_ui_ht, tid, 3), st)==0 then
+        loop
+            exitwhen i>=bj_MAX_PLAYERS
+            call TriggerRegisterPlayerEvent(trig, Player(i), ev)
+            set i=i+1
+        endloop
+        call SaveInteger(DB_ui_ht, tid, 3, BlzBitOr(LoadInteger(DB_ui_ht, tid, 3), st))
+    endif
+    set b=LoadInteger(DB_ui_ht, tid, 2)
+    if btn==0 or btn==7 or btn<0 or btn>7 then
+        set b=7
+    else
+        set b=BlzBitOr(b, btn)
+    endif
+    call SaveInteger(DB_ui_ht, tid, 2, b)
+    if not LoadBoolean(DB_ui_ht, tid, 4) then
+        call SaveBoolean(DB_ui_ht, tid, 4, true)
+        call TriggerAddCondition(trig, Condition(function DB_ui_cond_botao))
+    endif
     if funcHandle!=null then
         call TriggerAddAction(trig, funcHandle)
     elseif not sync then
-        call TriggerAddCondition(trig, Condition(function DB_cond_local))
+        if not LoadBoolean(DB_ui_ht, tid, 5) then
+            call SaveBoolean(DB_ui_ht, tid, 5, true)
+            call TriggerAddCondition(trig, Condition(function DB_cond_local))
+        endif
     endif
 endfunction
 
@@ -4705,10 +4695,87 @@ endfunction
 
 hashtable DB_exab_ht=null
 hashtable DB_exit_ht=null
+trigger DB_ex_cd_t=null
+
+function DB_ex_cd_cast takes nothing returns nothing
+    local unit u=GetSpellAbilityUnit()
+    local integer aid=GetSpellAbilityId()
+    local integer h
+    local integer lv
+    local real dur
+    local real pct
+    local real total
+    if DB_exab_ht==null or DB_ui_relogio==null or u==null or aid==0 then
+        set u=null
+        return
+    endif
+    set h=-GetHandleId(u)
+    set lv=GetUnitAbilityLevel(u, aid)-1
+    if lv<0 then
+        set lv=0
+    endif
+    set dur=BlzGetUnitAbilityCooldownRemaining(u, aid)
+    if dur<=0.0 then
+        set pct=BlzGetUnitAbilityCooldownPercent(u, aid)
+        if pct>0.0 then
+            set total=BlzGetUnitAbilityCooldown(u, aid, lv)
+            if total>0.0 then
+                set dur=pct*total/100.0
+            endif
+        endif
+    endif
+    if dur<=0.0 then
+        set dur=BlzGetUnitAbilityCooldown(u, aid, lv)
+    endif
+    if dur>0.0 then
+        call SaveReal(DB_exab_ht, h, aid, TimerGetElapsed(DB_ui_relogio)+dur)
+    else
+        call RemoveSavedReal(DB_exab_ht, h, aid)
+    endif
+    set u=null
+endfunction
+
+function DB_ex_cd_liga takes nothing returns nothing
+    local integer i=0
+    if DB_ex_cd_t!=null then
+        return
+    endif
+    set DB_ex_cd_t=CreateTrigger()
+    loop
+        exitwhen i>=bj_MAX_PLAYER_SLOTS
+        call TriggerRegisterPlayerUnitEvent(DB_ex_cd_t, Player(i), EVENT_PLAYER_UNIT_SPELL_EFFECT, null)
+        set i=i+1
+    endloop
+    call TriggerAddAction(DB_ex_cd_t, function DB_ex_cd_cast)
+endfunction
+
+function DB_ex_cd_resta takes unit u,integer id returns real
+    local integer h
+    local real prazo
+    local real agora
+    if u==null or id==0 or DB_exab_ht==null or DB_ui_relogio==null then
+        return 0.0
+    endif
+    set h=-GetHandleId(u)
+    if not HaveSavedReal(DB_exab_ht, h, id) then
+        return 0.0
+    endif
+    set prazo=LoadReal(DB_exab_ht, h, id)
+    set agora=TimerGetElapsed(DB_ui_relogio)
+    if prazo<=agora then
+        call RemoveSavedReal(DB_exab_ht, h, id)
+        return 0.0
+    endif
+    return prazo-agora
+endfunction
 
 function DB_exab_garante takes nothing returns nothing
     if DB_exab_ht==null then
         set DB_exab_ht=InitHashtable()
+        //{{KK_SE:KK_EX_CD}}
+        call DB_ui_relogio_ok()
+        call DB_ex_cd_liga()
+        //{{KK_FIMSE:KK_EX_CD}}
     endif
 endfunction
 
@@ -5200,7 +5267,10 @@ endfunction
 function EXGetAbilityState takes ability abil,integer state_type returns real
     local unit dono
     local integer id
+    local integer lv
     local real r=0.0
+    local real pct
+    local real total
     if state_type!=1 then
         return 0.0
     endif
@@ -5209,6 +5279,22 @@ function EXGetAbilityState takes ability abil,integer state_type returns real
         set id=DB_ex_abil_id(abil)
         if id!=0 then
             set r=BlzGetUnitAbilityCooldownRemaining(dono,id)
+            if r<=0.0 then
+                set pct=BlzGetUnitAbilityCooldownPercent(dono,id)
+                if pct>0.0 then
+                    set lv=GetUnitAbilityLevel(dono,id)-1
+                    if lv<0 then
+                        set lv=0
+                    endif
+                    set total=BlzGetUnitAbilityCooldown(dono,id,lv)
+                    if total>0.0 then
+                        set r=pct*total/100.0
+                    endif
+                endif
+            endif
+            if r<=0.0 then
+                set r=DB_ex_cd_resta(dono,id)
+            endif
         endif
     endif
     set dono=null
@@ -5218,6 +5304,7 @@ endfunction
 function EXSetAbilityState takes ability abil,integer state_type,real value returns boolean
     local unit dono
     local integer id
+    local integer h
     local boolean ok=false
     if state_type!=1 then
         return false
@@ -5226,14 +5313,21 @@ function EXSetAbilityState takes ability abil,integer state_type,real value retu
     if dono!=null then
         set id=DB_ex_abil_id(abil)
         if id!=0 then
+            set h=-GetHandleId(dono)
             if value>0.0 then
-                if BlzGetUnitAbilityCooldownRemaining(dono,id)>0.0 then
+                if BlzGetUnitAbilityCooldownRemaining(dono,id)>0.0 or DB_ex_cd_resta(dono,id)>0.0 then
                     call BlzSetUnitAbilityCooldownRemaining(dono,id,value)
                 else
                     call BlzStartUnitAbilityCooldown(dono,id,value)
                 endif
+                if DB_exab_ht!=null and DB_ui_relogio!=null then
+                    call SaveReal(DB_exab_ht, h, id, TimerGetElapsed(DB_ui_relogio)+value)
+                endif
             else
                 call BlzEndUnitAbilityCooldown(dono,id)
+                if DB_exab_ht!=null then
+                    call RemoveSavedReal(DB_exab_ht, h, id)
+                endif
             endif
             set ok=true
         endif
