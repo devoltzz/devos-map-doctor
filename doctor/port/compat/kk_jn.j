@@ -4527,8 +4527,25 @@ function KKJN_info_1_28 takes nothing returns nothing
 endfunction
 //{{KK_FIMSE:KK_JN_INFO}}
 function JNMemoryGetInteger takes integer offset returns integer
-    //{{KK_SE:KK_JN_CARTAO}}
     local integer i
+    if offset==0xD05000 then
+        set i=BlzGetLocalClientWidth()
+        if i<=0 then
+            return 1
+        endif
+        return i
+    elseif offset==0xD05004 then
+        set i=BlzGetLocalClientHeight()
+        if i<=0 then
+            return 1
+        endif
+        return i
+    elseif offset==0xD05158 then
+        return BlzGetMouseScreenPosX()
+    elseif offset==0xD0515C then
+        return BlzGetMouseScreenPosY()
+    endif
+    //{{KK_SE:KK_JN_CARTAO}}
     if KKJN_cb!=null then
         set i=LoadInteger(KKJN_cb, 0, offset)
         if i>0 then
