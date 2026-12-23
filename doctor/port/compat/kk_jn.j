@@ -1299,6 +1299,7 @@ endfunction
 function KKJN_LoadObjRaw takes string obj,string base returns boolean
     local integer parts
     local integer p=0
+    local integer wk
     call KKJN_ClearObj(obj)
     if KKJN_nslots<1 then
         return false
@@ -1306,6 +1307,26 @@ function KKJN_LoadObjRaw takes string obj,string base returns boolean
     //{{KK_SE:KK_JN_GERACAO}}
     set base=KKJN_GerLe(base)
     //{{KK_FIMSE:KK_JN_GERACAO}}
+    set wk=StringHash("W"+base)
+    if HaveSavedString(KKJN_dbf, wk, 0) then
+        if LoadStr(KKJN_dbf, wk, 0)=="" then
+            return false
+        endif
+        set parts=S2I(KKJN_SlotHead(LoadStr(KKJN_dbf, wk, 0)))
+        if parts<1 then
+            set parts=1
+        endif
+        set KKJN_resto=""
+        loop
+            exitwhen p>=parts
+            call KKJN_ParseRecs(obj, KKJN_resto+LoadStr(KKJN_dbf, wk, p))
+            set p=p+1
+        endloop
+        set KKJN_resto=""
+        call SaveBoolean(KKJN_dbf, StringHash(obj), -4, false)
+        call SaveStr(KKJN_dbf, StringHash(obj), -5, base)
+        return true
+    endif
     call KKJN_SlotClear()
     call Preloader(base+"0.pld")
     if KKJN_SlotGet(0)=="" then
@@ -2257,7 +2278,19 @@ function JNObjectUserClearField takes string UserId returns nothing
 endfunction
 
 function JNObjectUserResetCharacter takes string UserId returns nothing
-    call JNObjectUserClearField(UserId)
+    local string u
+    local string o
+    if not KKJN_pronto or UserId==null or UserId=="" then
+        return
+    endif
+    set u=KKJN_UKey(UserId)
+    set o=KKJN_ObjUser(u, KKJN_CurNs(u))
+    if KKJN_cg_obj==o then
+        set KKJN_cg_obj=""
+    endif
+    call KKJN_ClearObj(o)
+    call RemoveSavedBoolean(KKJN_dbf, StringHash(o), -2)
+    call RemoveSavedBoolean(KKJN_dbf, StringHash(o), -3)
 endfunction
 
 function JNObjectMapInit takes string MapId,string SecretKey returns integer
