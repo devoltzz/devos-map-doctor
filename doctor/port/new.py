@@ -317,8 +317,27 @@ def jnuse_gate(body_text):
             body = next((line.strip() for line in line_list[k + 1:k + 4] if line.strip()), '')
             if re.match(r'return\b', body):
                 return 'true'
-    for body in re.findall(r'(?ms)^[ \t]*function\s+\w+.*?^[ \t]*endfunction', t):
-        if not RX_GAME_END.search(body):
+    bodies = [(m.group(1), m.group(0)) for m in
+              re.finditer(r'(?ms)^[ \t]*function\s+(\w+)\b[^\n]*\n.*?^[ \t]*endfunction', t)]
+    fatal_funcs = set()
+    for fname, body in bodies:
+        if RX_GAME_END.search(body):
+            fatal_funcs.add(fname)
+    if fatal_funcs:
+        while True:
+            rx_fatal = re.compile(
+                r'(?:\b(?:%s)[ \t]*\(|\bfunction[ \t]+(?:%s)\b)'
+                % (
+                    '|'.join(re.escape(n) for n in sorted(fatal_funcs)),
+                    '|'.join(re.escape(n) for n in sorted(fatal_funcs)),
+                )
+            )
+            new_ones = set(fname for fname, body in bodies if fname not in fatal_funcs and rx_fatal.search(body))
+            if not new_ones:
+                break
+            fatal_funcs |= new_ones
+    for fname, body in bodies:
+        if fname not in fatal_funcs:
             continue
         for ln in body.split('\n'):
             if re.match(r'[ \t]*(?:if|elseif)\b', ln) and rx.search(ln):
@@ -431,23 +450,179 @@ def ui_alpha(body_text):
 RX_FDF_BUTTON = re.compile(
     r'(?<![\w"])Frame\s+"(?:BUTTON|GLUEBUTTON|GLUETEXTBUTTON|SIMPLEBUTTON)"\s+"([^"|\\]+)"', re.I
 )
-RX_DZCREATEFRAME = re.compile(r'\bDzCreateFrame\s*\(\s*"(?=([^"]*)")')
+
+
+def _jass_close_call(t, i):
+    max_depth = 1
+    n = len(t)
+    while i < n:
+        c = t[i]
+        if c == '"':
+            i += 1
+            while i < n and t[i] != '"':
+                i += 2 if t[i] == '\\' else 1
+            i += 1
+            continue
+        if c == "'":
+            i += 1
+            while i < n and t[i] != "'" and t[i] != '\n':
+                i += 2 if t[i] == '\\' else 1
+            i += 1
+            continue
+        if c == '/' and i + 1 < n and t[i + 1] == '/':
+            i = t.find('\n', i)
+            if i < 0:
+                return -1
+            continue
+        if c == '(':
+            max_depth += 1
+        elif c == ')':
+            max_depth -= 1
+            if max_depth == 0:
+                return i + 1
+        i += 1
+    return -1
+
+
+def _jass_arguments(t, begin, end_pos):
+    out, paren_depth, i, first_pos = [], 0, begin, begin
+    while i < end_pos:
+        c = t[i]
+        if c == '"':
+            i += 1
+            while i < end_pos and t[i] != '"':
+                i += 2 if t[i] == '\\' else 1
+            i += 1
+            continue
+        if c == "'":
+            i += 1
+            while i < end_pos and t[i] != "'":
+                i += 2 if t[i] == '\\' else 1
+            i += 1
+            continue
+        if c in '([':
+            paren_depth += 1
+        elif c in ')]':
+            paren_depth -= 1
+        elif c == ',' and paren_depth == 0:
+            out.append(t[first_pos:i])
+            first_pos = i + 1
+        i += 1
+    if t[first_pos:end_pos].strip() or out:
+        out.append(t[first_pos:end_pos])
+    return out
+
+
+def _jass_literal(body_text):
+    e = body_text.lstrip()
+    if not e.startswith('"'):
+        return None
+    i, n, out = 1, len(e), []
+    while i < n:
+        c = e[i]
+        if c == '\\' and i + 1 < n:
+            out.append(e[i + 1])
+            i += 2
+            continue
+        if c == '"':
+            return ''.join(out), e[i + 1:]
+        out.append(c)
+        i += 1
+    return None
 
 
 def fdf_buttons(extract, body_text):
     if 'DzCreateFrame' not in body_text or not extract or not os.path.isdir(extract):
         return None
-    name_list = set()
+    fdf_names = set()
     for d, _ds, fs in os.walk(extract):
         for f in fs:
             if f.lower().endswith('.fdf'):
                 t = open(os.path.join(d, f), 'rb').read().decode('latin-1')
-                name_list.update(m.group(1) for m in RX_FDF_BUTTON.finditer(t))
-    created_here = set(RX_DZCREATEFRAME.findall(body_text)) if name_list else set()
-    in_use = sorted(n for n in name_list if n in created_here)
+                fdf_names.update(m.group(1) for m in RX_FDF_BUTTON.finditer(t))
+    if not fdf_names:
+        return None
+    t = body_text.replace('\r\n', '\n').replace('\r', '\n')
+    exact_names, prefixes, script_flow, call_vars = set(), set(), {}, []
+    for m in re.finditer(r'\bDzCreateFrame\s*\(', t):
+        end_pos = _jass_close_call(t, m.end())
+        if end_pos < 0:
+            continue
+        args = _jass_arguments(t, m.end(), end_pos - 1)
+        if not args:
+            continue
+        expr = args[0]
+        lit = _jass_literal(expr)
+        if lit is not None:
+            val, rest = lit
+            if rest.strip() == '':
+                exact_names.add(val)
+            elif rest.lstrip().startswith('+') and val:
+                prefixes.add(val)
+        elif re.match(r'^[A-Za-z_]\w*$', expr.strip()):
+            call_vars.append((m.start(), expr.strip()))
+    if call_vars:
+        func_defs = []
+        for m in re.finditer(r'(?m)^[ \t]*function[ \t]+(\w+)[ \t]+takes[ \t]+([^\n]*?)[ \t]+returns\b', t):
+            end_pos = t.find('\nendfunction', m.end())
+            if end_pos < 0:
+                continue
+            raw = m.group(2).strip()
+            if raw == 'nothing' or raw == '':
+                param_parts = []
+            else:
+                param_parts = [p.strip().rsplit(' ', 1)[-1] for p in raw.split(',') if p.strip()]
+            func_defs.append((m.start(), end_pos + 12, m.group(1), param_parts))
+        import bisect
+        starts = [f[0] for f in func_defs]
+
+        def _function_at(pos):
+            i = bisect.bisect_right(starts, pos) - 1
+            if i >= 0 and pos <= func_defs[i][1]:
+                return func_defs[i][2], func_defs[i][3]
+            return None, None
+
+        for pos, var in call_vars:
+            fn, param_parts = _function_at(pos)
+            if fn is not None and var in param_parts:
+                script_flow.setdefault(fn, set()).add(param_parts.index(var))
+        done = set()
+        work_queue = [(fn, idx) for fn, idxs in script_flow.items() for idx in idxs]
+        while work_queue:
+            fn, idx = work_queue.pop()
+            if (fn, idx) in done:
+                continue
+            done.add((fn, idx))
+            for m in re.finditer(r'(?<![\w.])%s\s*\(' % re.escape(fn), t):
+                end_pos = _jass_close_call(t, m.end())
+                if end_pos < 0:
+                    continue
+                args = _jass_arguments(t, m.end(), end_pos - 1)
+                if idx >= len(args):
+                    continue
+                expr = args[idx]
+                lit = _jass_literal(expr)
+                if lit is not None:
+                    val, rest = lit
+                    if rest.strip() == '':
+                        exact_names.add(val)
+                    elif rest.lstrip().startswith('+') and val:
+                        prefixes.add(val)
+                    continue
+                e = expr.strip()
+                if re.match(r'^[A-Za-z_]\w*$', e):
+                    pfn, param_names = _function_at(m.start())
+                    if pfn is not None and e in param_names:
+                        pi = param_names.index(e)
+                        if (pfn, pi) not in script_flow.setdefault(pfn, set()):
+                            script_flow[pfn].add(pi)
+                            work_queue.append((pfn, pi))
+    in_use = set(n for n in fdf_names if n in exact_names)
+    for pre in prefixes:
+        in_use.update(n for n in fdf_names if n.startswith(pre))
     if not in_use:
         return None
-    return '|%s|' % '|'.join(in_use)
+    return '|%s|' % '|'.join(sorted(in_use))
 
 
 def buttons_in_chunks(listing, chunks=8, byte_size=1000, hash_key='KK_UI_BOTOES_%d'):
