@@ -3,6 +3,20 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.35 (2026-12-23)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), skipped boss in the training area (Martial Arts RPG 2.5I Event #304):** the map's bit operations in the port layer used a 31-step loop, and the Training area ran out of operations while computing its bit masks, so the boss never spawned. The layer's bit operations now call the game's single-operation bit natives (`BlzBitAnd`, `BlzBitOr`, `BlzBitXor`), with no loop.
+- **Port to Reforged (M16 maps), Auto-Cast Q/W/E/R that sometimes does not activate (#304):** the map reads the remaining cooldown of its skills through the platform interface. For abilities based on Channel, the game can report a remaining cooldown of 0 while the ability is still cooling down. A new port block records the cooldown deadline each time a spell is cast with a synced trigger, and reads the remaining cooldown, then the cooldown percent, then that deadline. Setting or clearing the cooldown state updates the deadline too. The block is enabled only for maps that read or set ability cooldown state.
+- **Port to Reforged (M16 maps), right-click context menu on inventory items (#304):** mouse button events now use a bit mask for the left, right and middle buttons without registering the same event or condition twice, and frame setup marks the hover state before saving it. The memory emulation for patch 1.28 now answers the game window size and cursor position offsets used by the menu. The context menu opens for left and right clicks as the map expects.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- Shift operations in the layer stay as loops because Reforged has no shift native. The cooldown fallback is not updated by direct calls to `UnitResetCooldown` or `BlzEndUnitAbilityCooldown`; maps that reset cooldowns through the platform interface are covered.
+- Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.34 (2026-12-22)
 
 ### Fixed
