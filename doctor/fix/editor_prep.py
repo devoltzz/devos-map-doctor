@@ -26,6 +26,10 @@ SPECIAL_FILES = {'(listfile)', '(attributes)', '(signature)', 'scripts\\war3map.
 EDITOR_ESSENTIALS = ('war3map.wtg', 'war3map.wct', 'war3map.imp')
 ENGINE_TEXTURES = ('Textures\\white.blp',)
 
+
+def is_blp(data):
+    return bool(data) and data[:4] in (b'BLP0', b'BLP1', b'BLP2')
+
 EXTRA_JASSHELPER = b'[MapExtraInfo]\nEnableJassHelper=true\n\n'
 KNOWN_W3I = 39
 
@@ -1159,8 +1163,11 @@ def prepare(entry, output, extra_names=(), log=print, method='attach', safe_unit
         for n in imported:
             if not n.lower().endswith('.blp'):
                 continue
+            data_bytes = a.read(n) or b''
+            if not is_blp(data_bytes):
+                continue
             try:
-                new_blp, blp_info = blp_check.power_of_two(a.read(n) or b'')
+                new_blp, blp_info = blp_check.power_of_two(data_bytes)
             except Exception as e:
                 log('%s: %s' % (n, e))
                 bad_ones.append((n, e))
