@@ -354,6 +354,11 @@ def clock_gate(body_text):
 RX_MIX = re.compile(r'\bJNGetModuleHandle[ \t]*\([ \t]*"([^"\r\n]*)"[ \t]*\)[ \t]*((?:[!=]=)[ \t]*0\b(?![.\w]))?')
 
 
+def ex_cooldown_gate(body_text):
+    t = re.sub(r'(?m)^[ \t]*(?:constant[ \t]+)?native[ \t]+EX(?:Get|Set)AbilityState\b[^\r\n]*', '', body_text)
+    return 'true' if re.search(r'\bEX(?:Get|Set)AbilityState\s*\(', t) else 'false'
+
+
 def mix_gate(body_text):
     mix = [m for m in RX_MIX.finditer(body_text) if m.group(1).lower().endswith('.mix')]
     if mix and all(m.group(2) for m in mix):
