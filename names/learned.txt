@@ -19781,6 +19781,57 @@ eve_ypyy_PORTRAIT.mdx
 eve_ztxc.blp
 eve_ztxcwq.blp
 eve_zylmcj_PORTRAIT.mdx
+evt\a01\o32_s80.mdx
+evt\a02\tx-amly13_s70.mdx
+evt\a03\skill_guangzhizhufu.mdx
+evt\a04\tx_MAO19.mdx
+evt\a09\Holyshield_state.mdx
+evt\a10\BlueStarAura_s80.mdx
+evt\a10\midchilder_pink_s80.mdx
+evt\a10\TBPKomachiAura_s140.mdx
+evt\a10\TBPKomachiAura_s80.mdx
+evt\a10\TBPMarisaAura_s80.mdx
+evt\a10\TBPPathuliAura_s140.mdx
+evt\a10\TBPPathuliAura_s80.mdx
+evt\a10\TBPReimuAura_s80.mdx
+evt\a11\AZ_CMpink_F_OriginMage_s40.mdx
+evt\a12\blue energy aura.mdx
+evt\a14\vfx_patchouli_quietmoon2a_s45.mdx
+evt\a15\yinghua-buff.mdx
+evt\t01\yinghua-buff_s200.mdx
+evt\t02\FairyBlessing.mdx
+evt\t03\magical_light_blue_circle_r45c.mdx
+evt\t04\Silver_blink_shine.mdx
+evt\t05\Haste.mdx
+evt\t06\deco_7_s40.mdx
+evt\t07\Aura_HolyAurora.mdx
+evt\t08\HolyAwakening.mdx
+evt\t09\blue-guangquan.mdx
+evt\t10\butter three_s70.mdx
+evt\t11\AZ_Jugg_E1_uta.mdx
+evt\w01\Wings (7).mdx
+evt\w02\hero_slayer_n5s_f_chest.mdx
+evt\w03\jinchibang.mdx
+evt\w04\Abyss Wing.mdx
+evt\w04\Illidian Wing.mdx
+evt\w04\Purple Abyss Wing.mdx
+evt\w05\Wings (8).mdx
+evt\w06\GS_Wing_12_alpha.mdx
+evt\w07\zm-chib-b.mdx
+evt\w07\zm-chib-h.mdx
+evt\w07\zm-chib-j.mdx
+evt\w07\zm-chib-l.mdx
+evt\w07\zm-chib-lv.mdx
+evt\w07\zm-chib-z.mdx
+evt\w07\zm-chib-zi.mdx
+evt\w08\Wings (12)_s70.mdx
+evt\w09\Wings (15).mdx
+evt\w10\Wings (6)_s70.mdx
+evt\w11\Item5.mdx
+evt\w12\Wings (4)_s70.mdx
+evt\w13\WuLe_Choji.mdx
+evt\w14\Mr.War3_SWXFCB_s80.mdx
+evt\w15\esx-huangjin.mdx
 excel.lua
 EXgalibang.blp
 EYY.wav
@@ -21623,7 +21674,10 @@ ICON_BookGreen.blp
 ICON_mildabal3.blp
 ieyusanxing.mdx
 ifaUb5Kuxa.mdx
+IlluminaRing_blue.mdx
+IlluminaRing_dim.mdx
 IlluminaRing_navyglow.blp
+IlluminaRing_red_dim.mdx
 IlluminaRing_white.mdx
 image\fetters\eff\TS_EX2.blp
 image\shen.blp
