@@ -407,15 +407,15 @@ function DzFrameSetVertexColor takes integer frame,integer color returns nothing
 endfunction
 
 function BitAnd takes integer x,integer y returns integer
-    return DB_bit_op(x, y, 1)
+    return BlzBitAnd(x, y)
 endfunction
 
 function BitOr takes integer x,integer y returns integer
-    return DB_bit_op(x, y, 2)
+    return BlzBitOr(x, y)
 endfunction
 
 function BitXor takes integer x,integer y returns integer
-    return DB_bit_op(x, y, 3)
+    return BlzBitXor(x, y)
 endfunction
 
 function BitShiftL takes integer x,integer y returns integer
