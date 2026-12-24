@@ -4012,6 +4012,17 @@ function DB_ui_cond_botao takes nothing returns boolean
     return true
 endfunction
 
+function DB_ui_cond_mouse takes nothing returns boolean
+    local integer tid=GetHandleId(GetTriggeringTrigger())
+    if LoadBoolean(DB_ui_ht, tid, 4) and not DB_ui_cond_botao() then
+        return false
+    endif
+    if LoadBoolean(DB_ui_ht, tid, 5) and not DB_cond_local() then
+        return false
+    endif
+    return true
+endfunction
+
 function DzTriggerRegisterMouseEventByCode takes trigger trig,integer btn,integer status,boolean sync,code funcHandle returns nothing
     local playerevent ev=EVENT_PLAYER_MOUSE_UP
     local integer i=0
