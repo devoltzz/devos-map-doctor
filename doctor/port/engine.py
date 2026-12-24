@@ -143,9 +143,8 @@ def strip_file_hash_checks(body_text):
 
 
 RX_STRING_LITERAL = r'"(?:[^"\\]|\\.)*"'
-RX_QUEST_BJ = re.compile(
-    r'(\bCreateQuestBJ\s*\(\s*[^,()"]+,\s*)(%s)(\s*,\s*)(%s)' % (RX_STRING_LITERAL, RX_STRING_LITERAL)
-)
+RX_QUEST_ARG = r'(?:%s|GetLocalizedString\s*\(\s*%s\s*\))' % (RX_STRING_LITERAL, RX_STRING_LITERAL)
+RX_QUEST_BJ = re.compile(r'(\bCreateQuestBJ\s*\(\s*[^,()"]+,\s*)(%s)(\s*,\s*)(%s)' % (RX_QUEST_ARG, RX_QUEST_ARG))
 RX_QUEST_SET = re.compile(r'(\bQuestSet(?:Title|Description)\s*\(\s*[^,()"]+,\s*)""(\s*\))')
 
 
