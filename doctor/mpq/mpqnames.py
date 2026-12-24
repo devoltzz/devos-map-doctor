@@ -444,6 +444,20 @@ def _slk_names(data_bytes):
     return set(n for n in slk_dir_file(data_bytes) if not re.search(r'\.\.[\\/]', n))
 
 
+RE_STR_CONCAT_B = re.compile(rb'"(?:[^"\\\r\n]|\\.)*"(?:[ \t]*\+[ \t]*"(?:[^"\\\r\n]|\\.)*")+')
+RE_STR_PART_B = re.compile(rb'"((?:[^"\\\r\n]|\\.)*)"')
+
+
+def _join_concat_bytes(data_bytes):
+    if b'\x00' in data_bytes[:4096] or b'"' not in data_bytes or b'+' not in data_bytes:
+        return None
+    if not RE_STR_CONCAT_B.search(data_bytes):
+        return None
+    return RE_STR_CONCAT_B.sub(
+        lambda m: b'"' + b''.join(p.group(1) for p in RE_STR_PART_B.finditer(m.group(0))) + b'"', data_bytes
+    )
+
+
 def mine_bytes(data_bytes):
     cite_call = _native_cited()
     if cite_call and isinstance(data_bytes, (bytes, bytearray)):
@@ -452,8 +466,19 @@ def mine_bytes(data_bytes):
             out = set(got[0])
             if data_bytes[:3] == b'ID;':
                 out |= _slk_names(data_bytes)
-            return out
-    return _mine_python(data_bytes)
+        else:
+            out = _mine_python(data_bytes)
+    else:
+        out = _mine_python(data_bytes)
+    if isinstance(data_bytes, (bytes, bytearray)):
+        joined = _join_concat_bytes(data_bytes)
+        if joined is not None:
+            if cite_call:
+                got2 = cite_call([joined])
+                out |= set(got2[0]) if got2 is not None else _mine_python(joined)
+            else:
+                out |= _mine_python(joined)
+    return out
 
 
 def _hash_words(a):
