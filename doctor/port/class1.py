@@ -22,12 +22,30 @@ RX_PCALL_SUF_ONLY = re.compile(
 RX_PCALL_SUF = re.compile(r"""\s*end\)\s*if ok and v then return tostring\(v\) end return '' end\)\(\)\"""")
 
 
+RX_STR_CONCAT = re.compile(r'"((?:\\.|[^"\\])*)"(?:[ \t]*\+[ \t]*"((?:\\.|[^"\\])*)")+')
+RX_STR_PAIR = re.compile(r'"((?:\\.|[^"\\])*)"')
+
+
+def _join_str_concat(raw_line):
+    def _merge(m):
+        return '"' + ''.join(p.group(1) for p in RX_STR_PAIR.finditer(m.group(0))) + '"'
+    out = RX_STR_CONCAT.sub(_merge, raw_line)
+    return re.sub(r'\(\s*("[^"]*jass\.slk[^"]*")\s*\)', r'\1', out)
+
+
 def unwrap_pcall(body_text):
-    if PCALL_PRE not in body_text:
+    has_pcall = PCALL_PRE in body_text
+    has_concat = TARGET in body_text and '+' in body_text and 'slk' in body_text
+    if not has_pcall and not has_concat:
         return body_text
     line_list = body_text.split('\n')
     for i, line in enumerate(line_list):
-        if PCALL_PRE in line:
+        if has_concat and TARGET in line and '+' in line and 'slk' in line:
+            joined = _join_str_concat(line)
+            if 'jass.slk' in joined:
+                line = joined
+                line_list[i] = line
+        if has_pcall and PCALL_PRE in line:
             line = line.replace(PCALL_PRE, "\"(require'jass.slk').")
             line = RX_PCALL_SUF_ONLY.sub('', line)
             line_list[i] = RX_PCALL_SUF.sub('"', line)
