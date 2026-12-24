@@ -921,16 +921,29 @@ RX_MEMORY_READ = re.compile(r'\bJNMemoryGetInteger[ \t]*\(')
 
 def _closing_paren(body_text, i):
     level = 0
-    for k in range(i, len(body_text)):
+    k = i
+    n = len(body_text)
+    while k < n:
         c = body_text[k]
-        if c == '(':
+        if c == '"':
+            k += 1
+            while k < n and body_text[k] != '"':
+                if body_text[k] == '\\' and k + 1 < n:
+                    k += 1
+                elif body_text[k] in '\r\n':
+                    return None
+                k += 1
+            if k >= n:
+                return None
+        elif c == '(':
             level += 1
         elif c == ')':
             level -= 1
             if level == 0:
                 return k + 1
-        elif c in '\r\n"':
+        elif c in '\r\n':
             return None
+        k += 1
     return None
 
 
@@ -990,8 +1003,15 @@ def frame_gate(body_text):
     return 'true' if frame_b0_reads(body_text)[1] else 'false'
 
 
-RX_1D4 = re.compile(r'(?:0[xX]0*1[dD]4|\$0*1[dD]4)(?![0-9A-Za-z_])')
+RX_1D4 = re.compile(r'(?<![0-9A-Za-z_])(?:0[xX]0*1[dD]4|\$0*1[dD]4|468)(?![0-9A-Za-z_])')
 RX_FDF_CHECKBOX = re.compile(r'(?<![\w"])Frame\s+"(?:GLUECHECKBOX|CHECKBOX)"\s+"([^"|\\]+)"', re.I)
+RX_MOUSE_REG_NULL = re.compile(
+    r'(?m)^[ \t]*call[ \t]+DzTriggerRegisterMouseEvent(?:ByCode)?[ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*,[^,\r\n]+,[^,\r\n]+,[^,\r\n]+,[ \t]*null[ \t]*\)'
+)
+RX_TRIG_ADD_COND = re.compile(
+    r'(?m)^([ \t]*call[ \t]+TriggerAddCondition[ \t]*\([ \t]*([A-Za-z_]\w*)[ \t]*,[ \t]*Condition[ \t]*\([ \t]*function[ \t]+)([A-Za-z_]\w*)([ \t]*\)[ \t]*\))'
+)
+RX_TRIG_SET = re.compile(r'(?m)^[ \t]*set[ \t]+([A-Za-z_]\w*)[ \t]*=')
 RX_QUOTED = re.compile(r'"([^"\\\r\n|]{1,120})"')
 RX_CHECKBOX_TYPE = re.compile(r'"(?:GLUE)?CHECKBOX"')
 
@@ -1034,6 +1054,40 @@ def _primary_before(body_text, p):
     return None
 
 
+def _func_span_for(body_text, pos):
+    begin = body_text.rfind('\nfunction ', 0, pos)
+    if begin < 0:
+        if body_text.startswith('function '):
+            begin = 0
+        else:
+            return 0, 0
+    else:
+        begin += 1
+    end_pos = body_text.find('\nendfunction', pos)
+    if end_pos < 0:
+        return 0, 0
+    return begin, end_pos + len('\nendfunction')
+
+
+def _is_mem_468(body_text, begin, a, b):
+    ln = max(body_text.rfind('\n', 0, begin), body_text.rfind('\r', 0, begin)) + 1
+    line_end = body_text.find('\n', b)
+    if line_end < 0:
+        line_end = len(body_text)
+    ln_txt = body_text[ln:line_end]
+    if 'JNMemoryGetInteger' in ln_txt or 'JNMemorySetInteger' in ln_txt:
+        return True
+    if re.match(r'[ \t]*set[ \t]+[A-Za-z_]\w*[ \t]*=', ln_txt):
+        fs, close_at = _func_span_for(body_text, begin)
+        if close_at > fs:
+            body = body_text[fs:close_at]
+            if ('JNMemoryGetInteger' in body or 'JNMemorySetInteger' in body) and re.search(
+                r'(?<![0-9A-Za-z_])(?:32|0[xX]20|\$20)(?![0-9A-Za-z_])', body
+            ):
+                return True
+    return False
+
+
 def rewrite_checkbox_1d4(body_text):
     pieces, i, n = [], 0, 0
     for m in RX_1D4.finditer(body_text):
@@ -1060,6 +1114,8 @@ def rewrite_checkbox_1d4(body_text):
         ln = max(body_text.rfind('\n', 0, begin), body_text.rfind('\r', 0, begin)) + 1
         if body_text.count('"', ln, begin) % 2 or '//' in body_text[ln:begin]:
             continue
+        if m.group(0) == '468' and not _is_mem_468(body_text, begin, a, b):
+            continue
         pieces.append(body_text[i:begin])
         pieces.append('DB_caixa_1d4(%s)' % body_text[begin:a].strip())
         i = b
@@ -1068,6 +1124,74 @@ def rewrite_checkbox_1d4(body_text):
         return body_text, 0
     pieces.append(body_text[i:])
     return ''.join(pieces), n
+
+
+def guard_mouse_conditions(body_text):
+    if 'DzTriggerRegisterMouseEvent' not in body_text or 'TriggerAddCondition' not in body_text:
+        return body_text, 0
+    line_list = body_text.split('\n')
+    wrappers = []
+    seen_wrap = set()
+    replacements = 0
+    in_func = False
+    mouse_vars = set()
+    for idx, txt_ln in enumerate(line_list):
+        st = txt_ln.lstrip()
+        if st.startswith('function ') or st.startswith('constant function '):
+            in_func = True
+            mouse_vars = set()
+            continue
+        if st.startswith('endfunction'):
+            in_func = False
+            mouse_vars = set()
+            continue
+        if not in_func:
+            continue
+        ms = RX_TRIG_SET.match(txt_ln)
+        if ms:
+            mouse_vars.discard(ms.group(1))
+            continue
+        mr = RX_MOUSE_REG_NULL.match(txt_ln)
+        if mr:
+            mouse_vars.add(mr.group(1))
+            continue
+        if mouse_vars:
+            mc = RX_TRIG_ADD_COND.match(txt_ln)
+            if mc and mc.group(2) in mouse_vars:
+                fn = mc.group(3)
+                if fn not in ('DB_ui_cond_botao', 'DB_cond_local', 'DB_ui_cond_mouse') and not fn.startswith('KK_mc_'):
+                    wname = 'KK_mc_' + fn
+                    line_list[idx] = txt_ln[:mc.start(3)] + wname + txt_ln[mc.end(3):]
+                    replacements += 1
+                    if fn not in seen_wrap:
+                        seen_wrap.add(fn)
+                        wrappers.append(fn)
+    if not replacements:
+        return body_text, 0
+    wrap_set = set(wrappers)
+    out = []
+    cur_fn = None
+    for txt_ln in line_list:
+        out.append(txt_ln)
+        mf = re.match(
+            r'^[ \t]*(?:constant[ \t]+)?function[ \t]+([A-Za-z_]\w*)[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+boolean\b',
+            txt_ln,
+        )
+        if mf and mf.group(1) in wrap_set:
+            cur_fn = mf.group(1)
+        elif cur_fn and re.match(r'^[ \t]*endfunction\b', txt_ln):
+            wname = 'KK_mc_' + cur_fn
+            out.append('function %s takes nothing returns boolean' % wname)
+            out.append('    if not DB_ui_cond_mouse() then')
+            out.append('        return false')
+            out.append('    endif')
+            out.append('    return %s()' % cur_fn)
+            out.append('endfunction')
+            wrap_set.discard(cur_fn)
+            cur_fn = None
+    if wrap_set:
+        return body_text, 0
+    return '\n'.join(out), replacements
 
 
 RX_LOCAL_WRAPPER = re.compile(r'(?m)^(function KK_loc_\w+ takes nothing returns (nothing|boolean)[ \t]*(\r?\n)'
