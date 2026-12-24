@@ -13293,6 +13293,7 @@ BTNKD_Plume.blp
 BTNKD_Prayer.blp
 BTNKD_Ring.blp
 BTNKD_RTome.blp
+BTNKingsJam.blp.blp
 BTNKroE.blp
 BTNKronos.blp
 BTNKroQ.blp
@@ -38712,6 +38713,14 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNDiminishedSteel.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNdongxie.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier 1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDownTier+1.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Acreon.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Arkel.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Astell.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Carzeon.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Chronos.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Servas.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Silpion.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNDR335Verkan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon01.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon02.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNDragon03.blp
@@ -38845,6 +38854,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNFood_Radish.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNFood_SoilFruit.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNForkedlightningRED.tga
 ReplaceableTextures\CommandButtonsDisabled\DISbtnfuye.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNGloves.blp.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNgnnn (1).blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNgnnn (2).blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNgnnn (4).blp
@@ -38862,6 +38872,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNH08R_PlagueEruption.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNH08W_ToxicTrap.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNH102.tga
 ReplaceableTextures\CommandButtonsDisabled\DISBTNhanshuangcui.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNHelmetChaos.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_BaiHua.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_DeRozan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_Di.blp
@@ -40168,6 +40179,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_Lang.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_Shi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKeYin_ying.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNKey_Item.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNKingsJam.blp.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNkuaisuchongneng.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNlbr.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNLegionPresence.blp
@@ -40245,6 +40257,7 @@ replaceabletextures\commandbuttonsdisabled\DISBTNRTZB6.blp
 replaceabletextures\commandbuttonsdisabled\DISBTNRTZB7.blp
 replaceabletextures\commandbuttonsdisabled\DISBTNRTZB8.blp
 replaceabletextures\commandbuttonsdisabled\DISBTNRTZB9.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNRuneTrueB.blp.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNruodianganying.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNS22AdvGate1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNS22AdvGate2.blp
@@ -42196,6 +42209,14 @@ ReplaceableTextures\CommandButtons\BTNDetheroc.dds
 ReplaceableTextures\CommandButtons\BTNDiminishedSteel.blp
 ReplaceableTextures\CommandButtons\BTNdongxie.blp
 ReplaceableTextures\CommandButtons\BTNDownTier 1.blp
+ReplaceableTextures\CommandButtons\BTNDR335Acreon.blp
+ReplaceableTextures\CommandButtons\BTNDR335Arkel.blp
+ReplaceableTextures\CommandButtons\BTNDR335Astell.blp
+ReplaceableTextures\CommandButtons\BTNDR335Carzeon.blp
+ReplaceableTextures\CommandButtons\BTNDR335Chronos.blp
+ReplaceableTextures\CommandButtons\BTNDR335Servas.blp
+ReplaceableTextures\CommandButtons\BTNDR335Silpion.blp
+ReplaceableTextures\CommandButtons\BTNDR335Verkan.blp
 ReplaceableTextures\CommandButtons\BTNdy1.blp
 ReplaceableTextures\CommandButtons\BTNdy2.blp
 ReplaceableTextures\CommandButtons\BTNEQ_I001.blp
@@ -51141,6 +51162,7 @@ war3mapImported\BTNGE6.blp
 war3mapImported\BTNGE7.blp
 war3mapImported\BTNGE8.blp
 war3mapImported\BTNGE9.blp
+war3mapImported\BTNGloves.blp.blp
 war3mapImported\BTNguizechuanshuo.blp
 war3mapImported\BTNguizeguanchuan.blp
 war3mapImported\BTNguming2.blp
@@ -51149,6 +51171,7 @@ war3mapImported\BTNhamijiduodun.blp
 war3mapImported\btnhanbing.blp
 war3mapImported\BTNhanshuangcui.blp
 war3mapImported\BTNHead_YSBE.blp
+war3mapImported\BTNHelmetChaos.blp
 war3mapImported\BTNHero_BaiHua.blp
 war3mapImported\BTNHero_DeRozan.blp
 war3mapImported\BTNHero_Di.blp
@@ -51703,6 +51726,7 @@ war3mapImported\BTNPASYH9.blp
 war3mapImported\BTNQC.blp
 war3mapImported\BTNqin.blp
 war3mapImported\BTNqingxiao.blp
+war3mapImported\BTNRuneTrueB.blp.blp
 war3mapImported\btnshilie.blp
 war3mapImported\BTNshizi1.blp
 war3mapImported\BTNshizi2.blp
@@ -53671,6 +53695,38 @@ war3mapImported\DoomDeath_VividPurple.mdx
 war3mapimported\Doom_GlowMask.blp
 war3mapImported\Do_Fansnv1.mdx
 war3mapImported\Drakuru.blp
+war3mapImported\DRGear\BlackCircle1.blp
+war3mapImported\DRGear\BlackCircle2.blp
+war3mapImported\DRGear\BlackCircle3.blp
+war3mapImported\DRGear\BlackCircle4.blp
+war3mapImported\DRGear\BY_Wood_Effect_Texture_Frame_Glow_3.blp
+war3mapImported\DRGear\BY_Wood_Effect_Texture_Sequence_Earth_3_8x8.blp
+war3mapImported\DRGear\BY_Wood_Effect_Texture_Sequence_Sand_3_4x4.blp
+war3mapImported\DRGear\BY_Wood_Eff_Int_Wav_1.blp
+war3mapImported\DRGear\BY_Wood_Eff_Odr_Dev_Flo_Glo_1.blp
+war3mapImported\DRGear\BY_Wood_Eff_Odr_Dev_Frm_Crk_1.blp
+war3mapImported\DRGear\BY_Wood_Eff_Odr_Dev_Int_Imp_1.blp
+war3mapImported\DRGear\ClockGold.mdx
+war3mapImported\DRGear\FireBurst.mdx
+war3mapImported\DRGear\misaka light A.blp
+war3mapImported\DRGear\misaka light flower.blp
+war3mapImported\DRGear\misaka light point.blp
+war3mapImported\DRGear\Mr.War3_LieH_00000.blp
+war3mapImported\DRGear\Mr.War3_LieH_00001.blp
+war3mapImported\DRGear\Mr.War3_LieH_00002.blp
+war3mapImported\DRGear\Mr.War3_LieH_00004.blp
+war3mapImported\DRGear\Mr.War3_LieH_00005.blp
+war3mapImported\DRGear\Mr.War3_LieH_00006.blp
+war3mapImported\DRGear\Mr.War3_LieH_00007.blp
+war3mapImported\DRGear\PurpleThunder.mdx
+war3mapImported\DRGear\Rift.mdx
+war3mapImported\DRGear\RiftBlast.mdx
+war3mapImported\DRGear\ShieldBlack.mdx
+war3mapImported\DRGear\ShieldGold.mdx
+war3mapImported\DRGear\YellowCircle1.blp
+war3mapImported\DRGear\YellowCircle2.blp
+war3mapImported\DRGear\YellowCircle3.blp
+war3mapImported\DRGear\YellowCircle4.blp
 war3mapImported\dsc.tga
 war3mapImported\dsc2.mdx
 war3mapImported\dsgfjhjjew.mdx
