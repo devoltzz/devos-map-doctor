@@ -3,6 +3,28 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 3.0.37 (2026-12-24)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), account reported as changed after a title prefix (W3_MSA_RPG_1_0A #332):** the map adds a plain-text title in front of the player name (`"[유저] " + name`, without the `|` color prefix). The layer took the whole string for a BattleTag and overwrote the saved account name, so every later character creation and load failed with "Your login account has changed". The BattleTag check now rejects spaces, brackets and other title or delimiter characters before the `#`, and the account name keeps the original BattleTag when the live name only adds a prefix to it. A real account swap (a different name and `#` number) still updates the account.
+
+- **Port to Reforged (M16 maps), mass discard, left-click context menu and item equip in Martial Arts RPG 2.5J Event (#330):** the map reads its checkboxes through memory at offset `468` (`0x1D4`) written in decimal, while the port only recognized the hexadecimal spelling, so the checkboxes never worked and mass discard by grade did nothing. The checkbox pass now also handles the decimal form on frame memory accesses without touching plain arithmetic. Warcraft III runs every condition of a trigger even after one returns false, so a condition added after the mouse event registration still ran on the wrong button and the left click opened the right-click context menu; conditions added after a mouse registration are now guarded by the mouse button check. Equip is done by double-click in the map (its menu has no Equip entry), and the left-click menu no longer blocks the double-click.
+
+- **Port to Reforged (M16 maps), CashShop and item filter windows (Legend RPG S2.5 1.3O Event #333):** the frame offset pass skipped parentheses that contain quoted frame names, so the `CashShop` frames at `+$B0` kept the raw memory call; it now handles quoted strings inside the parentheses. The checkbox pass also covers the `AcquireItemFilter` checkboxes at `+468`, and the two context menu mouse handlers get the same mouse-button guard as above. The map has no icon, frame or hotkey labeled "Combat Log (Z)"; if something with that name still fails, a screenshot or the exact Korean label would help.
+
+- **Fix map and Port, obfuscated asset paths and `EXExecuteScript` reads (PokemonRPG Ver0.63 #336):** the map builds its asset paths and its `jass.slk` reads by joining string literals with `+` (`"!PHud_"+"IcoCafe"+"."+"tga"`, `("(requi"+"re'jass"+"."+"slk"+"').unit[")`). The file-name recovery now folds adjacent string literals before looking for paths, and the script pass folds them in `EXExecuteScript` reads of `jass.slk`. Fix map and Port no longer delete 293 real files (including the UI `.toc` files and the icon textures) as fake entries, and the unit and item icons resolve again instead of returning an empty path.
+
+- **Port, empty quest text written with `GetLocalizedString`:** the empty quest guard now recognizes `GetLocalizedString("...")` as well as plain string literals in `CreateQuestBJ`, so a quest whose title or description is an empty localized string becomes a space and no longer closes the game when the quest log opens.
+
+- **Port to Reforged 1.36.1, ability cooldown percentage:** 1.36.1 does not have `BlzGetUnitAbilityCooldownPercent`; the compatibility layer now answers 0.0 for it, so the cooldown lookup falls back to the recorded deadline as it does on 3.0 for Channel-based abilities.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- For Legend RPG S2.5 1.3O Event, the `Combat Log (Z)` label was not found in the map; only the CashShop frames, the item filter checkboxes and the context menu handlers were fixed.
+- Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.36 (2026-12-23)
 
 ### Fixed
