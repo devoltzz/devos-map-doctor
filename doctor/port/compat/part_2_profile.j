@@ -250,6 +250,7 @@ function DB_eh_battletag takes string s returns boolean
     local integer n
     local integer i
     local integer h=-1
+    local string ch
     if s==null then
         return false
     endif
@@ -266,6 +267,15 @@ function DB_eh_battletag takes string s returns boolean
     if h<1 or h>=n-1 then
         return false
     endif
+    set i=0
+    loop
+        exitwhen i>=h
+        set ch=SubString(s, i, i+1)
+        if ch==" " or ch=="\t" or ch=="[" or ch=="]" or ch=="(" or ch==")" or ch=="<" or ch==">" or ch=="{" or ch=="}" or ch==":" or ch=="|" then
+            return false
+        endif
+        set i=i+1
+    endloop
     set i=h+1
     loop
         exitwhen i>=n
@@ -294,6 +304,9 @@ function DB_nome_conta takes player p returns string
     local string c=DB_nome_cru[i]
     if DB_pos(n, "|", 0)<0 and (c==null or c=="" or DB_eh_battletag(n)) then
         if c!=null and c!="" and StringLength(n)<StringLength(c) and SubString(c, 0, StringLength(n))==n then
+            return c
+        endif
+        if c!=null and c!="" and StringLength(n)>StringLength(c) and SubString(n, StringLength(n)-StringLength(c), StringLength(n))==c then
             return c
         endif
         set DB_nome_cru[i]=n
