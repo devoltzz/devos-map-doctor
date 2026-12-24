@@ -47158,6 +47158,30 @@ ui\console\upper_02.tga
 ui\console\upper_03.tga
 ui\console\upper_04.tga
 ui\console\wood.tga
+UI\CustomEscMenu\CafeA.tga
+UI\CustomEscMenu\CafeB.tga
+UI\CustomEscMenu\CafeC.tga
+UI\CustomEscMenu\CloseA.tga
+UI\CustomEscMenu\CloseB.tga
+UI\CustomEscMenu\CloseC.tga
+UI\CustomEscMenu\DecorateMenuA.tga
+UI\CustomEscMenu\DecorateMenuB.tga
+UI\CustomEscMenu\DecorateMenuC.tga
+UI\CustomEscMenu\DiscordA.tga
+UI\CustomEscMenu\DiscordB.tga
+UI\CustomEscMenu\DiscordC.tga
+UI\CustomEscMenu\GuideA.tga
+UI\CustomEscMenu\GuideB.tga
+UI\CustomEscMenu\GuideC.tga
+UI\CustomEscMenu\HomepageA.tga
+UI\CustomEscMenu\HomepageB.tga
+UI\CustomEscMenu\HomepageC.tga
+UI\CustomEscMenu\KakaoA.tga
+UI\CustomEscMenu\KakaoB.tga
+UI\CustomEscMenu\KakaoC.tga
+UI\CustomEscMenu\MenuButtonA.tga
+UI\CustomEscMenu\MenuButtonB.tga
+UI\CustomEscMenu\MenuButtonC.tga
 UI\CustomQuestProperty ListA.tga
 UI\CustomQuestProperty ListB.tga
 UI\CustomQuestProperty ListC.tga
@@ -47292,11 +47316,18 @@ UI\DecorateMenu Title Wing.tga
 UI\DecorateMenu\PageExit.tga
 UI\DecorateMenu\PageNext.tga
 UI\DecorateMenu\PagePrevious.tga
+UI\DecorateMenu\TabAuraA.tga
+UI\DecorateMenu\TabRuneA.tga
 UI\DecorateMenu\TabRuneB.tga
+UI\DecorateMenu\TabTitleA.tga
 UI\DecorateMenu\TabTitleB.tga
+UI\DecorateMenu\TabWeaponA.tga
+UI\DecorateMenu\TabWeaponB.tga
+UI\DecorateMenu\TabWingA.tga
 UI\DecorateMenu\TabWingB.tga
 UI\DecorateMenu\TitleRune.tga
 UI\DecorateMenu\TitleTitle.tga
+UI\DecorateMenu\TitleWeapon.tga
 UI\DecorateMenu\TitleWing.tga
 ui\devour\bg_01.tga
 ui\devour\bg_02.tga
