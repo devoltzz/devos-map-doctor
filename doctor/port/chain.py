@@ -491,6 +491,11 @@ def assemble(r, argv=None):
         from doctor.port import new as _new_module
         t, n_info_bar = _new_module.info_bar_1_28_calls(t)
         print('0i: %d function(s) that take the 1.28 info bar off -> KKJN_info_1_28' % n_info_bar)
+    if 'DzTriggerRegisterMouseEvent' in t and 'TriggerAddCondition' in t:
+        from doctor.port import new as _new_module
+        t, n_mouse_cond = _new_module.guard_mouse_conditions(t)
+        if n_mouse_cond:
+            print('0i: %d mouse condition(s) guarded -> DB_ui_cond_mouse' % n_mouse_cond)
 
     job_progress.step_size('1', 'Building the script: the field table')
     failures, _info, _pixel_data = field_table.run_action(r.TABLE_SOURCE, table, r.LEVEL_FIELDS,
