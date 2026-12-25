@@ -1198,6 +1198,46 @@ def guard_mouse_conditions(body_text):
     return '\n'.join(out), replacements
 
 
+RX_TIMER_START_SUAVE = re.compile(
+    r'TimerStart[ \t]*\([ \t]*[^,\r\n]+,[ \t]*([A-Za-z_]\w*|\d+(?:\.\d+)?)[ \t]*,[ \t]*true[ \t]*,[ \t]*function[ \t]+([A-Za-z_]\w*)[ \t]*\)'
+)
+
+
+def smooth_clock(body_text):
+    if 'TimerStart' not in body_text or 'RMinBJ' not in body_text:
+        return body_text, 0
+    targets = {}
+    for m in RX_TIMER_START_SUAVE.finditer(body_text):
+        clock_period, fn = m.group(1), m.group(2)
+        targets.setdefault(fn, set()).add(clock_period)
+    if not targets:
+        return body_text, 0
+    name_list = '|'.join(re.escape(n) for n in sorted(targets))
+    rx_clock_fn = re.compile(
+        r'(?m)^([ \t]*function[ \t]+(%s)[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)' % name_list, re.S)
+    replacements = 0
+
+    def clock_swap_fn(m):
+        nonlocal replacements
+        header, fname, body, end_pos = m.group(1), m.group(2), m.group(3), m.group(4)
+        for clock_period in targets.get(fname, ()):
+            rx_clockwise_inc = re.compile(
+                r'(?m)^([ \t]*set[ \t]+([A-Za-z_]\w*)[ \t]*=[ \t]*\2[ \t]*\+[ \t]*)%s'
+                r'(?=[ \t]*(?:\r?$|//))' % re.escape(clock_period))
+            def clock_swap_inc(mi):
+                nonlocal replacements
+                var = mi.group(2)
+                if not re.search(r'RMinBJ[ \t]*\([ \t]*1(?:\.0+)?[ \t]*,[ \t]*%s[ \t]*/' % re.escape(var), body):
+                    return mi.group(0)
+                replacements += 1
+                return mi.group(1) + 'DB_timer_dt()'
+            body = rx_clockwise_inc.sub(clock_swap_inc, body)
+        return header + body + end_pos
+    text2 = rx_clock_fn.sub(clock_swap_fn, body_text)
+    return (text2, replacements) if replacements else (body_text, 0)
+
+
 RX_LOCAL_WRAPPER = re.compile(r'(?m)^(function KK_loc_\w+ takes nothing returns (nothing|boolean)[ \t]*(\r?\n)'
                               r'\tif GetTriggerPlayer\(\)==GetLocalPlayer\(\) then[ \t]*\r?\n)')
 
