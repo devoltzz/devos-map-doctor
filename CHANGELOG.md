@@ -3,6 +3,23 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/{repo}/releases) page, with the notes of each version.
 
+## 3.0.39 (2026-12-24)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), hero info panel in Martial Arts RPG 2.5J (#339):** the layer hid the Reforged info panels once on the first tick and kept any frame that was still null as a permanent miss, so the default hero information panel showed up after the first unit selection and covered the map's own interface. The hide clock now keeps looking up the frames still missing for a while and also hides the Reforged hero level bar.
+
+- **Port to Reforged (M16 maps), loading screen and preview image in Martial Arts RPG 2.5J (#339):** the port removed every map file under `UI\` as a replacement of the game interface, including the loading-screen model the map names in its `war3map.w3i`, so the game showed its own campaign loading screen. The loading-screen model named by the map is now kept. The map preview image (`war3mapPreview.blp` or a classic `war3mapPreview.tga`) is also applied as the Reforged preview map image, keeping the in-game minimap in a separate file.
+
+- **Port to Reforged (M16 maps), cursor and buttons in MSA RPG 1.0C (#341):** the tooltip probe now also answers the map's `DzGetMouseFocus` queries, replacing the frame ENTER/LEAVE events that made the cursor duplicate and flicker and lost most clicks. The probe covers every button created by type, including the map's click handlers and buttons without their own hover. The top-bar system buttons answer `UpperButtonBarFrame` as their parent (and the Reforged button names) when the native parent is null, so the map no longer raises the platform connection warning and the top interface appears.
+
+- **Port to Reforged (M16 maps), interface frames built in loops in Blc1.013_Fix1 (#342):** the frame-builder splitter counted only top-level frame calls, so heavy builders called inside loops were not split and the map's start-up timer ran out before the Combat Log trigger was registered. Frame calls inside loops are now weighted, and the heavy builders (including the BattleRecord window) are split.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- Ports made by earlier versions need to be ported again to get these fixes.
+
 ## 3.0.38 (2026-12-24)
 
 ### Fixed
