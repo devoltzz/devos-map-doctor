@@ -44,27 +44,35 @@ def _blp_size_or_none(data):
         return None
 
 
-def _blp_from_image(path):
-    with open(path, 'rb') as f:
-        raw = f.read()
+def _blp_from_bytes(raw, name):
     if raw[:4] == b'BLX1':
-        raise ValueError('%s is a BLX1 (KK platform) texture: make it a BLP1 first' % os.path.basename(path))
+        raise ValueError('%s is a BLX1 (KK platform) texture: make it a BLP1 first' % name)
     if raw[:4] in (b'BLP1', b'BLP2'):
         try:
             w, h = _blp_size(raw)
         except Exception as e:
-            raise ValueError('%s is not a BLP the Doctor reads (%s)' % (os.path.basename(path), e))
+            raise ValueError('%s is not a BLP the Doctor reads (%s)' % (name, e))
+        _check_size(w, h, name)
         return raw, (w, h)
     try:
+        import io
         from PIL import Image
-        im = Image.open(path)
+        im = Image.open(io.BytesIO(raw))
         im.load()
     except Exception as e:
-        raise ValueError('%s is not an image the Doctor reads (%s)' % (os.path.basename(path), str(e)[:60]))
+        raise ValueError('%s is not an image the Doctor reads (%s)' % (name, str(e)[:60]))
     w, h = im.size
-    _check_size(w, h, os.path.basename(path))
+    _check_size(w, h, name)
+    if im.mode not in ('RGBA', 'RGB'):
+        im = im.convert('RGBA')
     from doctor.models import blpwrite
     return blpwrite.blp_jpeg_bytes(im, QUALITY, alpha_bits=0, mipmaps=True)[1], (w, h)
+
+
+def _blp_from_image(path):
+    with open(path, 'rb') as f:
+        raw = f.read()
+    return _blp_from_bytes(raw, os.path.basename(path))
 
 
 def _check_size(w, h, what):
