@@ -2439,6 +2439,40 @@ def without_avul_uabi(r, extract):
     return replacements
 
 
+def negative_selection(r, extract):
+    from doctor.port import int32_balance
+    from doctor.data import objects
+    folders = (r.DATA, os.path.join(r.ROOT, 'port', 'out', 'extract_en'), extract)
+    p = next((int32_balance._find_ci(f, ['war3map.w3u']) for f in folders
+              if f and os.path.isdir(f) and int32_balance._find_ci(f, ['war3map.w3u'])), None)
+    if not p:
+        return []
+    d = open(p, 'rb').read()
+    try:
+        ver, objs, _n = objects.read_objects_bytes(d, False, fname='war3map.w3u', with_end=True)
+    except objects.ObjectError:
+        return []
+    replacements = []
+    new_ones = []
+    for table, orig, new_object_id, mods in objs:
+        oid = (new_object_id.strip('\0') if new_object_id.strip('\0') else orig)
+        ms = []
+        for m in mods:
+            if m[1] in (1, 2) and m[0] == 'ussc' and m[4] < 0:
+                replacements.append((oid, m[4]))
+                m = m[:4] + (0.0,) + m[5:]
+            ms.append(m)
+        new_ones.append((table, orig, new_object_id, objects.with_item_sets(ms, mods)))
+    if not replacements:
+        return []
+    output = objects.write_objects_bytes(ver, new_ones, False)
+    inside = os.path.normcase(os.path.abspath(r.DATA)) + os.sep
+    _writes(
+        p if os.path.normcase(os.path.abspath(p)).startswith(inside) else _destination(r.DATA, 'war3map.w3u'), output
+    )
+    return replacements
+
+
 def art_from_another_path(r, original):
     from doctor.models import art_audit
     script = os.path.join(r.OUT, 'war3map_pre_injecao.j')
@@ -2986,6 +3020,16 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             details['avul_uabi'] = av
             log('6. %d unit type(s) with Avul in uabi made vulnerable from birth: %s' % (
                 len(av), ', '.join('%s' % x[0] for x in av)))
+        try:
+            sealed_codes, _s = _muted(negative_selection, r, extract)
+        except Exception as e:
+            sealed_codes = e
+        if not isinstance(sealed_codes, list):
+            WARNINGS.append('the unit types with a negative Selection Scale could not be fixed: %s' % (sealed_codes,))
+        elif sealed_codes:
+            details['negative_selection'] = sealed_codes
+            log('6. %d unit type(s) with a negative Selection Scale set to 0.0: %s' % (
+                len(sealed_codes), ', '.join('%s' % x[0] for x in sealed_codes[:12])))
         try:
             from doctor.models import reforged_texture
             console_skin = None
