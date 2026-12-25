@@ -2518,10 +2518,19 @@ endfunction
 
 function DzFrameGetParent takes integer frame returns integer
     local framehandle f=DB_fh(frame)
+    local framehandle p
     if f==null then
         return 0
     endif
-    return DB_fid(BlzFrameGetParent(f))
+    set p=BlzFrameGetParent(f)
+    //{{KK_SE:KK_UI_SISTEMA}}
+    if p==null then
+        if f==BlzGetOriginFrame(ORIGIN_FRAME_SYSTEM_BUTTON, 0) or f==BlzGetOriginFrame(ORIGIN_FRAME_SYSTEM_BUTTON, 1) or f==BlzGetOriginFrame(ORIGIN_FRAME_SYSTEM_BUTTON, 2) or f==BlzGetOriginFrame(ORIGIN_FRAME_SYSTEM_BUTTON, 3) then
+            set p=BlzGetFrameByName("UpperButtonBarFrame", 0)
+        endif
+    endif
+    //{{KK_FIMSE:KK_UI_SISTEMA}}
+    return DB_fid(p)
 endfunction
 
 function DzFrameGetEnable takes integer frame returns boolean
@@ -3429,6 +3438,11 @@ function DzFrameSetScriptByCode takes integer frame,integer eventId,code funcHan
         set t=null
         return
     endif
+    //{{KK_SE:KK_UI_HOVER_SONDA}}
+    if LoadBoolean(DB_ui_ht, frame, DB_UI_SD_PODE) then
+        call DB_sonda_poe(f, frame)
+    endif
+    //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
     //{{KK_INCLUI:quadro_evento}}
     if eventId==12 or (eventId==4 and LoadBoolean(DB_ui_ht, frame, 2)) then
         set t=CreateTrigger()
@@ -3959,6 +3973,11 @@ function DzGetWheelDelta takes nothing returns integer
 endfunction
 
 function DzGetMouseFocus takes nothing returns integer
+    //{{KK_SE:KK_UI_HOVER_SONDA}}
+    if DB_sonda_tm!=null and DB_sonda_sobre!=0 then
+        return DB_sonda_sobre
+    endif
+    //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
     return DB_mouse_focus
 endfunction
 
