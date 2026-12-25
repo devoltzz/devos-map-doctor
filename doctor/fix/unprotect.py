@@ -1521,7 +1521,7 @@ def check_untouched(a, b, name_list, done=()):
     return n
 
 
-def check_content(original, output, exclude=(), extra_names=()):
+def check_content(original, output, exclude=(), extra_names=(), exclude_blocks=()):
     a = _open(original)
     b = _open(output)
     lf = _read(b, '(listfile)') or b''
@@ -1532,6 +1532,7 @@ def check_content(original, output, exclude=(), extra_names=()):
         return n.replace('/', '\\').lower()
 
     outside = set(_key(x) for x in exclude) | set(SPECIAL_FILES)
+    excluded_blocks = set(exclude_blocks) if exclude_blocks else ()
     out = {'identical': 0, 'different': [], 'missing_items': [], 'empty_files': [], 'unreadable_items': 0}
     unique_names = list(dict.fromkeys(name_list))
     the_whole, size = [], 0
@@ -1564,6 +1565,8 @@ def check_content(original, output, exclude=(), extra_names=()):
                 continue
             try:
                 r = a.find_locale(n) if a.find(n) else None
+                if r and excluded_blocks and r[1] in excluded_blocks and b.find(n):
+                    continue
                 try:
                     rb = b.find(n) if r and a.already_read(n, r[1]) else None
                     equal = bool(rb) and a.same_data(b, n, bi=r[1], other_bi=rb[1])
@@ -2007,10 +2010,13 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
     tmp = tempfile.mkdtemp(prefix='devos_map_doctor_')
     try:
         src = file_path
+        platform_blocks = set()
         if make_platform:
             p('platform')
             t = os.path.join(tmp, '0_plataforma.w3x')
-            res['steps']['platform'] = platform_seal.unbind(src, t, seal)
+            platform_report = platform_seal.unbind(src, t, seal)
+            platform_blocks = set(platform_report.get('block_list') or (platform_report['bi'],))
+            res['steps']['platform'] = dict((k, v) for k, v in platform_report.items() if k != 'block_list')
             src = t
         if 'sector512' in codes and remove_mpq:
             p('sector_bytes')
@@ -2091,7 +2097,7 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
             if rc or not os.path.isfile(t):
                 raise RuntimeError('object_ids: %s' % ''.join(reg.body_text().strip().splitlines()[-1:]))
             res['steps']['ids'] = prot_ids['n']
-            modified = list(OBJECT_IDS_FILES)
+            modified += list(OBJECT_IDS_FILES)
             src = t
         if remove_mpq:
             data_only = [x for x in slk_patch.PROBLEMS if step_on(options, 'data:' + x)]
@@ -2136,7 +2142,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         shutil.copyfile(src, part)
         p('verify')
         res['after_diag'] = diagnose(part)
-        res['content'] = c = check_content(file_path, part, exclude=modified, extra_names=name_list)
+        res['content'] = c = check_content(file_path, part, exclude=modified, extra_names=name_list,
+                                           exclude_blocks=platform_blocks)
         if c['different'] or c['missing_items']:
             raise RuntimeError('check: %d different file(s), %d missing'
                                % (len(c['different']), len(c['missing_items'])))
