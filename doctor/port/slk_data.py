@@ -105,7 +105,8 @@ def drop_empty_art(units):
 
 
 def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=None, no_dot=None, tolerant_mode=False,
-            added_models=(), carrier=False, doodads=False, empty_art=False, w3u_bearers=None, level_cap=None):
+            added_models=(), carrier=False, doodads=False, empty_art=False, w3u_bearers=None, level_cap=None,
+            chaos_extra=()):
     exp_len = dict((k, None) for k in KEY_NAMES)
     exp_len.update(expected_count or {})
     failures = []
@@ -201,6 +202,8 @@ def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=
     info['buttonpos'] = out.strip().splitlines()[-4:]
     body_text = open(raw_data, 'rb').read().decode('latin-1')
     targets, _sites, target_sites = morph_chaos.targets(body_text)
+    if chaos_extra:
+        targets = sorted(set(targets) | set(chaos_extra))
     if tolerant_mode:
         info['warnings'] += ['morph_chaos: ' + f for f in target_sites]
     else:
