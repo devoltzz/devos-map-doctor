@@ -1221,6 +1221,30 @@ function DB_larga_placar_quadro takes nothing returns framehandle
     return f
 endfunction
 
+function DB_larga_raiz_poe takes nothing returns boolean
+    local framehandle f
+    if DB_larga_raiz!=null then
+        return true
+    endif
+    if DB_larga_placar==null then
+        return false
+    endif
+    if not DB_larga_no_placar then
+        call LeaderboardDisplay(DB_larga_placar, true)
+    endif
+    set f=DB_larga_placar_quadro()
+    if f!=null then
+        set DB_larga_no_placar=true
+    else
+        set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    endif
+    if f==null then
+        return false
+    endif
+    set DB_larga_raiz=BlzCreateFrameByType("FRAME", "DB_larga_raiz", f, "", 0)
+    return DB_larga_raiz!=null
+endfunction
+
 //{{KK_FIMSE:KK_UI_LARGA}}
 //{{KK_SE:KK_UI_LARGA_QUIETA}}
 function DB_larga_vigia takes nothing returns nothing
@@ -1252,6 +1276,10 @@ function DB_larga_poe takes nothing returns nothing
     local framehandle f
     //{{KK_FIMSE:KK_UI_LARGA}}
     //{{KK_SE:KK_UI_LARGA_QUIETA}}
+    if DB_larga_raiz==null then
+        call DB_larga_raiz_poe()
+        return
+    endif
     if DB_larga_no_placar then
         call DB_larga_vigia()
     else
@@ -1290,13 +1318,10 @@ function DB_larga_boot takes nothing returns nothing
         set i=i+1
     endloop
     call LeaderboardDisplay(DB_larga_placar, true)
-    set f=DB_larga_placar_quadro()
-    if f!=null then
+    if DB_larga_placar_quadro()!=null then
         set DB_larga_no_placar=true
-    else
-        set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
     endif
-    set DB_larga_raiz=BlzCreateFrameByType("FRAME", "DB_larga_raiz", f, "", 0)
+    call DB_larga_raiz_poe()
     call TimerStart(CreateTimer(), 0.5, true, function DB_larga_poe)
     set f=null
 endfunction
@@ -1394,6 +1419,9 @@ endfunction
 function DB_larga_pai takes integer parent,framehandle p returns framehandle
     if parent!=0 and parent==DzGetGameUI() then
         if DB_larga_raiz!=null then
+            return DB_larga_raiz
+        endif
+        if DB_larga_raiz_poe() then
             return DB_larga_raiz
         endif
         if DB_fundo_tela==null then
@@ -2733,6 +2761,10 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
         return 0
     endif
     set nid=DB_ui_nosso(DB_fid(f))
+    //{{KK_SE:KK_UI_HOVER_SONDA}}
+    call DB_ui_ht_ok()
+    call SaveBoolean(DB_ui_ht, nid, DB_UI_CRIADO_TIPO, true)
+    //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
     //{{KK_SE:KK_UI_CAIXA}}
     if frameType=="GLUECHECKBOX" or frameType=="CHECKBOX" then
         call DB_caixa_registra(f)
@@ -2968,6 +3000,27 @@ function DB_ui_ht_ok takes nothing returns nothing
     endif
 endfunction
 
+hashtable DB_dt_ht=InitHashtable()
+function DB_timer_dt takes nothing returns real
+    local timer t=GetExpiredTimer()
+    local integer id=GetHandleId(t)
+    local real agora
+    local real antes
+    if t==null then
+        return 0.0
+    endif
+    set agora=TimerGetElapsed(t)
+    set antes=LoadReal(DB_dt_ht, id, 0)
+    call SaveReal(DB_dt_ht, id, 0, agora)
+    if antes==0.0 then
+        return 0.0
+    endif
+    if agora<=antes or agora-antes>0.5 then
+        return 0.0
+    endif
+    return agora-antes
+endfunction
+
 function DB_ui_entra takes nothing returns nothing
     if GetLocalPlayer()==GetTriggerPlayer() then
         set DB_mouse_focus=LoadInteger(DB_ui_ht, GetHandleId(GetTriggeringTrigger()), 0)
@@ -2980,12 +3033,8 @@ function DB_ui_sai takes nothing returns nothing
     endif
 endfunction
 
-function DB_ui_foco takes framehandle f,integer id returns nothing
+function DB_ui_foco_liga takes framehandle f,integer id returns nothing
     local trigger t
-    //{{KK_SE:KK_UI_FOCO_PEDIDO}}
-    call DB_ui_ht_ok()
-    return
-    //{{KK_FIMSE:KK_UI_FOCO_PEDIDO}}
     if f==null or id==0 then
         return
     endif
@@ -3005,6 +3054,24 @@ function DB_ui_foco takes framehandle f,integer id returns nothing
     call SaveInteger(DB_ui_ht, GetHandleId(t), 0, id)
     call SaveTriggerHandle(DB_ui_ht, id, 201, t)
     set t=null
+endfunction
+
+function DB_ui_foco_pedido takes framehandle f,integer id returns nothing
+    //{{KK_SE:KK_UI_HOVER_SONDA}}
+    if DB_ui_ht!=null and not LoadBoolean(DB_ui_ht, id, DB_UI_CRIADO_TIPO) then
+        call DB_ui_foco_liga(f, id)
+    endif
+    //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
+    return
+endfunction
+
+function DB_ui_foco takes framehandle f,integer id returns nothing
+    //{{KK_SE:KK_UI_FOCO_PEDIDO}}
+    call DB_ui_ht_ok()
+    call DB_ui_foco_pedido(f, id)
+    return
+    //{{KK_FIMSE:KK_UI_FOCO_PEDIDO}}
+    call DB_ui_foco_liga(f, id)
 endfunction
 
 function DB_ui_roda takes nothing returns nothing
@@ -3211,6 +3278,7 @@ endfunction
 
 //{{KK_FIMSE:KK_UI_ATALHOS}}
 //{{KK_SE:KK_UI_HOVER_SONDA}}
+constant integer DB_UI_CRIADO_TIPO=524
 constant integer DB_UI_SD_PODE=520
 constant integer DB_UI_SD_IDX=521
 constant integer DB_UI_SD_DICA=522
