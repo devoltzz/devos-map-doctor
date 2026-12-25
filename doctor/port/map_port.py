@@ -1377,6 +1377,52 @@ def lobby_opened(original, r, script, log):
     return item_entries, before
 
 
+def apply_lobby_image(original, r, script, log):
+    from doctor.fix import lobby_image
+    from doctor.fix import unprotect
+    try:
+        a = mpqread.Archive(original)
+    except Exception:
+        return script, None
+    mini_image = unprotect._read(a, lobby_image.MINIMAP)
+    if not mini_image:
+        return script, None
+    raw, src = None, None
+    for fname in (lobby_image.PREVIEW, 'war3mapPreview.tga'):
+        data_bytes = unprotect._read(a, fname)
+        if data_bytes:
+            try:
+                blp, size = lobby_image._blp_from_bytes(data_bytes, fname)
+            except Exception:
+                continue
+            raw, src = blp, fname
+            break
+    if raw is None:
+        return script, None
+    item_entries = list(script) if script else [('war3map.j', os.path.join(r.OUT, 'war3map.j'))]
+    script_path = next((v for n, v in item_entries if n.lower() == 'war3map.j'), None)
+    if not script_path or not os.path.isfile(script_path):
+        return script, None
+    try:
+        old = open(script_path, 'rb').read()
+        body_text = old.decode('utf-8', 'surrogateescape')
+        if lobby_image.RX_CALL.search(body_text):
+            return script, None
+        new = lobby_image._jass_edit(body_text).encode('utf-8', 'surrogateescape')
+        _writes(script_path, new)
+    except Exception as e:
+        WARNINGS.append('the lobby/preview picture could not take the minimap call (%s: %s): the preview stays the '
+                        'minimap' % (type(e).__name__, e))
+        return script, None
+    arte = os.path.join(r.OUT, 'arte')
+    os.makedirs(arte, exist_ok=True)
+    _writes(os.path.join(arte, lobby_image.INGAME), mini_image)
+    _writes(os.path.join(arte, lobby_image.MINIMAP), raw)
+    log('6. lobby preview image from the map\'s own %s (%dx%d): it is now %s, the minimap moved to %s and the '
+        'script calls %s' % (src, size[0], size[1], lobby_image.MINIMAP, lobby_image.INGAME, lobby_image.NATIVE))
+    return item_entries, {'source': src, 'size': list(size)}
+
+
 def shrinks(output, sz, log, with_loss=False):
     from doctor.fix import shrink
     smaller = os.path.splitext(output)[0] + '.small' + os.path.splitext(output)[1]
@@ -2280,9 +2326,33 @@ def doodads_invalidos_30(r, original):
     return [(k.decode('latin-1') if isinstance(k, bytes) else k, v) for k, v in bad_ones]
 
 
+def loading_screen_models(a):
+    from doctor.data import w3i
+    try:
+        raw = mpqread.Archive(a).read('war3map.w3i') if isinstance(a, str) else a.read('war3map.w3i')
+    except Exception:
+        return []
+    if not raw:
+        return []
+    try:
+        m = w3i.parse_or_tolerant(raw)
+    except Exception:
+        return []
+    out = []
+    for k in ('loading_model', 'prologue_model'):
+        v = m.get(k)
+        if isinstance(v, bytes):
+            v = v.decode('utf-8', 'replace')
+        if isinstance(v, str) and v.strip('\x00 '):
+            out.append(v.replace('/', '\\').strip().lower())
+    return out
+
+
 def ui_game_files(a):
     from doctor.port import game_files
-    return [n for n in game_files.shadowed(a) if game_files.classe(n) == 'ui']
+    keep = set(loading_screen_models(a))
+    return [n for n in game_files.shadowed(a) if game_files.classe(n) == 'ui'
+            and n.replace('/', '\\').lstrip('\\').lower() not in keep]
 
 
 def _args_create_unit(body_text, opens):
@@ -2977,6 +3047,12 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 n for n in ('war3map.j', 'scripts\\war3map.j') if a.find(n) is not None and n not in to_remove
             ]
         script, details['lobby_mode_bits'] = lobby_opened(original, r, script, log)
+        if not lua:
+            try:
+                script, details['lobby_image'] = apply_lobby_image(original, r, script, log)
+            except Exception as e:
+                WARNINGS.append('the lobby preview image step failed (%s: %s): the preview stays the minimap'
+                                % (type(e).__name__, e))
         job_progress.topo('assemble', 'Assembling the ported map')
         sz, slack, entrou = build_w3x(original, output, r, to_remove, listing, log, name_list=name_list, script=script)
         if (details.get('arte') or {}).get('local_vars'):
