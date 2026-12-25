@@ -150,7 +150,8 @@ constant integer KKJN_CB_DADO=2126512128
 //{{KK_FIMSE:KK_JN_CARTAO}}
 //{{KK_SE:KK_JN_INFO}}
 framehandle array KKJN_info_f
-integer KKJN_info_n=-1
+integer KKJN_info_n=6
+integer KKJN_info_tent=0
 timer KKJN_info_t=CreateTimer()
 boolean KKJN_info_on=false
 //{{KK_FIMSE:KK_JN_INFO}}
@@ -4535,13 +4536,26 @@ endfunction
 //{{KK_SE:KK_JN_INFO}}
 function KKJN_info_esconde takes nothing returns nothing
     local integer i=0
-    if KKJN_info_n<0 then
-        set KKJN_info_f[0]=BlzGetFrameByName("SimpleInfoPanelUnitDetail", 0)
-        set KKJN_info_f[1]=BlzGetFrameByName("SimpleInfoPanelBuildingDetail", 0)
-        set KKJN_info_f[2]=BlzGetFrameByName("SimpleInfoPanelItemDetail", 0)
-        set KKJN_info_f[3]=BlzGetFrameByName("SimpleInfoPanelDestructableDetail", 0)
-        set KKJN_info_f[4]=BlzGetFrameByName("SimpleInfoPanelCargoDetail", 0)
-        set KKJN_info_n=5
+    if KKJN_info_tent<600 then
+        set KKJN_info_tent=KKJN_info_tent+1
+        if KKJN_info_f[0]==null then
+            set KKJN_info_f[0]=BlzGetFrameByName("SimpleInfoPanelUnitDetail", 0)
+        endif
+        if KKJN_info_f[1]==null then
+            set KKJN_info_f[1]=BlzGetFrameByName("SimpleInfoPanelBuildingDetail", 0)
+        endif
+        if KKJN_info_f[2]==null then
+            set KKJN_info_f[2]=BlzGetFrameByName("SimpleInfoPanelItemDetail", 0)
+        endif
+        if KKJN_info_f[3]==null then
+            set KKJN_info_f[3]=BlzGetFrameByName("SimpleInfoPanelDestructableDetail", 0)
+        endif
+        if KKJN_info_f[4]==null then
+            set KKJN_info_f[4]=BlzGetFrameByName("SimpleInfoPanelCargoDetail", 0)
+        endif
+        if KKJN_info_f[5]==null then
+            set KKJN_info_f[5]=BlzGetFrameByName("SimpleHeroLevelBar", 0)
+        endif
     endif
     loop
         exitwhen i>=KKJN_info_n
