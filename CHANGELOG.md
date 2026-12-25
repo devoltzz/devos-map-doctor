@@ -1,7 +1,23 @@
 # Changelog
 
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
-[Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
+[Releases](https://github.com/{repo}/releases) page, with the notes of each version.
+
+## 3.0.38 (2026-12-24)
+
+### Fixed
+
+- **Port to Reforged (M16 maps), chat frame position in Inflation RPG v0.6.0 (#338):** after selecting a character the map clears the chat frame points, sets its absolute point and then its size. The layer only applied the absolute point when a size had already been seen, so the move was dropped and the native chat stayed at the bottom left. The absolute point is now held until the next sensible size arrives, and both orders of the moves apply the same position. The map's chat frame (`ChatLog_GameChat`) now sits in the center area above the bottom panel.
+
+- **Port to Reforged (M16 maps), hero model chosen at character selection in Inflation RPG v0.6.0 (#338):** the map changes the hero model with a path built by concatenation (`"war3mapImported\\hero\\c" + I2S(number) + ".mdx"`). The model carrier pass only read literal paths, so none of the 16 hero models got a unit type of their own and the hero stayed on the default model. Concatenated numeric model paths are now expanded against the extracted map files, and the 16 carrier unit types are added to the map's unit data so the selected character model shows on the hero.
+
+- **Port simulator, disabled triggers in `TriggerEvaluate`:** the simulator returned false from `TriggerEvaluate` when the trigger was disabled, as if it had been discarded. In the game `TriggerEvaluate` only checks the conditions regardless of the enabled state, and the caller checks whether the trigger is enabled before executing it. The simulator now evaluates the conditions the same way and checks the enabled state where it runs a trigger, so port proofs that call `TriggerEvaluate` on a disabled trigger match the game.
+
+### Known limits
+
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- The other symptoms in the Inflation RPG v0.6.0 report (a mode menu and tutorial messages, camera following and screen shake, side panel placement) were not reproduced as port issues: the map's original script has no mode selection dialog or tutorial messages, and its own camera loop and panel positions behave as designed in the simulator.
+- Ports made by earlier versions need to be ported again to get these fixes.
 
 ## 3.0.37 (2026-12-24)
 
