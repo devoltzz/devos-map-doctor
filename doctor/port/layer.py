@@ -248,9 +248,14 @@ BLOCK_OFF = {
 
 def check_turned_off(params, map_path, functions):
     problems = []
-    for block_entry, name_list in sorted(BLOCK_OFF.items()):
+    for block_entry, names_before in sorted(BLOCK_OFF.items()):
         if params.get(block_entry) != 'true':
             continue
+        name_list = names_before
+        if block_entry == 'KK_UI_FOCO_PEDIDO' and params.get('KK_UI_HOVER_SONDA') == 'true':
+            name_list = tuple(n for n in names_before if n != 'DzGetMouseFocus')
+            if not name_list:
+                continue
         rx = re.compile(r'(?<![\w.])(%s)[ \t]*\(' % '|'.join(map(re.escape, name_list)))
         who = []
         for ln in map_path.replace('\r', '').split('\n') if any(n in map_path for n in name_list) else ():
