@@ -1,7 +1,29 @@
 # Changelog
 
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
-[Releases](https://github.com/{repo}/releases) page, with the notes of each version.
+[Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
+
+## 3.0.40 (2026-12-25)
+
+### Fixed
+
+- **Map fixing, platform seal with a StarWE/MemHack plugin (#344):** "Open in World Editor" on maps with this seal failed with `check: N different file(s), 0 missing`. Removing the seal changes the plugin block and decodes the protected model blocks on purpose, but the content check still compared those blocks byte for byte with the original map. Those changed blocks are now excluded from the content check while the files stay present in the output, and missing files are still reported.
+
+- **Port to Reforged (M16 maps), wide-screen layout in Inflation RPG v0.6.0 (#346):** the root for the map's wide-screen frames could be created before the game had the Leaderboard or the ConsoleUIBackdrop, and a root born without one of those parents stayed inside the 4:3 area. The side panels were clipped there and appeared near the middle of the screen instead of at the edges. The root is now created only under a parent that allows full-screen frames, retried on the first map frame and by its clock.
+
+- **Port to Reforged (M16 maps), camera shake in Inflation RPG v0.6.0 (#346):** the map interpolates its camera on a 0.01 s timer while moving the hero every 0.033 s frame, adding a fixed 0.01 s to its interpolation clock on each tick. Reforged runs a periodic timer at most once per game frame, so the clock fell behind the movement frame and the camera advanced in uneven steps that shook the screen. The interpolation step now uses the real elapsed time between timer ticks.
+
+- **Port to Reforged (M16 maps), inventory context menu in Martial Arts RPG 2.5J (#347):** with the tooltip probe on, the automatic focus triggers were disabled for every frame. Frames built from the map's FDF templates, including the inventory buttons and the context menu, then received no mouse focus and `DzGetMouseFocus` returned nothing, so the right-click menu stopped opening. Frames created by type still use the probe without frame events, while FDF frames keep the focus triggers again.
+
+- **Port to Reforged (M16 maps), default hero panel and inventory in Martial Arts RPG 2.5J (#347):** the hide clock stopped looking up missing frames after 600 ticks and only hid the unit detail panels and the hero level bar. A first selection after that window left the full Reforged hero panel visible over the map's interface. The clock now keeps looking up missing frames while it runs and hides the whole default hero panel (detail panels and icons, hero level bar, inventory bar and cover, and the portrait).
+
+- **Port to Reforged (M16 maps), green selection circle fragments in Martial Arts RPG 2.5J (#347):** unit types with a negative Selection Scale (the classic trick to hide the health bar and selection circle) drew a broken green circle in Reforged when the mouse hovered or selected the training-area tombstone NPC (`ussc = -5`). Negative selection scales are now set to zero in the map's `war3map.w3u` unit data.
+
+### Known limits
+
+- The three-mode selection menu reported in the Inflation RPG v0.6.0 issue is not part of the original map script: there is no mode dialog or mode text in it, so the port cannot restore a menu the map never had.
+- Nothing in this release was tested in the game. Smoke, the battery and the binary tests were not run in the Linux server session (Hub rule); the release was checked by the translation gate, the assembly's own tests and the host-built binaries' version and reference runs.
+- Ports made by earlier versions need to be ported again to get these fixes.
 
 ## 3.0.39 (2026-12-24)
 
