@@ -460,7 +460,9 @@ def applies(body_text, min_calls=MIN_CALLS):
         fname = m.group(1)
         body = line_list[i + 1:j]
         n_frame = sum(len(RX_FRAME.findall(c)) for _l, c, em0 in _codes(body) if not em0)
-        if fname.startswith(('KKoc_', 'KK_', 'DB_')) or n_frame < min_calls:
+        loop_count = sum(1 for _l, c, em0 in _codes(body) if not em0 and _first(c) == 'loop')
+        weight = n_frame * (1 + min(loop_count, 6)) if loop_count else n_frame
+        if fname.startswith(('KKoc_', 'KK_', 'DB_')) or (n_frame < min_calls and weight < min_calls):
             i = j + 1
             continue
         targets.append((i, j, fname))
