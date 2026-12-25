@@ -22,7 +22,7 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '3.0.38'
+VERSION = '3.0.39'
 
 STAGES = {
     'read_map': 'Reading the map...',
