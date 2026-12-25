@@ -182,7 +182,8 @@ def unbind(file_path, output, info, log=_nothing, models=True):
     read_value = bytes(b._read_uncached('', r['bi']))
     if not read_value or read_value[off] != RET:
         raise RuntimeError('block %d of the output does not have main_init turned off' % r['bi'])
-    return {'bi': r['bi'], 'sha256_antes': hashlib.sha256(dll).hexdigest(),
+    return {'bi': r['bi'], 'block_list': [f['bi'] for f in replaced],
+            'sha256_antes': hashlib.sha256(dll).hexdigest(),
             'sha256_depois': hashlib.sha256(read_value).hexdigest(), 'export_rva': rva, 'export_off': off,
             'byte_before': former_id, 'byte_after': RET, 'in_place': bool(r.get('in_place')), 'models': mod}
 
