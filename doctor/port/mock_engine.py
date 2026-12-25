@@ -843,7 +843,7 @@ function __mock_kill(u, killer)
     for _, ev in ipairs(t.events) do
       if (ev[1] == "playerunit" or ev[1] == "unit") and ev[2] == EVENT_PLAYER_UNIT_DEATH or ev[2] == EVENT_UNIT_DEATH then
         __trigger_event = ev[2]
-        if TriggerEvaluate(t) then TriggerExecute(t) end
+        if t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
         fired = fired + 1
         break
       end
@@ -858,7 +858,7 @@ function __mock_kill(u, killer)
       for _, ev in ipairs(t.events) do
         if ev[1] == "death" and ev[2] == u then
           __trigger_event = EVENT_WIDGET_DEATH
-          if TriggerEvaluate(t) then TriggerExecute(t) end
+          if t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
           fired = fired + 1
           break
         end
@@ -894,7 +894,7 @@ function GetTriggerPlayer() return __trigger_player or Player(0) end
 
 
 function TriggerEvaluate(t)
-  if not t or not t.enabled then return false end
+  if not t then return false end
   local prev = __trigger __trigger = t
   local r = true
   for _, c in ipairs(t.conds) do
@@ -923,7 +923,7 @@ function __mock_fire(t, unit, player)
   if not t then return end
   local pu, pp = __trigger_unit, __trigger_player
   __trigger_unit, __trigger_player = unit, player
-  if TriggerEvaluate(t) then TriggerExecute(t) end
+  if t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
   __trigger_unit, __trigger_player = pu, pp
 end
 local function reg(t, kind, arg, filtro)
@@ -958,7 +958,7 @@ function __mock_unit_removed(u)
         local passa = true
         local f = ev[3]
         if f and f.fn then M.nasc = M.nasc + 1 local ok, v = pcall(f.fn) if not ok then __logerr("order filter: " .. tostring(v)) end passa = (v ~= false and v ~= nil) end
-        if passa and TriggerEvaluate(t) then TriggerExecute(t) end
+        if passa and t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
         break
       end
     end
@@ -998,7 +998,7 @@ function __mock_unit_event(u, evid, extra)
   for _, t in ipairs(gat) do
     for _, ev in ipairs(t.events) do
       if (ev[1] == "playerunit" or ev[1] == "unit") and ev[2] == evid then
-        if TriggerEvaluate(t) then TriggerExecute(t) end
+        if t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
         fired = fired + 1
         break
       end
@@ -2743,7 +2743,7 @@ function __mock_say(p, msg)
       end
       if casa then
         __mock_chat_matched = ev[2]
-        if TriggerEvaluate(t) then TriggerExecute(t) end
+        if t.enabled and TriggerEvaluate(t) then TriggerExecute(t) end
         fired = fired + 1
         if not __mock_chat_por_evento then break end
       end
