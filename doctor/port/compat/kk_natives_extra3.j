@@ -168,11 +168,32 @@ function DzFrameGetHeroHPBar takes integer buttonId returns integer
 endfunction
 
 function DzFrameGetUpperButtonBarButton takes integer buttonId returns integer
+    local integer id
     //{{KK_SE:KK_UI_SISTEMA}}
     if buttonId==0 then
-        return DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, 3)
-    elseif buttonId>=1 and buttonId<=3 then
-        return DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, buttonId-1)
+        set id=DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, 3)
+        if DB_fh(id)==null then
+            return DB_fid(BlzGetFrameByName("UpperButtonBarQuestsButton", 0))
+        endif
+        return id
+    elseif buttonId==1 then
+        set id=DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, 0)
+        if DB_fh(id)==null then
+            return DB_fid(BlzGetFrameByName("UpperButtonBarMenuButton", 0))
+        endif
+        return id
+    elseif buttonId==2 then
+        set id=DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, 1)
+        if DB_fh(id)==null then
+            return DB_fid(BlzGetFrameByName("UpperButtonBarAlliesButton", 0))
+        endif
+        return id
+    elseif buttonId==3 then
+        set id=DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, 2)
+        if DB_fh(id)==null then
+            return DB_fid(BlzGetFrameByName("UpperButtonBarChatButton", 0))
+        endif
+        return id
     endif
     //{{KK_FIMSE:KK_UI_SISTEMA}}
     return DB_origin(ORIGIN_FRAME_SYSTEM_BUTTON, buttonId)
