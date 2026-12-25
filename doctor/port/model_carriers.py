@@ -29,6 +29,57 @@ def key(path):
     return p[:-4] if p[-4:] in ('.mdl', '.mdx') else p
 
 
+RX_DYN_MODEL = re.compile(r'^"((?:[^"\\]|\\.)+)"\s*\+\s*I2S\s*\(([^"]+)\)\s*\+\s*"((?:[^"\\]|\\.)*\.md[xl])"$', re.I)
+
+
+def _balanced_parens(text):
+    depth = 0
+    for ch in text:
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def dynamic_script_models(body_text, extract):
+    if not extract or not os.path.isdir(extract):
+        return []
+    patterns = []
+    for m in RX_SET_MODEL.finditer(body_text):
+        end = morph_chaos.on_close(body_text, m.end())
+        if end < 0:
+            continue
+        args = morph_chaos.arguments(body_text[m.end():end])
+        if len(args) != 2:
+            continue
+        dm = RX_DYN_MODEL.fullmatch(args[1].strip())
+        if not dm or not _balanced_parens(dm.group(2)):
+            continue
+        prefix = _unescape(dm.group(1)).replace('/', '\\')
+        suffix = _unescape(dm.group(3)).replace('/', '\\')
+        if prefix and suffix:
+            patterns.append(re.compile(r'^' + re.escape(prefix) + r'(\d+)' + re.escape(suffix) + r'$', re.I))
+    if not patterns:
+        return []
+    found = []
+    for root, _dirs, files in os.walk(extract):
+        for fn in files:
+            low = fn.lower()
+            if not (low.endswith('.mdx') or low.endswith('.mdl')):
+                continue
+            rel = os.path.relpath(os.path.join(root, fn), extract).replace('/', '\\')
+            for i, pat in enumerate(patterns):
+                pm = pat.match(rel)
+                if pm:
+                    found.append((i, int(pm.group(1)), rel.lower(), rel))
+                    break
+    found.sort()
+    return list(dict.fromkeys(item[3] for item in found))
+
+
 def script_models(body_text):
     out = []
     for m in RX_SET_MODEL.finditer(body_text):
@@ -166,7 +217,8 @@ def add(units, body_text, extract=None, write=True, extra_models=(), skin_txt=Fa
     files = _files(units)
     if 'unitui.slk' not in files or 'unitdata.slk' not in files:
         return info
-    models = list(dict.fromkeys(script_models(body_text) + list(extra_models or ())))
+    models = list(dict.fromkeys(script_models(body_text) + dynamic_script_models(body_text, extract)
+                                + list(extra_models or ())))
     info['models'] = len(models)
     if not models:
         return info
@@ -260,7 +312,8 @@ def add_w3u(dest, w3u_src, body_text, extract=None, extra_models=(), write=True)
     info = {'carriers': [], 'models': 0, 'template': None}
     if not w3u_src or not os.path.isfile(w3u_src):
         return info
-    models = list(dict.fromkeys(script_models(body_text) + list(extra_models or ())))
+    models = list(dict.fromkeys(script_models(body_text) + dynamic_script_models(body_text, extract)
+                                + list(extra_models or ())))
     info['models'] = len(models)
     if not models:
         return info
