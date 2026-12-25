@@ -496,6 +496,11 @@ def assemble(r, argv=None):
         t, n_mouse_cond = _new_module.guard_mouse_conditions(t)
         if n_mouse_cond:
             print('0i: %d mouse condition(s) guarded -> DB_ui_cond_mouse' % n_mouse_cond)
+    if 'TimerStart' in t and 'RMinBJ' in t:
+        from doctor.port import new as _new_module
+        t, n_smooth_clock = _new_module.smooth_clock(t)
+        if n_smooth_clock:
+            print('0i: %d smooth interpolation clock(s) -> DB_timer_dt' % n_smooth_clock)
 
     job_progress.step_size('1', 'Building the script: the field table')
     failures, _info, _pixel_data = field_table.run_action(r.TABLE_SOURCE, table, r.LEVEL_FIELDS,
