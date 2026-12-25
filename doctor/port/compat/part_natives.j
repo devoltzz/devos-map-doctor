@@ -1789,10 +1789,21 @@ endfunction
 function DzFrameSetSize takes integer frame,real w,real h returns nothing
     local framehandle f=DB_fh(frame)
     //{{KK_SE:KK_UI_MSG}}
+    local real fax=0.0
+    local real faw=0.0
     if DB_eh_msg(frame) then
         if w>=0.02 and w<=0.6 and h>=0.02 and h<=0.5 then
             call SaveReal(DB_msg_ht, frame, 1, w)
             call SaveReal(DB_msg_ht, frame, 2, h)
+            if f!=null and LoadBoolean(DB_msg_ht, frame, 3) and LoadBoolean(DB_msg_ht, frame, 4) then
+                set fax=DB_msg_lx(LoadReal(DB_msg_ht, frame, 6))
+                set faw=w*DB_msg_lk()
+                call BlzFrameClearAllPoints(f)
+                call BlzFrameSetSize(f, faw, h)
+                call BlzFrameSetAbsPoint(f, DB_p(LoadInteger(DB_msg_ht, frame, 5)), fax, LoadReal(DB_msg_ht, frame, 7))
+                call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+                call RemoveSavedBoolean(DB_msg_ht, frame, 4)
+            endif
         endif
         return
     endif
@@ -2245,6 +2256,7 @@ function DzFrameSetPoint takes integer frame,integer point,integer relativeFrame
             call BlzFrameSetSize(f, fw, mh)
             call BlzFrameSetAbsPoint(f, FRAMEPOINT_BOTTOMLEFT, fx, my)
             call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+            call RemoveSavedBoolean(DB_msg_ht, frame, 4)
         endif
         return
     endif
@@ -2341,13 +2353,21 @@ function DzFrameSetAbsolutePoint takes integer frame,integer point,real x,real y
     local real faw=0.0
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
-        if f!=null and point>=0 and point<=8 and x>=0.0 and x<=0.8 and y>=0.0 and y<=0.6 and LoadBoolean(DB_msg_ht, frame, 3) and HaveSavedReal(DB_msg_ht, frame, 1) and HaveSavedReal(DB_msg_ht, frame, 2) then
-            set fax=DB_msg_lx(x)
-            set faw=LoadReal(DB_msg_ht, frame, 1)*DB_msg_lk()
-            call BlzFrameClearAllPoints(f)
-            call BlzFrameSetSize(f, faw, LoadReal(DB_msg_ht, frame, 2))
-            call BlzFrameSetAbsPoint(f, DB_p(point), fax, y)
-            call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+        if f!=null and point>=0 and point<=8 and x>=0.0 and x<=0.8 and y>=0.0 and y<=0.6 and LoadBoolean(DB_msg_ht, frame, 3) then
+            if HaveSavedReal(DB_msg_ht, frame, 1) and HaveSavedReal(DB_msg_ht, frame, 2) then
+                set fax=DB_msg_lx(x)
+                set faw=LoadReal(DB_msg_ht, frame, 1)*DB_msg_lk()
+                call BlzFrameClearAllPoints(f)
+                call BlzFrameSetSize(f, faw, LoadReal(DB_msg_ht, frame, 2))
+                call BlzFrameSetAbsPoint(f, DB_p(point), fax, y)
+                call RemoveSavedBoolean(DB_msg_ht, frame, 3)
+                call RemoveSavedBoolean(DB_msg_ht, frame, 4)
+            else
+                call SaveBoolean(DB_msg_ht, frame, 4, true)
+                call SaveInteger(DB_msg_ht, frame, 5, point)
+                call SaveReal(DB_msg_ht, frame, 6, x)
+                call SaveReal(DB_msg_ht, frame, 7, y)
+            endif
         endif
         return
     endif
@@ -2407,6 +2427,7 @@ function DzFrameClearAllPoints takes integer frame returns nothing
     //{{KK_SE:KK_UI_MSG}}
     if DB_eh_msg(frame) then
         call SaveBoolean(DB_msg_ht, frame, 3, true)
+        call RemoveSavedBoolean(DB_msg_ht, frame, 4)
         return
     endif
     //{{KK_FIMSE:KK_UI_MSG}}
