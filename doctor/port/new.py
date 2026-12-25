@@ -883,11 +883,15 @@ def ui_hud(body_text):
 
 
 def ui_requests(body_text, with_lua=False, wide=None):
-    pair = {'KK_UI_FOCO_PEDIDO': 'false' if with_lua else ui_focus_requested(body_text),
+    focus_state = 'false' if with_lua else ui_focus_requested(body_text)
+    probe_scan = 'false' if with_lua else ui_hover_probe(body_text)
+    if not with_lua and focus_state != 'true' and probe_scan == 'true':
+        focus_state = 'true'
+    pair = {'KK_UI_FOCO_PEDIDO': focus_state,
             'KK_UI_RODA_PEDIDA': 'false' if with_lua else ui_wheel_requested(body_text),
             'KK_UI_MOV_PEDIDO': 'false' if with_lua else ui_move_requested(body_text),
             'KK_UI_ESCONDE_UMA': 'true'}
-    pair['KK_UI_HOVER_SONDA'] = ui_hover_probe(body_text) if pair['KK_UI_FOCO_PEDIDO'] == 'true' else 'false'
+    pair['KK_UI_HOVER_SONDA'] = probe_scan if focus_state == 'true' else 'false'
     if wide is not None:
         pair['KK_UI_LARGA_QUIETA'] = 'true' if wide == 'true' else 'false'
     return pair
