@@ -959,6 +959,13 @@ A2_NEW.mdx
 a6313ed4a51ebce3.mdx
 a7f68ddd625eaf13.mdx
 a85c9a62a9cecb4e.mdx
+a904 (89)xk.mdx
+a904 (90)xk.mdx
+a904 (96)xk.mdx
+a904 (97)xk.mdx
+a904 (98)xk.mdx
+a904 (99)xk.mdx
+a904 (99)xkz.mdx
 aa11qbre (2).mdx
 AAliehuodaofa2.mdx
 ab3b8cb92797894b.mdx
@@ -1825,6 +1832,9 @@ a[tx]t_stormboltmissile1_5.blp
 a[tx]t_stormboltmissile1_6.blp
 A_CowBrown.blp
 A_CowWhite.blp
+a_fatdragon_05_D.blp
+a_helldog_01_unlit.blp
+a_spider_02_2_unlit2.blp
 b5408a1fa9472563.mdx
 b5c2d995f5c6723e514562c2e564c2e8_0.blp
 b5c2d995f5c6723e514562c2e564c2e8_1.blp
@@ -1889,6 +1899,7 @@ Bardock_Xeno_ss38.blp
 Bardock_Xeno_ss39.blp
 barrel1.blp
 baseblock3.blp
+bat_01_unlit.blp
 bazhongying111.mdx
 bb-11_0.blp
 bb-11_1.blp
@@ -12369,6 +12380,18 @@ BossMiyabiManaSkill.mdx
 BossMiyabiSkill1.mdx
 BossMiyabiSkill2.mdx
 BossSign.blp
+bossT2_1.mdx
+bossT2_2.mdx
+bossT2_3.mdx
+bossT2_3_small.mdx
+bossT3_1.mdx
+bossT3_2.mdx
+bossT3_3.mdx
+bossT5_1.mdx
+bossT5_2.mdx
+bossT5_2_miss.mdx
+bossT5_3.mdx
+bossT5_4.mdx
 Boss\blacklegionpriestv1.mdx
 Boss\dw_boss (16).mdx
 boss\dw_gsnew (2).mdx
@@ -12407,6 +12430,7 @@ Boss\YM.mdx
 boss\youling.mdx
 boss\zombie12.mdx
 boss_fbhx.mdx
+BOSS_haiyanglingzhu2.mdx
 boss_in_ball.blp
 boss_in_ball_bai.blp
 boss_in_ball_s_ground.blp
@@ -12421,7 +12445,12 @@ boss_knight7.blp
 boss_knight8.blp
 boss_lique.mdx
 boss_qjs.mdx
+BOSS_shenqitiaozhan.mdx
 boss_shilian.mdx
+boss_T4_1.mdx
+boss_T4_2b.mdx
+boss_T4_4.mdx
+boss_T4_STONE.mdx
 boss_xz_1.mdx
 boss_xz_2.mdx
 boss_xz_6.mdx
@@ -16339,6 +16368,7 @@ DemonFromBelow.mdx
 denoD.blp
 denoxintx.blp
 Desperado_new_Skin_Portrait.blp
+devil_boy_assassin_01_unlit.blp
 devos\kk_modelos.fdf
 devos\kk_texto.fdf
 devos\kk_texto.toc
@@ -26700,6 +26730,9 @@ difuwudaohuiCaterpy9.blp
 DiGuoJianShu.blp
 DiGuoRG.blp
 Dijia6.mdx
+Dimensius_13.mdx
+dimenxiusi.mdx
+dimenxiusi_skill2.mdx
 dingzhi_by_wood_effect_blood_biaoxue_2.mdx
 Disarm_Red.mdx
 DISBTNAN1.blp
@@ -31327,6 +31360,8 @@ gljkjx33_wtx.mdx
 glow_1559.blp
 gltex.mdx
 gmtt.mdx
+GoblinFood.mdx
+GoblinLumber.mdx
 GOHANFUTURE.mdx
 GOHANFUTURE1.blp
 GOHANFUTURE2.blp
@@ -31581,6 +31616,7 @@ Hero_CrystalMaiden_N2_Flare.blp
 hero_data\UI_HERO_DATA_75.blp
 Hero_DwarvenSniper_N6S_star.blp
 Hero_FlamingRaven.blp
+hero_houge.mdx
 Hero_HumanFemale_1.blp
 Hero_HumanFemale_10.blp
 Hero_HumanFemale_2.BLP
@@ -31606,6 +31642,7 @@ hero_kevin_cleaver.mdx
 hero_kokkoro.mdx
 hero_kotori_PORTRAIT.mdx
 Hero_Mirjana.BLP
+hero_qilin.mdx
 hero_shijie_0.blp
 hero_shijie_1.blp
 hero_shijie_2.blp
@@ -31840,6 +31877,8 @@ hudbar_mana_e.blp
 HudBlack.blp
 huimiezhanjia.blp
 hulao.blp
+HumanTransportShipV2.mdx
+hundunlingzhu.mdx
 HunDunLY.blp
 hundunmoti.blp
 HunDunZhiYuan.blp
@@ -31934,6 +31973,7 @@ icon\cailiao\1 (50).blp
 icon\cailiao\1 (6).blp
 icon\cailiao\1 (8).blp
 icon\cailiao\1 (9).blp
+icon\daoju\UBDJ48.blp
 Icon\Equipments\Equip_Armor1.blp
 Icon\Equipments\Equip_Armor2.blp
 Icon\Equipments\Equip_Armor3.blp
@@ -32286,6 +32326,13 @@ Icon\Item\Suit_6004.blp
 Icon\Item\Suit_6005.blp
 Icon\Item\Suit_6006.blp
 Icon\Item\Suit_6007.blp
+icon\item_diyumoqi.blp
+icon\item_fanwuzhi.blp
+icon\item_shenshengbaohe.blp
+icon\item_shenshengshi.blp
+icon\item_yaoyaole.blp
+icon\item_yingxiongka.blp
+icon\jiban_kuanghuan.blp
 Icon\Mall\BloodVortex.blp
 Icon\Mall\CourageLight.blp
 Icon\Mall\M010.blp
@@ -32380,6 +32427,7 @@ icon\new2\icon (37).blp
 icon\new2\icon (38).blp
 icon\new2\icon (39).blp
 icon\new2\icon (4).blp
+icon\pet\icon_pet7.blp
 Icon\Promote_Off.blp
 Icon\Skills\A002.blp
 Icon\Skills\A004.blp
@@ -32542,6 +32590,23 @@ Icon\UI\UI_PASSCOUNT_TIME2.blp
 Icon\UI\UI_TIMEEND_1.blp
 Icon\UI\UI_TIMEEND_2.blp
 Icon\UI\UnitTianMo.blp
+icon\unit\icon_baoyin.blp
+icon\unit\icon_chigulieshou.blp
+icon\unit\icon_daluosi.blp
+icon\unit\icon_dimenxiusi.blp
+icon\unit\icon_emozhiquan.blp
+icon\unit\icon_haigutunshizhe.blp
+icon\unit\icon_jierjiadan.blp
+icon\unit\icon_judu.blp
+icon\unit\icon_juewangjuheti.blp
+icon\unit\icon_kulouwang.blp
+icon\unit\icon_muguang.blp
+icon\unit\icon_quanshizhiyan.blp
+icon\unit\icon_ronghuomoxiang.blp
+icon\unit\icon_shayubaba.blp
+icon\unit\icon_shenyuanmozhumu.blp
+icon\unit\icon_xiehuolingzhu.blp
+icon\unit\icon_xieying.blp
 ICON_00 Bag.blp
 ICON_01 Comadium.blp
 ICON_02 Cansle.blp
@@ -32650,6 +32715,7 @@ jiancs.mdx
 JianMOxin.blp
 jianzhong.mdx
 jian_1.blp
+jiaorouche.mdx
 jia_1.blp
 jidi_click.mdx
 JieJu1_ShengHuang.tga
@@ -32658,6 +32724,7 @@ JieJu3_HaNi.tga
 JieJu4_GuiXiao.tga
 JieJu5_Angrasha.tga
 JiFeng.blp
+jiguang2.mdx
 JiHuangChui.blp
 jinbitubiao.blp
 jinbi\0.mdx
@@ -36338,8 +36405,11 @@ myui\warehouse_slate\scroll_active_20.tga
 myui\warehouse_slate\scroll_hover_20.tga
 myui\warehouse_slate\scroll_thumb_20.tga
 myui\warehouse_slate\scroll_track_20.tga
+n6kaiqi.blp
+n6kaiqi.mdx
 naiwatx.blp
 NaJiaYuanHun.blp
+nangua.mdx
 naruto\Summer_rock7.blp
 nazi_0.blp
 ncow_model_sasukems_PORTRAIT.mdx
@@ -45005,6 +45075,7 @@ RLPX.blp
 RME 2(1).mdx
 RME 3(1).mdx
 roarthunder3.mdx
+rock_01_lava_unlit.blp
 rojia.mdx
 RONGHEWUDAO1.blp
 RongyanLIEHUO.blp
@@ -45414,6 +45485,8 @@ SiWangZhiZhang.blp
 SJHM.blp
 SkeletalDire_Body.blp
 SkillEffect(348).mdx
+skill_namihudun.mdx
+skill_ronghuo.mdx
 skins\h961\GHJIOOPPOP01.blp
 skins\h961\storm_hero_kelthuzad_01.blp
 skins\h961\storm_hero_kelthuzad_02.blp
@@ -45605,6 +45678,7 @@ Super17_Face_ID.blp
 Super17_Hair_ID.blp
 SuQing.blp
 SurikersHead.blp
+sven_02_unlit.blp
 Swordsman Skill 07B.mdx
 SX-BOSS-LR.mdx
 SX-BOSS-LRA01.blp
@@ -46005,6 +46079,9 @@ Textures\Clouds8x8.dds
 textures\Divine_Hero_ChaosHellscream_Skin3_basecolor1.blp
 textures\Divine_Hero_ChaosHellscream_Skin3_basecolor2.blp
 Textures\edging_grass_a.blp
+Textures\eff_glowL213h.blp
+Textures\eff_glowL346a.blp
+Textures\eff_point4x4n7.blp
 Textures\EnvironmentFx\Cloud.blp
 Textures\EnvironmentFx\DiMianYanWu.blp
 Textures\EnvironmentFx\Glow.blp
@@ -46016,6 +46093,7 @@ Textures\Flare235.blp
 Textures\Flare______.blp
 Textures\flat_01.blp
 Textures\GenericGlow5___.blp
+Textures\glowLpink.blp
 textures\guandao.blp
 Textures\HD_DragonHawk.blp
 Textures\HD_DragonHawkParts.blp
@@ -47606,6 +47684,7 @@ ui\console\upper_02.tga
 ui\console\upper_03.tga
 ui\console\upper_04.tga
 ui\console\wood.tga
+ui\cundang\ui_btn_huodong.blp
 UI\CustomEscMenu\CafeA.tga
 UI\CustomEscMenu\CafeB.tga
 UI\CustomEscMenu\CafeC.tga
@@ -49554,6 +49633,7 @@ ui_skin_arrowR_disabled.tga
 ui_ValueBar.mdx
 UI_yujingquanD.mdx
 UI_yujingquanF.mdx
+UI_yujingquan_fast_fuzhuodian.mdx
 ulquiorrahq_0.blp
 ulquiorrahq_1.blp
 ulquiorrahq_10.blp
@@ -50558,6 +50638,7 @@ war3mapImported\az_axe_e222.mdx
 war3mapImported\az_axe_e333.mdx
 war3mapImported\az_axe_e777.mdx
 war3mapImported\az_axe_e888.mdx
+war3mapImported\AZ_BallisticP.blp
 war3mapImported\AZ_BallisticQ1_1.blp
 war3mapImported\az_chongci_dhccc_2.mdx
 war3mapImported\az_chongfeng_blue.mdx
@@ -50662,6 +50743,22 @@ war3mapImported\BansheeV2_SaintHead_SoftBlend.mdx
 war3mapimported\Banshee_SaintHead.blp
 war3mapImported\banubis_squished.mdx
 war3mapImported\baoxiang8.mdx
+war3mapImported\BAOZHANDIWANG-1.blp
+war3mapImported\BAOZHANDIWANG-10.blp
+war3mapImported\BAOZHANDIWANG-11.blp
+war3mapImported\BAOZHANDIWANG-12.blp
+war3mapImported\BAOZHANDIWANG-13.blp
+war3mapImported\BAOZHANDIWANG-14.blp
+war3mapImported\BAOZHANDIWANG-15.blp
+war3mapImported\BAOZHANDIWANG-16.blp
+war3mapImported\BAOZHANDIWANG-2.blp
+war3mapImported\BAOZHANDIWANG-3.blp
+war3mapImported\BAOZHANDIWANG-4.blp
+war3mapImported\BAOZHANDIWANG-5.blp
+war3mapImported\BAOZHANDIWANG-6.blp
+war3mapImported\BAOZHANDIWANG-7.blp
+war3mapImported\BAOZHANDIWANG-8.blp
+war3mapImported\BAOZHANDIWANG-9.blp
 war3mapImported\barbarian_earthquake_cracks_alpha.blp
 war3mapImported\Baryon mode animated.mdx
 war3mapImported\bastle_elf.mdx
@@ -53026,6 +53123,13 @@ war3mapImported\CJCD18.blp
 war3mapImported\CJCD19.blp
 war3mapImported\CJCD20.blp
 war3mapImported\CJCD21.blp
+war3mapimported\cj_shanshi_A_tietu002-1xk.blp
+war3mapimported\cj_shanshi_A_tietu002-1xkz.blp
+war3mapimported\cj_shanshi_A_tietu003xk.blp
+war3mapimported\cj_shanshi_A_tietu004xk.blp
+war3mapimported\cj_shanshi_A_tietu005xk.blp
+war3mapimported\cj_shanshi_A_tietu015xk.blp
+war3mapimported\cj_shanshi_A_tietu016xk.blp
 war3mapImported\CL3.0.mdx
 war3mapImported\ClassicRiflemanV7.mdx
 war3mapImported\ClassicTheCaptainV8.mdx
@@ -53152,6 +53256,8 @@ war3mapImported\core_prob_5.blp
 war3mapImported\core_prob_6.blp
 war3mapImported\core_prob_7.blp
 war3mapImported\core_prob_8.blp
+war3mapImported\Courier_blueowl_National_Fly_star.blp
+war3mapImported\Courier_blueowl_National_Fly_xinshi.blp
 war3mapImported\Cpotionmodel.mdx
 war3mapImported\cq53.mdx
 war3mapImported\Creep_huyenthach.mdx
@@ -53391,6 +53497,11 @@ war3mapImported\Dgb_c.mdx
 war3mapImported\Dgb_cc.mdx
 war3mapImported\Dgb_ccc.mdx
 war3mapImported\Digital_Shutter_02_Crisp.wav
+war3mapImported\dimenxiusi.BLP
+war3mapImported\dimenxiusiGound.blp
+war3mapImported\dimenxiusiSkin.blp
+war3mapImported\dimenxiusiSkinD.blp
+war3mapImported\dimenxiusiSkirt.blp
 war3mapImported\dimianxingyun1.blp
 war3mapImported\dimianxingyun1.mdx
 war3mapImported\dimianxingyun112.blp
@@ -55574,6 +55685,7 @@ war3mapImported\hero_AiSiTe.blp
 war3mapImported\hero_AiSiTe.mdx
 war3mapImported\hero_AiSiTe_PORTRAIT.mdx
 war3mapImported\Hero_bachhoa-ride.mdx
+war3mapImported\Hero_BeastMaster_N1_Eagle.blp
 war3mapImported\hero_BSYL.mdx
 war3mapImported\hero_BSYL01.blp
 war3mapImported\hero_BSYL02.blp
@@ -55888,6 +56000,10 @@ war3mapImported\JiaoseTox_kaishi.mdx
 war3mapImported\JiaoseTox_Quxiao1.mdx
 war3mapImported\JiaoseTox_weikaifang.mdx
 war3mapImported\jiesi_jianling.mdx
+war3mapImported\jiguang2.blp
+war3mapImported\jiguang2glow.blp
+war3mapImported\jiguang4.blp
+war3mapImported\jiguang4glow.blp
 war3mapImported\jingpinwujita(changtai).mdx
 war3mapImported\jingpinwujita(changtai)_PORTRAIT.mdx
 war3mapImported\jingpinwujita.mdx
@@ -56002,6 +56118,22 @@ war3mapImported\Kaname_Weapon.blp
 war3mapImported\kedana.blp
 war3mapImported\kedanaSword.blp
 war3mapImported\kedana_X.blp
+war3mapImported\kgbfj00 (1).blp
+war3mapImported\kgbfj00 (10).blp
+war3mapImported\kgbfj00 (11).blp
+war3mapImported\kgbfj00 (12).blp
+war3mapImported\kgbfj00 (13).blp
+war3mapImported\kgbfj00 (14).blp
+war3mapImported\kgbfj00 (15).blp
+war3mapImported\kgbfj00 (16).blp
+war3mapImported\kgbfj00 (2).blp
+war3mapImported\kgbfj00 (3).blp
+war3mapImported\kgbfj00 (4).blp
+war3mapImported\kgbfj00 (5).blp
+war3mapImported\kgbfj00 (6).blp
+war3mapImported\kgbfj00 (7).blp
+war3mapImported\kgbfj00 (8).blp
+war3mapImported\kgbfj00 (9).blp
 war3mapImported\Kikyo0.mdx
 war3mapImported\Killer-A-S-Skill02-1.blp
 war3mapImported\Killer-A-S-Skill02-10.blp
@@ -56114,6 +56246,7 @@ war3mapImported\kkz7.blp
 war3mapImported\kkz8.blp
 war3mapimported\KL_house19.blp
 war3mapimported\KL_house20.blp
+war3mapImported\Knife_light1r.blp
 war3mapImported\KON22.mdx
 war3mapImported\kongmo.mdx
 war3mapimported\kotori-2_0.blp
@@ -56328,6 +56461,7 @@ war3mapImported\MediterraneanPalm_Atlas.blp
 war3mapImported\MediterraneanPalm_OrangeFruit_Fixed.mdx
 war3mapImported\MegaGatlingUpgrade.mp3
 war3mapImported\mengduo.mdx
+war3mapImported\MG_Lightning2_fx.blp
 war3mapImported\MG_Lightning9.blp
 war3mapImported\MH-1637947767.blp
 war3mapImported\MH-553462104.blp
@@ -56535,6 +56669,22 @@ war3mapImported\obito-11.mdx
 war3mapimported\obitoSS_T1.blp
 war3mapimported\obitoSS_T2.blp
 war3mapImported\OgreMagi_Supine_Static_Death.mdx
+war3mapImported\Okgbfj00 (1).blp
+war3mapImported\Okgbfj00 (10).blp
+war3mapImported\Okgbfj00 (11).blp
+war3mapImported\Okgbfj00 (12).blp
+war3mapImported\Okgbfj00 (13).blp
+war3mapImported\Okgbfj00 (14).blp
+war3mapImported\Okgbfj00 (15).blp
+war3mapImported\Okgbfj00 (16).blp
+war3mapImported\Okgbfj00 (2).blp
+war3mapImported\Okgbfj00 (3).blp
+war3mapImported\Okgbfj00 (4).blp
+war3mapImported\Okgbfj00 (5).blp
+war3mapImported\Okgbfj00 (6).blp
+war3mapImported\Okgbfj00 (7).blp
+war3mapImported\Okgbfj00 (8).blp
+war3mapImported\Okgbfj00 (9).blp
 war3mapImported\OmegamonMM1.blp
 war3mapImported\OmegamonMM2.blp
 war3mapImported\OmegamonMM55.mdx
@@ -58093,6 +58243,7 @@ war3mapImported\Ubershield_Winter.mdx
 war3mapImported\UIDBhl11.tga
 war3mapImported\UIDBhl22.tga
 war3mapImported\ui_button_wuzicang.blp
+war3mapImported\ui_card0.blp
 war3mapImported\UI_chengjiu_10.blp
 war3mapImported\UI_chengjiu_2.blp
 war3mapImported\UI_chengjiu_2.tga
@@ -60029,6 +60180,7 @@ xiaobingquan_8.blp
 xiaobingquan_9.blp
 XiaoChouXF.blp
 XiaoDaoTong_0.blp
+xiaotianquan.mdx
 xiaotiqin.blp
 xiaowugr_0.blp
 xiaowugr_1.blp
@@ -60261,6 +60413,8 @@ xuesezhongyan.blp
 XueTong.blp
 XueWu.blp
 XueZhan.blp
+xukongBOSS2.mdx
+xukongzhijing_skill2.mdx
 XuShiDaiFA.blp
 XuWang.blp
 XuWuFW.blp
@@ -62491,6 +62645,7 @@ zhongmohuixiang.blp
 ZhongMoSD.blp
 ZhongMoShenPan.blp
 zhongqiusiminai.blp
+zhuanpan\UI_dazhuanpan_null.blp
 zhua_12.blp
 ZhuFuZhiYi.blp
 ZhuiHunZhanji.blp
@@ -62681,6 +62836,9 @@ z_tt_se_qq_qun_941442872_sem_de_di_ye_tt1.blp
 [Awing]_1303.blp
 [Awing]_1303.mdx
 [Awing]_1304.mdx
+[a]279_0.blp
+[a]279_1.blp
+[a]279_2.blp
 [BossRPG.com]t11481A.blp
 [boss]0130_hy_20.mdx
 [boss]0130_hy_30.mdx
