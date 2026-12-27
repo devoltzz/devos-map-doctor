@@ -1,4 +1,5 @@
-# The file names a JASS script builds while it runs (the interpreter runs its start).
+# The file names a JASS script builds while it runs (the interpreter runs its start), with the static pass in native code when its library is there.
+import os
 import re
 import sys
 import time
@@ -154,16 +155,87 @@ def _native(text, libs, budget, seconds, early, total, sources, record):
             'texts': dict((s, jass_eval._bytes_text(v) if v else v) for s, v in zip(sources, r['texts']))}
 
 
-def file_names(text, budget=600000, seconds=15.0, early=5.0, libs=None, deadline=None):
-    text = _latin1(text)
+_TABELA_NATIVAS = [None]
+
+
+def _tabela_nativas():
+    if _TABELA_NATIVAS[0] is None:
+        _TABELA_NATIVAS[0] = [(name.encode('ascii'), [(idx, KINDS.index(kind)) for idx, kind in args])
+                              for name, args in FILE_ARGUMENTS.items()]
+    return _TABELA_NATIVAS[0]
+
+
+def _blood_stream(text):
     try:
-        tree = jass_ast.parse(text)
-    except jass_ast.JassSyntaxError as e:
-        return {'error': 'The script does not parse (%s).' % e, 'lines': ['The script does not parse.']}
-    t0 = time.time()
-    deadline = deadline or t0 + seconds * 2
-    funcs = dict((f.name, f) for f in tree.functions)
-    globals_ = set(g.name for g in tree.globals)
+        from doctor.mpq import blood_native
+        if not blood_native.tem_runtime_static():
+            return None
+        t = jass_ast._strip_bom(text)
+        if len(t) < jass_ast.NATIVE_MIN:
+            return None
+        if sys.getrecursionlimit() < 20000:
+            sys.setrecursionlimit(20000)
+        if os.environ.get('JASS_NATIVE') == '0':
+            return None
+        got = jass_ast.native_stream_info(t)
+        if got is None:
+            return None
+        buf, latin = got
+        if not latin:
+            return None
+        return buf
+    except Exception:
+        return None
+
+
+def _estatico_resultado(r, tabela):
+    nomes = [name.decode('ascii') if isinstance(name, bytes) else name for name, _pares in tabela]
+    literals = [(name.decode('utf-8', 'surrogateescape'), nomes[native], KINDS[kind],
+                 fname.decode('latin-1'), line)
+                for name, native, kind, fname, line in r['literals']]
+    ground = [(src.decode('latin-1'), nomes[native], KINDS[kind], fname.decode('latin-1'), line,
+               'param' if how else 'computed')
+              for src, native, kind, fname, line, how in r['ground']]
+    lits = set(x.decode('utf-8', 'surrogateescape') for x in r['lits'])
+    return literals, ground, r['unresolved'], lits
+
+
+def _estatico_texto(text):
+    try:
+        from doctor.script import jass_native
+        from doctor.mpq import blood_native
+        if os.environ.get('JASS_NATIVE') == '0' or not blood_native.tem_runtime_static():
+            return None
+        fn = jass_native.load_runtime_static()
+        if fn is None:
+            return None
+        t = jass_ast._strip_bom(text)
+        if len(t) < jass_ast.NATIVE_MIN:
+            return None
+        enc = jass_ast._native_bytes(t)
+        if enc is None or not enc[1]:
+            return None
+        tabela = _tabela_nativas()
+        r = fn(enc[0], tabela, MAX_DEPTH, 200)
+        if r is None:
+            return None
+        return _estatico_resultado(r, tabela)
+    except Exception:
+        return None
+
+
+def _blood_estatico(stream):
+    if isinstance(stream, str):
+        return _estatico_texto(stream)
+    from doctor.mpq import blood_native
+    tabela = _tabela_nativas()
+    r = blood_native.runtime_static(stream, tabela, MAX_DEPTH, 200)
+    if r is None:
+        return None
+    return _estatico_resultado(r, tabela)
+
+
+def _finish(text, t0, deadline, budget, seconds, early, libs, literals, ground, unresolved, lits, tree):
     items, seen = [], set()
 
     def add(name, native, kind, how, function, line):
@@ -175,10 +247,103 @@ def file_names(text, budget=600000, seconds=15.0, early=5.0, libs=None, deadline
         seen.add(key)
         items.append({'name': name, 'native': native, 'kind': kind, 'how': how, 'function': function, 'line': line})
 
-    templates = {}
-    unresolved = [0]
+    sources = [g[0] for g in ground]
+    record = []
+    r = _native(text, libs, budget, seconds, early, deadline - time.time(),
+                list(dict.fromkeys(sources))[:MAX_EVAL], record)
+    if r is not None:
+        run = r['run']
+        text_of = r['texts'].get
+    else:
+        try:
+            it = _run(text.encode('latin-1'), libs, budget, seconds, early, record, tree)
+        except Exception as e:
+            run = {'error': str(e)}
+        else:
+            run = {'steps': it.steps, 'stopped': it.stopped, 'crashes': len(it.crashes),
+                   'unknown_natives': len(it.unknown)}
+
+            def text_of(src):
+                from doctor.script import jass_eval
+                if time.time() > deadline:
+                    return False
+                try:
+                    return it.text(src.encode('latin-1'))
+                except (jass_eval.JassError, RecursionError, KeyError, TypeError, ValueError):
+                    return None
+    for native, kind, val, who in record:
+        add(_text(val), native, kind, 'ran', who, 0)
+    ran = len(items)
+    for name, native, kind, fname, line in literals:
+        add(name, native, kind, 'literal', fname, line)
+    if 'error' not in run:
+        cache = {}
+        late = False
+        for src, native, kind, fname, line, how in ground:
+            if late or len(cache) >= MAX_EVAL:
+                unresolved += 1
+                continue
+            if src not in cache:
+                cache[src] = text_of(src)
+                late = cache[src] is False
+            if cache[src]:
+                add(cache[src], native, kind, how, fname, line)
+            else:
+                unresolved += 1
+    else:
+        unresolved += len(ground)
+    for x in items:
+        x['known'] = x['how'] == 'literal' or x['name'] in lits
+    built = [x for x in items if not x['known']]
+    names = sorted(set(x['name'] for x in built if x['kind'] != 'frame'))
+    frame_names = sorted(set(x['name'] for x in built if x['kind'] == 'frame'))
+    counts = {'items': len(items), 'literal': sum(1 for x in items if x['how'] == 'literal'),
+              'ran': sum(1 for x in items if x['how'] == 'ran'),
+              'computed': sum(1 for x in items if x['how'] == 'computed'),
+              'param': sum(1 for x in items if x['how'] == 'param'), 'names': len(names),
+              'frame_names': len(frame_names), 'known': sum(1 for x in items if x['known']),
+              'unresolved': unresolved}
+    items.sort(key=lambda x: (x['known'], x['how'], x['kind'], x['name']))
+    out = {'items': items[:LIST_MAX], 'names': names, 'frame_names': frame_names, 'counts': counts, 'run': run,
+           'ran_before_static': ran, 'all_items': items}
+    out['lines'] = summary(out)
+    return out
+
+
+def file_names(text, budget=600000, seconds=15.0, early=5.0, libs=None, deadline=None):
+    text = _latin1(text)
+    try:
+        st = _blood_estatico(text)
+    except Exception:
+        st = None
+    if st is not None:
+        t0 = time.time()
+        dl = deadline or t0 + seconds * 2
+        literals, ground, unresolved, lits = st
+        return _finish(text, t0, dl, budget, seconds, early, libs, literals, ground, unresolved, lits, None)
+    stream = _blood_stream(text)
+    if stream is not None:
+        t0 = time.time()
+        dl = deadline or t0 + seconds * 2
+        try:
+            st = _blood_estatico(stream)
+        except Exception:
+            st = None
+        if st is not None:
+            literals, ground, unresolved, lits = st
+            return _finish(text, t0, dl, budget, seconds, early, libs, literals, ground, unresolved, lits, None)
+    try:
+        tree = jass_ast.parse(text)
+    except jass_ast.JassSyntaxError as e:
+        return {'error': 'The script does not parse (%s).' % e, 'lines': ['The script does not parse.']}
+    t0 = time.time()
+    deadline = deadline or t0 + seconds * 2
+    funcs = dict((f.name, f) for f in tree.functions)
+    globals_ = set(g.name for g in tree.globals)
     literals = []
     ground = []
+    templates = {}
+    unresolved = [0]
 
     def classify(expr, fname, native, kind, line, how, depth):
         if type(expr) is jass_ast.Literal:
@@ -243,68 +408,10 @@ def file_names(text, budget=600000, seconds=15.0, early=5.0, libs=None, deadline
         if not grew:
             break
     sources = [jass_ast._ue(g[0]) for g in ground]
-    record = []
-    r = _native(text, libs, budget, seconds, early, deadline - time.time(),
-                list(dict.fromkeys(sources))[:MAX_EVAL], record)
-    if r is not None:
-        run = r['run']
-        text_of = r['texts'].get
-    else:
-        try:
-            it = _run(text.encode('latin-1'), libs, budget, seconds, early, record, tree)
-        except Exception as e:
-            run = {'error': str(e)}
-        else:
-            run = {'steps': it.steps, 'stopped': it.stopped, 'crashes': len(it.crashes),
-                   'unknown_natives': len(it.unknown)}
-
-            def text_of(src):
-                from doctor.script import jass_eval
-                if time.time() > deadline:
-                    return False
-                try:
-                    return it.text(src.encode('latin-1'))
-                except (jass_eval.JassError, RecursionError, KeyError, TypeError, ValueError):
-                    return None
-    for native, kind, val, who in record:
-        add(_text(val), native, kind, 'ran', who, 0)
-    ran = len(items)
-    for name, native, kind, fname, line in literals:
-        add(name, native, kind, 'literal', fname, line)
-    if 'error' not in run:
-        cache = {}
-        late = False
-        for (expr, native, kind, fname, line, how), src in zip(ground, sources):
-            if late or len(cache) >= MAX_EVAL:
-                unresolved[0] += 1
-                continue
-            if src not in cache:
-                cache[src] = text_of(src)
-                late = cache[src] is False
-            if cache[src]:
-                add(cache[src], native, kind, how, fname, line)
-            else:
-                unresolved[0] += 1
-    else:
-        unresolved[0] += len(ground)
+    ground = [(src, native, kind, fname, line, how)
+              for src, (expr, native, kind, fname, line, how) in zip(sources, ground)]
     lits = set(_text(jass_ast._unescape(t[1:-1])) for t in quoted)
-    for x in items:
-        x['known'] = x['how'] == 'literal' or x['name'] in lits
-    built = [x for x in items if not x['known']]
-    names = sorted(set(x['name'] for x in built if x['kind'] != 'frame'))
-    frame_names = sorted(set(x['name'] for x in built if x['kind'] == 'frame'))
-    counts = {'items': len(items), 'literal': sum(1 for x in items if x['how'] == 'literal'),
-              'ran': sum(1 for x in items if x['how'] == 'ran'),
-              'computed': sum(1 for x in items if x['how'] == 'computed'),
-              'param': sum(1 for x in items if x['how'] == 'param'), 'names': len(names),
-              'frame_names': len(frame_names), 'known': sum(1 for x in items if x['known']),
-              'unresolved': unresolved[0]}
-    items.sort(key=lambda x: (x['known'], x['how'], x['kind'], x['name']))
-    out = {'items': items[:LIST_MAX], 'names': names, 'frame_names': frame_names, 'counts': counts, 'run': run,
-           'ran_before_static': ran, 'all_items': items}
-    out['lines'] = summary(out)
-    return out
-
+    return _finish(text, t0, deadline, budget, seconds, early, libs, literals, ground, unresolved[0], lits, tree)
 
 def names_of(result, literals=False, backslash=True):
     if result.get('error'):
