@@ -1,7 +1,9 @@
 # Reads Warcraft III object data files.
+import importlib.util
 import io
 import os
 import struct
+import sys
 
 
 WITH_LEVELS = ('war3map.w3a', 'war3map.w3d', 'war3map.w3q', 'war3mapskin.w3a', 'war3mapskin.w3d', 'war3mapskin.w3q')
@@ -10,13 +12,124 @@ WITH_LEVELS = ('war3map.w3a', 'war3map.w3d', 'war3map.w3q', 'war3mapskin.w3a', '
 _U = struct.Struct('<I').unpack_from
 _UU = struct.Struct('<II').unpack_from
 _CT = struct.Struct('<4sI').unpack_from
+_OBJ_U = struct.Struct('<4s4sI')
+
+
+def _blood_native():
+    mod = sys.modules.get('blood_native')
+    if mod is not None:
+        return mod
+    file_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blood_native.py')
+    try:
+        if os.path.isfile(file_path):
+            spec = importlib.util.spec_from_file_location('blood_native', file_path)
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules['blood_native'] = mod
+            try:
+                spec.loader.exec_module(mod)
+            except Exception:
+                sys.modules.pop('blood_native', None)
+                return None
+            return mod
+        return importlib.import_module('blood_native')
+    except Exception:
+        return None
+
+
+_BLOOD = _blood_native()
+_READ_CACHE = _BLOOD.CacheBytes(24 << 20, 48) if _BLOOD is not None and hasattr(_BLOOD, 'CacheBytes') else None
+
+
+def _clone_tables(tables):
+    return [[(old, new, list(mods)) for old, new, mods in tab] for tab in tables]
+
+
+def _read_native(d, has_levels):
+    if _BLOOD is None:
+        return None
+    try:
+        raw = _BLOOD.obj_le(d, has_levels, False)
+    except Exception:
+        return None
+    if not raw or len(raw) < 8:
+        return None
+    try:
+        ver, pos = _UU(raw, 0)
+        p = 8
+        nraw = len(raw)
+        u32, u32x2, ct = _U, _UU, _CT
+        obj_u = _OBJ_U.unpack_from
+        tables = []
+        for _tab in (0, 1):
+            n = u32(raw, p)[0]
+            p += 4
+            objs = []
+            for _i in range(n):
+                ob, nb, nsets = obj_u(raw, p)
+                p += 12
+                old = ob.decode('latin-1')
+                new = nb.decode('latin-1')
+                if ver >= 3:
+                    total = 0
+                    for _cset in range(nsets):
+                        _flag, cnt = u32x2(raw, p)
+                        p += 8
+                        total += cnt
+                else:
+                    _flag, cnt = u32x2(raw, p)
+                    p += 8
+                    total = cnt
+                mods = []
+                ap = mods.append
+                for _m in range(total):
+                    mid, vt = ct(raw, p)
+                    p += 8
+                    lvl = dptr = None
+                    if has_levels:
+                        lvl, dptr = u32x2(raw, p)
+                        p += 8
+                    if vt <= 2:
+                        val = raw[p:p + 4]
+                        p += 4
+                    elif vt == 3:
+                        line = u32(raw, p)[0]
+                        p += 4
+                        val = raw[p:p + line]
+                        p += line
+                    else:
+                        return None
+                    ap((mid.decode('latin-1'), vt, lvl, dptr, val))
+                objs.append((old, new, mods))
+            tables.append(objs)
+        if p != nraw:
+            return None
+        return ver, tables, pos
+    except Exception:
+        return None
 
 
 def read_data(data, has_levels):
+    hash_key = None
+    if type(data) is bytes and _READ_CACHE is not None:
+        hash_key = (data, bool(has_levels))
+        stored_value = _READ_CACHE.cache_get(hash_key)
+        if stored_value is not None:
+            return stored_value[0], _clone_tables(stored_value[1]), stored_value[2]
     try:
-        return _read_fast(data, has_levels)
+        res = None
+        if type(data) is bytes:
+            if _BLOOD is not None and hasattr(_BLOOD, 'objects_to_objbin'):
+                res = _BLOOD.objects_to_objbin(data, bool(has_levels))
+            if res is None:
+                res = _read_native(data, has_levels)
+        if res is None:
+            res = _read_fast(data, has_levels)
     except Exception:
         return _read_slow(data, has_levels)
+    if hash_key is not None:
+        _READ_CACHE.saved(hash_key, res)
+        return res[0], _clone_tables(res[1]), res[2]
+    return res
 
 
 def _read_fast(data, has_levels):
