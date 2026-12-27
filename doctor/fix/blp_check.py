@@ -77,7 +77,22 @@ _NO_SEGMENT = frozenset([0xFFC8, 0xFFD8, 0xFFD9] + list(range(0xFFD0, 0xFFD8)) +
 _PIL_LOOKS_INSIDE = frozenset((0xFFE1, 0xFFE2, 0xFFED))
 
 
-def _sof_size(b):
+def _nat():
+    try:
+        from doctor.fix import checks_native
+        nat = checks_native.load_data()
+    except Exception:
+        return None, None
+    if nat is None:
+        return None, None
+    try:
+        from PIL import Image
+        return nat, Image.MAX_IMAGE_PIXELS
+    except Exception:
+        return None, None
+
+
+def _sof_size_py(b):
     n = len(b)
     if n < 4 or b[0] != 0xFF or b[1] != 0xD8 or b[2] != 0xFF:
         return None
@@ -140,6 +155,19 @@ def _sof_size(b):
     return size
 
 
+def _sof_size(b):
+    try:
+        from doctor.fix import checks_native
+        nat, top = _nat()
+        if nat is not None:
+            r = nat.sof_size(b, top)
+            if r is not checks_native.NO:
+                return r
+    except Exception:
+        pass
+    return _sof_size_py(b)
+
+
 def _jpeg_decodes(data, info, i):
     from PIL import Image
     h0 = HEADER + 4
@@ -152,10 +180,17 @@ def _jpeg_decodes(data, info, i):
         return False
 
 
-def _jpeg_alpha_opaque(data, info, i):
-    from PIL import Image
+def _jpeg_alpha_opaque(data, info, i, nat=None):
     h0 = HEADER + 4
     jpg = data[h0:h0 + info['jpeg_header']] + data[info['offsets'][i]:info['offsets'][i] + info['sizes'][i]]
+    if nat is not None:
+        try:
+            r = nat.jpeg_alpha_flat(jpg)
+            if r is True or r is False:
+                return r
+        except Exception:
+            pass
+    from PIL import Image
     try:
         with Image.open(io.BytesIO(jpg)) as im:
             if len(im.getbands()) != 4:
@@ -166,7 +201,7 @@ def _jpeg_alpha_opaque(data, info, i):
     return lo == hi
 
 
-def check(data, version=None):
+def _check_py(data, version=None):
     data = bytes(data)
     if data[:4] == b'BLX1':
         return []
@@ -312,6 +347,45 @@ def check(data, version=None):
                 )
             )
     return out
+
+
+def _check_com_nat(data, nat, game, top):
+    try:
+        r = nat.blp_check(data, game, top)
+    except Exception:
+        return None
+    if r is None or not isinstance(r, tuple) or len(r) != 2:
+        return None
+    issues, alpha = r
+    try:
+        if alpha >= 0:
+            info = inspect(data)
+            if _jpeg_alpha_opaque(data, info, alpha, nat) is False:
+                issues.append(
+                    _issue(
+                        'blp_jpeg_alpha',
+                        'info',
+                        'A JPEG texture with 0 alpha bits whose alpha band is not flat: the game still '
+                        'blends model textures with it (Dr Super Good\'s BLP specification asks for 0xFF).',
+                    )
+                )
+    except Exception:
+        return None
+    return issues
+
+
+def check(data, version=None):
+    data = bytes(data)
+    nat, top = _nat()
+    if nat is not None:
+        try:
+            game = _game_key(version)
+            r = _check_com_nat(data, nat, game, top)
+            if r is not None:
+                return r
+        except Exception:
+            pass
+    return _check_py(data, version)
 
 
 def fix(data):
@@ -477,6 +551,59 @@ def summary(result, version=None):
     return out
 
 
+def _le_many_blp(a, names):
+    found = []
+    for n in names:
+        try:
+            found.append(a.find(n))
+        except Exception:
+            found.append(None)
+    try:
+        a.validate_batch([(r[1], n) for n, r in zip(names, found) if r])
+    except Exception:
+        pass
+    bis = []
+    for n, r in zip(names, found):
+        bi = None
+        if r:
+            try:
+                if a.validate(r[1], n)[0] == 'ok':
+                    bi = r[1]
+                else:
+                    r2 = a.find_locale(n)
+                    bi = r2[1] if r2 else None
+            except Exception:
+                bi = None
+        bis.append(bi)
+    nb = len(a.blocks)
+
+    def flush(janela):
+        pares, vistos = [], set()
+        for n, bi in janela:
+            if bi is not None and (n, bi) not in vistos:
+                vistos.add((n, bi))
+                pares.append((n, bi))
+        got = a.read_batch(pares) if pares else []
+        dmap = {}
+        for (nome, b), x in zip(pares, got):
+            dmap[(nome, b)] = None if isinstance(x, BaseException) else x
+        for n, bi in janela:
+            yield n, bi, (dmap.get((n, bi)) if bi is not None else None)
+
+    janela, tam = [], 0
+    for n, bi in zip(names, bis):
+        janela.append((n, bi))
+        if bi is not None and bi < nb:
+            tam += a.blocks[bi][2]
+        if tam >= (32 << 20) or len(janela) >= 512:
+            for x in flush(janela):
+                yield x
+            janela, tam = [], 0
+    if janela:
+        for x in flush(janela):
+            yield x
+
+
 def scan_map(path, version=None, progress=None):
     from doctor.models import model_check
     p = progress or (lambda *_a, **_k: None)
@@ -489,8 +616,12 @@ def scan_map(path, version=None, progress=None):
     p('Finding the file names')
     names = [n for n in model_check._names(a) if n.lower().endswith('.blp')]
     seen = set()
-    from doctor.fix import unprotect
-    for k, (n, bi, data) in enumerate(unprotect._le_many(a, names)):
+    nat, top = _nat()
+    try:
+        game = _game_key(version) if nat is not None else None
+    except Exception:
+        nat = None
+    for k, (n, bi, data) in enumerate(_le_many_blp(a, names)):
         if k % 100 == 0:
             p('Checking textures %d/%d' % (k, len(names)))
         if bi is None or bi in seen:
@@ -500,7 +631,9 @@ def scan_map(path, version=None, progress=None):
             out['skipped'].append({'file': n, 'reason': 'cannot be read'})
             continue
         try:
-            issues = check(data, version)
+            issues = _check_com_nat(data, nat, game, top) if nat is not None else None
+            if issues is None:
+                issues = _check_py(data, version)
         except Exception as e:
             out['skipped'].append({'file': n, 'reason': 'the check failed (%s: %s)' % (type(e).__name__, e)})
             continue
