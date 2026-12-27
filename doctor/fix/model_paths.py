@@ -78,10 +78,11 @@ def _suggest(path, by_stem):
     return RX_EXT.sub(m.group(0).strip() if m else '', hits[0]) if m else RX_EXT.sub('', hits[0])
 
 
-def model_field_codes(game):
+FIELD_CODES_VERSION = 1
+
+
+def _model_field_codes_calcula(game):
     codes = set(FALLBACK_FIELDS)
-    if game is None:
-        return codes
     from doctor.data import slk
     for _a, _b, meta in SPECIES:
         d = game.read(meta)
@@ -97,7 +98,56 @@ def model_field_codes(game):
     return codes - SKIP_FIELDS
 
 
+def _model_field_codes_ok(v):
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def model_field_codes(game):
+    if game is None:
+        return set(FALLBACK_FIELDS)
+    from doctor.mpq import map_context
+    casc = getattr(game, 'casc', None)
+
+    def calcula():
+        if getattr(casc, 'file_set', None) is not None:
+            try:
+                from doctor.data import memo
+                jogo, build = getattr(casc, 'game', None), getattr(casc, 'build_key', None)
+                if jogo and build:
+                    k = memo.key('fieldcodesv%d' % FIELD_CODES_VERSION, os.path.abspath(jogo).lower(), build,
+                                 getattr(casc, 'version_num', ''))
+                    v = memo.once('fieldcodes', k, lambda: sorted(_model_field_codes_calcula(game)),
+                                  _model_field_codes_ok)
+                    if isinstance(v, list):
+                        return set(v)
+            except Exception:
+                pass
+        return _model_field_codes_calcula(game)
+    if casc is not None:
+        return set(map_context.game_memo(casc, 'model_paths.model_field_codes', calcula))
+    return calcula()
+
+
 def _script_literals(text, lua):
+    if type(text) is str:
+        try:
+            from doctor.fix import checks_native
+            nat = checks_native.load_data()
+        except Exception:
+            nat = None
+        if nat is not None:
+            try:
+                cands = nat.script_literals(text.encode('utf-8', 'surrogateescape'), lua)
+            except Exception:
+                cands = None
+            if isinstance(cands, list):
+                out = []
+                for raw in cands:
+                    s = raw.decode('utf-8', 'surrogateescape')
+                    if not RX_EXT.search(s):
+                        continue
+                    out.append(s.replace('\\\\', '\\').replace('\\"', '"').replace("\\'", "'"))
+                return out
     out = []
     rx = RX_LUA if lua else RX_JASS
     for m in rx.finditer(text):
@@ -180,9 +230,80 @@ def _parts(text):
     return out
 
 
+def _object_strings(data, levels):
+    try:
+        return _object_strings_leve(data, levels)
+    except Exception:
+        from doctor.data import objects
+        _ver, objs, _pos = objects.read_objects_bytes(data, levels, '(bytes)')
+        out = []
+        for tab, orig, novo, mods in objs:
+            ident = novo if novo.strip('\0') else orig
+            for mm in mods:
+                if mm[1] == 3:
+                    out.append((tab, orig, ident, mm[0], mm[4]))
+        return out
+
+
+def _object_strings_leve(data, levels):
+    import struct
+    n = len(data)
+    if n < 12:
+        raise ValueError('short')
+    ver = struct.unpack_from('<I', data, 0)[0]
+    if ver not in (1, 2, 3):
+        raise ValueError('version %d' % ver)
+    p = 4
+    out = []
+    for tab in (0, 1):
+        cnt = struct.unpack_from('<I', data, p)[0]
+        p += 4
+        for _ in range(cnt):
+            if p + 8 > n:
+                raise ValueError('short id')
+            orig = data[p:p + 4].decode('latin-1')
+            novo = data[p + 4:p + 8].decode('latin-1')
+            ident = novo if novo.strip('\0') else orig
+            p += 8
+            if ver >= 3:
+                ncj = struct.unpack_from('<I', data, p)[0]
+                p += 4
+                if ncj > (n - p) // 8:
+                    raise ValueError('sets')
+            else:
+                ncj = 1
+            for _cj in range(ncj):
+                if ver >= 3:
+                    cnt2 = struct.unpack_from('<II', data, p)[1]
+                    p += 8
+                else:
+                    cnt2 = struct.unpack_from('<I', data, p)[0]
+                    p += 4
+                for _m in range(cnt2):
+                    if p + 8 > n:
+                        raise ValueError('short mod')
+                    field = data[p:p + 4].decode('latin-1')
+                    vt = struct.unpack_from('<I', data, p + 4)[0]
+                    p += 16 if levels else 8
+                    if vt == 3:
+                        e = data.index(b'\0', p)
+                        val = data[p:e]
+                        p = e + 1
+                        out.append((tab, orig, ident, field, val))
+                    elif vt in (0, 1, 2):
+                        p += 4
+                    else:
+                        raise ValueError('value type %d' % vt)
+                    if p + 4 > n:
+                        raise ValueError('short end')
+                    p += 4
+    if p > n or (p != n and data[p:].strip(b'\0')):
+        raise ValueError('leftover')
+    return out
+
+
 def scan(path, progress=None, casc=None):
     from doctor.fix import unprotect
-    from doctor.data import objects
     p = progress or _nothing
     out = {'missing': [], 'examined': 0, 'by_map': 0, 'by_game': 0, 'unchecked': 0, 'game': False,
            'counts': {'missing': 0, 'placeholder': 0, 'fixable': 0}}
@@ -207,19 +328,16 @@ def scan(path, progress=None, casc=None):
             if not d:
                 continue
             try:
-                _v, objs, _pos = objects.read_objects_bytes(d, objects.uses_levels(name), name)
+                filas = _object_strings(d, name.rsplit('.', 1)[-1].lower() in ('w3a', 'w3d', 'w3q'))
             except Exception:
                 continue
-            for _t, orig, novo, mods in objs:
-                ident = novo if novo.strip('\0') else orig
-                for mm in mods:
-                    field, vt, val = mm[0], mm[1], mm[4]
-                    if vt != 3 or field in SKIP_FIELDS:
-                        continue
-                    text = val.decode('utf-8', 'surrogateescape') if isinstance(val, (bytes, bytearray)) else str(val)
-                    for _raw, part in _parts(text):
-                        if field in m.codes or RX_EXT.search(part):
-                            consider(name, ident, field, part, part == text)
+            for _t, _orig, ident, field, val in filas:
+                if field in SKIP_FIELDS:
+                    continue
+                text = val.decode('utf-8', 'surrogateescape') if isinstance(val, (bytes, bytearray)) else str(val)
+                for _raw, part in _parts(text):
+                    if field in m.codes or RX_EXT.search(part):
+                        consider(name, ident, field, part, part == text)
     p('Reading the script')
     for sname in SCRIPTS:
         d = unprotect._read(a, sname)
