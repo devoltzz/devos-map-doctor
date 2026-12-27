@@ -1,4 +1,4 @@
-// The JASS parser, its normal form and its parentheses in Rust.
+// The JASS parser, its normal form, its parentheses and the bounded parsed-tree cache in Rust.
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -1207,6 +1207,75 @@ impl<'a> Parser<'a> {
 pub fn parse(src: &[u8]) -> R<Script<'_>> {
     let mut p = Parser { src, toks: tokenize(src), i: 0, line: 1, depth: 0 };
     p.script()
+}
+
+const CACHE_MAX: usize = 4;
+const CACHE_TEXT_MAX: usize = 24 << 20;
+const CACHE_MIN: usize = 2048;
+
+pub struct CachedTree {
+    text: Box<[u8]>,
+    script: Option<Script<'static>>,
+    hash: u64,
+}
+
+impl Drop for CachedTree {
+    fn drop(&mut self) {
+        self.script = None;
+    }
+}
+
+impl CachedTree {
+    pub fn script(&self) -> &Script<'static> {
+        self.script.as_ref().expect("cached script")
+    }
+}
+
+static TREE_CACHE: Mutex<Vec<Arc<CachedTree>>> = Mutex::new(Vec::new());
+
+fn content_hash(src: &[u8]) -> u64 {
+    let mut h = FxHasher::default();
+    h.write(src);
+    h.write_usize(src.len());
+    h.finish()
+}
+
+pub fn parse_cached(src: &[u8]) -> Result<Arc<CachedTree>, ()> {
+    let keep = src.len() >= CACHE_MIN;
+    let hash = content_hash(src);
+    if keep {
+        if let Ok(mut cache) = TREE_CACHE.lock() {
+            if let Some(k) =
+                cache.iter().position(|c| c.hash == hash && c.text.len() == src.len() && &c.text[..] == src)
+            {
+                let got = cache.remove(k);
+                cache.push(got.clone());
+                return Ok(got);
+            }
+        }
+    }
+    let text: Box<[u8]> = src.to_vec().into_boxed_slice();
+    let slice: &'static [u8] = unsafe { std::slice::from_raw_parts(text.as_ptr(), text.len()) };
+    let script = match parse(slice) {
+        Ok(s) => s,
+        Err(_) => return Err(()),
+    };
+    let entry = Arc::new(CachedTree { text, script: Some(script), hash });
+    if !keep {
+        return Ok(entry);
+    }
+    let mut evicted: Vec<Arc<CachedTree>> = Vec::new();
+    if let Ok(mut cache) = TREE_CACHE.lock() {
+        cache.push(entry.clone());
+        let mut total: usize = cache.iter().map(|c| c.text.len()).sum();
+        while cache.len() > CACHE_MAX || (total > CACHE_TEXT_MAX && cache.len() > 1) {
+            let old = cache.remove(0);
+            total -= old.text.len();
+            evicted.push(old);
+        }
+    }
+    drop(evicted);
+    Ok(entry)
 }
 
 fn needs_parens(child: Op, parent: Op, right: bool) -> bool {
@@ -3034,17 +3103,6 @@ fn run_big<R: Send + 'static, F: FnOnce() -> R + Send + 'static>(work: F) -> Opt
     r
 }
 
-struct Parsed {
-    text: Box<[u8]>,
-    script: Option<Script<'static>>,
-}
-
-impl Drop for Parsed {
-    fn drop(&mut self) {
-        self.script = None;
-    }
-}
-
 fn input(text: *const u8, len: usize) -> Vec<u8> {
     if len == 0 {
         Vec::new()
@@ -3058,20 +3116,10 @@ pub extern "C" fn jass_parse_tree(text: *const u8, len: usize, out: *mut *mut u8
     if (text.is_null() && len > 0) || out.is_null() || out_len.is_null() {
         return 3;
     }
-    let mut owned = Parsed { text: input(text, len).into_boxed_slice(), script: None };
+    let owned = input(text, len).into_boxed_slice();
     match on_big_stack(move || {
-        let src: &'static [u8] = unsafe { std::slice::from_raw_parts(owned.text.as_ptr(), owned.text.len()) };
-        match parse(src) {
-            Ok(s) => {
-                let b = serialize(&s);
-                owned.script = Some(s);
-                if owned.text.len() >= 1 << 20 {
-                    let _ = std::thread::Builder::new().stack_size(256 << 20).spawn(move || drop(owned));
-                }
-                Ok(b)
-            }
-            Err(_) => Err(1),
-        }
+        let cached = parse_cached(&owned).map_err(|_| 1)?;
+        Ok(serialize(cached.script()))
     }) {
         Ok(b) => {
             give(b, out, out_len);
@@ -3575,3 +3623,5 @@ pub extern "C" fn jass_game_calls(
 
 #[path = "jass_eval.rs"]
 mod jass_eval;
+#[path = "runtime_static.rs"]
+mod runtime_static;
