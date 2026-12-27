@@ -71,9 +71,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 https://github.com/rust-lang/rust
 
-`doctor/script/jass_checks.dll` (`jass_checks.so` on Linux), built from `native/jass_checks`, and
-`doctor/mpq/mpq_blocks.dll` (`mpq_blocks.so`), built from `native/mpq_blocks`, link the Rust standard library,
-licensed MIT OR Apache-2.0; under the MIT terms:
+`doctor/script/jass_checks.dll` (`jass_checks.so` on Linux), built from `native/jass_checks`,
+`doctor/mpq/mpq_blocks.dll` (`mpq_blocks.so`), built from `native/mpq_blocks`, `doctor/data/casc_tvfs.dll`
+(`casc_tvfs.so`), built from `native/casc_tvfs`, `doctor/models/mdx_scan.dll` (`mdx_scan.so`), built from
+`native/mdx_scan`, `doctor/fix/modos_graficos.dll` (`modos_graficos.so`), built from `native/modos_graficos`,
+`doctor/fix/single_player_scan.dll` (`single_player_scan.so`), built from `native/single_player_scan`,
+`doctor/script/script_rules.dll` (`script_rules.so`), built from `native/script_rules`,
+`doctor/fix/checks_native.dll` (`checks_native.so`), built from `native/checks_native`,
+`doctor/fix/game_tree.dll` (`game_tree.so`), built from `native/game_tree`, and
+`doctor/script/lint_scan.dll` (`lint_scan.so`), built from `native/lint_scan`,
+link the Rust standard library, licensed MIT OR Apache-2.0; under the MIT terms:
 
 ```
 Copyright (c) The Rust Project Contributors
