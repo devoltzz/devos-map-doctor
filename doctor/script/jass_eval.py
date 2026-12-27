@@ -315,6 +315,9 @@ def native_names(script, libraries, files, expressions, budget, seconds, early, 
 def _native_texts(script, libraries):
     texts = []
     for t in [x for x in libraries if x] + [script]:
+        if isinstance(t, bytes) and b'\xef\xbb\xbf' not in t:
+            texts.append(t)
+            continue
         t = _script_bytes(t)
         enc = jass_ast._native_bytes(t[3:] if t[:3] == '\xef\xbb\xbf' else t)
         if enc is None or not enc[1]:
