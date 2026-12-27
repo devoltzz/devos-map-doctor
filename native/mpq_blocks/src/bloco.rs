@@ -1,4 +1,4 @@
-// One block validated or read in Rust: the same verdict and bytes as mpqread.py.
+// One block validated, read, lightly validated or masked-scanned in Rust: the same verdict, bytes and flags as mpqread.py.
 use crate::crypt;
 use crate::inflate::{self, Tabelas};
 
@@ -100,11 +100,12 @@ pub struct Oficina {
     pub tab: Tabelas,
     pub buf: Vec<u8>,
     pub tmp: Vec<u8>,
+    pub saida: Vec<u8>,
 }
 
 impl Oficina {
     pub fn new() -> Self {
-        Oficina { tab: Tabelas::new(), buf: Vec::new(), tmp: Vec::new() }
+        Oficina { tab: Tabelas::new(), buf: Vec::new(), tmp: Vec::new(), saida: Vec::new() }
     }
 }
 
@@ -388,7 +389,106 @@ fn setor(chunk: &[u8], esp: i64, s: i64, comp: bool, of: &mut Oficina) -> Result
     Ok(None)
 }
 
+enum Destino<'a> {
+    Vec(&'a mut Vec<u8>),
+    Resumo(&'a mut Resumo),
+}
+
+impl<'a> Destino<'a> {
+    fn clear(&mut self) {
+        match self {
+            Destino::Vec(v) => v.clear(),
+            Destino::Resumo(r) => r.clear(),
+        }
+    }
+    fn reserve(&mut self, n: usize) {
+        if let Destino::Vec(v) = self {
+            v.reserve(n);
+        }
+    }
+    fn push(&mut self, s: &[u8]) {
+        match self {
+            Destino::Vec(v) => v.extend_from_slice(s),
+            Destino::Resumo(r) => r.push(s),
+        }
+    }
+    fn zeros(&mut self, n: usize) {
+        match self {
+            Destino::Vec(v) => {
+                let k = v.len() + n;
+                v.resize(k, 0);
+            }
+            Destino::Resumo(r) => r.zeros(n),
+        }
+    }
+}
+
+const RESUMO_CAP: usize = 4096;
+
+pub struct Resumo {
+    pub total: u64,
+    pub head: Vec<u8>,
+    pub tail: Vec<u8>,
+}
+
+impl Resumo {
+    pub fn new() -> Self {
+        Resumo { total: 0, head: Vec::new(), tail: Vec::new() }
+    }
+    fn clear(&mut self) {
+        self.total = 0;
+        self.head.clear();
+        self.tail.clear();
+    }
+    pub fn push(&mut self, s: &[u8]) {
+        if s.is_empty() {
+            return;
+        }
+        self.total += s.len() as u64;
+        if self.head.len() < RESUMO_CAP {
+            let falta = RESUMO_CAP - self.head.len();
+            let k = falta.min(s.len());
+            self.head.extend_from_slice(&s[..k]);
+        }
+        if s.len() >= RESUMO_CAP {
+            self.tail.clear();
+            self.tail.extend_from_slice(&s[s.len() - RESUMO_CAP..]);
+        } else {
+            let excesso = (self.tail.len() + s.len()).saturating_sub(RESUMO_CAP);
+            if excesso > 0 {
+                self.tail.drain(..excesso);
+            }
+            self.tail.extend_from_slice(s);
+        }
+    }
+    pub fn zeros(&mut self, n: usize) {
+        if n == 0 {
+            return;
+        }
+        self.total += n as u64;
+        if self.head.len() < RESUMO_CAP {
+            let k = (RESUMO_CAP - self.head.len()).min(n);
+            self.head.resize(self.head.len() + k, 0);
+        }
+        if n >= RESUMO_CAP {
+            self.tail.clear();
+            self.tail.resize(RESUMO_CAP, 0);
+        } else {
+            let excesso = (self.tail.len() + n).saturating_sub(RESUMO_CAP);
+            if excesso > 0 {
+                self.tail.drain(..excesso);
+            }
+            let k = self.tail.len() + n;
+            self.tail.resize(k, 0);
+        }
+    }
+}
+
 pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Resposta {
+    le_para(m, ped, of, Destino::Vec(saida))
+}
+
+fn le_para(m: &Mpq, ped: &Pedido, of: &mut Oficina, mut saida: Destino) -> Resposta {
     saida.clear();
     let (off, cs, fs, fl) = (ped.off as i64, ped.cs as i64, ped.fs as i64, ped.fl);
     if fl & FLAG_EXISTS == 0 {
@@ -426,7 +526,7 @@ pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Respo
                 Desc::Erro(sub, x, pre, npre) => erro_le(sub, x, pre, npre),
                 Desc::Ok => {
                     let n = buf.len().min(fs as usize);
-                    saida.extend_from_slice(&buf[..n]);
+                    saida.push(&buf[..n]);
                     Resposta { codigo: L_OK, nsaida: n as u64, ..Default::default() }
                 }
             };
@@ -434,7 +534,7 @@ pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Respo
             return r;
         }
         let n = data.len().min(fs as usize);
-        saida.extend_from_slice(&data[..n]);
+        saida.push(&data[..n]);
         return Resposta { codigo: L_OK, nsaida: n as u64, ..Default::default() };
     }
     if !compressed {
@@ -442,11 +542,22 @@ pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Respo
             return Resposta::v3(L_NAO_COMP_FIM, fs, 0, 0);
         }
         let dados = &m.d[p as usize..(p + fs) as usize];
-        saida.extend_from_slice(dados);
         if let Some(k) = key {
-            for (s, c) in saida.chunks_mut(sec as usize).enumerate() {
-                crypt::decifra(c, k.wrapping_add(s as u32));
+            let mut s = 0u32;
+            let mut ini = 0usize;
+            while ini < dados.len() {
+                let fim = (ini + sec as usize).min(dados.len());
+                let mut tmp = std::mem::take(&mut of.tmp);
+                tmp.clear();
+                tmp.extend_from_slice(&dados[ini..fim]);
+                crypt::decifra(&mut tmp, k.wrapping_add(s));
+                saida.push(&tmp);
+                of.tmp = tmp;
+                ini = fim;
+                s += 1;
             }
+        } else {
+            saida.push(dados);
         }
         return Resposta { codigo: L_OK, nsaida: fs as u64, ..Default::default() };
     }
@@ -495,9 +606,9 @@ pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Respo
         let nn = n as usize;
         let mut erro = None;
         if nn >= expected {
-            saida.extend_from_slice(&chunk[..expected]);
+            saida.push(&chunk[..expected]);
         } else if nn == 0 {
-            saida.resize(w + expected, 0);
+            saida.zeros(expected);
         } else if fl & FLAG_COMPRESS == 0 {
             erro = Some(Resposta::v(NAO_DECIDIDO));
         } else {
@@ -507,8 +618,10 @@ pub fn le(m: &Mpq, ped: &Pedido, of: &mut Oficina, saida: &mut Vec<u8>) -> Respo
                 Desc::Erro(sub, x, pre, npre) => erro = Some(erro_le(sub, x, pre, npre)),
                 Desc::Ok => {
                     let k = buf.len().min(expected);
-                    saida.extend_from_slice(&buf[..k]);
-                    saida.resize(w + expected, 0);
+                    saida.push(&buf[..k]);
+                    if k < expected {
+                        saida.zeros(expected - k);
+                    }
                 }
             }
             of.buf = buf;
@@ -529,4 +642,244 @@ fn erro_le(sub: i32, x: i64, pre: [u8; 8], npre: u32) -> Resposta {
         _ => L_INDICE,
     };
     Resposta { codigo, a: x, pre, npre, ..Default::default() }
+}
+
+pub const VL_FIM: i32 = 1;
+pub const VL_MENOR_TABELA: i32 = 2;
+pub const VL_TABELA_COMECO: i32 = 3;
+pub const VL_SETOR_FIM: i32 = 4;
+pub const VL_SETOR_NAO: i32 = 5;
+pub const VL_UNIDADE: i32 = 6;
+pub const VL_TABELA_ORDEM: i32 = 20;
+pub const VL_SETOR_GRANDE: i32 = 21;
+pub const VL_TABELA_LONGE: i32 = 22;
+
+fn vl_ok(head: &[u8]) -> Resposta {
+    let mut r = Resposta::v(0);
+    if !head.is_empty() {
+        let mut v = std::mem::ManuallyDrop::new(head.to_vec());
+        r.nsaida = v.len() as u64;
+        r.capsaida = v.capacity() as u64;
+        r.ptr = v.as_mut_ptr() as u64;
+    }
+    r
+}
+
+fn vl_ruim(codigo: i32, a: i64, b: i64, c: i64) -> Resposta {
+    Resposta { codigo, a, b, c, ..Default::default() }
+}
+
+pub fn valida_leve(m: &Mpq, ped: &Pedido, of: &mut Oficina, chave: Option<u32>) -> Resposta {
+    let (off, fs, fl) = (ped.off as i64, ped.fs as i64, ped.fl);
+    if fs == 0 {
+        return vl_ok(&[]);
+    }
+    let len = m.d.len() as i64;
+    let p = ((m.hoff as i64).wrapping_add(off)) & 0xFFFF_FFFF;
+    let sec = m.setor as i64;
+    let key = if fl & FLAG_ENCRYPT != 0 {
+        match chave {
+            Some(k) => Some(k),
+            None => return Resposta::v(NAO_DECIDIDO),
+        }
+    } else {
+        None
+    };
+    let comp = fl & (FLAG_IMPLODE | FLAG_COMPRESS) != 0;
+    if fl & FLAG_SINGLE != 0 || !comp {
+        if p + fs.min(sec) > len {
+            return vl_ruim(VL_FIM, 0, 0, 0);
+        }
+        if fl & FLAG_SINGLE != 0 && comp {
+            return Resposta::v(NAO_DECIDIDO);
+        }
+        let n = fs.min(sec) as usize;
+        let mut primeiro = m.d[p as usize..p as usize + n].to_vec();
+        if let Some(k) = key {
+            crypt::decifra(&mut primeiro, k);
+        }
+        let h = primeiro.len().min(4096);
+        return vl_ok(&primeiro[..h]);
+    }
+    let nsec = (fs + sec - 1) / sec;
+    let ntab = nsec + 1 + if fl & FLAG_CRC != 0 { 1 } else { 0 };
+    if p + ntab * 4 > len {
+        return vl_ruim(VL_MENOR_TABELA, 0, 0, 0);
+    }
+    let mut peek = [0u8; 4];
+    peek.copy_from_slice(&m.d[p as usize..p as usize + 4]);
+    if let Some(k) = key {
+        crypt::decifra(&mut peek, k.wrapping_sub(1));
+    }
+    let v0 = u32::from_le_bytes(peek) as i64;
+    if !(ntab * 4 <= v0 && v0 <= ntab * 4 + 0x400) {
+        return vl_ruim(VL_TABELA_COMECO, 0, 0, 0);
+    }
+    let mut tb = m.d[p as usize..(p + ntab * 4) as usize].to_vec();
+    if let Some(k) = key {
+        crypt::decifra(&mut tb, k.wrapping_sub(1));
+    }
+    let ns = nsec as usize;
+    let offs: Vec<i64> = (0..=ns).map(|i| u32le(&tb, 4 * i) as i64).collect();
+    let tam_tabela = ntab * 4;
+    for i in 0..ns {
+        if offs[i + 1] < offs[i] {
+            return vl_ruim(VL_TABELA_ORDEM, i as i64, offs[i], offs[i + 1]);
+        }
+        if offs[i + 1] - offs[i] > sec {
+            return vl_ruim(VL_SETOR_GRANDE, i as i64, offs[i + 1] - offs[i], sec);
+        }
+    }
+    if (offs[0] & 0xFFFF_FFFC) > tam_tabela && offs[0] > tam_tabela + 0x400 {
+        return vl_ruim(VL_TABELA_LONGE, offs[0], tam_tabela, 0);
+    }
+    let ini = ((p + offs[0]) & 0xFFFF_FFFF) as i64;
+    let n = offs[1] - offs[0];
+    if ini + n > len {
+        return vl_ruim(VL_SETOR_FIM, 0, 0, 0);
+    }
+    let esp = sec.min(fs);
+    let chunk_n = n.min(65536) as usize;
+    let mut chunk = m.d[ini as usize..ini as usize + chunk_n].to_vec();
+    if let Some(k) = key {
+        crypt::decifra(&mut chunk, k);
+    }
+    if n >= esp {
+        let h = chunk.len().min(4096);
+        return vl_ok(&chunk[..h]);
+    }
+    let quer = esp.min(4096) as usize;
+    if chunk.is_empty() {
+        return vl_ruim(VL_SETOR_NAO, 0, 0, 0);
+    }
+    let mask = chunk[0];
+    if fl & FLAG_COMPRESS != 0 && mask == 0x02 {
+        let mut out = std::mem::take(&mut of.buf);
+        let fim = inflate::caminho(&chunk[1..], true, quer, &mut out, &mut of.tab);
+        let r = if fim == inflate::Fim::Over && out.len() >= quer {
+            let h = out.len().min(4096);
+            vl_ok(&out[..h])
+        } else {
+            vl_ruim(VL_SETOR_NAO, 0, 0, 0)
+        };
+        of.buf = out;
+        return r;
+    }
+    Resposta::v(NAO_DECIDIDO)
+}
+
+fn b64(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/' | b'=' | b'\r' | b'\n')
+}
+
+fn is_ws(c: u8) -> bool {
+    matches!(c, 9 | 10 | 11 | 12 | 13 | 32)
+}
+
+fn parece_candidato(d: &[u8]) -> bool {
+    let mut a = 0usize;
+    let mut b = d.len();
+    while a < b && is_ws(d[a]) {
+        a += 1;
+    }
+    while b > a && is_ws(d[b - 1]) {
+        b -= 1;
+    }
+    let t = &d[a..b];
+    if t.len() < 24 {
+        return false;
+    }
+    let h = &t[..t.len().min(512)];
+    if !h.iter().all(|&c| b64(c)) {
+        return false;
+    }
+    let tl = &t[t.len() - t.len().min(64)..];
+    if !tl.iter().all(|&c| b64(c)) {
+        return false;
+    }
+    true
+}
+
+fn tipo_resumo(r: &Resumo) -> u8 {
+    if r.total < 16 || r.tail.len() < 5 || r.head.len() < 4 {
+        return 0;
+    }
+    let n = r.tail.len();
+    if &r.tail[n - 5..n - 1] != b"Qimp" {
+        return 0;
+    }
+    if &r.head[1..4] == b"DLX" && r.head[0] != b'M' {
+        return 1;
+    }
+    if &r.head[1..4] == b"LP1" && r.head[0] != b'B' {
+        return 2;
+    }
+    3
+}
+
+fn candidato_resumo(r: &Resumo) -> bool {
+    if r.total < 24 {
+        return false;
+    }
+    if r.total <= RESUMO_CAP as u64 {
+        let d = &r.head[..r.total as usize];
+        return parece_candidato(d);
+    }
+    let mut a = 0usize;
+    while a < r.head.len() && is_ws(r.head[a]) {
+        a += 1;
+    }
+    if r.head.len() - a < 512 {
+        return true;
+    }
+    if !r.head[a..a + 512].iter().all(|&c| b64(c)) {
+        return false;
+    }
+    let mut b = r.tail.len();
+    while b > 0 && is_ws(r.tail[b - 1]) {
+        b -= 1;
+    }
+    if b < 64 {
+        return true;
+    }
+    r.tail[b - 64..b].iter().all(|&c| b64(c))
+}
+
+fn resp_bytes(tipo: i32, sub: i32, v: &[u8]) -> Resposta {
+    let mut r = Resposta::v(tipo);
+    r.sub = sub;
+    if !v.is_empty() {
+        let mut v = std::mem::ManuallyDrop::new(v.to_vec());
+        r.nsaida = v.len() as u64;
+        r.capsaida = v.capacity() as u64;
+        r.ptr = v.as_mut_ptr() as u64;
+    }
+    r
+}
+
+pub fn xor4_scan(m: &Mpq, ped: &Pedido, of: &mut Oficina, sonda: bool) -> Resposta {
+    let mut res = Resumo::new();
+    let r = le_para(m, ped, of, Destino::Resumo(&mut res));
+    if r.codigo == NAO_DECIDIDO {
+        return Resposta::v(NAO_DECIDIDO);
+    }
+    if r.codigo != L_OK {
+        return Resposta::v(0);
+    }
+    let tipo = tipo_resumo(&res);
+    if tipo != 0 {
+        return Resposta::v(tipo as i32);
+    }
+    if sonda && res.total != 0 && res.head[0] != 0x1b && candidato_resumo(&res) {
+        if res.total <= RESUMO_CAP as u64 {
+            let d = &res.head[..res.total as usize];
+            return resp_bytes(0, 1, d);
+        }
+        let mut v = Vec::with_capacity(res.total as usize);
+        let r2 = le(m, ped, of, &mut v);
+        if r2.codigo == L_OK {
+            return resp_bytes(0, 1, &v);
+        }
+    }
+    Resposta::v(0)
 }
