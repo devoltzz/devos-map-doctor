@@ -1,0 +1,17 @@
+# The Rust package of the shared game-tree index and path lookups: a C library, no dependencies.
+[package]
+name = "game_tree"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: the game's file tree index, layer resolution and the FDF/game path lookups shared by game_paths, modos_graficos, fdf_lint and sombra_jogo (Rust, no dependencies)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
