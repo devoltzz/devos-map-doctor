@@ -1,4 +1,4 @@
-# Runs the script checks in native code (native/jass_checks, Rust) when its library is there.
+# Runs the script checks, the static file-name pass and the cached parsed JASS trees in native code (native/jass_checks, Rust) when its library is there.
 import ctypes
 import json
 import os
@@ -272,6 +272,97 @@ def load_file_names():
         return {'stopped': stopped, 'steps': steps, 'crashes': crashes, 'unknown': unknown,
                 'handles': [x for x in out[1].split('\n') if x], 'records': records, 'texts': texts_}
     return names
+
+
+def load_runtime_static():
+    if os.environ.get('JASS_NATIVE') == '0' or sys.platform == 'emscripten':
+        return None
+    dll = _dll()
+    if not dll or not hasattr(dll, 'jass_runtime_static'):
+        return None
+    vp, sz = ctypes.c_void_p, ctypes.c_size_t
+    if dll.jass_runtime_static.argtypes is None:
+        dll.jass_runtime_static.argtypes = [ctypes.c_char_p, sz, ctypes.c_char_p, sz, ctypes.c_uint32,
+                                            ctypes.c_uint32, ctypes.POINTER(vp), ctypes.POINTER(sz)]
+        dll.jass_runtime_static.restype = ctypes.c_int
+    import struct
+
+    def runtime_static(text, natives, max_depth=6, max_templates=200):
+        tab = bytearray(struct.pack('<I', len(natives)))
+        for fname, pairs in natives:
+            nb = fname if isinstance(fname, bytes) else fname.encode('ascii')
+            tab += struct.pack('<I', len(nb)) + nb
+            tab += struct.pack('<I', len(pairs))
+            for idx, kind in pairs:
+                tab += struct.pack('<II', idx, kind)
+        p, n = vp(), sz()
+        rc = dll.jass_runtime_static(text, len(text), bytes(tab), len(tab), max_depth, max_templates,
+                                     ctypes.byref(p), ctypes.byref(n))
+        if rc != 0:
+            if p.value:
+                dll.jass_free(p, n.value)
+            return None
+        try:
+            raw = ctypes.string_at(p.value, n.value)
+        finally:
+            dll.jass_free(p, n.value)
+        nraw = len(raw)
+        if nraw < 8:
+            return None
+        try:
+            u = struct.Struct('<I').unpack_from
+            if u(raw, 0)[0] != 0:
+                return None
+            unresolved = u(raw, 4)[0]
+            pos = 8
+            k = u(raw, pos)[0]
+            pos += 4
+            lits = []
+            for _ in range(k):
+                txt_ln = u(raw, pos)[0]
+                pos += 4
+                lits.append(raw[pos:pos + txt_ln])
+                pos += txt_ln
+            nl = u(raw, pos)[0]
+            pos += 4
+            literals = []
+            for _ in range(nl):
+                txt_ln = u(raw, pos)[0]
+                pos += 4
+                name = raw[pos:pos + txt_ln]
+                pos += txt_ln
+                native, kind = struct.unpack_from('<II', raw, pos)
+                pos += 8
+                txt_ln = u(raw, pos)[0]
+                pos += 4
+                fname = raw[pos:pos + txt_ln]
+                pos += txt_ln
+                line = u(raw, pos)[0]
+                pos += 4
+                literals.append((name, native, kind, fname, line))
+            n_ground = u(raw, pos)[0]
+            pos += 4
+            ground = []
+            for _ in range(n_ground):
+                txt_ln = u(raw, pos)[0]
+                pos += 4
+                src = raw[pos:pos + txt_ln]
+                pos += txt_ln
+                native, kind = struct.unpack_from('<II', raw, pos)
+                pos += 8
+                txt_ln = u(raw, pos)[0]
+                pos += 4
+                fname = raw[pos:pos + txt_ln]
+                pos += txt_ln
+                line, how = struct.unpack_from('<II', raw, pos)
+                pos += 8
+                ground.append((src, native, kind, fname, line, how))
+            if pos != nraw:
+                return None
+        except (struct.error, IndexError):
+            return None
+        return {'unresolved': unresolved, 'lits': lits, 'literals': literals, 'ground': ground}
+    return runtime_static
 
 
 def load_names_cited():
