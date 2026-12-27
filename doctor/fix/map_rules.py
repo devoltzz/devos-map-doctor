@@ -109,7 +109,10 @@ def scan(path, progress=None):
     out = {'findings': [], 'players': None, 'compared': False, 'file': None}
     p('Reading the map')
     try:
-        a, sc, _strings = single_player.read_map(path)
+        from doctor.mpq import map_context
+        a = map_context.opens(path)
+        sc = single_player.script_of(a)
+        unprotect._read(a, 'war3map.wts')
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
