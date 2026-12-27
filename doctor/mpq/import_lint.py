@@ -1,7 +1,9 @@
 # Finds the imported files the World Editor would drop, the game would never load, or that replace a game file.
 import os
+import sys
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 from doctor.data import map_formats
 
 
@@ -17,10 +19,35 @@ GAME_EXTENSIONS = frozenset((
     '.doo', '.wpm', '.shd', '.mmp', '.imp', '.w3l', '.w3grp', '.soundasset', '.w3mod', '.w3x', '.w3m'))
 ASSET_EXTENSIONS = ('.mdx', '.mdl', '.blp', '.tga', '.dds', '.wav', '.mp3', '.ogg', '.flac')
 _CASC = []
+_BY_GAME = []
 
 
 def _nothing(*_a, **_k):
     pass
+
+
+def _arquivo_do_mapa(path):
+    mf = sys.modules.get('map_files')
+    if mf is not None:
+        try:
+            if mf._ARCHIVE and mf._ARCHIVE[0][0] == mf._key(path):
+                a = mf._ARCHIVE[0][1]
+                from doctor.mpq import mpqread
+
+                if getattr(a, '_identity', None) is not None and getattr(
+                    a, '_identity', None
+                ) == mpqread._file_identity(path):
+                    return a
+        except Exception:
+            pass
+    return map_context.opens(path)
+
+
+def _by_game():
+    if not _BY_GAME:
+        from doctor.mpq import mpqnames
+        _BY_GAME.append(frozenset(n.lower() for n in mpqnames.GAME_NAMES))
+    return _BY_GAME[0]
 
 
 def game_storage():
@@ -38,19 +65,17 @@ def lint(path, progress=None, casc=None):
     p = progress or _nothing
     out = {'files': {}, 'counts': dict((c, 0) for c in CODES), 'imp': False, 'game': False}
     try:
-        a = unprotect._open(path)
+        a = _arquivo_do_mapa(path)
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
         out['error'] = 'The map does not open (%s).' % unprotect._error(e)
         return out
-    from doctor.models import model_check
-    from doctor.mpq import mpqnames
     from doctor.fix import editor_prep
     p('Finding the file names')
-    names = [n for n in model_check._names(a) if not map_formats.is_standard(n)]
+    names = [n for n in map_context.name_list(a) if not map_formats.is_standard(n)]
     names = [n for n in names if unprotect._valid_for_game(a, n) is not None]
-    by_game = set(n.lower() for n in mpqnames.GAME_NAMES)
+    by_game = _by_game()
     flags = {}
 
     def flag(n, code):
@@ -77,7 +102,8 @@ def lint(path, progress=None, casc=None):
         p('Comparing with the game files')
         erros = 0
         for n in names:
-            if n.lower().endswith(ASSET_EXTENSIONS) and n.lower() not in by_game:
+            low = n.lower()
+            if low.endswith(ASSET_EXTENSIONS) and low not in by_game:
                 try:
                     if c.resolve(n) is not None:
                         flag(n, 'game_file')
