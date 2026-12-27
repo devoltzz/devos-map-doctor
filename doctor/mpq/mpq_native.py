@@ -1,4 +1,4 @@
-# Validates and reads the MPQ blocks in native code (native/mpq_blocks, Rust, on threads) when its library is there; what it does not decide, and everything without it, runs in Python.
+# Validates and reads the MPQ blocks in native code (native/mpq_blocks, Rust, on threads), including the light head validation in batch and the masked-asset scan without copying the block bytes, when its library is there; what it does not decide, and everything without it, runs in Python.
 import ctypes
 import hashlib
 import os
@@ -12,8 +12,10 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRATE = os.path.normpath(os.path.join(HERE, '..', 'native', 'mpq_blocks'))
 DLL = 'mpq_blocks.so' if sys.platform.startswith('linux') else 'mpq_blocks.dll'
-VERSION = 2
+VERSION = 3
+MIN_VERSION = 2
 _LOADED_DLL = [None]
+_DLL_VERSION = [0]
 _NATIVE_SOUND = [None]
 
 REQUEST = struct.Struct('<IIIIIIQQ')
@@ -42,7 +44,8 @@ def _dll():
                 try:
                     dll = ctypes.CDLL(p)
                     dll.mpqb_versao.restype = ctypes.c_uint32
-                    if dll.mpqb_versao() != VERSION:
+                    version_num = dll.mpqb_versao()
+                    if version_num < MIN_VERSION:
                         continue
                     dll.mpqb_lote.argtypes = [ctypes.c_uint32, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint64,
                                               ctypes.c_uint64, ctypes.c_char_p, ctypes.c_void_p, ctypes.c_size_t,
@@ -57,6 +60,7 @@ def _dll():
                 except (OSError, AttributeError):
                     continue
                 _LOADED_DLL[0] = dll
+                _DLL_VERSION[0] = version_num
                 break
     return _LOADED_DLL[0]
 
@@ -163,8 +167,9 @@ def read_result(r, bi, data_bytes):
 class Native(object):
     UNDECIDED = UNDECIDED
 
-    def __init__(self, dll):
+    def __init__(self, dll, version_num=None):
         self.dll = dll
+        self.version_num = _DLL_VERSION[0] if version_num is None else int(version_num)
 
     def validate_1(self, a, bi, fname=None, _key=None):
         if not self.serve(a):
@@ -273,6 +278,105 @@ class Native(object):
             raise r
         return r
 
+    def validate_light_batch(self, a, pairs, search_threads=None):
+        if self.version_num < 3 or not self.serve(a):
+            return None
+        if not pairs:
+            return []
+        out = [None] * len(pairs)
+        requested_ones = []
+        idx = []
+        nb = len(a.blocks)
+        for i, (bi, fname) in enumerate(pairs):
+            if bi is None or bi >= nb:
+                continue
+            off, cs, fs, fl = a.blocks[bi]
+            if not (fl & FLAG_EXISTS) or bi >= 0xFFFFFFFE:
+                continue
+            if getattr(a, 'is_malformed', False) and fs >= 0x80000000:
+                continue
+            if ((a.h.offset + off) & 0xFFFFFFFF) >= len(a.d):
+                continue
+            method, hash_key = 0, 0
+            if fl & FLAG_ENCRYPT:
+                if fname is None:
+                    continue
+                from doctor.mpq import mpqread as R
+                try:
+                    hash_key, method = R.key_from_name(fname, off, fs, fl), 2
+                except Exception:
+                    continue
+            requested_ones.append((off, cs, fs, fl, method, hash_key, 0, 0))
+            idx.append(i)
+        if not requested_ones:
+            return out
+        rs = self._call(2, a, requested_ones, search_threads)
+        if rs is None:
+            return None
+        for i, r in zip(idx, rs):
+            code_part, _sub, aa, bb, cc, _pre, _npre, _pad, out_len, ptr, out_cap = r
+            data_bytes = b''
+            if ptr:
+                try:
+                    data_bytes = ctypes.string_at(ptr, out_len) if out_len else b''
+                finally:
+                    self.dll.mpqb_solta(ptr, out_len, out_cap)
+            if code_part == -1:
+                continue
+            if code_part == 0:
+                out[i] = ('ok', data_bytes)
+            elif code_part == 1:
+                out[i] = ('invalid', 'runs past the end of the file')
+            elif code_part == 2:
+                out[i] = ('invalid', 'smaller than the sector table')
+            elif code_part == 3:
+                out[i] = ('invalid', 'the sector table does not start at its own size')
+            elif code_part == 4:
+                out[i] = ('invalid', 'the 1st sector runs past the end of the file')
+            elif code_part == 5:
+                out[i] = ('invalid', 'the 1st sector does not decompress')
+            elif code_part == 6:
+                out[i] = ('invalid', 'single unit')
+            elif code_part == 20:
+                out[i] = ('invalid', 'sector table out of order at sector %d (%d > %d)' % (aa, bb, cc))
+            elif code_part == 21:
+                out[i] = ('invalid', 'sector %d has %d B, more than the sector size of the file (%d)' % (aa, bb, cc))
+            elif code_part == 22:
+                out[i] = ('invalid', 'the sector table starts at %d, more than 0x400 past its size (%d)' % (aa, bb))
+        return out
+
+    def xor4_batch(self, a, block_list, probe_scan=False, search_threads=None):
+        if self.version_num < 3 or not self.serve(a):
+            return None
+        if not block_list:
+            return []
+        requested_ones = []
+        nb = len(a.blocks)
+        for bi in block_list:
+            if bi >= nb:
+                return None
+            off, cs, fs, fl = a.blocks[bi]
+            requested_ones.append((off, cs, fs, fl, 0, 0, 0, 0))
+        rs = self._call(4 if probe_scan else 3, a, requested_ones, search_threads)
+        if rs is None:
+            return None
+        out = []
+        for r in rs:
+            code_part, sub, _a, _b, _c, _pre, _npre, _pad, out_len, ptr, out_cap = r
+            data_bytes = None
+            if ptr:
+                try:
+                    data_bytes = ctypes.string_at(ptr, out_len) if out_len else b''
+                finally:
+                    self.dll.mpqb_solta(ptr, out_len, out_cap)
+            if code_part == -1:
+                out.append(UNDECIDED)
+            elif probe_scan:
+                out.append((code_part, data_bytes if sub & 1 else None))
+            else:
+                out.append(code_part)
+        return out
+
     def inflate(self, body, expected):
         out = ctypes.create_string_buffer(expected + 1)
         n = ctypes.c_size_t()
@@ -304,7 +408,7 @@ def load_data():
         return None
     if _NATIVE_SOUND[0] is None:
         dll = _dll()
-        _NATIVE_SOUND[0] = Native(dll) if dll else False
+        _NATIVE_SOUND[0] = Native(dll, _DLL_VERSION[0]) if dll else False
     return _NATIVE_SOUND[0] or None
 
 
