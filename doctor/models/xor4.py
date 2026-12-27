@@ -652,39 +652,223 @@ def restore(d, attempts=6, fname=None, templates=()):
     return None, info
 
 
-def probe_scan(a, sample_size=400):
+def _read_blocks_in_batches(a, block_list, whole=True, window=16 << 20, max_n=64):
     from doctor.mpq import mpqnames
+    from doctor.mpq import mpqread
+
+    def flush(batch):
+        res = [None] * len(batch)
+        pairs, idx = [], []
+        for j, bi in enumerate(batch):
+            fl = a.blocks[bi][3] if bi < len(a.blocks) else 0
+            if whole and bi < len(a.blocks) and not (fl & mpqread.FLAG_ENCRYPT):
+                pairs.append((None, bi))
+                idx.append(j)
+            else:
+                res[j] = mpqnames.read_unnamed(a, bi, whole=whole)
+        if pairs:
+            got = a.read_batch(pairs)
+            for j, x in zip(idx, got):
+                res[j] = None if isinstance(x, BaseException) else x
+        return list(zip(batch, res))
+
+    batch, sz = [], 0
+    for bi in block_list:
+        fs = a.blocks[bi][2] if bi < len(a.blocks) else 0
+        if batch and (sz + fs > window or len(batch) >= max_n):
+            for x in flush(batch):
+                yield x
+            batch, sz = [], 0
+        batch.append(bi)
+        sz += fs
+    if batch:
+        for x in flush(batch):
+            yield x
+
+
+def _masked_native(a):
+    try:
+        from doctor.mpq import mpq_native
+        from doctor.mpq import mpqread
+        if mpqread._NATIVE_SOUND[0] is False:
+            return None
+        nat = mpqread._NATIVE_SOUND[0] if mpqread._NATIVE_SOUND[0] is not None else mpqread._native_sound()
+        if nat and getattr(nat, 'version_num', 0) >= 3 and mpq_native.Native.serve(a) and type(a.d) is bytes:
+            return nat
+    except Exception:
+        pass
+    return None
+
+
+def _code_kind(code_part):
+    if code_part == 0:
+        return None
+    return 'mdx' if code_part == 1 else ('blp' if code_part == 2 else 'other')
+
+
+def _classify_in_batches(a, block_list, probe_scan):
+    from doctor.mpq import mpq_native
+    from doctor.mpq import mpqread
+    from doctor.script import ydwe_aes
+    nat = _masked_native(a)
+    window, max_n = 16 << 20, 64
+    nb = len(a.blocks)
+
+    def flush(batch):
+        out = [None] * len(batch)
+        plain, remainder = [], []
+        for j, bi in enumerate(batch):
+            if bi < nb and not (a.blocks[bi][3] & mpqread.FLAG_ENCRYPT):
+                plain.append((j, bi))
+            else:
+                remainder.append((j, bi))
+        missing_items = []
+        if nat is not None and plain:
+            try:
+                rs = nat.xor4_batch(a, [bi for _j, bi in plain], probe_scan=probe_scan)
+            except Exception:
+                rs = None
+            if rs is not None and len(rs) == len(plain):
+                for (j, bi), r in zip(plain, rs):
+                    if r is mpq_native.UNDECIDED:
+                        missing_items.append((j, bi))
+                    elif probe_scan:
+                        code_part, data_bytes = r
+                        t = _code_kind(code_part)
+                        lua = False
+                        if t is None and data_bytes:
+                            lua = ydwe_aes.looks_ciphered(data_bytes)
+                        out[j] = (bi, t, lua)
+                    else:
+                        out[j] = (bi, _code_kind(r), False)
+            else:
+                missing_items.extend(plain)
+        else:
+            missing_items.extend(plain)
+        missing_items.extend(remainder)
+        if missing_items:
+            read_count = _read_blocks_in_batches(a, [bi for _j, bi in missing_items], whole=True)
+            for (j, bi), (_b, d) in zip(missing_items, read_count):
+                t = is_masked(d) if d else None
+                lua = False
+                if probe_scan and t is None and d and d[:1] != b'\x1b':
+                    lua = ydwe_aes.looks_ciphered(d)
+                out[j] = (bi, t, lua)
+        return out
+
+    batch, sz = [], 0
+    for bi in block_list:
+        fs = a.blocks[bi][2] if bi < nb else 0
+        if batch and (sz + fs > window or len(batch) >= max_n):
+            for x in flush(batch):
+                yield x
+            batch, sz = [], 0
+        batch.append(bi)
+        sz += fs
+    if batch:
+        for x in flush(batch):
+            yield x
+
+
+def probe_scan(a, sample_size=400):
     from doctor.script import ydwe_aes
     achou = {'assets': False, 'lua': False}
-    for i, bi in enumerate(sorted(a.pointed_blocks())):
-        if i >= sample_size or all(achou.values()):
-            break
-        d = mpqnames.read_unnamed(a, bi, whole=True)
-        if not d:
-            continue
-        if is_masked(d):
+    block_list = sorted(a.pointed_blocks())[:sample_size]
+    nat = _masked_native(a)
+    if nat is not None and block_list:
+        from doctor.mpq import mpq_native
+        from doctor.mpq import mpqread
+        try:
+            nb = len(a.blocks)
+            plain, remainder = [], []
+            for bi in block_list:
+                if bi < nb and not (a.blocks[bi][3] & mpqread.FLAG_ENCRYPT):
+                    plain.append(bi)
+                else:
+                    remainder.append(bi)
+            rs = nat.xor4_batch(a, plain, probe_scan=True) if plain else []
+            if rs is not None and len(rs) == len(plain):
+                missing_items = []
+                for bi, r in zip(plain, rs):
+                    if r is mpq_native.UNDECIDED:
+                        missing_items.append(bi)
+                        continue
+                    code_part, data_bytes = r
+                    if code_part:
+                        achou['assets'] = True
+                    elif data_bytes and ydwe_aes.looks_ciphered(data_bytes):
+                        achou['lua'] = True
+                    if all(achou.values()):
+                        return achou
+                remainder = missing_items + remainder
+                for bi, d in _read_blocks_in_batches(a, remainder, whole=True):
+                    if not d:
+                        continue
+                    if is_masked(d):
+                        achou['assets'] = True
+                    elif d[:1] != b'\x1b' and ydwe_aes.looks_ciphered(d):
+                        achou['lua'] = True
+                    if all(achou.values()):
+                        break
+                return achou if any(achou.values()) else None
+        except Exception:
+            pass
+        achou = {'assets': False, 'lua': False}
+    for bi, t, lua in _classify_in_batches(a, block_list, True):
+        if t:
             achou['assets'] = True
-        elif d[:1] != b'\x1b' and ydwe_aes.looks_ciphered(d):
+        elif lua:
             achou['lua'] = True
+        if all(achou.values()):
+            break
     return achou if any(achou.values()) else None
 
 
 def has_masked(a, sample_size=400):
-    from doctor.mpq import mpqnames
-    for i, bi in enumerate(sorted(a.pointed_blocks())):
-        if i >= sample_size:
-            break
-        d = mpqnames.read_unnamed(a, bi, whole=True)
-        if d and is_masked(d):
+    block_list = sorted(a.pointed_blocks())[:sample_size]
+    for bi, t, lua in _classify_in_batches(a, block_list, False):
+        if t:
             return True
     return False
 
 
 def pluralize(a):
-    from doctor.mpq import mpqnames
     c = collections.Counter()
-    for bi in sorted(a.pointed_blocks()):
-        d = mpqnames.read_unnamed(a, bi, whole=True)
+    block_list = sorted(a.pointed_blocks())
+    nat = _masked_native(a)
+    if nat is not None:
+        from doctor.mpq import mpq_native
+        from doctor.mpq import mpqread
+        nb = len(a.blocks)
+        plain, remainder = [], []
+        for bi in block_list:
+            if bi < nb and not (a.blocks[bi][3] & mpqread.FLAG_ENCRYPT):
+                plain.append(bi)
+            else:
+                remainder.append(bi)
+        rs = []
+        if plain:
+            try:
+                rs = nat.xor4_batch(a, plain, probe_scan=False)
+            except Exception:
+                rs = None
+        if rs is not None and len(rs) == len(plain):
+            missing_items = []
+            for bi, r in zip(plain, rs):
+                if r is mpq_native.UNDECIDED:
+                    missing_items.append(bi)
+                else:
+                    t = _code_kind(r)
+                    if t:
+                        c[t] += 1
+            remainder = missing_items + remainder
+            if remainder:
+                for bi, d in _read_blocks_in_batches(a, remainder, whole=True):
+                    t = is_masked(d) if d else None
+                    if t:
+                        c[t] += 1
+            return {'total': sum(c.values()), 'mdx': c['mdx'], 'blp': c['blp'], 'other': c['other']}
+    for bi, d in _read_blocks_in_batches(a, block_list, whole=True):
         t = is_masked(d) if d else None
         if t:
             c[t] += 1
