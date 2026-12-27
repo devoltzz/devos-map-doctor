@@ -200,6 +200,229 @@ def native_blocks():
               % os.path.basename(lib))
 
 
+def native_blood():
+    lib = os.path.join(ENGINE, 'mpq', 'blood_kernels.so' if LINUX else 'blood_kernels.dll')
+    pack = os.path.join(ROOT, 'native', 'blood_kernels')
+    newest = max(os.path.getmtime(os.path.join(pack, f)) for f in os.listdir(pack) if f.endswith('.blood'))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    blood = shutil.which('blood') or os.path.join(os.path.expanduser('~'), '.blood', 'bin',
+                                                  'blood.exe' if os.name == 'nt' else 'blood')
+    import subprocess
+    try:
+        r = subprocess.run([blood, 'build', '--emit', 'cdylib', '-o', lib], cwd=pack, capture_output=True,
+                           text=True, encoding='utf-8', errors='replace')
+    except OSError:
+        r = None
+    if r is not None and r.returncode == 0 and os.path.isfile(lib):
+        return
+    if not os.path.isfile(lib):
+        print('%s could not be built (https://github.com/anomalyco/blood): the program runs the name search and the '
+              'ID scan in Python' % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://github.com/anomalyco/blood): kept the older one' % os.path.basename(lib))
+
+
+def native_casc():
+    lib = os.path.join(ENGINE, 'data', 'casc_tvfs.so' if LINUX else 'casc_tvfs.dll')
+    crate = os.path.join(ROOT, 'native', 'casc_tvfs')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libcasc_tvfs.so' if LINUX else 'casc_tvfs.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program reads the CASC tree in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_mdx():
+    lib = os.path.join(ENGINE, 'models', 'mdx_scan.so' if LINUX else 'mdx_scan.dll')
+    crate = os.path.join(ROOT, 'native', 'mdx_scan')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libmdx_scan.so' if LINUX else 'mdx_scan.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program checks the models in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_modos():
+    lib = os.path.join(ENGINE, 'fix', 'modos_graficos.so' if LINUX else 'modos_graficos.dll')
+    crate = os.path.join(ROOT, 'native', 'modos_graficos')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libmodos_graficos.so' if LINUX else 'modos_graficos.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program scans the graphics modes in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_game_tree():
+    lib = os.path.join(ENGINE, 'fix', 'game_tree.so' if LINUX else 'game_tree.dll')
+    crate = os.path.join(ROOT, 'native', 'game_tree')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libgame_tree.so' if LINUX else 'game_tree.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program resolves the game tree in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_single_player():
+    lib = os.path.join(ENGINE, 'fix', 'single_player_scan.so' if LINUX else 'single_player_scan.dll')
+    crate = os.path.join(ROOT, 'native', 'single_player_scan')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libsingle_player_scan.so' if LINUX else 'single_player_scan.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program analyses the single-player checks in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_script_rules():
+    lib = os.path.join(ENGINE, 'script', 'script_rules.so' if LINUX else 'script_rules.dll')
+    crate = os.path.join(ROOT, 'native', 'script_rules')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libscript_rules.so' if LINUX else 'script_rules.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program runs the script rules in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_checks_native():
+    lib = os.path.join(ENGINE, 'fix', 'checks_native.so' if LINUX else 'checks_native.dll')
+    crate = os.path.join(ROOT, 'native', 'checks_native')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'libchecks_native.so' if LINUX else 'checks_native.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program runs the small checks in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
+def native_lint_scan():
+    lib = os.path.join(ENGINE, 'script', 'lint_scan.so' if LINUX else 'lint_scan.dll')
+    crate = os.path.join(ROOT, 'native', 'lint_scan')
+    newest = max(os.path.getmtime(os.path.join(crate, 'src', f)) for f in os.listdir(os.path.join(crate, 'src')))
+    if os.path.isfile(lib) and os.path.getmtime(lib) >= newest:
+        return
+    cargo = shutil.which('cargo') or os.path.join(os.path.expanduser('~'), '.cargo', 'bin', 'cargo')
+    import subprocess
+    target = os.path.join(ROOT, 'build', 'cargo')
+    try:
+        r = subprocess.run([cargo, 'build', '--release', '--lib', '--manifest-path', os.path.join(crate, 'Cargo.toml')],
+                           capture_output=True, text=True, env=dict(os.environ, CARGO_TARGET_DIR=target))
+    except OSError:
+        r = None
+    built = os.path.join(target, 'release', 'liblint_scan.so' if LINUX else 'lint_scan.dll')
+    if r is not None and r.returncode == 0 and os.path.isfile(built):
+        shutil.copyfile(built, lib)
+    elif not os.path.isfile(lib):
+        print('%s could not be built (https://rustup.rs): the program runs the lint kernels in Python'
+              % os.path.basename(lib))
+    else:
+        print('%s could not be built (https://rustup.rs): kept the older one, what was added since runs in Python'
+              % os.path.basename(lib))
+
+
 def launcher(work):
     out = os.path.join(work, 'doctor.exe')
     import subprocess
@@ -350,6 +573,15 @@ def main():
     native_sectors()
     native_checks()
     native_blocks()
+    native_blood()
+    native_casc()
+    native_mdx()
+    native_modos()
+    native_game_tree()
+    native_single_player()
+    native_script_rules()
+    native_checks_native()
+    native_lint_scan()
     version = app_version()
     numbers = (re.findall(r'\d+', version) + ['0'] * 4)[:4]
     work = os.path.join(ROOT, 'build', 'linux' if LINUX else 'windows')
