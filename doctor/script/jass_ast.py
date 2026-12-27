@@ -1518,10 +1518,7 @@ def function_specs(tree):
 
 
 def parse(text, vjass=False):
-    if text[:1] == _BOM:
-        text = text[1:]
-    elif text[:3] == '\xef\xbb\xbf':
-        text = text[3:]
+    text = _strip_bom(text)
     try:
         with _tree_work(len(text)):
             if len(text) >= NATIVE_MIN:
@@ -1538,9 +1535,18 @@ def parse(text, vjass=False):
         raise JassSyntaxError(1, 'the script nests deeper than this parser follows')
 
 
+def _strip_bom(text):
+    if text[:1] == _BOM:
+        return text[1:]
+    if text[:3] == '\xef\xbb\xbf':
+        return text[3:]
+    return text
+
+
 SHARED_MAX = 3
 SHARED_CHARS = 24 << 20
 _SHARED = collections.OrderedDict()
+_STREAMS = collections.OrderedDict()
 
 
 def parse_shared(text, vjass=False):
@@ -1560,6 +1566,8 @@ def parse_shared(text, vjass=False):
 def forget_large():
     if any(len(k[0]) > SHARED_CHARS for k in _SHARED):
         _SHARED.clear()
+    if any(len(k) > SHARED_CHARS for k in _STREAMS):
+        _STREAMS.clear()
 
 
 def _keep_nodes(tree):
@@ -1632,7 +1640,7 @@ def _native_bytes(text):
     return b, False
 
 
-def _parse_native(text):
+def _native_stream_raw(text):
     nat = _native()
     if not nat:
         return None
@@ -1645,9 +1653,52 @@ def _parse_native(text):
     if f(data, len(data), ctypes.byref(p), ctypes.byref(n)) != 0:
         return None
     try:
-        buf = ctypes.string_at(p.value, n.value)
+        return ctypes.string_at(p.value, n.value), latin
     finally:
         free(p, n.value)
+
+
+def native_stream_info(text):
+    if not isinstance(text, str):
+        return None
+    t = _strip_bom(text)
+    got = _STREAMS.get(t)
+    if got is not None:
+        _STREAMS.move_to_end(t)
+        return got
+    got = _native_stream_raw(t)
+    if got is None:
+        return None
+    buf, latin = got
+    cost = len(t) + len(buf)
+    if cost <= SHARED_CHARS:
+        total = sum(len(k) + len(v[0]) for k, v in _STREAMS.items()) + cost
+        while _STREAMS and (len(_STREAMS) >= SHARED_MAX or total > SHARED_CHARS):
+            k, v = _STREAMS.popitem(last=False)
+            total -= len(k) + len(v[0])
+        _STREAMS[t] = got
+    return got
+
+
+def native_stream_shared(text):
+    got = native_stream_info(text)
+    return None if got is None else got[0]
+
+
+def native_stream_info_cached(text):
+    if not isinstance(text, str):
+        return None
+    return _STREAMS.get(_strip_bom(text))
+
+
+def _parse_native(text):
+    nat = _native()
+    if not nat:
+        return None
+    got = native_stream_info(text)
+    if got is None:
+        return None
+    buf, latin = got
     return _decode_tree(buf, latin)
 
 
