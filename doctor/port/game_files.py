@@ -1,4 +1,4 @@
-# Finds and removes the map files that replace the game's own icons, textures and models.
+# Finds and removes the map files that replace the game's own icons, textures and models, with the game-path scan in native code when its library is there.
 import collections
 import os
 
@@ -130,7 +130,8 @@ def picture_difference(mine, game, map_file_name='', game_file_name=''):
 
 def own_art(a, name_list, g):
     from doctor.fix import unprotect
-    have = g.names()
+    has = g.has if hasattr(g, 'has') else None
+    have = None if has is not None else g.names()
     own = []
     for n in name_list:
         if os.path.splitext(n)[1].lower() not in IMAGE_EXTS or classe(n) == 'ui':
@@ -140,7 +141,7 @@ def own_art(a, name_list, g):
             continue
         game = None
         for f in _game_forms(n):
-            if f in have:
+            if (has(f) if has is not None else f in have):
                 game = g.read(f)
                 if game:
                     break
@@ -169,9 +170,7 @@ def _all_modes(fname, g):
 
 
 def scan(map_path, progress=None, casc=None):
-    from doctor.fix import unprotect
     from doctor.fix import game_paths
-    from doctor.models import model_check
     p = progress or _nothing
     out = {'files': [], 'counts': {'ui': 0, 'icons': 0, 'other': 0, 'identical': 0}, 'folders': [], 'severity': None,
            'game': False, 'identical': [], 'different': [], 'unknown': []}
@@ -179,16 +178,36 @@ def scan(map_path, progress=None, casc=None):
     if g is None:
         return out
     out['game'] = True
-    a, err = model_check._open(map_path) if isinstance(map_path, str) else (map_path, None)
+    a, err = game_paths.open_map(map_path) if isinstance(map_path, str) else (map_path, None)
     if a is None:
         out['error'] = err
         return out
     p('Finding the file names')
-    have = g.names()
-    for n in model_check._names(a):
-        if any(c in have for c in _game_forms(n)) and unprotect._valid_for_game(a, n) is not None:
-            out['files'].append(n)
-            out['counts'][classe(n)] += 1
+    listing = game_paths.map_names(a)
+    hits = None
+    try:
+        from doctor.fix import game_tree_native
+        h = game_tree_native.tree_for_casc(getattr(g, 'casc', None))
+        if h:
+            idx = game_tree_native.sombra_hits(h, listing, os.name == 'nt')
+            if idx is not None:
+                hits = [listing[i] for i in idx]
+    except Exception:
+        hits = None
+    if hits is not None:
+        for n in hits:
+            if game_paths.valid_map_file(a, n) is not None:
+                out['files'].append(n)
+                out['counts'][classe(n)] += 1
+    else:
+        have = g.names()
+        for n in listing:
+            ext = os.path.splitext(n)[1].lower()
+            if ext not in IMAGE_EXTS and ext not in TEMPLATE:
+                continue
+            if any(c in have for c in _game_forms(n)) and game_paths.valid_map_file(a, n) is not None:
+                out['files'].append(n)
+                out['counts'][classe(n)] += 1
     out['files'].sort(key=str.lower)
     out['folders'] = count_by_folder(out['files'])
     if out['files']:
@@ -197,12 +216,11 @@ def scan(map_path, progress=None, casc=None):
     if out['files']:
         p('Comparing the content with the game files')
     for n in out['files']:
-        hash_key = n.replace('/', '\\').lstrip('\\').lower()
-        game = g.read(n) if hash_key in have else None
+        game = g.read(n) if g.has(n) else None
         if game is None:
             out['unknown'].append(n)
             continue
-        mine = unprotect._read(a, n)
+        mine = game_paths.read_map(a, n)
         if mine == game and not _all_modes(n, g):
             out['different'].append(n)
             continue
@@ -312,35 +330,51 @@ CORE_CLASSES = ('frames', 'interface')
 
 
 def core_class(name):
-    n = name.replace('/', '\\').lstrip('\\').lower()
-    ext = os.path.splitext(n)[1]
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in ('.fdf', '.toc', '.txt', '.slk'):
+        return None
     if ext in ('.fdf', '.toc'):
         return 'frames'
+    n = name.replace('/', '\\').lstrip('\\').lower()
     if n.startswith('ui\\') and ext in ('.txt', '.slk'):
         return 'interface'
     return None
 
 
 def core_files(map_path, progress=None, casc=None, names=None):
-    from doctor.fix import unprotect
     from doctor.fix import game_paths
-    from doctor.models import model_check
     p = progress or _nothing
     out = {'files': [], 'counts': dict((c, 0) for c in CORE_CLASSES), 'game': False}
     g = game_paths.open_game(casc)
     if g is None:
         return out
     out['game'] = True
-    a, err = model_check._open(map_path) if isinstance(map_path, str) else (map_path, None)
+    a, err = game_paths.open_map(map_path) if isinstance(map_path, str) else (map_path, None)
     if a is None:
         out['error'] = err
         return out
     p('Finding the file names')
-    have = g.names()
-    for n in (names if names is not None else model_check._names(a)):
-        c = core_class(n)
-        if c and n.replace('/', '\\').lstrip('\\').lower() in have and unprotect._valid_for_game(a, n) is not None:
-            out['files'].append(n)
-            out['counts'][c] += 1
+    listing = list(names) if names is not None else game_paths.map_names(a)
+    hits = None
+    try:
+        from doctor.fix import game_tree_native
+        h = game_tree_native.tree_for_casc(getattr(g, 'casc', None))
+        if h:
+            hits = game_tree_native.core_hits(h, listing, os.name == 'nt')
+    except Exception:
+        hits = None
+    if hits is not None:
+        for i, c in hits:
+            n = listing[i]
+            if game_paths.valid_map_file(a, n) is not None:
+                out['files'].append(n)
+                out['counts'][c] += 1
+    else:
+        have = g.names()
+        for n in listing:
+            c = core_class(n)
+            if c and game_paths.norm(n) in have and game_paths.valid_map_file(a, n) is not None:
+                out['files'].append(n)
+                out['counts'][c] += 1
     out['files'].sort(key=str.lower)
     return out
