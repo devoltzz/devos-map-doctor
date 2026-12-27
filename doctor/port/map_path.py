@@ -3,6 +3,7 @@ import os
 import shutil
 
 from doctor.mpq import mpqadd
+from doctor.mpq import mpqcompact
 from doctor.mpq import mpqread
 from doctor.mpq import mpq_rebuild
 from doctor.mpq import hm3w_names
@@ -71,6 +72,10 @@ def attach(
     return mpqadd.add_files(
         output, repl, list(to_delete), reset=reset, all_entries=all_entries, fake_count=fake_count, log=log, grow=grow
     )
+
+
+def compact_entry(entry, output):
+    mpqcompact.compact(entry, output)
 
 
 def rebuild(
