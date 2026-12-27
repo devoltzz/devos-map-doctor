@@ -4784,6 +4784,8 @@ function EXSetUnitCollisionType takes boolean enable,unit u,integer t returns no
     call SetUnitPathing(u, enable)
 endfunction
 
+hashtable DB_mov_ht=InitHashtable()
+
 function DB_movetype_indice takes integer t returns integer
     if t==0x02 then
         return 0
@@ -4801,13 +4803,35 @@ function DB_movetype_indice takes integer t returns integer
     return -1
 endfunction
 
+function DB_mov_aplica takes unit u returns nothing
+    if u==null then
+        return
+    endif
+    if HaveSavedBoolean(DB_mov_ht,GetHandleId(u),0) and GetUnitAbilityLevel(u,'Amov')>0 then
+        call UnitRemoveAbility(u,'Amov')
+    endif
+endfunction
+
 function EXSetUnitMoveType takes unit u,integer t returns nothing
     local integer i
     if u==null then
         return
     endif
+    if t==0x00 or t==0x01 then
+        call SaveBoolean(DB_mov_ht,GetHandleId(u),0,true)
+        if GetUnitAbilityLevel(u,'Amov')>0 then
+            call UnitRemoveAbility(u,'Amov')
+        endif
+        return
+    endif
     set i=DB_movetype_indice(t)
     if i>=0 then
+        if HaveSavedBoolean(DB_mov_ht,GetHandleId(u),0) then
+            call RemoveSavedBoolean(DB_mov_ht,GetHandleId(u),0)
+        endif
+        if GetUnitAbilityLevel(u,'Amov')==0 then
+            call UnitAddAbility(u,'Amov')
+        endif
         call BlzSetUnitIntegerField(u, UNIT_IF_MOVE_TYPE, i)
     endif
 endfunction
@@ -5688,6 +5712,7 @@ function DB_morph_pega takes unit u,integer h returns nothing
     if LoadBoolean(DB_morph_ht,h,DB_MP_PAUSOU) then
         call PauseUnit(u,true)
     endif
+    call DB_mov_aplica(u)
     call FlushChildHashtable(DB_morph_ht,h)
     if DB_morph_pegou_trg!=null then
         set DB_morph_pegou_u=u
@@ -5855,6 +5880,7 @@ function DB_morph takes unit u,integer alvo returns nothing
                     call SetUnitState(u,UNIT_STATE_MANA,m)
                 endif
             endif
+            call DB_mov_aplica(u)
             return
         endif
         call DB_morph_repausa(u, pausada)
