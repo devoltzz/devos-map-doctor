@@ -1,4 +1,4 @@
-// The MPQ block validation and read of mpqread.py in Rust (no dependencies), many blocks per call on threads, as a library the engine loads.
+// The MPQ block validation, read, light head validation and masked-asset scan of mpqread.py in Rust (no dependencies), many blocks per call on threads, as a library the engine loads.
 pub mod bloco;
 pub mod crypt;
 pub mod inflate;
@@ -6,7 +6,7 @@ pub mod inflate;
 use bloco::{Mpq, Oficina, Pedido, Resposta, NAO_DECIDIDO};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub const VERSAO: u32 = 2;
+pub const VERSAO: u32 = 3;
 
 #[no_mangle]
 pub extern "C" fn mpqb_versao() -> u32 {
@@ -14,10 +14,9 @@ pub extern "C" fn mpqb_versao() -> u32 {
 }
 
 fn um(m: &Mpq, op: u32, p: &Pedido, of: &mut Oficina) -> Resposta {
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if op == 0 {
-            bloco::valida(m, p, of)
-        } else {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match op {
+        0 => bloco::valida(m, p, of),
+        1 => {
             let mut v = Vec::new();
             let mut r = bloco::le(m, p, of, &mut v);
             if r.codigo == bloco::L_OK && !v.is_empty() {
@@ -30,6 +29,10 @@ fn um(m: &Mpq, op: u32, p: &Pedido, of: &mut Oficina) -> Resposta {
             }
             r
         }
+        2 => bloco::valida_leve(m, p, of, if p.modo & 2 != 0 { Some(p.chave) } else { None }),
+        3 => bloco::xor4_scan(m, p, of, false),
+        4 => bloco::xor4_scan(m, p, of, true),
+        _ => Resposta { codigo: NAO_DECIDIDO, ..Default::default() },
     }));
     match r {
         Ok(x) => x,
