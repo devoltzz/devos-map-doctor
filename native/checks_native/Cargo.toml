@@ -1,0 +1,17 @@
+# The Rust package of the small Reforged check kernels: a C library, no dependencies.
+[package]
+name = "checks_native"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: native kernels for the small Reforged checks (spelled constants, BLP checks, object icon strings, script model literals, anti-UTF-8 citations)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
