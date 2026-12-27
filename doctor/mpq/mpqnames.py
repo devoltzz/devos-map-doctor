@@ -1,4 +1,4 @@
-# Recovers file names from their hashes and from what the map itself mentions.
+# Recovers file names from their hashes and from what the map itself mentions, with the icon twins and derived-name caches.
 import array
 import bisect
 import os
@@ -150,12 +150,104 @@ def add_levels(name_list, origin=BIG_INDEX, dest=None, log=None):
     return len(new_ones), len(key2)
 
 
+class _NpyMmap(object):
+    __slots__ = ('_mm', '_v', '_n')
+
+    def __init__(self, file_path, fmt):
+        import ast
+        import mmap
+        with open(file_path, 'rb') as f:
+            mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        try:
+            if mm[:6] != b'\x93NUMPY':
+                raise ValueError('not npy')
+            major = mm[6]
+            if major == 1:
+                hlen, hs = int.from_bytes(mm[8:10], 'little'), 10
+            elif major in (2, 3):
+                hlen, hs = int.from_bytes(mm[8:12], 'little'), 12
+            else:
+                raise ValueError('npy version')
+            hdr = ast.literal_eval(mm[hs:hs + hlen].decode('latin-1').strip())
+            if hdr.get('fortran_order') or len(hdr.get('shape') or ()) != 1 or \
+                    hdr.get('descr') != {'Q': '<u8', 'I': '<u4', 'q': '<i8'}[fmt]:
+                raise ValueError('npy layout')
+            n = int(hdr['shape'][0])
+            start = hs + hlen
+            size = n * {'Q': 8, 'I': 4, 'q': 8}[fmt]
+            if start + size > len(mm):
+                raise ValueError('npy size')
+            v = memoryview(mm)[start:start + size].cast(fmt)
+            self._mm, self._v, self._n = mm, v, n
+            mm = None
+        finally:
+            if mm is not None:
+                try:
+                    mm.close()
+                except Exception:
+                    pass
+
+    def __len__(self):
+        return self._n
+
+    def __getitem__(self, i):
+        return self._v[i]
+
+    def __array__(self, dtype=None, copy=None):
+        import numpy as np
+        a = np.frombuffer(self._v, dtype={'Q': '<u8', 'I': '<u4', 'q': '<i8'}[self._v.format])
+        if dtype is not None:
+            return a.astype(dtype, copy=False)
+        return a.copy() if copy else a
+
+
+def _read_open_index_fast(folder):
+    import mmap
+    if not os.path.isfile(os.path.join(folder, 'ok')):
+        return None
+    try:
+        hash_key = _NpyMmap(os.path.join(folder, 'chave.npy'), 'Q')
+        h3 = _NpyMmap(os.path.join(folder, 'h3.npy'), 'I')
+        offs = _NpyMmap(os.path.join(folder, 'offs.npy'), 'q')
+        p = os.path.join(folder, 'blob.bin')
+        blob = b''
+        if os.path.getsize(p):
+            with open(p, 'rb') as f:
+                blob = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+        return hash_key, h3, offs, blob
+    except (OSError, ValueError, KeyError, SyntaxError, TypeError, IndexError):
+        return None
+
+
 class BigIndex(object):
     def __init__(self, file_path=BIG_INDEX):
-        import numpy as np
-        self.np = np
-        self.hash_key, self.h3, self.offs, self.blob = _open_index_arrays(file_path)
+        self.np = None
+        self._npmod = None
+        self._path_of = file_path
+        self._folder = None
         self._order3 = None
+        r = None
+        final = _open_index_folder_path(file_path)
+        if final and os.path.isdir(final):
+            r = _read_open_index_fast(final)
+            if r is not None:
+                self._folder = final
+        if r is None:
+            import numpy as np
+            self.np = self._npmod = np
+            r = _open_index_arrays(file_path)
+        self.hash_key, self.h3, self.offs, self.blob = r
+
+    def _numpy(self):
+        np = self._npmod
+        if np is None:
+            import numpy as _np
+            np = self._npmod = self.np = _np
+            if self._folder is not None:
+                r = _read_open_index(self._folder)
+                if r is not None:
+                    self.hash_key, self.h3, self.offs, self.blob = r
+        return np
 
     def __len__(self):
         return len(self.hash_key)
@@ -164,14 +256,26 @@ class BigIndex(object):
         return self.blob[self.offs[i]:self.offs[i + 1]].decode('utf-8', 'surrogateescape')
 
     def lookup_batch(self, ha, hb):
-        np = self.np
-        k = (np.asarray(ha, dtype=np.uint64) << np.uint64(32)) | np.asarray(hb, dtype=np.uint64)
-        pos = np.searchsorted(self.hash_key, k)
-        pos[pos >= len(self.hash_key)] = 0
-        return np.where(self.hash_key[pos] == k, pos, -1)
+        np = self._npmod
+        if np is None and 'numpy' in sys.modules:
+            np = self._numpy()
+        if np is not None:
+            k = (np.asarray(ha, dtype=np.uint64) << np.uint64(32)) | np.asarray(hb, dtype=np.uint64)
+            pos = np.searchsorted(self.hash_key, k)
+            pos[pos >= len(self.hash_key)] = 0
+            return np.where(self.hash_key[pos] == k, pos, -1)
+        import bisect
+        hash_key = self.hash_key
+        n = len(hash_key)
+        out = []
+        for a, b in zip(ha, hb):
+            k = (int(a) << 32) | int(b)
+            i = bisect.bisect_left(hash_key, k)
+            out.append(i if i < n and int(hash_key[i]) == k else -1)
+        return out
 
     def by_key3(self, k):
-        np = self.np
+        np = self._numpy()
         if self._order3 is None:
             self._order3 = np.argsort(self.h3, kind='stable')
             self._h3_ord = self.h3[self._order3]
@@ -194,6 +298,20 @@ def _open_index_folder(file_path):
     return os.environ.get('DOCTOR_CACHE') or None
 
 
+def _open_index_folder_path(file_path):
+    base_folder = _open_index_folder(file_path)
+    if not base_folder:
+        return None
+    try:
+        st = os.stat(file_path)
+        import hashlib
+        k = hashlib.sha1(repr((os.path.abspath(file_path).lower(), st.st_size, st.st_mtime_ns,
+                               OPEN_INDEX_VERSION)).encode('utf-8', 'surrogateescape')).hexdigest()[:16]
+        return os.path.join(base_folder, OPEN_INDEX_PREFIX + k)
+    except (OSError, ValueError):
+        return None
+
+
 def _read_open_index(folder):
     import mmap
     import numpy as np
@@ -213,18 +331,12 @@ def _open_index_arrays(file_path):
     import shutil
     import numpy as np
     base_folder = _open_index_folder(file_path)
-    final = None
-    if base_folder:
+    final = _open_index_folder_path(file_path)
+    if final and os.path.isdir(final):
         try:
-            st = os.stat(file_path)
-            import hashlib
-            k = hashlib.sha1(repr((os.path.abspath(file_path).lower(), st.st_size, st.st_mtime_ns,
-                                   OPEN_INDEX_VERSION)).encode('utf-8', 'surrogateescape')).hexdigest()[:16]
-            final = os.path.join(base_folder, OPEN_INDEX_PREFIX + k)
-            if os.path.isdir(final):
-                r = _read_open_index(final)
-                if r is not None:
-                    return r
+            r = _read_open_index(final)
+            if r is not None:
+                return r
         except (OSError, ValueError):
             final = None
     z = np.load(file_path)
@@ -568,6 +680,101 @@ EXT_TO_MINE = frozenset((
 ))
 
 
+def _archive_state(a):
+    try:
+        return (id(a.ht), a.hash_n_read, id(a.blocks), len(a.blocks), len(a.d), a.is_malformed)
+    except AttributeError:
+        return None
+
+
+def _warm_hashes(name_list):
+    try:
+        if not name_list:
+            return
+        from doctor.mpq import mpqread
+        from doctor.mpq import mpqcrypt
+        h = mpqcrypt.load_hash()
+        if not h:
+            return
+        hc = mpqread._HASHES3
+        canon = []
+        seen = set()
+        for n in name_list:
+            if isinstance(n, str):
+                c = n.replace('/', '\\') if '/' in n else n
+                if c in hc or c in seen:
+                    continue
+                seen.add(c)
+                canon.append((c, c.encode('utf-8', 'surrogateescape')))
+            elif isinstance(n, (bytes, bytearray)):
+                c = bytes(n).replace(b'/', b'\\') if b'/' in n else bytes(n)
+                if c in hc or c in seen:
+                    continue
+                seen.add(c)
+                canon.append((c, c))
+        if not canon:
+            return
+        bs = [b for _c, b in canon]
+        a0, a1, a2 = h[1](bs, 0), h[1](bs, 1), h[1](bs, 2)
+        if len(hc) + len(canon) > (1 << 18):
+            hc.clear()
+        for i, (c, _b) in enumerate(canon):
+            hc[c] = (int(a0[i]), int(a1[i]), int(a2[i]))
+    except Exception:
+        pass
+
+
+def _entries_cached(a, fname, status=None):
+    if getattr(type(a), '__module__', '') != 'mpqread':
+        return a.hash_entries(fname)
+    if status is None:
+        status = _archive_state(a)
+        if status is None:
+            return a.hash_entries(fname)
+    cache = getattr(a, '_entries_cache', None)
+    if cache is None or cache[0] != status:
+        cache = (status, {})
+        try:
+            a._entries_cache = cache
+        except AttributeError:
+            return a.hash_entries(fname)
+    m = cache[1]
+    r = m.get(fname)
+    if r is None:
+        r = a.hash_entries(fname)
+        m[fname] = r
+    return r
+
+
+def _find_cached(a, fname):
+    if getattr(type(a), '__module__', '') != 'mpqread':
+        return a.find(fname)
+    status = _archive_state(a)
+    if status is None:
+        return a.find(fname)
+    cache = getattr(a, '_find_cache', None)
+    if cache is None or cache[0] != status:
+        cache = (status, {})
+        try:
+            a._find_cache = cache
+        except AttributeError:
+            return a.find(fname)
+    m = cache[1]
+    if fname in m:
+        r = m[fname]
+        if r is None or getattr(a, 'exists')(r[1]):
+            return r
+    es = _entries_cached(a, fname, status)
+    if not es:
+        r = None
+    else:
+        neutrals = [e for e in es if e[1] == 0 and e[2] == 0]
+        e = neutrals[-1] if neutrals else es[0]
+        r = (e[0], e[3]) if getattr(a, 'exists')(e[3]) else None
+    m[fname] = r
+    return r
+
+
 def _pairs_of_hash(a, ht, n_ht):
     cache = getattr(a, '_hash_pairs', None)
     if cache is None or cache[0] != n_ht or cache[1] is not ht:
@@ -579,18 +786,77 @@ def _pairs_of_hash(a, ht, n_ht):
     return cache[2]
 
 
+def _sorted_hash_pairs(a, ht, n_ht):
+    cache = getattr(a, '_sorted_hash_pairs_cache', None)
+    if cache is None or cache[0] != n_ht or cache[1] is not ht:
+        cache = (n_ht, ht, sorted(_pairs_of_hash(a, ht, n_ht)))
+        try:
+            a._sorted_hash_pairs_cache = cache
+        except AttributeError:
+            pass
+    return cache[2]
+
+
 def _with_hash_entry(a, name_list):
     ht = getattr(a, 'ht', None)
     n_ht = getattr(a, 'hash_n_read', None)
     if not name_list or ht is None or n_ht is None:
         return name_list
-    from doctor.mpq import mpqlib as M
     pairs = _pairs_of_hash(a, ht, n_ht)
-    enc = [n.encode('utf-8', 'surrogateescape') for n in name_list]
-    h1, h2 = M.hashstr_batch(enc, 1), M.hashstr_batch(enc, 2)
-    h1 = h1.tolist() if hasattr(h1, 'tolist') else [int(x) for x in h1]
-    h2 = h2.tolist() if hasattr(h2, 'tolist') else [int(y) for y in h2]
-    return [n for n, x, y in zip(name_list, h1, h2) if (x, y) in pairs]
+    if not pairs:
+        return []
+    entry_memo = None
+    if len(name_list) <= 100000 and getattr(type(a), '__module__', '') == 'mpqread':
+        status = _archive_state(a)
+        if status is not None:
+            kept = getattr(a, '_with_hash_entry_memo', None)
+            if kept is None or kept[0] != status:
+                kept = (status, {})
+                try:
+                    a._with_hash_entry_memo = kept
+                except AttributeError:
+                    kept = None
+            if kept is not None:
+                entry_memo = kept[1]
+    if entry_memo is None:
+        enc = [n.encode('utf-8', 'surrogateescape') for n in name_list]
+        try:
+            from doctor.mpq import blood_native
+            if blood_native.has_library():
+                idx = blood_native.names_lookup(pairs, enc)
+                if idx is not None:
+                    return [name_list[i] for i in idx]
+        except Exception:
+            pass
+        from doctor.mpq import mpqlib as M
+        h1, h2 = M.hashstr_batch(enc, 1), M.hashstr_batch(enc, 2)
+        h1 = h1.tolist() if hasattr(h1, 'tolist') else [int(x) for x in h1]
+        h2 = h2.tolist() if hasattr(h2, 'tolist') else [int(y) for y in h2]
+        return [n for n, x, y in zip(name_list, h1, h2) if (x, y) in pairs]
+    missing = list(dict.fromkeys(n for n in name_list if n not in entry_memo))
+    if not missing:
+        return [n for n in name_list if entry_memo[n]]
+    enc = [n.encode('utf-8', 'surrogateescape') for n in missing]
+    matches = None
+    try:
+        from doctor.mpq import blood_native
+        if blood_native.has_library():
+            idx = blood_native.names_lookup(pairs, enc)
+            if idx is not None:
+                matches = set(missing[i] for i in idx)
+    except Exception:
+        matches = None
+    if matches is None:
+        from doctor.mpq import mpqlib as M
+        h1, h2 = M.hashstr_batch(enc, 1), M.hashstr_batch(enc, 2)
+        h1 = h1.tolist() if hasattr(h1, 'tolist') else [int(x) for x in h1]
+        h2 = h2.tolist() if hasattr(h2, 'tolist') else [int(y) for y in h2]
+        matches = set(n for n, x, y in zip(missing, h1, h2) if (x, y) in pairs)
+    if len(entry_memo) + len(missing) > 200000:
+        return [n for n in name_list if n in matches or entry_memo.get(n)]
+    for n in missing:
+        entry_memo[n] = n in matches
+    return [n for n in name_list if entry_memo[n]]
 
 
 MEDIA_WITHOUT_CITATIONS = ('.tga', '.dds', '.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp',
@@ -632,16 +898,19 @@ def _block_size(a, bi):
         return 0
 
 
-def _validate_ahead(a, name_list, keys=()):
+def _validate_ahead(a, name_list, keys=(), matches=None):
     batch = getattr(a, 'validate_batch', None)
     if batch is None or len(name_list) < 2:
         return
+    _warm_hashes(name_list)
     try:
         pairs = []
         for c in name_list:
             if c.upper() in keys:
                 continue
-            r = a.find(c)
+            r = _find_cached(a, c)
+            if matches is not None:
+                matches[c] = r
             if r:
                 pairs.append((r[1], c))
         if len(pairs) >= 2:
@@ -662,11 +931,14 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
     work_queue = []
     keys = set()
 
-    def accept(n, from_game=False):
+    _absent = object()
+
+    def accept(n, from_game=False, r=_absent):
         k = n.upper()
         if k in keys:
             return
-        r = a.find(n)
+        if r is _absent:
+            r = _find_cached(a, n)
         ok = bool(r) and is_valid_name(a, r[1], n)
         if r and not ok and hasattr(a, 'find_locale'):
             r2 = a.find_locale(n)
@@ -685,10 +957,20 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
             seen[n] = r[1]
             work_queue.append(n)
 
+    _initial_names = [n.replace('/', '\\') for n in seeds] + list(GAME_NAMES) + list(TERRAIN_TEXTURES)
+    _initial_matches = {}
+    _validate_ahead(a, _initial_names, keys, _initial_matches)
     for n in seeds:
-        accept(n.replace('/', '\\'))
+        c = n.replace('/', '\\')
+        if c in _initial_matches:
+            accept(c, r=_initial_matches[c])
+        else:
+            accept(c)
     for n in GAME_NAMES + TERRAIN_TEXTURES:
-        accept(n, from_game=True)
+        if n in _initial_matches:
+            accept(n, from_game=True, r=_initial_matches[n])
+        else:
+            accept(n, from_game=True)
     round_num = 0
     while work_queue:
         round_num += 1
@@ -710,10 +992,14 @@ def referenced_closure(a, seeds=None, log=None, mines=None):
                     except Exception:
                         pass
         new_ones.update(cited_variants(datas, more, a))
-        new_ones = [c for c in sorted(new_ones) if c not in seen]
-        _validate_ahead(a, new_ones, keys)
+        new_ones = [c for c in sorted(new_ones) if c not in seen and c.upper() not in keys]
+        new_matches = {}
+        _validate_ahead(a, new_ones, keys, new_matches)
         for c in new_ones:
-            accept(c)
+            if c in new_matches:
+                accept(c, r=new_matches[c])
+            else:
+                accept(c)
         if log:
             log(
                 'closure, round %d: %d candidates, +%d referenced (total %d)'
@@ -804,7 +1090,7 @@ def dictionary_leftovers(a, closure, name_list):
         if k in keys or n in ('(listfile)', '(signature)', '(attributes)'):
             continue
         keys.add(k)
-        r = a.find(n)
+        r = _find_cached(a, n)
         if not r:
             cat['no_block'] += 1
             continue
@@ -864,7 +1150,16 @@ def _icon_core(root):
     return '', root
 
 
+_TWINS_MEMO = {}
+_TWINS_MEMO_CAP = 2048
+
+
 def icon_twins(fname):
+    seq = _TWINS_MEMO.get(fname)
+    if seq is not None:
+        return list(seq)
+    if len(_TWINS_MEMO) >= _TWINS_MEMO_CAP:
+        _TWINS_MEMO.clear()
     base = fname.replace('/', '\\').rsplit('\\', 1)[-1]
     root, ext = os.path.splitext(base)
     if len(root) < 2 or ext.lower() not in IMAGE_EXT:
@@ -872,8 +1167,10 @@ def icon_twins(fname):
     _p, core = _icon_core(root)
     cores = (root,) if core == root else (root, core)
     exts = (ext,) if ext.lower() == '.blp' else (ext, '.blp')
-    return list(dict.fromkeys(folder + p + c + e for c in cores for p in ICON_PREFIXES
+    seq = tuple(dict.fromkeys(folder + p + c + e for c in cores for p in ICON_PREFIXES
                               for folder in ICON_FOLDERS for e in exts))
+    _TWINS_MEMO[fname] = seq
+    return list(seq)
 
 
 def _looks_like_icon(fname):
@@ -883,23 +1180,51 @@ def _looks_like_icon(fname):
 
 
 RX_LITERAL = re.compile(rb'"((?:[^"\\\n]|\\.){1,160})"')
-RX_PREFIX_MATCH = re.compile(r'^[A-Za-z0-9_\-.()\[\]]+(?:[\\/][A-Za-z0-9_\-. ()\[\]]*)+$')
 RX_HAS_EXT = re.compile(r'\.[A-Za-z0-9]{2,4}$')
 NUMBERED_CAP = 1000
 
 
+RX_PREFIX_MATCH_B = re.compile(rb'^[A-Za-z0-9_\-.()\[\]]+(?:[\\/][A-Za-z0-9_\-. ()\[\]]*)+$')
+RX_HAS_EXT_B = re.compile(rb'\.[A-Za-z0-9]{2,4}$')
+
+
+def _prefix_from_bytes(b):
+    if len(b) > 120:
+        return None
+    if not RX_PREFIX_MATCH_B.match(b) or RX_HAS_EXT_B.search(b):
+        return None
+    if not any(65 <= c <= 90 or 97 <= c <= 122 for c in b):
+        return None
+    return b.decode('latin-1').replace('/', '\\')
+
+
 def path_prefixes(data_bytes):
     from doctor.mpq import w3protect
-    lits = [w3protect.lua_literal(m.group(1)) for m in RX_LITERAL.finditer(data_bytes)]
+    try:
+        from doctor.mpq import blood_native
+        got = blood_native.path_prefixes_kernel(data_bytes)
+    except Exception:
+        got = None
+    if got is not None:
+        out = set(b.decode('latin-1').replace('/', '\\') for b in got)
+        if w3protect.is_w3p(data_bytes):
+            for b in w3protect.texts(data_bytes):
+                s = _prefix_from_bytes(b)
+                if s is not None:
+                    out.add(s)
+        return out
+    lits = []
+    for m in RX_LITERAL.finditer(data_bytes):
+        b = m.group(1)
+        if b'\\' in b or b'/' in b:
+            lits.append(w3protect.lua_literal(b))
     if w3protect.is_w3p(data_bytes):
         lits.extend(w3protect.texts(data_bytes))
     out = set()
     for b in lits:
-        if len(b) > 120:
-            continue
-        s = b.decode('latin-1')
-        if RX_PREFIX_MATCH.match(s) and not RX_HAS_EXT.search(s) and any(c.isalpha() for c in s):
-            out.add(s.replace('/', '\\'))
+        s = _prefix_from_bytes(b)
+        if s is not None:
+            out.add(s)
     return out
 
 
@@ -964,12 +1289,32 @@ def cross_scan(a, bases, folders, cap=CROSS_CAP, existing=None, log=None):
     n_ht = getattr(a, 'hash_n_read', None)
     if not bases or not folders or ht is None or n_ht is None:
         return []
-    from doctor.mpq import mpqlib as M
     pairs = _pairs_of_hash(a, ht, n_ht)
     existing = existing or ()
     matches = []
-    batch = []
     done = 0
+    try:
+        from doctor.mpq import blood_native
+        if blood_native.has_library() and not isinstance(existing, (str, bytes)):
+            bases_b = [b.encode('utf-8', 'surrogateescape') for b in bases]
+            folders_b = [p.encode('utf-8', 'surrogateescape') for p in folders]
+            done_b = sorted(set((j.encode('utf-8', 'surrogateescape') if isinstance(j, str) else bytes(j))
+                                for j in existing))
+            if all(b.isascii() for b in bases_b) and all(b.isascii() for b in folders_b) and \
+                    all(b.isascii() for b in done_b):
+                r = blood_native.names_scan(pairs, bases_b, folders_b, done_b, cap)
+                if r is not None:
+                    hits, done = r
+                    matches = [(folders[pi] + '\\' if folders[pi] else '') + bases[bi] for pi, bi in hits]
+                    if log and done >= cap:
+                        log('cross scan: cut at %d pairs (%d folders x %d names)'
+                            % (cap, len(folders), len(bases)))
+                    return matches
+    except Exception:
+        matches = []
+        done = 0
+    from doctor.mpq import mpqlib as M
+    batch = []
 
     def flush():
         enc = [n.encode('utf-8', 'surrogateescape') for n in batch]
@@ -1006,15 +1351,253 @@ def with_trailing_space(a, name_list, suffixes=SPACE_SUFFIXES):
     return _with_hash_entry(a, cand)
 
 
+_NUMBERED_SUFFIXES_MEMO = {}
+_TOP_CUT_MAX = 10000
+
+
+def _numbered_suffixes(exts_b):
+    hash_key = tuple(exts_b)
+    out = _NUMBERED_SUFFIXES_MEMO.get(hash_key)
+    if out is None:
+        sufs = []
+        for e in exts_b:
+            sufs.extend(str(i).encode('ascii') + e for i in range(NUMBERED_CAP))
+            sufs.extend(('%02d' % i).encode('ascii') + e for i in range(10))
+            sufs.extend(('%03d' % i).encode('ascii') + e for i in range(100))
+        out = tuple(sorted(set(sufs)))
+        if len(_NUMBERED_SUFFIXES_MEMO) >= 8:
+            _NUMBERED_SUFFIXES_MEMO.clear()
+        _NUMBERED_SUFFIXES_MEMO[hash_key] = out
+    return out
+
+
+class _MaxCand(object):
+    __slots__ = ('b', 'pref', 'idx', 'extra')
+
+    def __init__(self, b, pref, idx, extra):
+        self.b, self.pref, self.idx, self.extra = b, pref, idx, extra
+
+    def __lt__(self, other):
+        if self.b != other.b:
+            return self.b > other.b
+        return (self.extra, self.idx, self.pref or b'') > (other.extra, other.idx, other.pref or b'')
+
+
+def _top_kept_candidates(pref_b, exts_b, extras_u, keys_set, k):
+    import heapq
+    pset = set(pref_b)
+    for p in pref_b:
+        for cut in (1, 2):
+            if len(p) > cut and p[-cut:].isdigit() and p[:-cut] in pset:
+                return None
+    sufs = _numbered_suffixes(exts_b)
+    heap = []
+    for p in pref_b:
+        heap.append(_MaxCand(p + sufs[-1], p, len(sufs) - 1, False))
+    if extras_u:
+        heap.append(_MaxCand(extras_u[-1], None, len(extras_u) - 1, True))
+    heapq.heapify(heap)
+    top, seen = [], set()
+    while heap and len(top) < k:
+        it = heapq.heappop(heap)
+        b = it.b
+        if it.extra:
+            if it.idx > 0:
+                ni = it.idx - 1
+                heapq.heappush(heap, _MaxCand(extras_u[ni], None, ni, True))
+        elif it.idx > 0:
+            ni = it.idx - 1
+            heapq.heappush(heap, _MaxCand(it.pref + sufs[ni], it.pref, ni, False))
+        if b in seen:
+            continue
+        seen.add(b)
+        if b.upper() in keys_set:
+            continue
+        top.append(b)
+    return top
+
+
+def _initial_hits_blood(a, pairs, keys_b, extras_b, pref_b, exts_b, cap):
+    from doctor.mpq import blood_native
+    pref_b = tuple(pref_b)
+    exts_b = tuple(exts_b)
+
+    def padded():
+        return blood_native.names_initial(pairs, list(keys_b), list(extras_b), list(pref_b), list(exts_b), cap)
+
+    if len(set(exts_b)) != len(exts_b) or any(b'/' in s for s in pref_b):
+        return padded()
+    pref_exts = tuple(e.encode('ascii') for e in (MODEL_EXT + IMAGE_EXT))
+    if exts_b != pref_exts:
+        return padded()
+    if len(pref_b) * len(exts_b) * 1110 + len(extras_b) > cap + _TOP_CUT_MAX or len(extras_b) > 100000:
+        return padded()
+    if len(pref_b) * len(exts_b) * 1110 + len(extras_b) > cap:
+        pset0 = set(pref_b)
+        for p in pref_b:
+            for cut in (1, 2):
+                if len(p) > cut and p[-cut:].isdigit() and p[:-cut] in pset0:
+                    return padded()
+    extras_u = sorted(set(x for x in extras_b if x))
+    if any(b'/' in x for x in extras_u):
+        return padded()
+    keys_set = set(keys_b)
+    sufs = _numbered_suffixes(exts_b)
+    pset = set(pref_b)
+    upper_count = {}
+    for p in pref_b:
+        u = p.upper()
+        upper_count[u] = upper_count.get(u, 0) + 1
+    upper_exts = tuple(e.upper() for e in exts_b)
+    overlap = overlap_skips = extras_skips = 0
+    for x in extras_u:
+        up = x.upper()
+        skip = up in keys_set
+        if skip:
+            extras_skips += 1
+        overlaps = False
+        for e in exts_b:
+            if x.endswith(e):
+                stem = x[:-len(e)]
+                n = 0
+                while n < len(stem) and n < 3 and 48 <= stem[-1 - n] <= 57:
+                    n += 1
+                if n and stem[:-n] in pset:
+                    overlaps = True
+                break
+        if overlaps:
+            overlap += 1
+            if skip:
+                overlap_skips += 1
+    name_skips = 0
+    for c in keys_set:
+        for e in upper_exts:
+            if c.endswith(e):
+                stem = c[:-len(e)]
+                n = 0
+                while n < len(stem) and n < 3 and 48 <= stem[-1 - n] <= 57:
+                    n += 1
+                if n:
+                    name_skips += upper_count.get(stem[:-n], 0)
+                break
+    n_unique = len(extras_u) + len(pref_b) * len(sufs) - overlap
+    kept = n_unique - (extras_skips + name_skips - overlap_skips)
+    cache = getattr(a, '_initial_numeric_hits', None)
+    key = (id(pairs), pref_b, exts_b)
+    ent = cache.get(key) if isinstance(cache, dict) else None
+    if ent is None or ent[0] is not pairs:
+        numbered_hits = blood_native.numbered_names(pairs, list(pref_b), list(exts_b))
+        if numbered_hits is None:
+            return padded()
+        ent = (pairs, tuple(numbered_hits))
+        if not isinstance(cache, dict):
+            cache = {}
+        elif len(cache) >= 8:
+            cache.clear()
+        cache[key] = ent
+        try:
+            a._initial_numeric_hits = cache
+        except (AttributeError, TypeError):
+            pass
+    numbered_hits = ent[1]
+    extras_hits = blood_native.names_initial(pairs, [], extras_u, [], [], 0xFFFFFFFF) if extras_u else []
+    if extras_hits is None:
+        return None
+    hits = set(numbered_hits) | set(extras_hits)
+    hits = set(h for h in hits if h.upper() not in keys_set)
+    if kept > cap:
+        k = kept - cap
+        if k > _TOP_CUT_MAX:
+            return padded()
+        top = _top_kept_candidates(pref_b, exts_b, extras_u, keys_set, k)
+        if top is None:
+            return padded()
+        excluded = set(top)
+        hits = set(h for h in hits if h not in excluded)
+    return sorted(hits)
+
+
+def _icons_blood(a, images):
+    ht, n_ht = getattr(a, 'ht', None), getattr(a, 'hash_n_read', None)
+    if not images or ht is None or n_ht is None:
+        return None
+    if len(images) * len(ICON_PREFIXES) * len(ICON_FOLDERS) * 2 * 2 > min(TWINS_CAP, DERIVED_LIMIT):
+        return None
+    for n in images:
+        if not isinstance(n, str) or not n.isascii():
+            return None
+    try:
+        from doctor.mpq import blood_native
+        if not blood_native.has_library():
+            return None
+        got = blood_native.icon_names(_sorted_hash_pairs(a, ht, n_ht), [n.encode('ascii') for n in images])
+        if got is None:
+            return None
+        total, hits = got
+        return total, [b.decode('ascii') for b in hits]
+    except Exception:
+        return None
+
+
+def _derived_memo_key(a, name_list):
+    try:
+        from doctor.data import memo
+        if not getattr(memo, 'folder')():
+            return None
+        if getattr(type(a), '__module__', '') != 'mpqread' or getattr(a, 'w3xe', None) is not None or \
+                getattr(a, 'bitmask', None) is not None:
+            return None
+        file_path = getattr(a, 'path', None)
+        if not file_path or not os.path.isfile(file_path) or len(a.d) != os.path.getsize(file_path):
+            return None
+        ht, n_ht = getattr(a, 'ht', None), getattr(a, 'hash_n_read', None)
+        if ht is None or n_ht is None or len(a.blocks) > 50000 or len(ht) > 200000:
+            return None
+        import array
+        import hashlib
+        import zlib
+        dig = zlib.crc32(repr((a.h.offset, getattr(a.h, 'hash_pos', None), getattr(a.h, 'block_pos', None),
+                               getattr(a, 'hash_n', None), a.hash_n_read, len(a.blocks),
+                               getattr(a, 'is_malformed', False))).encode('ascii', 'replace'))
+        try:
+            htb = memoryview(ht).cast('B')
+        except (TypeError, ValueError):
+            htb = array.array('I', ht).tobytes()
+        dig = zlib.crc32(htb, dig)
+        dig = zlib.crc32(repr(a.blocks).encode('ascii', 'replace'), dig)
+        h = hashlib.sha1()
+        for n in name_list:
+            if isinstance(n, bytes):
+                h.update(b'b' + n + b'\0')
+            else:
+                h.update(b's' + n.encode('utf-8', 'surrogateescape') + b'\0')
+        archive_key = memo.file_key(file_path, bytes(a.d[:65536]) + bytes(a.d[-65536:]))
+        return memo.key('derived', archive_key, len(a.d), dig, h.hexdigest())
+    except Exception:
+        return None
+
+
 def derived_names(a, name_list, log=None, crossed=True):
     from doctor.mpq import mpqread
+    name_list = list(name_list)
+    cache_k = _derived_memo_key(a, name_list) if log is None and crossed else None
+    if cache_k is not None:
+        try:
+            from doctor.data import memo
+            v = memo.load('derivados1', cache_k)
+            if isinstance(v, dict) and all(isinstance(n, str) and isinstance(b, int) and 0 <= b < len(a.blocks)
+                                           for n, b in v.items()):
+                return v
+        except Exception:
+            pass
+    _warm_hashes(name_list)
     known = {}
     for n in name_list:
-        r = a.find(n)
+        r = _find_cached(a, n)
         if r:
             known.setdefault(n.replace('/', '\\'), r[1])
     with_name = set(known.values())
-    with_name.update(r[1] for r in (a.find(n) for n in ('(listfile)', '(attributes)', '(signature)')) if r)
+    with_name.update(r[1] for r in (_find_cached(a, n) for n in ('(listfile)', '(attributes)', '(signature)')) if r)
     nameless = set(unnamed_blocks(a, with_name))
     if not nameless:
         return {}
@@ -1037,19 +1620,37 @@ def derived_names(a, name_list, log=None, crossed=True):
         text_blocks.clear()
         held[0] = 0
 
+    nameless_memo = getattr(a, '_derived_without_memo', None)
+    if not isinstance(nameless_memo, dict):
+        nameless_memo = {}
     to_read = []
     for bi in sorted(nameless):
+        bk = tuple(a.blocks[bi]) if bi < len(a.blocks) else None
+        ent = nameless_memo.get(bi)
+        if ent is not None and ent[0] == bk:
+            if ent[1] == 'm':
+                models[bi] = ent[2]
+            continue
         d = read_unnamed(a, bi, whole=False)
         if not d or d[:4] != b'MDLX' and not (a.blocks[bi][2] <= UNNAMED_TEXT_MAX and
                                               content_matches('x.txt', d[:4096])):
+            nameless_memo[bi] = (bk, 'x', None)
             continue
         if a.blocks[bi][3] & mpqread.FLAG_ENCRYPT:
             mine(bi, d)
+            if bi in models:
+                nameless_memo[bi] = (bk, 'm', models[bi])
         else:
-            to_read.append(bi)
-    for bi, (_n, d) in zip(to_read, read_in_batches(a, [(None, bi) for bi in to_read])):
+            to_read.append((bi, bk))
+    for (bi, bk), (_n, d) in zip(to_read, read_in_batches(a, [(None, bi) for bi, _bk in to_read])):
         if d and not isinstance(d, Exception):
             mine(bi, d)
+            if bi in models:
+                nameless_memo[bi] = (bk, 'm', models[bi])
+    try:
+        a._derived_without_memo = nameless_memo
+    except (AttributeError, TypeError):
+        pass
     mine_texts()
     matches = {}
     tested = set()
@@ -1078,7 +1679,7 @@ def derived_names(a, name_list, log=None, crossed=True):
         new_c.difference_update(tested)
         cand = sorted(c for c in new_c if c and c.upper() not in keys)[:DERIVED_LIMIT]
         tested.update(cand)
-        opens = [c for c in _with_hash_entry(a, cand) if (a.find(c) or (None, None))[1] in nameless]
+        opens = [c for c in _with_hash_entry(a, cand) if (_find_cached(a, c) or (None, None))[1] in nameless]
         if not opens:
             return []
         accepted, _cat = dictionary_leftovers(a, dict(known, **matches), opens)
@@ -1099,18 +1700,58 @@ def derived_names(a, name_list, log=None, crossed=True):
         if ext.lower() in ('.fdf', '.toc'):
             cand.append(n[:-4] + ('.toc' if ext.lower() == '.fdf' else '.fdf'))
     prefixes = set()
+    memo_prefixes = getattr(a, '_prefixes_memo', None)
+    if memo_prefixes is None:
+        memo_prefixes = {}
+        try:
+            a._prefixes_memo = memo_prefixes
+        except AttributeError:
+            memo_prefixes = None
     for n in known:
         if n.lower().rsplit('\\', 1)[-1] in ('war3map.lua', 'war3map.j'):
             try:
-                prefixes |= path_prefixes(a.read(n, bi=known[n]) or b'')
+                bi = known[n]
+                if memo_prefixes is not None and bi in memo_prefixes:
+                    prefixes |= memo_prefixes[bi]
+                else:
+                    p = path_prefixes(a.read(n, bi=bi) or b'')
+                    if memo_prefixes is not None:
+                        memo_prefixes[bi] = p
+                    prefixes |= p
             except Exception:
                 pass
-    cand.extend(numbered(prefixes, MODEL_EXT + IMAGE_EXT))
-    cand.extend(from_texts)
     cited = set(from_texts)
     for _inner, textures in models.values():
         cited.update(textures)
-    new_ones = try_names(cand)
+    new_ones = None
+    try:
+        from doctor.mpq import blood_native
+        if blood_native.has_library() and getattr(a, 'ht', None) is not None and \
+                getattr(a, 'hash_n_read', None) is not None:
+            _chaves_l = sorted(k.upper() for k in keys)
+            _all_names = list(known) + _chaves_l + list(prefixes) + list(from_texts) + cand
+            if all(_s.isascii() for _s in _all_names):
+                _pairs_of = _sorted_hash_pairs(a, a.ht, a.hash_n_read)
+                _extras = [s.encode('ascii') for s in cand] + [s.encode('ascii') for s in from_texts]
+                _hits = _initial_hits_blood(
+                    a, _pairs_of, [s.encode('ascii') for s in _chaves_l], _extras,
+                    [s.encode('ascii') for s in prefixes],
+                    [e.encode('ascii') for e in (MODEL_EXT + IMAGE_EXT)], DERIVED_LIMIT)
+                if _hits is not None:
+                    _hits = [b.decode('ascii') for b in _hits]
+                    _open = [c for c in _hits if (_find_cached(a, c) or (None, None))[1] in nameless]
+                    _aceitos, _cat = dictionary_leftovers(a, dict(known, **matches), _open)
+                    for n in sorted(_aceitos):
+                        matches[n] = _aceitos[n]
+                        keys.add(n.upper())
+                        nameless.discard(_aceitos[n])
+                    new_ones = sorted(_aceitos)
+    except Exception:
+        new_ones = None
+    if new_ones is None:
+        cand.extend(numbered(prefixes, MODEL_EXT + IMAGE_EXT))
+        cand.extend(from_texts)
+        new_ones = try_names(cand)
     new_ones = new_ones + try_names(cross_pair(cited))
     model_folders = set(IMPORTED_FOLDERS) | set(folder(n) for n in known if n.lower().endswith(MODEL_EXT))
     round_num = 0
@@ -1159,15 +1800,29 @@ def derived_names(a, name_list, log=None, crossed=True):
     while images and nameless:
         if len(images) * len(ICON_PREFIXES) * len(ICON_FOLDERS) * 2 > TWINS_CAP:
             images = [n for n in images if _looks_like_icon(n)]
-        twin = []
-        for n in images:
-            twin.extend(icon_twins(n))
-        seen_g.update(images)
-        gained = try_names(twin[:TWINS_CAP])
+        fast_path = _icons_blood(a, images)
+        if fast_path is not None:
+            n_gem, twin = fast_path
+            total_gem = n_gem
+            seen_g.update(images)
+            gained = try_names(twin)
+        else:
+            twin = []
+            for n in images:
+                twin.extend(icon_twins(n))
+            total_gem = len(twin)
+            seen_g.update(images)
+            gained = try_names(twin[:TWINS_CAP])
         if log:
-            log('unnamed, icon twins: %d candidates, +%d (total %d, %d left)' % (len(twin), len(gained),
+            log('unnamed, icon twins: %d candidates, +%d (total %d, %d left)' % (total_gem, len(gained),
                                                                                        len(matches), len(nameless)))
         images = sorted(n for n in gained if n not in seen_g)
+    if cache_k is not None:
+        try:
+            from doctor.data import memo
+            memo.save('derivados1', cache_k, matches)
+        except Exception:
+            pass
     return matches
 
 
@@ -1331,7 +1986,7 @@ def deep_scan(a, known, nameless, cited=(), log=None, native=True):
                 % (done, len(folders), len(stems_n), len(exts)))
     good = []
     for n in cand:
-        r = a.find(n)
+        r = _find_cached(a, n)
         if r and r[1] in expected and os.path.splitext(n)[1].lower() in expected[r[1]]:
             good.append(n)
     if not good:
@@ -1352,8 +2007,10 @@ def deep_scan(a, known, nameless, cited=(), log=None, native=True):
 def index_names_for_nameless(a, name_list, index_=None):
     comment = set()
     closure = {}
-    for n in list(name_list) + ['(listfile)', '(attributes)', '(signature)']:
-        r = a.find(n)
+    _initial_names = list(name_list) + ['(listfile)', '(attributes)', '(signature)']
+    _warm_hashes(_initial_names)
+    for n in _initial_names:
+        r = _find_cached(a, n)
         if r:
             comment.add(r[1])
             if not n.startswith('('):
@@ -1368,7 +2025,6 @@ def index_names_for_nameless(a, name_list, index_=None):
         index_ = load_big()
     if index_ is None:
         return {}
-    import numpy as np
     hash_entries = {}
     ht, n_ht = a.ht, a.hash_n_read
     for i in range(n_ht):
@@ -1378,9 +2034,8 @@ def index_names_for_nameless(a, name_list, index_=None):
     pairs = sorted((p[0], bi) for bi, p in hash_entries.items() if len(p) == 1)
     if not pairs:
         return {}
-    idx = index_.lookup_batch(np.array([p[0][0] for p in pairs], dtype=np.uint32),
-                              np.array([p[0][1] for p in pairs], dtype=np.uint32))
-    cand = [index_.fname(int(i)).replace('/', '\\') for i in idx if i >= 0]
+    idx = index_.lookup_batch([p[0][0] for p in pairs], [p[0][1] for p in pairs])
+    cand = [index_.fname(int(i)).replace('/', '\\') for i in idx if int(i) >= 0]
     if not cand:
         return {}
     accepted, _cat = dictionary_leftovers(a, closure, sorted(cand))
@@ -1393,7 +2048,7 @@ def full_closure(a, seeds=None, log=None, deep=True):
         closure.setdefault(n, bi)
     if deep:
         with_name = set(closure.values())
-        with_name.update(r[1] for r in (a.find(n) for n in ('(listfile)', '(attributes)', '(signature)')) if r)
+        with_name.update(r[1] for r in (_find_cached(a, n) for n in ('(listfile)', '(attributes)', '(signature)')) if r)
         nameless = unnamed_blocks(a, with_name)
         if nameless:
             for n, bi in sorted(deep_scan(a, closure, nameless, log=log).items()):
