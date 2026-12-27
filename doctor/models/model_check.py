@@ -1,4 +1,6 @@
 # Finds the imported models that crash or hang the game, and fixes the ones that can be fixed.
+import ctypes
+import json
 import os
 import shutil
 import struct
@@ -10,6 +12,7 @@ from doctor.models import mdxgroups
 from doctor.fix import mdx_struct
 from doctor.models import mdxnodes
 from doctor.mpq import mpqadd
+from doctor.mpq import map_context
 
 
 MODEL_EXTS = ('.mdx', '.mdl')
@@ -240,7 +243,7 @@ def upgrade_layout(data):
     return new
 
 
-def portrait_models(a):
+def _portrait_models(a):
     from doctor.fix import inflated_counts
     out = {}
     try:
@@ -262,6 +265,24 @@ def portrait_models(a):
                 except Exception:
                     pass
     return out
+
+
+def portrait_models(a):
+    chave = None
+    try:
+        chave = unprotect._memo_key(a)
+    except Exception:
+        chave = None
+    if chave:
+        try:
+            from doctor.data import memo
+            v = memo.once('portraits1', chave, lambda: [list(x) for x in _portrait_models(a).items()],
+                          lambda x: isinstance(x, list))
+            if isinstance(v, list):
+                return dict((x[0], x[1]) for x in v if isinstance(x, list) and len(x) == 2)
+        except Exception:
+            pass
+    return _portrait_models(a)
 
 
 def check_model(data):
@@ -342,10 +363,7 @@ def _fix_variant(data, mode, name=None):
 
 
 def _names(a):
-    with unprotect.quiet():
-        if unprotect._listfile_status(a)['status'] == 'ok':
-            return unprotect.listfile_names(a)
-        return unprotect.map_names(a)
+    return map_context.name_list(a)
 
 
 def _models(a, names, progress):
@@ -362,7 +380,7 @@ def _models(a, names, progress):
 
 def _open(path):
     try:
-        return unprotect._open(path), None
+        return map_context.opens(path), None
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
@@ -382,11 +400,72 @@ def _lint_extra(data, model=None):
              'examples': []} for c, n in sorted(lint.items()) if c in LINT_EXTRA]
 
 
+def _full_dll(nat):
+    try:
+        dll = nat.dll
+        if not hasattr(dll, 'mdx_scan_full'):
+            return None
+        if not getattr(dll, '_mdx_full_cfg', False):
+            dll.mdx_scan_full.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
+                                          ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_size_t)]
+            dll.mdx_scan_full.restype = ctypes.c_int
+            dll.mdx_scan_free.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+            dll.mdx_scan_free.restype = None
+            dll._mdx_full_cfg = True
+        return dll
+    except Exception:
+        return None
+
+
+def _full_nativo(dll, data, game, sanity):
+    try:
+        b = bytes(data)
+        p, n = ctypes.c_void_p(), ctypes.c_size_t()
+        rc = dll.mdx_scan_full(b, len(b), 1 if game else 0, 1 if sanity else 0, ctypes.byref(p), ctypes.byref(n))
+        if rc != 0 or not p.value:
+            return None
+        try:
+            raw = ctypes.string_at(p.value, n.value)
+        finally:
+            dll.mdx_scan_free(p, n.value)
+        got = json.loads(raw.decode('utf-8'))
+        issues = got.get('issues') or []
+        for it in issues:
+            if it.get('code') == 'mdx_emitter_time':
+                exs = it.get('examples') or []
+                for k, ex in enumerate(exs):
+                    a = ex.find('\u0100')
+                    b2 = ex.find('\u0101', a + 1) if a >= 0 else -1
+                    if a >= 0 and b2 > a:
+                        bits = int(ex[a + 1:b2], 16)
+                        num = str(struct.unpack('<f', struct.pack('<I', bits))[0])
+                        exs[k] = ex[:a] + num + ex[b2 + 1:]
+        return issues, bool(got.get('camera'))
+    except Exception:
+        return None
+
+
 def scan(path, progress=None, sanity=False, version=None):
     p = progress or _nothing
     out = {'models': [], 'checked': 0, 'skipped': []}
+    nat = None
+    dll_full = None
+    game = False
     if sanity:
         from doctor.fix import mdx_sanity
+        try:
+            from doctor.models import mdx_native
+            nat = mdx_native.load_data()
+            if nat is not None:
+                dll_full = _full_dll(nat)
+                try:
+                    game = mdx_sanity._classic(version)
+                except Exception:
+                    nat = None
+                    dll_full = None
+        except Exception:
+            nat = None
+            dll_full = None
         out['sanity'] = {'checked': 0, 'models': [], 'by_code': {}, 'skipped': []}
     p('Reading the map')
     a, err = _open(path)
@@ -400,25 +479,50 @@ def scan(path, progress=None, sanity=False, version=None):
         if data is None:
             out['skipped'].append({'file': name, 'reason': 'cannot be read'})
             continue
-        try:
-            problems = check_model(data)
-        except ValueError as e:
-            out['skipped'].append({'file': name, 'reason': str(e)})
-            continue
+        if sanity and _bi is not None and map_context.active_body():
+            try:
+                from doctor.viewers import map_files
+                _refs = map_files.model_refs(data)
+            except Exception:
+                _refs = None
+            if _refs is not None:
+                map_context.store_model_refs(a, _bi, _refs)
+        problems = None
+        issues = None
+        cam = None
+        if dll_full is not None:
+            got = _full_nativo(dll_full, data, game, sanity)
+            if got is not None:
+                issues, cam = got
+                problems = []
+        if problems is None:
+            try:
+                problems = check_model(data)
+            except ValueError as e:
+                out['skipped'].append({'file': name, 'reason': str(e)})
+                continue
         out['checked'] += 1
         if problems:
             out['models'].append({'file': name, 'problems': problems})
-        if name.lower() in portraits and camera_at_risk(data):
+        if name.lower() in portraits and (camera_at_risk(data) if cam is None else cam):
             out['portraits'].append(name)
         if sanity:
-            try:
-                model = mdx_struct.read(data)
-                issues = mdx_sanity.check(data, version, model)
-            except (ValueError, struct.error, IndexError) as e:
-                out['sanity']['skipped'].append({'file': name, 'reason': str(e)[:80]})
-                continue
-            out['sanity']['checked'] += 1
-            issues = issues + _lint_extra(data, model)
+            if issues is not None:
+                out['sanity']['checked'] += 1
+            else:
+                if nat is not None:
+                    issues = nat.scan(data, game)
+                    if issues is not None:
+                        out['sanity']['checked'] += 1
+                if issues is None:
+                    try:
+                        model = mdx_struct.read(data)
+                        issues = mdx_sanity.check(data, version, model)
+                    except (ValueError, struct.error, IndexError) as e:
+                        out['sanity']['skipped'].append({'file': name, 'reason': str(e)[:80]})
+                        continue
+                    out['sanity']['checked'] += 1
+                    issues = issues + _lint_extra(data, model)
             if issues:
                 out['sanity']['models'].append({'file': name, 'issues': issues})
                 for code in sorted(set(i['code'] for i in issues)):
