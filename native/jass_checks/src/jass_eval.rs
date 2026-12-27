@@ -1,7 +1,8 @@
-// The first threads of a JASS script, their cost and the file names it builds, in Rust, the same steps and operations as jass_eval.py.
-use super::{give, input, on_big_stack, parse, Func, FxMap, Item, Op, Script, St, E, LK, P};
+// The first threads of a JASS script, their cost and the file names it builds, in Rust over the cached parsed trees, the same steps and operations as jass_eval.py.
+use super::{give, input, on_big_stack, parse, parse_cached, CachedTree, Func, FxMap, Item, Op, Script, St, E, LK, P};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const MAX_ARRAY: i32 = 32768;
@@ -1350,7 +1351,7 @@ impl<'t> Interp<'t> {
         Ok(())
     }
 
-    fn init_globals(&mut self, trees: &'t [Script<'t>]) -> R<()> {
+    fn init_globals(&mut self, trees: &'t [&'t Script<'static>]) -> R<()> {
         for t in trees {
             for item in &t.items {
                 let Item::Globals(b) = item else { continue };
@@ -1390,7 +1391,7 @@ impl<'t> Interp<'t> {
         Ok(())
     }
 
-    fn whole(&mut self, trees: &'t [Script<'t>]) -> R<()> {
+    fn whole(&mut self, trees: &'t [&'t Script<'static>]) -> R<()> {
         self.init_globals(trees)?;
         for n in [&b"config"[..], b"main"] {
             if self.functions.contains_key(n) {
@@ -1421,7 +1422,7 @@ impl<'t> Interp<'t> {
         }
     }
 
-    fn text_of(&mut self, e: &Node, seconds: f64, trees: &'t [Script<'t>]) -> R<Option<Text>> {
+    fn text_of(&mut self, e: &Node, seconds: f64, trees: &'t [&'t Script<'static>]) -> R<Option<Text>> {
         let mut tried = Vec::new();
         for round in 0..4 {
             let before = self.inert;
@@ -1460,7 +1461,7 @@ impl<'t> Interp<'t> {
         Ok(None)
     }
 
-    fn writers(&mut self, g: u32, trees: &'t [Script<'t>]) -> Vec<u32> {
+    fn writers(&mut self, g: u32, trees: &'t [&'t Script<'static>]) -> Vec<u32> {
         fn sets(body: &[St], name: &[u8]) -> bool {
             body.iter().any(|s| stmt_sets(s, name))
         }
@@ -1896,7 +1897,7 @@ fn texts(data: &[u8]) -> Option<Vec<&[u8]>> {
 
 fn interpreter<'t>(
     handles: &[u8],
-    trees: &'t [Script<'t>],
+    trees: &'t [&'t Script<'static>],
     budget: i64,
     seconds: f64,
     early: f64,
@@ -1965,10 +1966,11 @@ fn limits(data: &[u8], budget: i64, seconds: f64, early: f64, limit: u32) -> Res
     if parts.len() < 2 || !seconds.is_finite() || seconds < 0.0 {
         return Err(3);
     }
-    let mut trees = Vec::new();
+    let mut cached: Vec<Arc<CachedTree>> = Vec::new();
     for t in &parts[1..] {
-        trees.push(parse(t).map_err(|_| 1)?);
+        cached.push(parse_cached(t).map_err(|_| 1)?);
     }
+    let trees: Vec<&Script<'static>> = cached.iter().map(|c| c.script()).collect();
     let mut it = interpreter(parts[0], &trees, budget, seconds, early, limit);
     let complete = match it.whole(&trees) {
         Ok(()) => true,
@@ -2060,10 +2062,11 @@ fn file_names(data: &[u8], l: &Limits) -> Result<Vec<u8>, i32> {
     if returned.len() != expressions.len() || asked.items.len() != expressions.len() {
         return Err(1);
     }
-    let mut trees = Vec::new();
+    let mut cached: Vec<Arc<CachedTree>> = Vec::new();
     for t in &parts[3..] {
-        trees.push(parse(t).map_err(|_| 1)?);
+        cached.push(parse_cached(t).map_err(|_| 1)?);
     }
+    let trees: Vec<&Script<'static>> = cached.iter().map(|c| c.script()).collect();
     let mut it = interpreter(parts[0], &trees, l.budget, l.seconds, l.early, l.limit);
     let mut kept = Vec::new();
     for n in it.native_types.keys().copied() {
