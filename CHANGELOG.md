@@ -3,6 +3,165 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 4.0.0 (2026-12-27)
+
+### Performance
+
+I spent five rounds moving the Doctor's heaviest map analysis paths into native code (Rust and Blood), and sharing the work that several checks used to repeat. The Python engine is still there as the fallback for every native library, and every target was required to return the same results as the Python path before I kept it.
+
+The map used for the benchmarks is FNF RPG J 76 Reforged (`FNF_RPG_J_76_Reforged.w3x`), on the Linux server, in seconds. Some runs were done with other sessions using the machine, so the numbers have a small margin; every rounded table below compares runs from the same machine and the same round. "Cold" means a fresh `DOCTOR_CACHE` for that operation, "warm" means the same operation repeated with the cache already filled. "Python-only" means all native flags turned off.
+
+### What changed
+
+- **Round 1:** native CASC storage tree and TVFS reads, native MDX model walk, a native graphics-layer kernel for `modos_graficos`, and Blood kernels for the object tables (read and write).
+- **Round 2:** native JASS/Lua analysis for `single_player`, native script rules, native string/texture/model-citation checks, and native lint scans (local branch audit and FDF parsing/rules).
+- **Round 3:** one shared archive, name index and lookup cache per map (`map_context`); lazy compact CASC cache entry and lazy game paths; Blood name lookup and scan kernels; script rules over the shared JASS stream.
+- **Round 4:** Blood numeric-name search and path-prefix kernels; faster `single_player` stream and WTS parsing; batch MPQ block validation, xor-mask scans and JPEG alpha-flat checks; native full MDX check (structure, camera and group limits) and cached game tables for the remaining checks.
+- **Round 5:** native compact CASC index/cache builder; native parsed-tree cache in the JASS checks with a Rust `runtime_names` static pass; Blood icon-twin name kernel and derived-name/name-map caches; a new native shared game-tree index for game paths, graphics modes, FDF and game-shadow checks. Once the cold path was native, `files` also stopped rebuilding the CASC index and name set in Python.
+
+### Benchmarks: native engine versus Python-only engine
+
+Same 4.0.0 build, on FNF RPG J 76 Reforged, each operation in a fresh process:
+
+| Operation | Python-only | Native (4.0.0) | Result |
+|---|---:|---:|---:|
+| `files --json` | 55.9 s | 5.5 s | ~10x |
+| `check --json` | 74.8 s | 13.6 s | ~5.5x |
+| `check_items` | 45.7 s | 8.4 s | ~5.4x |
+| `import_lint` | 37.9 s | 4.5 s | ~8.4x |
+| `modos_graficos.scan` | 39.2 s | 5.6 s | ~7.0x |
+| `fdf_lint.lint` | 38.3 s | 4.6 s | ~8.3x |
+| `sombra_jogo.scan` | 37.4 s | 4.6 s | ~8.1x |
+| `sombra_jogo.core_files` | 37.3 s | 4.4 s | ~8.5x |
+| `nomes_do_mapa` | 34.5 s | 3.7 s | ~9.3x |
+| `runtime_names.file_names` | 11.6 s | 1.8 s | ~6.4x |
+| `single_player.analyze` | 6.5 s | 1.7 s | ~3.8x |
+
+All eleven operations returned identical output digests with the native flags on and off; `files --json` produced the same 360,704 bytes and the same sha256 (`dbb19b6102931a0f`).
+
+### Benchmarks: end-to-end on FNF
+
+| Command | Before (3.0.40) | 4.0.0 cold | 4.0.0 warm |
+|---|---:|---:|---:|
+| `files --json` | 10.80 s | 5.70 s | 1.97 s |
+| `check --json` | 30.08 s | 12.88 s | 8.81 s |
+| `check_items` | 54.51 s (before round 3) | 8.00 s | 3.28 s |
+
+### Benchmarks: round by round
+
+Each pair is the measurement taken in that round, before and after the change; the map is FNF RPG J 76 Reforged unless noted. Isolated targets use the shared context already established by the earlier rounds.
+
+**Round 1**
+
+| Target | Before | After |
+|---|---:|---:|
+| `files --json` (CLI) | 10.80 s | 9.20 s |
+| `check --json` (CLI) | 30.08 s | 25.02 s |
+| `CascWC3()` native vs Python | 1.80 s | 0.85 s |
+| `model_check.scan` | 11.82 s | 9.29 s |
+| `model_check` per model (628 cases) | 6.48 s | 1.53 s |
+| `modos_graficos.scan` | 2.34 s | 2.00 s |
+| Seven-scan probe total | 95.0 s | 38.6 s |
+
+**Round 2**
+
+| Target | Before | After |
+|---|---:|---:|
+| `single_player.analyze` | 5.18 s | 0.99 s |
+| `script_rule_items` | 4.25 s | 0.71 s |
+| `script_rule_items` (NOX RPG B4.2) | 8.97 s | 1.39 s |
+| `local_branch_audit` | 2.58 s | 0.43 s |
+| `fdf_lint.lint` | 8.97 s | 7.45 s |
+| `game_frame_names` | 0.290 s | 0.031 s |
+| `fdf_lint.lint_text` | 0.360 s | 0.044 s |
+| `kk_textures` encrypted name scan | 0.576 s | 0.128 s |
+| `xor4` batch scan | 2.06 s | 1.20 s |
+
+**Round 3**
+
+| Target | Before | After |
+|---|---:|---:|
+| `check --json` | 100.51 s | 21.08 s |
+| `check_items` | 54.51 s | 11.82 s |
+| `files --json` (CLI) | 9.803 s | 5.553 s |
+| `nomes_do_mapa` | 11.67 s | 4.27 s |
+| `nomes_derivados` | 5.94 s | 0.72 s |
+| `fdf_lint.lint` | 11.41 s | 6.16 s |
+| `sombra_jogo.scan` | 10.74 s | 6.13 s |
+| `modos_graficos.scan` | 12.15 s | 7.09 s |
+| `model_check.scan` | 10.87 s | 5.99 s |
+| `model_paths.scan` | 11.94 s | 6.34 s |
+| `disabled_icons.missing_icons` | 10.48 s | 5.49 s |
+| `native_loader.scan` | 9.98 s | 5.13 s |
+| `blp_check.scan_map` | 10.10 s | 5.17 s |
+| `script_rule_items` | 0.68 s | 0.53 s |
+
+**Round 4**
+
+| Target | Before | After |
+|---|---:|---:|
+| `check --json` (fresh process) | 21.08 s | 15.21 s |
+| `check_items` (fresh process) | 11.82 s | 10.35 s |
+| `files --json` (warm) | 5.553 s | 3.40 s |
+| `script_rule_items` | 4.62 s | 0.45 s |
+| `script_rule_items` (NOX RPG B4.2) | 9.01 s | 1.36 s |
+| `single_player.analyze` (Python vs native) | 6.86 s | 0.95 s |
+| `model_check.scan` | 5.94 s | 1.94 s |
+| `requirement_check.scan` | 2.19 s | 0.28 s |
+| `xor4.conta` | 1.18 s | 0.36 s |
+| `xor4.sonda` | 0.256 s | 0.10 s |
+| `kk_textures.scan` | 0.218 s | 0.132 s |
+| `valida_leve_lote` | 0.127 s | 0.042 s |
+| `blp_check.scan_map` (cold) | 0.522 s | 0.462 s |
+| `blp_check.scan_map` (warm) | 0.176 s | 0.130 s |
+| `reforged_check._script_items` | ~3.3-3.6 s | ~2.2-2.6 s |
+| `single_player.analyze` (warm) | ~1.0 s | ~0.4-0.6 s |
+| `wc3_versoes.detect_parts` | ~0.68-0.74 s | ~0.25-0.28 s |
+| `single_player.read_map` WTS strings | 0.156 s | 0.029 s |
+| `prefixos_de_caminho` | 0.25 s | 0.03 s |
+| `map_files.list_files` | 5.95 s | 4.4-4.7 s |
+| `files --json` (warm) | 4.14 s | 3.18 s |
+| `files --json` (cold) | ~11 s | ~9.5 s |
+
+**Round 5**
+
+| Target | Before | After |
+|---|---:|---:|
+| `files --json` (cold) | 10.8 s | 8.2 s |
+| `files --json` (warm) | 3.0 s | 2.9 s |
+| `check --json` (cold) | 20.8 s | 20.1 s |
+| `check_items` (cold) | 10.7 s | 8.8 s |
+| `CascWC3()` cold | 2.58 s | 0.81 s |
+| `CascWC3()` warm | 0.043 s | 0.021 s |
+| `import_lint.lint` cold | 7.65 s | 5.11 s |
+| `import_lint` in Files job | 0.446 s | 0.227 s |
+| `modos_graficos.scan` | 2.456 s | 1.479 s |
+| `modos_graficos.scan` (second call) | 0.358 s | 0.267 s |
+| `sombra_jogo.scan` | 0.528 s | 0.403 s |
+| `sombra_jogo.core_files` | 0.355 s | 0.329 s |
+| `modos_graficos.scan` inside `check_items` | 0.656 s | 0.353 s |
+| `fdf_lint.lint` inside `check_items` | 0.117 s | 0.066 s |
+| `runtime_names.file_names` (fresh) | 1.046 s | 0.674 s |
+| `runtime_names.file_names` (warm stream) | 0.564 s | 0.349 s |
+| `single_player.analyze` | 0.656 s | 0.399 s |
+| `reforged_check._script_items` | 2.004 s | 1.465 s |
+| `reforged_check.thread_items` | 0.545 s | 0.227 s |
+| `nomes_derivados` | 1.14-1.26 s | 0.76 s |
+| `nomes_do_mapa` | 4.39 s | 3.34-3.78 s |
+| `files --json` (cold) | 9.35 s | 7.99 s |
+| `files --json` (warm) | 3.14 s | 2.2 s |
+
+### Equivalence
+
+Every round kept the exact outputs: `check --json` digest `9cff6c449166e113`, `check_items` digest `d3c10119120b74a4`, `files --json` bytes and sha256, `import_lint` digest, `modos_graficos`, `fdf_lint`, `sombra_jogo`, `runtime_names`, `single_player`, `nomes_do_mapa` and `script_rule_items` were identical across the Python and native paths on FNF RPG J 76, FNF 1.36.1, NOX RPG B4.2, Dream Realm 2 RPG 10.2 and Fantasy World RPG 15.03. The suite of native-vs-Python checks covers 37,900 string/texture/model-citation cases, 8,215 I/O cases, the CASC index and cache bytes (175,346 files and 87,103 keys), 53 single-player scripts and the Blood kernels; all returned zero differences. Disabling any native library or the shared context (`DOCTOR_BLOOD=0`, `CASC_NATIVO=0`, `MAP_CONTEXT=0`, `GAME_TREE_NATIVO=0`, `MDX_NATIVO=0`, among others) runs the same operations with the Python fallback and the same digests.
+
+### Known limits
+
+- Nothing in this release was tested in the game. The release was checked by the translation gate, the assembly's own tests, the native-vs-Python proofs and the host-built binaries' version and reference runs.
+- The acceptance battery ran against an empty map list in the Linux server clone (`testes/mapas` is not present there), so it verified the report path only; the map-by-map battery was not run.
+- The full smoke suite ran on the Linux server: 957 passed and 55 failed in the first pass. The failures were sandbox limits (missing test maps, Windows-only helpers, missing cheat-pack data and Windows path rules active in the same process); the two real regressions it found (a proof script importing the product layer, and version 3 object files with more than one set) were fixed and their sections pass in isolation. The `testa_binario` suite was not run in this Linux session; the binaries were built and version-checked by the host build.
+- Ports made by earlier versions need to be ported again to get the fixes from 3.0.40 and older.
+
 ## 3.0.40 (2026-12-25)
 
 ### Fixed
