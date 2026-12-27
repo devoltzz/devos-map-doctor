@@ -1,0 +1,3652 @@
+namespace blood_kernels
+
+pub fn main() -> u8 {
+    0
+}
+
+fn rd_u32(d: [u8], p: u64) -> u32 {
+    d[p].to_u32() | (d[p + 1].to_u32() << 8) | (d[p + 2].to_u32() << 16) | (d[p + 3].to_u32() << 24)
+}
+
+fn wr_u32(mut out: [u8], p: u64, v: u32) {
+    out[p] = (v & 0xFF).to_u8()
+    out[p + 1] = ((v >> 8) & 0xFF).to_u8()
+    out[p + 2] = ((v >> 16) & 0xFF).to_u8()
+    out[p + 3] = ((v >> 24) & 0xFF).to_u8()
+}
+
+fn is_alnum4(d: [u8], p: u64) -> bool {
+    let i: u64 = 0
+    while i < 4 {
+        let c = d[p + i]
+        let ok = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+        if !ok {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn parse_mod(d: [u8], mut pos: u64, end: u64, com_nivel: bool) -> bool {
+    if pos + 8 > end {
+        return false
+    }
+    let tipo = rd_u32(d, pos + 4)
+    pos += 8
+    if com_nivel {
+        if pos + 8 > end {
+            return false
+        }
+        pos += 8
+    }
+    if tipo == 0 || tipo == 1 || tipo == 2 {
+        if pos + 4 > end {
+            return false
+        }
+        pos += 4
+    } else if tipo == 3 {
+        let achar = false
+        while pos < end {
+            if d[pos] == 0 {
+                achar = true
+                pos += 1
+                break
+            }
+            pos += 1
+        }
+        if !achar {
+            return false
+        }
+    } else {
+        return false
+    }
+    if pos + 4 > end {
+        return false
+    }
+    pos += 4
+    true
+}
+
+fn parse_obj_file(req: [u8], base: u64, len: u64, com_nivel: bool, mut fora: Set<u32>) -> bool {
+    let end = base + len
+    if len < 12 {
+        return false
+    }
+    let ver = rd_u32(req, base)
+    if ver < 1 || ver > 3 {
+        return false
+    }
+    let pos = base + 4
+    let tabela: u32 = 0
+    while tabela < 2 {
+        if pos + 4 > end {
+            return false
+        }
+        let n = rd_u32(req, pos)
+        pos += 4
+        let k: u32 = 0
+        while k < n {
+            if pos + 8 > end {
+                return false
+            }
+            let novo = pos + 4
+            if tabela == 1 && !is_alnum4(req, novo) {
+                let v = (req[novo].to_u32() << 24) | (req[novo + 1].to_u32() << 16) |
+                        (req[novo + 2].to_u32() << 8) | req[novo + 3].to_u32()
+                fora.insert(v)
+            }
+            pos += 8
+            if ver >= 3 {
+                if pos + 4 > end {
+                    return false
+                }
+                let ncj = rd_u32(req, pos)
+                pos += 4
+                if ncj.to_u64() > (end - pos) / 8 {
+                    return false
+                }
+                let cj: u32 = 0
+                while cj < ncj {
+                    if pos + 8 > end {
+                        return false
+                    }
+                    let cnt = rd_u32(req, pos + 4)
+                    pos += 8
+                    let m: u32 = 0
+                    while m < cnt {
+                        if !parse_mod(req, mut pos, end, com_nivel) {
+                            return false
+                        }
+                        m += 1
+                    }
+                    cj += 1
+                }
+            } else {
+                if pos + 4 > end {
+                    return false
+                }
+                let cnt = rd_u32(req, pos)
+                pos += 4
+                let m: u32 = 0
+                while m < cnt {
+                    if !parse_mod(req, mut pos, end, com_nivel) {
+                        return false
+                    }
+                    m += 1
+                }
+            }
+            k += 1
+        }
+        tabela += 1
+    }
+    if pos > end {
+        return false
+    }
+    while pos < end {
+        if req[pos] != 0 {
+            return false
+        }
+        pos += 1
+    }
+    true
+}
+
+fn is_space(c: u8) -> bool {
+    c == 32 || c == 9 || c == 10 || c == 13 || c == 12 || c == 11
+}
+
+fn skip_space(d: [u8], mut pos: u64, end: u64) {
+    while pos < end && is_space(d[pos]) {
+        pos += 1
+    }
+}
+
+fn skip_string(d: [u8], mut pos: u64, end: u64) -> bool {
+    pos += 1
+    while pos < end {
+        let c = d[pos]
+        if c == 92 {
+            if pos + 1 >= end {
+                return false
+            }
+            pos += 2
+        } else if c == 34 {
+            pos += 1
+            return true
+        } else {
+            pos += 1
+        }
+    }
+    false
+}
+
+fn rawcode_units(d: [u8], mut pos: u64, end: u64) -> bool {
+    let k: u32 = 0
+    while k < 4 {
+        if pos >= end {
+            return false
+        }
+        let c = d[pos]
+        if c == 92 {
+            if pos + 1 >= end {
+                return false
+            }
+            pos += 2
+        } else if c == 39 {
+            return false
+        } else {
+            pos += 1
+        }
+        k += 1
+    }
+    if pos >= end || d[pos] != 39 {
+        return false
+    }
+    pos += 1
+    true
+}
+
+@overflow(wrap)
+fn rawcode_val(d: [u8], a: u64, b: u64) -> u32 {
+    let v: u32 = 0
+    let i = a
+    while i < b {
+        if d[i] == 92 && i + 1 < b && d[i + 1] != 10 {
+            let c = d[i + 1]
+            v = v * 256 + (c.to_u32() - (if c >= 128 { 256 } else { 0 }))
+            i += 2
+        } else {
+            let c = d[i]
+            v = v * 256 + (c.to_u32() - (if c >= 128 { 256 } else { 0 }))
+            i += 1
+        }
+    }
+    v
+}
+
+@overflow(wrap)
+fn soma_valor(d: [u8], a1: u64, b1: u64, a2: u64, b2: u64) -> u32 {
+    rawcode_val(d, a1, b1) + rawcode_val(d, a2, b2)
+}
+
+fn try_soma(d: [u8], pos: u64, end: u64, fora: Set<u32>) -> i32 {
+    let p = pos + 1
+    skip_space(d, mut p, end)
+    if p >= end || d[p] != 39 {
+        return 0
+    }
+    p += 1
+    let a1 = p
+    if !rawcode_units(d, mut p, end) {
+        return 0
+    }
+    let b1 = p - 1
+    skip_space(d, mut p, end)
+    if p >= end || d[p] != 43 {
+        return 0
+    }
+    p += 1
+    skip_space(d, mut p, end)
+    if p >= end || d[p] != 39 {
+        return 0
+    }
+    p += 1
+    let a2 = p
+    if !rawcode_units(d, mut p, end) {
+        return 0
+    }
+    let b2 = p - 1
+    skip_space(d, mut p, end)
+    if p >= end || d[p] != 41 {
+        return 0
+    }
+    p += 1
+    let v = soma_valor(d, a1, b1, a2, b2)
+    if fora.contains(v) {
+        (p - pos).to_i32()
+    } else {
+        (-(p - pos).to_i32())
+    }
+}
+
+fn try_raw(d: [u8], pos: u64, end: u64) -> u64 {
+    let p = pos + 1
+    if !rawcode_units(d, mut p, end) {
+        return 0
+    }
+    p - pos
+}
+
+fn scan_script(d: [u8], base: u64, len: u64, fora: Set<u32>) -> u32 {
+    let end = base + len
+    let i = base
+    let somas: u32 = 0
+    while i < end {
+        let c = d[i]
+        if c == 34 {
+            let p = i
+            if skip_string(d, mut p, end) {
+                i = p
+            } else {
+                i += 1
+            }
+        } else if c == 47 && i + 1 < end && d[i + 1] == 47 {
+            i += 2
+            while i < end && d[i] != 10 && d[i] != 13 {
+                i += 1
+            }
+        } else if c == 40 {
+            let r = try_soma(d, i, end, fora)
+            if r > 0 {
+                somas += 1
+                i += r.to_u64()
+            } else if r < 0 {
+                i += (-r).to_u64()
+            } else {
+                i += 1
+            }
+        } else if c == 39 {
+            let n = try_raw(d, i, end)
+            if n > 0 {
+                i += n
+            } else {
+                i += 1
+            }
+        } else {
+            i += 1
+        }
+    }
+    somas
+}
+
+@export("bk_ids_embaralhados")
+pub fn bk_ids_embaralhados(req: [u8], mut out: [u8]) -> i64 {
+    if out.len() < 12 {
+        return -1
+    }
+    if req.len() < 4 {
+        return -2
+    }
+    let nfiles = rd_u32(req, 0)
+    let pos: u64 = 4
+    let fora = Set.new<u32>()
+    let f: u32 = 0
+    while f < nfiles {
+        if pos + 8 > req.len() {
+            wr_u32(mut out, 0, 2)
+            return 12
+        }
+        let com_nivel = rd_u32(req, pos) != 0
+        let flen = rd_u32(req, pos + 4).to_u64()
+        pos += 8
+        if pos + flen > req.len() {
+            wr_u32(mut out, 0, 2)
+            return 12
+        }
+        if !parse_obj_file(req, pos, flen, com_nivel, mut fora) {
+            wr_u32(mut out, 0, 1)
+            wr_u32(mut out, 4, 0)
+            wr_u32(mut out, 8, 0)
+            return 12
+        }
+        pos += flen
+        f += 1
+    }
+    if pos + 4 > req.len() {
+        wr_u32(mut out, 0, 2)
+        return 12
+    }
+    let slen = rd_u32(req, pos).to_u64()
+    pos += 4
+    if pos + slen > req.len() {
+        wr_u32(mut out, 0, 2)
+        return 12
+    }
+    let emb = fora.len().to_u32()
+    let somas: u32 = if emb > 0 && slen > 0 { scan_script(req, pos, slen, fora) } else { 0 }
+    wr_u32(mut out, 0, 0)
+    wr_u32(mut out, 4, emb)
+    wr_u32(mut out, 8, somas)
+    12
+}
+
+// ---------------------------------------------------------------- MPQ hash and name candidates
+
+@overflow(wrap)
+fn mpq_hash(d: [u8], off: u64, len: u64, crypt: [u32], ht: u32) -> u32 {
+    let s1: u32 = 0x7FED7FED
+    let s2: u32 = 0xEEEEEEEE
+    let i: u64 = 0
+    while i < len {
+        let c0 = d[off + i]
+        let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+        s1 = crypt[((ht << 8) + c.to_u32()).to_u64()] ^ (s1 + s2)
+        s2 = c.to_u32() + s1 + s2 + (s2 << 5) + 3
+        i += 1
+    }
+    s1
+}
+
+@overflow(wrap)
+fn mpq_pair(d: [u8], off: u64, len: u64, crypt: [u32]) -> (u32, u32) {
+    let a1: u32 = 0x7FED7FED
+    let a2: u32 = 0xEEEEEEEE
+    let b1: u32 = 0x7FED7FED
+    let b2: u32 = 0xEEEEEEEE
+    let i: u64 = 0
+    while i < len {
+        let c0 = d[off + i]
+        let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+        let cu = c.to_u32()
+        a1 = crypt[(0x100 + cu).to_u64()] ^ (a1 + a2)
+        a2 = cu + a1 + a2 + (a2 << 5) + 3
+        b1 = crypt[(0x200 + cu).to_u64()] ^ (b1 + b2)
+        b2 = cu + b1 + b2 + (b2 << 5) + 3
+        i += 1
+    }
+    (a1, b1)
+}
+
+fn build_crypt() -> Vec<u32> {
+    let c: Vec<u32> = []
+    let z: u32 = 0
+    while z < 0x500 {
+        c.push(0)
+        z += 1
+    }
+    let seed: u64 = 0x00100001
+    let i: u64 = 0
+    while i < 0x100 {
+        let idx = i
+        while idx < 0x500 {
+            seed = (seed * 125 + 3) % 0x2AAAAB
+            let t = (seed & 0xFFFF) << 16
+            seed = (seed * 125 + 3) % 0x2AAAAB
+            let t2 = t | (seed & 0xFFFF)
+            c.items.set(idx, t2.to_u32())
+            idx += 0x100
+        }
+        i += 1
+    }
+    c
+}
+
+fn pack_s(off: u64, len: u64) -> u64 {
+    (off << 32) | len
+}
+
+fn s_off(x: u64) -> u64 {
+    x >> 32
+}
+
+fn s_len(x: u64) -> u64 {
+    x & 0xFFFFFFFF
+}
+
+fn read_list(req: [u8], mut pos: u64, n: u32, mut out: Vec<u64>) -> bool {
+    let k: u32 = 0
+    while k < n {
+        if pos + 4 > req.len() {
+            return false
+        }
+        let l = rd_u32(req, pos).to_u64()
+        pos += 4
+        if pos + l > req.len() {
+            return false
+        }
+        out.push(pack_s(pos, l))
+        pos += l
+        k += 1
+    }
+    true
+}
+
+fn cmp_bytes(a: [u8], ao: u64, al: u64, b: [u8], bo: u64, bl: u64) -> Ordering {
+    let n = std.num.min(al, bl)
+    let i: u64 = 0
+    while i < n {
+        let x = a[ao + i]
+        let y = b[bo + i]
+        if x < y { return .Less }
+        if x > y { return .Greater }
+        i += 1
+    }
+    if al < bl { .Less } else if al > bl { .Greater } else { .Equal }
+}
+
+fn cmp_packed(arena: [u8], a: u64, b: u64) -> Ordering {
+    cmp_bytes(arena, s_off(a), s_len(a), arena, s_off(b), s_len(b))
+}
+
+fn cmp_upper_candidate(a: [u8], ao: u64, al: u64, b: [u8], bo: u64, bl: u64) -> Ordering {
+    let n = std.num.min(al, bl)
+    let i: u64 = 0
+    while i < n {
+        let x0 = a[ao + i]
+        let x = if x0 >= 97 && x0 <= 122 { x0 - 32 } else { x0 }
+        let y = b[bo + i]
+        if x < y { return .Less }
+        if x > y { return .Greater }
+        i += 1
+    }
+    if al < bl { .Less } else if al > bl { .Greater } else { .Equal }
+}
+
+fn in_chaves(arena: [u8], off: u64, len: u64, req: [u8], chaves: Vec<u64>) -> bool {
+    let lo: u64 = 0
+    let hi: u64 = chaves.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let r = chaves[mid]
+        let o = cmp_upper_candidate(arena, off, len, req, s_off(r), s_len(r))
+        match o {
+            .Less => { hi = mid },
+            .Greater => { lo = mid + 1 },
+            .Equal => { return true },
+        }
+    }
+    false
+}
+
+fn append_req(mut b: std.bytes.Bytes, d: [u8], off: u64, len: u64) {
+    let i: u64 = 0
+    while i < len {
+        b.push_byte(d[off + i])
+        i += 1
+    }
+}
+
+fn push_digit(mut b: std.bytes.Bytes, d: u8) {
+    b.push_byte(48 + d)
+}
+
+fn add_num(mut arena: std.bytes.Bytes, mut recs: Vec<u64>, req: [u8], p: u64, e: u64, n: u64, width: u32) {
+    let st = arena.len()
+    append_req(mut arena, req, s_off(p), s_len(p))
+    if width == 1 {
+        if n >= 100 { push_digit(mut arena, (n / 100).to_u8()) }
+        if n >= 10 { push_digit(mut arena, ((n / 10) % 10).to_u8()) }
+        push_digit(mut arena, (n % 10).to_u8())
+    } else if width == 2 {
+        push_digit(mut arena, (n / 10).to_u8())
+        push_digit(mut arena, (n % 10).to_u8())
+    } else {
+        push_digit(mut arena, (n / 100).to_u8())
+        push_digit(mut arena, ((n / 10) % 10).to_u8())
+        push_digit(mut arena, (n % 10).to_u8())
+    }
+    append_req(mut arena, req, s_off(e), s_len(e))
+    recs.push(pack_s(st, arena.len() - st))
+}
+
+fn wr_u32_bytes(mut b: std.bytes.Bytes, v: u32) {
+    b.push_byte((v & 0xFF).to_u8())
+    b.push_byte(((v >> 8) & 0xFF).to_u8())
+    b.push_byte(((v >> 16) & 0xFF).to_u8())
+    b.push_byte(((v >> 24) & 0xFF).to_u8())
+}
+
+
+fn byte_at(arena: [u8], r: u64, pos: u64) -> u32 {
+    let l = s_len(r)
+    if pos >= l { 0 } else { arena[s_off(r) + pos].to_u32() }
+}
+
+fn radix_sort(mut recs: Vec<u64>, arena: [u8]) {
+    let n = recs.len()
+    if n < 2 {
+        return
+    }
+    let tmp = Vec.filled(n, 0u64)
+    let tasks: Vec<(u64, u64, u64)> = []
+    tasks.push((0, n, 0))
+    while tasks.len() > 0 {
+        let t = tasks[tasks.len() - 1]
+        tasks.truncate(tasks.len() - 1)
+        let lo = t.0
+        let hi = t.1
+        let pos = t.2
+        if hi - lo > 1 {
+            let counts: [u64; 256] = [0u64; 256]
+            let i = lo
+            while i < hi {
+                let r = recs[i]
+                let l = s_len(r)
+                let b = if pos >= l { 0u32 } else { arena[s_off(r) + pos].to_u32() }
+                counts[b.to_u64()] += 1
+                i += 1
+            }
+            let buckets: u32 = 0
+            let only: u32 = 0
+            let k: u64 = 0
+            while k < 256 {
+                if counts[k] > 0 {
+                    buckets += 1
+                    only = k.to_u32()
+                }
+                k += 1
+            }
+            if buckets == 0 {
+                continue
+            }
+            if buckets == 1 {
+                if only == 0 {
+                    continue
+                }
+                tasks.push((lo, hi, pos + 1))
+                continue
+            }
+            let acc: u64 = lo
+            let j: u64 = 0
+            while j < 256 {
+                let c = counts[j]
+                counts[j] = acc
+                acc += c
+                j += 1
+            }
+            i = lo
+            while i < hi {
+                let r = recs[i]
+                let l = s_len(r)
+                let b = (if pos >= l { 0u32 } else { arena[s_off(r) + pos].to_u32() }).to_u64()
+                let dest = counts[b]
+                tmp.items.set(dest, r)
+                counts[b] = dest + 1
+                i += 1
+            }
+            i = lo
+            while i < hi {
+                recs.items.set(i, tmp[i])
+                i += 1
+            }
+            let st = lo
+            k = 0
+            while k < 256 {
+                let en = counts[k]
+                if en - st > 1 {
+                    tasks.push((st, en, pos + 1))
+                }
+                st = en
+                k += 1
+            }
+        }
+    }
+}
+
+fn cmp_ids(a: u64, b: u64) -> Ordering {
+    if a < b { return .Less }
+    if a > b { return .Greater }
+    .Equal
+}
+
+struct NmCtx {
+    req: [u8]
+    pref: [u64]
+    ph: [u32]
+    sf: [u8]
+    suf: [u64]
+    ex: [u8]
+    ext: [u64]
+    lcp: [u32]
+    np: u64
+    ns: u64
+    ne: u64
+}
+
+fn lcp_pref(req: [u8], oa: u64, la: u64, ob: u64, lb: u64) -> u64 {
+    let n = std.num.min(la, lb)
+    let i: u64 = 0
+    while i < n {
+        if req[oa + i] != req[ob + i] {
+            return i
+        }
+        i += 1
+    }
+    n
+}
+
+fn cmp_cat(req: [u8], ho: u64, hl: u64, da: [u8], to: u64, tl: u64,
+           hb: u64, hbl: u64, db: [u8], tb: u64, tbl: u64) -> Ordering {
+    let la = hl + tl
+    let lb = hbl + tbl
+    let n = std.num.min(la, lb)
+    let i: u64 = 0
+    while i < n {
+        let x = if i < hl { req[ho + i] } else { da[to + i - hl] }
+        let y = if i < hbl { req[hb + i] } else { db[tb + i - hbl] }
+        if x < y { return .Less }
+        if x > y { return .Greater }
+        i += 1
+    }
+    if la < lb { return .Less }
+    if la > lb { return .Greater }
+    .Equal
+}
+
+fn cmp_cand(ctx: NmCtx, sa: u64, pa: u64, sb: u64, pb: u64) -> Ordering {
+    if sa == ctx.np && sb == ctx.np {
+        return cmp_ids(pa, pb)
+    }
+    if sa < ctx.np && sb < ctx.np {
+        if sa == sb {
+            return cmp_ids(pa, pb)
+        }
+        let ra = ctx.pref[sa]
+        let rb = ctx.pref[sb]
+        let oa = s_off(ra)
+        let la = s_len(ra)
+        let ob = s_off(rb)
+        let lb = s_len(rb)
+        let l = if ctx.lcp.len() > 0 {
+            ctx.lcp[sa * ctx.np + sb].to_u64()
+        } else {
+            lcp_pref(ctx.req, oa, la, ob, lb)
+        }
+        let mn = std.num.min(la, lb)
+        if l < mn {
+            let x = ctx.req[oa + l]
+            let y = ctx.req[ob + l]
+            if x < y { return .Less }
+            return .Greater
+        }
+        if la == lb {
+            return cmp_ids(pa, pb)
+        }
+        let ta = ctx.suf[pa]
+        let tb = ctx.suf[pb]
+        if la < lb {
+            return cmp_cat(ctx.req, 0, 0, ctx.sf, s_off(ta), s_len(ta),
+                           ob + la, lb - la, ctx.sf, s_off(tb), s_len(tb))
+        }
+        let r = cmp_cat(ctx.req, 0, 0, ctx.sf, s_off(tb), s_len(tb),
+                        oa + lb, la - lb, ctx.sf, s_off(ta), s_len(ta))
+        match r {
+            .Less => { return .Greater },
+            .Greater => { return .Less },
+            .Equal => { return .Equal },
+        }
+    }
+    if sa == ctx.np {
+        let re = ctx.ext[pa]
+        let rb = ctx.pref[sb]
+        let tb = ctx.suf[pb]
+        return cmp_cat(ctx.req, 0, 0, ctx.ex, s_off(re), s_len(re),
+                       s_off(rb), s_len(rb), ctx.sf, s_off(tb), s_len(tb))
+    }
+    let ra = ctx.pref[sa]
+    let ta = ctx.suf[pa]
+    let re = ctx.ext[pb]
+    cmp_cat(ctx.req, s_off(ra), s_len(ra), ctx.sf, s_off(ta), s_len(ta),
+            0, 0, ctx.ex, s_off(re), s_len(re))
+}
+
+fn heap_menor(ctx: NmCtx, pos: Vec<u64>, sa: u64, sb: u64) -> bool {
+    let pa = pos[sa]
+    let pb = pos[sb]
+    let o = cmp_cand(ctx, sa, pa, sb, pb)
+    match o {
+        .Less => { return true },
+        .Greater => { return false },
+        .Equal => { return sa < sb },
+    }
+}
+
+fn heap_desce(mut heap: Vec<u32>, i0: u64, ctx: NmCtx, pos: Vec<u64>) {
+    let n = heap.len()
+    let i = i0
+    while true {
+        let l = 2 * i + 1
+        if l >= n {
+            return
+        }
+        let r = l + 1
+        let m = l
+        if r < n && heap_menor(ctx, pos, heap[r].to_u64(), heap[l].to_u64()) {
+            m = r
+        }
+        if heap_menor(ctx, pos, heap[m].to_u64(), heap[i].to_u64()) {
+            let t = heap[i]
+            heap.items.set(i, heap[m])
+            heap.items.set(m, t)
+            i = m
+        } else {
+            return
+        }
+    }
+}
+
+fn in_chaves_num(ctx: NmCtx, s: u64, p: u64, chaves: Vec<u64>) -> bool {
+    let tmp = std.bytes.Bytes.with_capacity(256)
+    let rp = ctx.pref[s]
+    append_req(mut tmp, ctx.req, s_off(rp), s_len(rp))
+    let ts = ctx.suf[p]
+    append_req(mut tmp, ctx.sf, s_off(ts), s_len(ts))
+    in_chaves(tmp.view_of(), 0, tmp.len(), ctx.req, chaves)
+}
+
+fn in_chaves_extra(ctx: NmCtx, p: u64, chaves: Vec<u64>) -> bool {
+    let re = ctx.ext[p]
+    in_chaves(ctx.ex, s_off(re), s_len(re), ctx.req, chaves)
+}
+
+fn emit_cand(mut hits: std.bytes.Bytes, ctx: NmCtx, s: u64, p: u64) {
+    let total: u64 = 0
+    let rp: u64 = 0
+    let ts: u64 = 0
+    let re: u64 = 0
+    if s == ctx.np {
+        re = ctx.ext[p]
+        total = s_len(re)
+    } else {
+        rp = ctx.pref[s]
+        ts = ctx.suf[p]
+        total = s_len(rp) + s_len(ts)
+    }
+    wr_u32_bytes(mut hits, total.to_u32())
+    if s == ctx.np {
+        let o = s_off(re)
+        let l = s_len(re)
+        let i: u64 = 0
+        while i < l {
+            let b = ctx.ex[o + i]
+            hits.push_byte(if b == 47 { 92 } else { b })
+            i += 1
+        }
+        return
+    }
+    let op = s_off(rp)
+    let lp = s_len(rp)
+    let i: u64 = 0
+    while i < lp {
+        let b = ctx.req[op + i]
+        hits.push_byte(if b == 47 { 92 } else { b })
+        i += 1
+    }
+    let os = s_off(ts)
+    let ls = s_len(ts)
+    let j: u64 = 0
+    while j < ls {
+        let b = ctx.sf[os + j]
+        hits.push_byte(if b == 47 { 92 } else { b })
+        j += 1
+    }
+}
+
+@overflow(wrap)
+fn hash_num(ph: [u32], s: u64, sf: [u8], rec: u64, crypt: [u32]) -> (u32, u32) {
+    let base = s * 4
+    let a1 = ph[base]
+    let a2 = ph[base + 1]
+    let b1 = ph[base + 2]
+    let b2 = ph[base + 3]
+    let off = s_off(rec)
+    let len = s_len(rec)
+    let i: u64 = 0
+    while i < len {
+        let c0 = sf[off + i]
+        let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+        let cu = c.to_u32()
+        a1 = crypt[(0x100 + cu).to_u64()] ^ (a1 + a2)
+        a2 = cu + a1 + a2 + (a2 << 5) + 3
+        b1 = crypt[(0x200 + cu).to_u64()] ^ (b1 + b2)
+        b2 = cu + b1 + b2 + (b2 << 5) + 3
+        i += 1
+    }
+    (a1, b1)
+}
+
+@overflow(wrap)
+fn bloom_idx(k: u64) -> u64 {
+    let z = k ^ (k >> 32)
+    let m = z * 0x9E3779B97F4A7C15
+    m >> 44
+}
+
+@export("bk_names_initial")
+@overflow(wrap)
+pub fn bk_names_initial(req: [u8], mut out: [u8]) -> i64 {
+    let pos: u64 = 0
+    if req.len() < 4 {
+        return -2
+    }
+    let n_pairs = rd_u32(req, pos)
+    pos += 4
+    if pos + n_pairs.to_u64() * 8 > req.len() {
+        return -2
+    }
+    let flags = Map.new<u64, u8>()
+    let bloom = Vec.filled(16640, 0u64)
+    let pi: u32 = 0
+    while pi < n_pairs {
+        let h1 = rd_u32(req, pos)
+        let h2 = rd_u32(req, pos + 4)
+        let k = (h1.to_u64() << 32) | h2.to_u64()
+        let cur = flags.lookup(k) ?? 0
+        flags.insert(k, cur | 1)
+        let bi = bloom_idx(k)
+        bloom.items.set(bi >> 6, bloom[bi >> 6] | (1u64 << (bi & 63)))
+        pos += 8
+        pi += 1
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_chaves = rd_u32(req, pos)
+    pos += 4
+    let chaves: Vec<u64> = []
+    if !read_list(req, mut pos, n_chaves, mut chaves) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_extras = rd_u32(req, pos)
+    pos += 4
+    let extras: Vec<u64> = []
+    if !read_list(req, mut pos, n_extras, mut extras) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_prefixos = rd_u32(req, pos)
+    pos += 4
+    let pref: Vec<u64> = []
+    if !read_list(req, mut pos, n_prefixos, mut pref) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_exts = rd_u32(req, pos)
+    pos += 4
+    let exts: Vec<u64> = []
+    if !read_list(req, mut pos, n_exts, mut exts) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let teto = rd_u32(req, pos).to_u64()
+    pos += 4
+
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+
+    let ci: u64 = 0
+    while ci < chaves.len() {
+        let r = chaves[ci]
+        let hs = mpq_pair(req, s_off(r), s_len(r), cv)
+        let k = (hs.0.to_u64() << 32) | hs.1.to_u64()
+        let cur = flags.lookup(k) ?? 0
+        flags.insert(k, cur | 2)
+        let bidx = bloom_idx(k)
+        bloom.items.set(bidx >> 6, bloom[bidx >> 6] | (1u64 << (bidx & 63)))
+        ci += 1
+    }
+
+    let np = pref.len()
+    let ph: Vec<u32> = []
+    let pi2: u64 = 0
+    while pi2 < np {
+        let r = pref[pi2]
+        let off = s_off(r)
+        let len = s_len(r)
+        let a1: u32 = 0x7FED7FED
+        let a2: u32 = 0xEEEEEEEE
+        let b1: u32 = 0x7FED7FED
+        let b2: u32 = 0xEEEEEEEE
+        let j: u64 = 0
+        while j < len {
+            let c0 = req[off + j]
+            let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+            let cu = c.to_u32()
+            a1 = cv[(0x100 + cu).to_u64()] ^ (a1 + a2)
+            a2 = cu + a1 + a2 + (a2 << 5) + 3
+            b1 = cv[(0x200 + cu).to_u64()] ^ (b1 + b2)
+            b2 = cu + b1 + b2 + (b2 << 5) + 3
+            j += 1
+        }
+        ph.push(a1)
+        ph.push(a2)
+        ph.push(b1)
+        ph.push(b2)
+        pi2 += 1
+    }
+
+    let sf_arena = std.bytes.Bytes.with_capacity(64 * 1024)
+    let suf_recs: Vec<u64> = []
+    if np > 0 {
+        let ej: u64 = 0
+        while ej < exts.len() {
+            let er = exts[ej]
+            let eo = s_off(er)
+            let el = s_len(er)
+            let n: u64 = 0
+            while n < 1000 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n, 1)
+                n += 1
+            }
+            let n2: u64 = 0
+            while n2 < 10 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n2, 2)
+                n2 += 1
+            }
+            let n3: u64 = 0
+            while n3 < 100 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n3, 3)
+                n3 += 1
+            }
+            ej += 1
+        }
+    }
+    let suf: Vec<u64> = []
+    if suf_recs.len() > 0 {
+        let sfv = sf_arena.view_of()
+        radix_sort(mut suf_recs, sfv)
+        let prev: u64 = 0
+        let have_prev: bool = false
+        let i: u64 = 0
+        while i < suf_recs.len() {
+            let r = suf_recs[i]
+            let same = if have_prev { cmp_packed(sfv, prev, r) == .Equal } else { false }
+            if !same {
+                suf.push(r)
+                prev = r
+                have_prev = true
+            }
+            i += 1
+        }
+    }
+
+    let ex_arena = std.bytes.Bytes.with_capacity(1024 * 1024)
+    let ex_recs: Vec<u64> = []
+    let ei: u64 = 0
+    while ei < extras.len() {
+        let x = extras[ei]
+        if s_len(x) > 0 {
+            let st = ex_arena.len()
+            append_req(mut ex_arena, req, s_off(x), s_len(x))
+            ex_recs.push(pack_s(st, ex_arena.len() - st))
+        }
+        ei += 1
+    }
+    let ext: Vec<u64> = []
+    if ex_recs.len() > 0 {
+        let exv = ex_arena.view_of()
+        radix_sort(mut ex_recs, exv)
+        let prev: u64 = 0
+        let have_prev: bool = false
+        let i: u64 = 0
+        while i < ex_recs.len() {
+            let r = ex_recs[i]
+            let same = if have_prev { cmp_packed(exv, prev, r) == .Equal } else { false }
+            if !same {
+                ext.push(r)
+                prev = r
+                have_prev = true
+            }
+            i += 1
+        }
+    }
+
+    let lcp: Vec<u32> = []
+    if np > 1 && np <= 2048 {
+        let lim = np * np
+        let z: u64 = 0
+        while z < lim {
+            lcp.push(0)
+            z += 1
+        }
+        let i: u64 = 0
+        while i < np {
+            let ai = pref[i]
+            let oi = s_off(ai)
+            let li = s_len(ai)
+            let j: u64 = i + 1
+            while j < np {
+                let bj = pref[j]
+                let oj = s_off(bj)
+                let lj = s_len(bj)
+                let v: u32 = 0
+                if req[oi] == req[oj] {
+                    v = lcp_pref(req, oi, li, oj, lj).to_u32()
+                }
+                lcp.items.set(i * np + j, v)
+                lcp.items.set(j * np + i, v)
+                j += 1
+            }
+            i += 1
+        }
+    }
+
+    let sf_view = sf_arena.view_of()
+    let ex_view = ex_arena.view_of()
+    let ctx = NmCtx {
+        req: req, pref: pref.view_of(), ph: ph.view_of(),
+        sf: sf_view, suf: suf.view_of(), ex: ex_view, ext: ext.view_of(),
+        lcp: lcp.view_of(), np: np, ns: suf.len(), ne: ext.len(),
+    }
+
+    let php = ph.view_of()
+    let nstreams = np + 1
+    let posv_vec = Vec.filled(nstreams, 0u64)
+
+    let heap: Vec<u32> = []
+    let s: u64 = 0
+    while s < np {
+        if suf.len() > 0 {
+            heap.push(s.to_u32())
+        }
+        s += 1
+    }
+    if ext.len() > 0 {
+        heap.push(np.to_u32())
+    }
+    let hn = heap.len()
+    let hi = hn / 2
+    while hi > 0 {
+        hi -= 1
+        heap_desce(mut heap, hi, ctx, posv_vec)
+    }
+
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let nhits = nhits
+    let kept: u64 = 0
+    let prev_s: u64 = 0
+    let prev_p: u64 = 0
+    let have_prev: bool = false
+    while heap.len() > 0 {
+        let cs = heap[0].to_u64()
+        let cp = posv_vec[cs]
+        let same = if have_prev { cmp_cand(ctx, prev_s, prev_p, cs, cp) == .Equal } else { false }
+        if !same {
+            let hs = if cs == np {
+                let re = ctx.ext[cp]
+                mpq_pair(ctx.ex, s_off(re), s_len(re), cv)
+            } else {
+                hash_num(php, cs, ctx.sf, ctx.suf[cp], cv)
+            }
+            let hp = (hs.0.to_u64() << 32) | hs.1.to_u64()
+            let bidx = bloom_idx(hp)
+            let in_bloom = ((bloom[bidx >> 6] >> (bidx & 63)) & 1) != 0
+            let fl: u8 = if in_bloom { flags.lookup(hp) ?? 0 } else { 0 }
+            let em_chave = false
+            if (fl & 2) != 0 {
+                em_chave = if cs == np {
+                    in_chaves_extra(ctx, cp, chaves)
+                } else {
+                    in_chaves_num(ctx, cs, cp, chaves)
+                }
+            }
+            if !em_chave {
+                if kept >= teto {
+                    break
+                }
+                if (fl & 1) != 0 {
+                    emit_cand(mut hits, ctx, cs, cp)
+                    nhits += 1
+                }
+                kept += 1
+            }
+        }
+        prev_s = cs
+        prev_p = cp
+        have_prev = true
+        let npst = cp + 1
+        posv_vec.items.set(cs, npst)
+        let lim = if cs == np { ext.len() } else { suf.len() }
+        if npst < lim {
+            heap_desce(mut heap, 0, ctx, posv_vec)
+        } else {
+            let last = heap.len() - 1
+            let ult = heap[last]
+            heap.truncate(last)
+            if last > 0 {
+                heap.items.set(0, ult)
+                heap_desce(mut heap, 0, ctx, posv_vec)
+            }
+        }
+    }
+
+    let resp = std.bytes.Bytes.with_capacity(16 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -(resp.len().to_i64())
+    }
+    let rv = resp.view_of()
+    let i: u64 = 0
+    while i < rv.len() {
+        out[i] = rv[i]
+        i += 1
+    }
+    resp.len().to_i64()
+}
+
+fn rx_is_hex(c: u8) -> bool {
+    (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)
+}
+
+fn rx_hexval(c: u8) -> u8 {
+    if c >= 48 && c <= 57 { return c - 48 }
+    if c >= 65 && c <= 70 { return c - 55 }
+    c - 87
+}
+
+fn rx_permitido1(c: u8) -> bool {
+    (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) ||
+        c == 95 || c == 45 || c == 46 || c == 40 || c == 41 || c == 91 || c == 93
+}
+
+fn rx_valida_prefixo(v: [u8], n: u64) -> bool {
+    if n == 0 {
+        return false
+    }
+    let clen = n
+    if v[clen - 1] == 10 {
+        clen -= 1
+    }
+    if clen == 0 {
+        return false
+    }
+    let i: u64 = 0
+    while i < clen && rx_permitido1(v[i]) {
+        i += 1
+    }
+    if i == 0 {
+        return false
+    }
+    let segs: u32 = 0
+    while i < clen {
+        if v[i] != 92 && v[i] != 47 {
+            return false
+        }
+        i += 1
+        segs += 1
+        while i < clen && (rx_permitido1(v[i]) || v[i] == 32) {
+            i += 1
+        }
+    }
+    if segs == 0 {
+        return false
+    }
+    let k: u64 = 2
+    while k <= 4 {
+        if clen > k && v[clen - k - 1] == 46 {
+            let j = clen - k
+            let ok = true
+            while j < clen {
+                let c = v[j]
+                if !((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
+                    ok = false
+                }
+                j += 1
+            }
+            if ok {
+                return false
+            }
+        }
+        k += 1
+    }
+    let j2: u64 = 0
+    while j2 < clen {
+        let c = v[j2]
+        if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+            return true
+        }
+        j2 += 1
+    }
+    false
+}
+
+@export("bk_prefixos_caminho")
+pub fn bk_prefixos_caminho(req: [u8], mut out: [u8]) -> i64 {
+    let n = req.len()
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let tmp = std.bytes.Bytes.with_capacity(256)
+    let i: u64 = 0
+    while i < n {
+        while i < n && req[i] != 34 {
+            i += 1
+        }
+        if i >= n {
+            break
+        }
+        let q = i
+        let p = q + 1
+        let units: u64 = 0
+        while p < n && units < 160 {
+            let c = req[p]
+            if c == 34 {
+                break
+            }
+            if c == 92 {
+                if p + 1 < n && req[p + 1] != 10 {
+                    p += 2
+                    units += 1
+                    continue
+                }
+                break
+            }
+            if c == 10 {
+                break
+            }
+            p += 1
+            units += 1
+        }
+        if units >= 1 && p < n && req[p] == 34 {
+            let finish = p
+            let sep = false
+            let b = q + 1
+            while b < finish {
+                if req[b] == 47 || req[b] == 92 {
+                    sep = true
+                    break
+                }
+                b += 1
+            }
+            if sep {
+                tmp.clear()
+                let ok_len = true
+                let x = q + 1
+                while x < finish {
+                    let c = req[x]
+                    if c != 92 {
+                        tmp.push_byte(c)
+                        if tmp.len() > 120 {
+                            ok_len = false
+                            break
+                        }
+                        x += 1
+                        continue
+                    }
+                    x += 1
+                    if x >= finish {
+                        tmp.push_byte(92)
+                        if tmp.len() > 120 {
+                            ok_len = false
+                        }
+                        break
+                    }
+                    let e = req[x]
+                    if e == 120 && x + 2 < finish && rx_is_hex(req[x + 1]) && rx_is_hex(req[x + 2]) {
+                        tmp.push_byte(rx_hexval(req[x + 1]) * 16 + rx_hexval(req[x + 2]))
+                        x += 3
+                    } else if e >= 48 && e <= 57 {
+                        let v: u32 = 0
+                        let cnt: u64 = 0
+                        while x < finish && cnt < 3 && req[x] >= 48 && req[x] <= 57 {
+                            v = v * 10 + (req[x] - 48).to_u32()
+                            x += 1
+                            cnt += 1
+                        }
+                        tmp.push_byte((v & 255).to_u8())
+                    } else {
+                        let val: u8 = if e == 110 { 10 } else if e == 116 { 9 } else if e == 114 { 13 }
+                            else if e == 97 { 7 } else if e == 98 { 8 } else if e == 102 { 12 }
+                            else if e == 118 { 11 } else { e }
+                        tmp.push_byte(val)
+                        x += 1
+                    }
+                    if tmp.len() > 120 {
+                        ok_len = false
+                        break
+                    }
+                }
+                if ok_len && tmp.len() > 0 {
+                    let tv = tmp.view_of()
+                    if rx_valida_prefixo(tv, tv.len()) {
+                        wr_u32_bytes(mut hits, tv.len().to_u32())
+                        hits.push_bytes(tv)
+                        nhits += 1
+                    }
+                }
+            }
+            i = finish + 1
+        } else {
+            i = q + 1
+        }
+    }
+    let resp = std.bytes.Bytes.with_capacity(8 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -(resp.len().to_i64())
+    }
+    let rv = resp.view_of()
+    let j: u64 = 0
+    while j < rv.len() {
+        out[j] = rv[j]
+        j += 1
+    }
+    resp.len().to_i64()
+}
+
+fn ic_low(c: u8) -> u8 {
+    if c >= 65 && c <= 90 { c + 32 } else { c }
+}
+
+fn ic_up(c: u8) -> u8 {
+    if c >= 97 && c <= 122 { c - 32 } else { c }
+}
+
+fn ic_eq_up(d: [u8], off: u64, c: [u8], poff: u64, len: u64) -> bool {
+    let i: u64 = 0
+    while i < len {
+        if ic_up(d[off + i]) != c[poff + i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+@overflow(wrap)
+fn ic_fold(d: [u8], off: u64, len: u64, a10: u32, a20: u32, b10: u32, b20: u32, crypt: [u32])
+        -> (u32, u32, u32, u32) {
+    let a1 = a10
+    let a2 = a20
+    let b1 = b10
+    let b2 = b20
+    let i: u64 = 0
+    while i < len {
+        let c0 = d[off + i]
+        let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+        let cu = c.to_u32()
+        a1 = crypt[(0x100 + cu).to_u64()] ^ (a1 + a2)
+        a2 = cu + a1 + a2 + (a2 << 5) + 3
+        b1 = crypt[(0x200 + cu).to_u64()] ^ (b1 + b2)
+        b2 = cu + b1 + b2 + (b2 << 5) + 3
+        i += 1
+    }
+    (a1, a2, b1, b2)
+}
+
+@export("bk_names_icones")
+@overflow(wrap)
+pub fn bk_names_icones(req: [u8], mut out: [u8]) -> i64 {
+    let pos: u64 = 0
+    if req.len() < 4 {
+        return -2
+    }
+    let n_pairs = rd_u32(req, pos)
+    pos += 4
+    if pos + n_pairs.to_u64() * 8 > req.len() {
+        return -2
+    }
+    let pairs = Set.new<u64>()
+    let bloom = Vec.filled(16640, 0u64)
+    let pi: u32 = 0
+    while pi < n_pairs {
+        let h1 = rd_u32(req, pos)
+        let h2 = rd_u32(req, pos + 4)
+        let k = (h1.to_u64() << 32) | h2.to_u64()
+        pairs.insert(k)
+        let bi = bloom_idx(k)
+        bloom.items.set(bi >> 6, bloom[bi >> 6] | (1u64 << (bi & 63)))
+        pos += 8
+        pi += 1
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_names = rd_u32(req, pos)
+    pos += 4
+    let names: Vec<u64> = []
+    if !read_list(req, mut pos, n_names, mut names) {
+        return -2
+    }
+
+    let consts = std.bytes.Bytes.with_capacity(512)
+    let pastas: Vec<u64> = []
+    for s in ["", "ReplaceableTextures\\CommandButtons\\",
+              "ReplaceableTextures\\CommandButtonsDisabled\\",
+              "ReplaceableTextures\\PassiveButtons\\", "war3mapImported\\"] {
+        let st = consts.len()
+        consts.push_str(s)
+        pastas.push(pack_s(st, consts.len() - st))
+    }
+    let prefs: Vec<u64> = []
+    for s in ["", "BTN", "DISBTN", "PASBTN", "PAS", "ATC", "DISPAS", "DISATC"] {
+        let st = consts.len()
+        consts.push_str(s)
+        prefs.push(pack_s(st, consts.len() - st))
+    }
+    let longs: Vec<u64> = []
+    for s in ["DISBTN", "DISPAS", "DISATC", "PASBTN", "BTN", "PAS", "ATC"] {
+        let st = consts.len()
+        consts.push_str(s)
+        longs.push(pack_s(st, consts.len() - st))
+    }
+    let st_blp = consts.len()
+    consts.push_str(".blp")
+    let r_blp = pack_s(st_blp, consts.len() - st_blp)
+    let cv = consts.view_of()
+
+    let crypt = build_crypt()
+    let cr = crypt.view_of()
+    let ph: Vec<u32> = []
+    let pa0: u64 = 0
+    while pa0 < pastas.len() {
+        let pr = pastas[pa0]
+        let pj0: u64 = 0
+        while pj0 < prefs.len() {
+            let rr = prefs[pj0]
+            let hs0 = ic_fold(cv, s_off(pr), s_len(pr), 0x7FED7FED, 0xEEEEEEEE, 0x7FED7FED, 0xEEEEEEEE, cr)
+            let hs1 = ic_fold(cv, s_off(rr), s_len(rr), hs0.0, hs0.1, hs0.2, hs0.3, cr)
+            ph.push(hs1.0)
+            ph.push(hs1.1)
+            ph.push(hs1.2)
+            ph.push(hs1.3)
+            pj0 += 1
+        }
+        pa0 += 1
+    }
+
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let total: u32 = 0
+    let cores = std.bytes.Bytes.with_capacity(4096)
+    let core_recs: Vec<u64> = []
+    let tmp_core = std.bytes.Bytes.with_capacity(512)
+    let ni: u64 = 0
+    while ni < names.len() {
+        let nr = names[ni]
+        let n_off = s_off(nr)
+        let n_len = s_len(nr)
+        let b_off: u64 = n_off
+        let j: u64 = 0
+        while j < n_len {
+            let c0 = req[n_off + j]
+            if c0 == 92 || c0 == 47 {
+                b_off = n_off + j + 1
+            }
+            j += 1
+        }
+        let b_len = n_off + n_len - b_off
+        let dot: u64 = 0
+        j = 0
+        while j < b_len {
+            if req[b_off + j] == 46 {
+                dot = j + 1
+            }
+            j += 1
+        }
+        let raiz_len: u64 = b_len
+        let ext_off: u64 = b_off
+        let ext_len: u64 = 0
+        if dot > 0 {
+            let di = dot - 1
+            let tem_ponto: bool = false
+            j = 0
+            while j < di {
+                if req[b_off + j] != 46 {
+                    tem_ponto = true
+                    break
+                }
+                j += 1
+            }
+            if tem_ponto {
+                raiz_len = di
+                ext_off = b_off + di
+                ext_len = b_len - di
+            }
+        }
+        let ext_ok: bool = false
+        let is_blp: bool = false
+        if raiz_len >= 2 && ext_len == 4 && req[ext_off] == 46 {
+            let c1 = ic_low(req[ext_off + 1])
+            let c2 = ic_low(req[ext_off + 2])
+            let c3 = ic_low(req[ext_off + 3])
+            if c1 == 98 && c2 == 108 && c3 == 112 {
+                ext_ok = true
+                is_blp = true
+            } else if c1 == 116 && c2 == 103 && c3 == 97 {
+                ext_ok = true
+            } else if c1 == 100 && c2 == 100 && c3 == 115 {
+                ext_ok = true
+            }
+        }
+        if ext_ok {
+            cores.clear()
+            core_recs.clear()
+            let p0len: u64 = 0
+            let li: u64 = 0
+            while li < longs.len() {
+                let lr = longs[li]
+                let ll = s_len(lr)
+                if p0len == 0 && raiz_len > ll && ic_eq_up(req, b_off, cv, s_off(lr), ll) {
+                    p0len = ll
+                }
+                li += 1
+            }
+            let nnuc: u64 = if p0len > 0 { 2 } else { 1 }
+            let uniq: Vec<u8> = []
+            let ci: u64 = 0
+            while ci < nnuc {
+                let c_off = if ci == 0 { b_off } else { b_off + p0len }
+                let c_len = if ci == 0 { raiz_len } else { raiz_len - p0len }
+                let pj: u64 = 0
+                while pj < prefs.len() {
+                    let pr = prefs[pj]
+                    tmp_core.clear()
+                    append_req(mut tmp_core, cv, s_off(pr), s_len(pr))
+                    append_req(mut tmp_core, req, c_off, c_len)
+                    let dup: bool = false
+                    let cav = cores.view_of()
+                    let k: u64 = 0
+                    while k < core_recs.len() {
+                        let kr = core_recs[k]
+                        if cmp_bytes(cav, s_off(kr), s_len(kr), tmp_core.view_of(), 0, tmp_core.len()) == .Equal {
+                            dup = true
+                            break
+                        }
+                        k += 1
+                    }
+                    if dup {
+                        uniq.push(0)
+                    } else {
+                        uniq.push(1)
+                        let st = cores.len()
+                        cores.push_bytes(tmp_core.view_of())
+                        core_recs.push(pack_s(st, cores.len() - st))
+                    }
+                    pj += 1
+                }
+                ci += 1
+            }
+            ci = 0
+            while ci < nnuc {
+                let c_off = if ci == 0 { b_off } else { b_off + p0len }
+                let c_len = if ci == 0 { raiz_len } else { raiz_len - p0len }
+                let pj: u64 = 0
+                while pj < prefs.len() {
+                    if uniq[ci * prefs.len() + pj] != 0 {
+                        let pr = prefs[pj]
+                        let ne: u64 = if is_blp { 1 } else { 2 }
+                        let ei: u64 = 0
+                        while ei < ne {
+                            let er_off = if ei == 0 { ext_off } else { s_off(r_blp) }
+                            let er_len = if ei == 0 { ext_len } else { s_len(r_blp) }
+                            let pa: u64 = 0
+                            while pa < pastas.len() {
+                                let par = pastas[pa]
+                                let base = (pa * prefs.len() + pj) * 4
+                                let st0 = ic_fold(req, c_off, c_len, ph[base], ph[base + 1], ph[base + 2], ph[base + 3], cr)
+                                let hp: u64 = 0
+                                if ei == 0 {
+                                    let st1 = ic_fold(req, er_off, er_len, st0.0, st0.1, st0.2, st0.3, cr)
+                                    hp = (st1.0.to_u64() << 32) | st1.2.to_u64()
+                                } else {
+                                    let st1 = ic_fold(cv, er_off, er_len, st0.0, st0.1, st0.2, st0.3, cr)
+                                    hp = (st1.0.to_u64() << 32) | st1.2.to_u64()
+                                }
+                                let bidx = bloom_idx(hp)
+                                total += 1
+                                if ((bloom[bidx >> 6] >> (bidx & 63)) & 1) != 0 && pairs.contains(hp) {
+                                    let clen = s_len(par) + s_len(pr) + c_len + er_len
+                                    wr_u32_bytes(mut hits, clen.to_u32())
+                                    hits.push_bytes(cv[s_off(par)..s_off(par) + s_len(par)])
+                                    hits.push_bytes(cv[s_off(pr)..s_off(pr) + s_len(pr)])
+                                    hits.push_bytes(req[c_off..c_off + c_len])
+                                    if ei == 0 {
+                                        hits.push_bytes(req[er_off..er_off + er_len])
+                                    } else {
+                                        hits.push_bytes(cv[s_off(r_blp)..s_off(r_blp) + s_len(r_blp)])
+                                    }
+                                    nhits += 1
+                                }
+                                pa += 1
+                            }
+                            ei += 1
+                        }
+                    }
+                    pj += 1
+                }
+                ci += 1
+            }
+        }
+        ni += 1
+    }
+    let resp = std.bytes.Bytes.with_capacity(12 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    wr_u32_bytes(mut resp, total)
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -(resp.len().to_i64())
+    }
+    let rv = resp.view_of()
+    let j2: u64 = 0
+    while j2 < rv.len() {
+        out[j2] = rv[j2]
+        j2 += 1
+    }
+    resp.len().to_i64()
+}
+
+@export("bk_names_numerados")
+@overflow(wrap)
+pub fn bk_names_numerados(req: [u8], mut out: [u8]) -> i64 {
+    let pos: u64 = 0
+    if req.len() < 4 {
+        return -2
+    }
+    let n_pairs = rd_u32(req, pos)
+    pos += 4
+    if pos + n_pairs.to_u64() * 8 > req.len() {
+        return -2
+    }
+    let pairs = Set.new<u64>()
+    let bloom = Vec.filled(16640, 0u64)
+    let pi: u32 = 0
+    while pi < n_pairs {
+        let h1 = rd_u32(req, pos)
+        let h2 = rd_u32(req, pos + 4)
+        let k = (h1.to_u64() << 32) | h2.to_u64()
+        pairs.insert(k)
+        let bi = bloom_idx(k)
+        bloom.items.set(bi >> 6, bloom[bi >> 6] | (1u64 << (bi & 63)))
+        pos += 8
+        pi += 1
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_pref = rd_u32(req, pos)
+    pos += 4
+    let pref: Vec<u64> = []
+    if !read_list(req, mut pos, n_pref, mut pref) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_exts = rd_u32(req, pos)
+    pos += 4
+    let exts: Vec<u64> = []
+    if !read_list(req, mut pos, n_exts, mut exts) {
+        return -2
+    }
+
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let ph: Vec<u32> = []
+    let si0: u64 = 0
+    while si0 < pref.len() {
+        let r = pref[si0]
+        let off = s_off(r)
+        let len = s_len(r)
+        let a1: u32 = 0x7FED7FED
+        let a2: u32 = 0xEEEEEEEE
+        let b1: u32 = 0x7FED7FED
+        let b2: u32 = 0xEEEEEEEE
+        let j: u64 = 0
+        while j < len {
+            let c0 = req[off + j]
+            let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+            let cu = c.to_u32()
+            a1 = cv[(0x100 + cu).to_u64()] ^ (a1 + a2)
+            a2 = cu + a1 + a2 + (a2 << 5) + 3
+            b1 = cv[(0x200 + cu).to_u64()] ^ (b1 + b2)
+            b2 = cu + b1 + b2 + (b2 << 5) + 3
+            j += 1
+        }
+        ph.push(a1)
+        ph.push(a2)
+        ph.push(b1)
+        ph.push(b2)
+        si0 += 1
+    }
+
+    let sf_arena = std.bytes.Bytes.with_capacity(64 * 1024)
+    let suf_recs: Vec<u64> = []
+    if pref.len() > 0 {
+        let ej: u64 = 0
+        while ej < exts.len() {
+            let er = exts[ej]
+            let eo = s_off(er)
+            let el = s_len(er)
+            let n: u64 = 0
+            while n < 1000 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n, 1)
+                n += 1
+            }
+            let n2: u64 = 0
+            while n2 < 10 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n2, 2)
+                n2 += 1
+            }
+            let n3: u64 = 0
+            while n3 < 100 {
+                add_suffix(mut sf_arena, mut suf_recs, req, eo, el, n3, 3)
+                n3 += 1
+            }
+            ej += 1
+        }
+    }
+    let suf: Vec<u64> = []
+    if suf_recs.len() > 0 {
+        let sfv0 = sf_arena.view_of()
+        radix_sort(mut suf_recs, sfv0)
+        let prev: u64 = 0
+        let have_prev: bool = false
+        let i: u64 = 0
+        while i < suf_recs.len() {
+            let r = suf_recs[i]
+            let same = if have_prev { cmp_packed(sfv0, prev, r) == .Equal } else { false }
+            if !same {
+                suf.push(r)
+                prev = r
+                have_prev = true
+            }
+            i += 1
+        }
+    }
+
+    let sfv = sf_arena.view_of()
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let si: u64 = 0
+    while si < pref.len() {
+        let rp = pref[si]
+        let po = s_off(rp)
+        let pl = s_len(rp)
+        let phb = si * 4
+        let tsp: u64 = 0
+        while tsp < suf.len() {
+            let ts = suf[tsp]
+            let to = s_off(ts)
+            let tl = s_len(ts)
+            let a1 = ph[phb]
+            let a2 = ph[phb + 1]
+            let b1 = ph[phb + 2]
+            let b2 = ph[phb + 3]
+            let i: u64 = 0
+            while i < tl {
+                let c0 = sfv[to + i]
+                let c = if c0 >= 97 && c0 <= 122 { c0 - 32 } else if c0 == 47 { 92 } else { c0 }
+                let cu = c.to_u32()
+                a1 = cv[(0x100 + cu).to_u64()] ^ (a1 + a2)
+                a2 = cu + a1 + a2 + (a2 << 5) + 3
+                b1 = cv[(0x200 + cu).to_u64()] ^ (b1 + b2)
+                b2 = cu + b1 + b2 + (b2 << 5) + 3
+                i += 1
+            }
+            let hp = (a1.to_u64() << 32) | b1.to_u64()
+            let bidx = bloom_idx(hp)
+            if ((bloom[bidx >> 6] >> (bidx & 63)) & 1) != 0 && pairs.contains(hp) {
+                wr_u32_bytes(mut hits, (pl + tl).to_u32())
+                let j: u64 = 0
+                while j < pl {
+                    let b = req[po + j]
+                    hits.push_byte(if b == 47 { 92 } else { b })
+                    j += 1
+                }
+                let k: u64 = 0
+                while k < tl {
+                    let b = sfv[to + k]
+                    hits.push_byte(if b == 47 { 92 } else { b })
+                    k += 1
+                }
+                nhits += 1
+            }
+            tsp += 1
+        }
+        si += 1
+    }
+    let resp = std.bytes.Bytes.with_capacity(8 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -(resp.len().to_i64())
+    }
+    let rv = resp.view_of()
+    let j2: u64 = 0
+    while j2 < rv.len() {
+        out[j2] = rv[j2]
+        j2 += 1
+    }
+    resp.len().to_i64()
+}
+
+fn add_suffix(mut arena: std.bytes.Bytes, mut recs: Vec<u64>, req: [u8], eo: u64, el: u64,
+              n: u64, width: u32) {
+    let st = arena.len()
+    if width == 1 {
+        if n >= 100 { push_digit(mut arena, (n / 100).to_u8()) }
+        if n >= 10 { push_digit(mut arena, ((n / 10) % 10).to_u8()) }
+        push_digit(mut arena, (n % 10).to_u8())
+    } else if width == 2 {
+        push_digit(mut arena, (n / 10).to_u8())
+        push_digit(mut arena, (n % 10).to_u8())
+    } else {
+        push_digit(mut arena, (n / 100).to_u8())
+        push_digit(mut arena, ((n / 10) % 10).to_u8())
+        push_digit(mut arena, (n % 10).to_u8())
+    }
+    append_req(mut arena, req, eo, el)
+    recs.push(pack_s(st, arena.len() - st))
+}
+
+
+@export("bk_names_lookup")
+@overflow(wrap)
+pub fn bk_names_lookup(req: [u8], mut out: [u8]) -> i64 {
+    let pos: u64 = 0
+    if req.len() < 4 {
+        return -2
+    }
+    let n_pairs = rd_u32(req, pos)
+    pos += 4
+    if pos + n_pairs.to_u64() * 8 > req.len() {
+        return -2
+    }
+    let pairs = Set.new<u64>()
+    let pi: u32 = 0
+    while pi < n_pairs {
+        let h1 = rd_u32(req, pos)
+        let h2 = rd_u32(req, pos + 4)
+        pairs.insert((h1.to_u64() << 32) | h2.to_u64())
+        pos += 8
+        pi += 1
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_names = rd_u32(req, pos)
+    pos += 4
+    let names: Vec<u64> = []
+    if !read_list(req, mut pos, n_names, mut names) {
+        return -2
+    }
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let i: u64 = 0
+    while i < names.len() {
+        let r = names[i]
+        let hs = mpq_pair(req, s_off(r), s_len(r), cv)
+        if pairs.contains((hs.0.to_u64() << 32) | hs.1.to_u64()) {
+            wr_u32_bytes(mut hits, i.to_u32())
+            nhits += 1
+        }
+        i += 1
+    }
+    let resp = std.bytes.Bytes.with_capacity(8 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let j: u64 = 0
+    while j < rv.len() {
+        out[j] = rv[j]
+        j += 1
+    }
+    resp.len().to_i64()
+}
+
+@export("bk_names_varredura")
+@overflow(wrap)
+pub fn bk_names_varredura(req: [u8], mut out: [u8]) -> i64 {
+    let pos: u64 = 0
+    if req.len() < 4 {
+        return -2
+    }
+    let n_pairs = rd_u32(req, pos)
+    pos += 4
+    if pos + n_pairs.to_u64() * 8 > req.len() {
+        return -2
+    }
+    let pairs = Set.new<u64>()
+    let pi: u32 = 0
+    while pi < n_pairs {
+        let h1 = rd_u32(req, pos)
+        let h2 = rd_u32(req, pos + 4)
+        pairs.insert((h1.to_u64() << 32) | h2.to_u64())
+        pos += 8
+        pi += 1
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_bases = rd_u32(req, pos)
+    pos += 4
+    let bases: Vec<u64> = []
+    if !read_list(req, mut pos, n_bases, mut bases) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_pastas = rd_u32(req, pos)
+    pos += 4
+    let pastas: Vec<u64> = []
+    if !read_list(req, mut pos, n_pastas, mut pastas) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_ja = rd_u32(req, pos)
+    pos += 4
+    let ja: Vec<u64> = []
+    if !read_list(req, mut pos, n_ja, mut ja) {
+        return -2
+    }
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let teto = rd_u32(req, pos).to_u64()
+    pos += 4
+
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let hits = std.bytes.Bytes.new()
+    let nhits: u32 = 0
+    let feitos: u64 = 0
+    let cand = std.bytes.Bytes.with_capacity(512)
+    let pj: u64 = 0
+    let parar: bool = false
+    while pj < pastas.len() {
+        if parar {
+            break
+        }
+        let pr = pastas[pj]
+        let po = s_off(pr)
+        let pl = s_len(pr)
+        let bj: u64 = 0
+        while bj < bases.len() {
+            if feitos >= teto {
+                parar = true
+                break
+            }
+            let br = bases[bj]
+            cand.clear()
+            if pl > 0 {
+                append_req(mut cand, req, po, pl)
+                cand.push_byte(92)
+            }
+            append_req(mut cand, req, s_off(br), s_len(br))
+            if !in_chaves(cand.view_of(), 0, cand.len(), req, ja) {
+                feitos += 1
+                let hs = mpq_pair(cand.view_of(), 0, cand.len(), cv)
+                if pairs.contains((hs.0.to_u64() << 32) | hs.1.to_u64()) {
+                    wr_u32_bytes(mut hits, pj.to_u32())
+                    wr_u32_bytes(mut hits, bj.to_u32())
+                    nhits += 1
+                }
+            }
+            bj += 1
+        }
+        pj += 1
+    }
+    let resp = std.bytes.Bytes.with_capacity(16 + hits.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nhits)
+    wr_u32_bytes(mut resp, feitos.to_u32())
+    resp.push_bytes(hits.view_of())
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let j: u64 = 0
+    while j < rv.len() {
+        out[j] = rv[j]
+        j += 1
+    }
+    resp.len().to_i64()
+}
+
+// ---------------------------------------------------------------- runtime_names static analysis (jass_parse_tree stream)
+
+fn rn_vi(d: [u8], base: u64, idx: u64) -> u32 {
+    rd_u32(d, base + idx * 4)
+}
+
+fn rn_unescape_into(raw: [u8], mut out: std.bytes.Bytes) {
+    if raw.len() < 2 {
+        return
+    }
+    let body_end = raw.len() - 1
+    let j: u64 = 1
+    while j < body_end {
+        let c = raw[j]
+        if c == 92 && j + 1 < body_end {
+            let n = raw[j + 1]
+            let m = if n == 110 {
+                10u8
+            } else if n == 116 {
+                9u8
+            } else if n == 114 {
+                13u8
+            } else if n == 98 {
+                8u8
+            } else if n == 102 {
+                12u8
+            } else if n == 34 {
+                34u8
+            } else if n == 92 {
+                92u8
+            } else if n == 39 {
+                39u8
+            } else {
+                n
+            }
+            out.push_byte(m)
+            j += 2
+        } else {
+            out.push_byte(c)
+            j += 1
+        }
+    }
+}
+
+struct RnTree {
+    nstr: u32,
+    soff: Vec<u64>,
+    slen: Vec<u64>,
+    nt: Vec<u32>,
+    line: Vec<u32>,
+    s1: Vec<u32>,
+    a1: Vec<u32>,
+    a2: Vec<u32>,
+    ks: Vec<u32>,
+    kl: Vec<u32>,
+    kids: Vec<u32>,
+    items: Vec<u32>,
+    fn_node: Vec<u32>,
+    fn_name: Vec<u32>,
+    fn_line: Vec<u32>,
+    fn_native: Vec<u32>,
+    fn_pstart: Vec<u32>,
+    fn_plen: Vec<u32>,
+    fn_params: Vec<u32>,
+    fn_lstart: Vec<u32>,
+    fn_llen: Vec<u32>,
+    fn_locals: Vec<u32>,
+    func_of: Vec<u32>,
+    glflag: Vec<u32>,
+}
+
+fn RnTree.new() -> RnTree {
+    let nt = Vec.new<u32>()
+    nt.push(0)
+    let line = Vec.new<u32>()
+    line.push(0)
+    let s1 = Vec.new<u32>()
+    s1.push(0)
+    let a1 = Vec.new<u32>()
+    a1.push(0)
+    let a2 = Vec.new<u32>()
+    a2.push(0)
+    let ks = Vec.new<u32>()
+    ks.push(0)
+    let kl = Vec.new<u32>()
+    kl.push(0)
+    RnTree {
+        nstr: 0u32,
+        soff: Vec.new<u64>(),
+        slen: Vec.new<u64>(),
+        nt: nt,
+        line: line,
+        s1: s1,
+        a1: a1,
+        a2: a2,
+        ks: ks,
+        kl: kl,
+        kids: Vec.new<u32>(),
+        items: Vec.new<u32>(),
+        fn_node: Vec.new<u32>(),
+        fn_name: Vec.new<u32>(),
+        fn_line: Vec.new<u32>(),
+        fn_native: Vec.new<u32>(),
+        fn_pstart: Vec.new<u32>(),
+        fn_plen: Vec.new<u32>(),
+        fn_params: Vec.new<u32>(),
+        fn_lstart: Vec.new<u32>(),
+        fn_llen: Vec.new<u32>(),
+        fn_locals: Vec.new<u32>(),
+        func_of: Vec.new<u32>(),
+        glflag: Vec.new<u32>(),
+    }
+}
+
+fn rn_add_node(mut t: RnTree, ty: u32, line: u32, s1: u32, a1: u32, a2: u32, ks: u32, kl: u32) -> u32 {
+    let h = t.nt.len().to_u32()
+    t.nt.push(ty)
+    t.line.push(line)
+    t.s1.push(s1)
+    t.a1.push(a1)
+    t.a2.push(a2)
+    t.ks.push(ks)
+    t.kl.push(kl)
+    h
+}
+
+fn rn_push_str(src: [u8], t: RnTree, k: u32, mut out: std.bytes.Bytes) {
+    let st = t.soff[k.to_u64()]
+    let ln = t.slen[k.to_u64()]
+    out.push_bytes(src[st..st + ln])
+}
+
+fn rn_push_unescaped(src: [u8], t: RnTree, k: u32, mut out: std.bytes.Bytes) {
+    let st = t.soff[k.to_u64()]
+    let ln = t.slen[k.to_u64()]
+    rn_unescape_into(src[st..st + ln], mut out)
+}
+
+fn rn_streq(src: [u8], t: RnTree, k: u32, b: [u8]) -> bool {
+    let ln = t.slen[k.to_u64()]
+    if ln != b.len() {
+        return false
+    }
+    let st = t.soff[k.to_u64()]
+    let i: u64 = 0
+    while i < ln {
+        if src[st + i] != b[i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn rn_load(stream: [u8], mut t: RnTree) -> bool {
+    if stream.len() < 8 {
+        return false
+    }
+    let nstr = rd_u32(stream, 0)
+    t.nstr = nstr
+    t.glflag = Vec.filled((nstr.to_u64() + 1), 0u32)
+    t.soff.push(0)
+    t.slen.push(0)
+    let blob = 8u64 + 4u64 * nstr.to_u64()
+    if stream.len() < blob {
+        return false
+    }
+    let prev = rd_u32(stream, 4)
+    let k: u32 = 1
+    while k <= nstr {
+        let cur = rd_u32(stream, 4u64 + 4u64 * k.to_u64())
+        if cur < prev {
+            return false
+        }
+        t.soff.push(blob + prev.to_u64())
+        t.slen.push((cur - prev).to_u64())
+        prev = cur
+        k += 1
+    }
+    let blob_end = blob + prev.to_u64()
+    if blob_end > stream.len() {
+        return false
+    }
+    let vbase = (blob_end + 3) & ~3u64
+    if vbase + 4 > stream.len() {
+        return false
+    }
+    let ngrp = rn_vi(stream, vbase, 0)
+    let ip: u64 = 1
+    let g: u32 = 0
+    while g < ngrp {
+        if vbase + (ip + 4) * 4 > stream.len() {
+            return false
+        }
+        let ty = rn_vi(stream, vbase, ip)
+        let n = rn_vi(stream, vbase, ip + 1)
+        let ns = rn_vi(stream, vbase, ip + 2)
+        let nk = rn_vi(stream, vbase, ip + 3)
+        ip += 4
+        let sc0 = ip
+        let kd0 = ip + ns.to_u64()
+        ip = kd0 + nk.to_u64()
+        if vbase + ip * 4 > stream.len() {
+            return false
+        }
+        let psc: u64 = 0
+        let pkd: u64 = 0
+        let ni: u32 = 0
+        while ni < n {
+            if ty == 1 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 1)
+                psc += 2
+                let ks = t.kids.len().to_u32()
+                rn_add_node(mut t, 1, line, name, 0, 0, ks, 0)
+            } else if ty == 3 {
+                let kind = rn_vi(stream, vbase, sc0 + psc)
+                let text = rn_vi(stream, vbase, sc0 + psc + 1)
+                let line = rn_vi(stream, vbase, sc0 + psc + 2)
+                psc += 3
+                let ks = t.kids.len().to_u32()
+                rn_add_node(mut t, 3, line, text, kind, 0, ks, 0)
+            } else if ty == 2 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 1)
+                let argc = rn_vi(stream, vbase, sc0 + psc + 2)
+                psc += 3
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < argc {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                rn_add_node(mut t, 2, line, name, 0, 0, ks, argc)
+            } else if ty == 4 || ty == 5 || ty == 10 || ty == 11 || ty == 12 || ty == 13 || ty == 8 {
+                let nk_i: u32 = if ty == 4 || ty == 10 {
+                    2
+                } else if ty == 8 {
+                    0
+                } else if ty == 5 || ty == 11 || ty == 12 || ty == 13 {
+                    1
+                } else {
+                    0
+                }
+                let v0 = rn_vi(stream, vbase, sc0 + psc)
+                let v1 = rn_vi(stream, vbase, sc0 + psc + 1)
+                let line = if ty == 10 || ty == 11 || ty == 12 || ty == 13 { v0 } else { v1 }
+                psc += 2
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < nk_i {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                if ty == 4 {
+                    rn_add_node(mut t, 4, line, 0, v0, 0, ks, nk_i)
+                } else if ty == 5 {
+                    rn_add_node(mut t, 5, line, 0, v0, 0, ks, nk_i)
+                } else if ty == 8 {
+                    rn_add_node(mut t, 8, line, v0, 0, 0, ks, nk_i)
+                } else {
+                    rn_add_node(mut t, ty, line, 0, 0, 0, ks, nk_i)
+                }
+            } else if ty == 6 || ty == 7 {
+                let line = rn_vi(stream, vbase, sc0 + psc)
+                psc += 1
+                let nk_i: u32 = if ty == 6 { 1 } else { 2 }
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < nk_i {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                rn_add_node(mut t, ty, line, 0, 0, 0, ks, nk_i)
+            } else if ty == 14 {
+                let text = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 1)
+                psc += 2
+                let ks = t.kids.len().to_u32()
+                rn_add_node(mut t, 14, line, text, 0, 0, ks, 0)
+            } else if ty == 15 {
+                let line = rn_vi(stream, vbase, sc0 + psc)
+                psc += 1
+                let ks = t.kids.len().to_u32()
+                t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                pkd += 1
+                rn_add_node(mut t, 15, line, 0, 0, 0, ks, 1)
+            } else if ty == 16 {
+                let line = rn_vi(stream, vbase, sc0 + psc)
+                let nbody = rn_vi(stream, vbase, sc0 + psc + 4)
+                psc += 5
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < nbody {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                rn_add_node(mut t, 16, line, 0, 0, 0, ks, nbody)
+            } else if ty == 17 {
+                let line = rn_vi(stream, vbase, sc0 + psc)
+                let nb = rn_vi(stream, vbase, sc0 + psc + 4)
+                let total: u32 = 0
+                let bi: u32 = 0
+                while bi < nb {
+                    let has = rn_vi(stream, vbase, sc0 + psc + 5 + 4 * bi.to_u64())
+                    let nbody = rn_vi(stream, vbase, sc0 + psc + 6 + 4 * bi.to_u64())
+                    total += has + nbody
+                    bi += 1
+                }
+                psc += 5 + 4 * nb.to_u64()
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < total {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                rn_add_node(mut t, 17, line, 0, 0, 0, ks, total)
+            } else if ty == 20 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 3)
+                let m = rn_vi(stream, vbase, sc0 + psc + 5)
+                psc += 6 + m.to_u64()
+                let ks = t.kids.len().to_u32()
+                t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                pkd += 1
+                rn_add_node(mut t, 20, line, name, 0, 0, ks, 1)
+            } else if ty == 21 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 4)
+                let m = rn_vi(stream, vbase, sc0 + psc + 6)
+                psc += 7 + m.to_u64()
+                let ks = t.kids.len().to_u32()
+                t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                pkd += 1
+                t.glflag.items.set(name.to_u64(), 1)
+                rn_add_node(mut t, 21, line, name, 0, 0, ks, 1)
+            } else if ty == 22 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 1)
+                let is_native = rn_vi(stream, vbase, sc0 + psc + 3)
+                let nparams = rn_vi(stream, vbase, sc0 + psc + 8)
+                let ppos = sc0 + psc + 9
+                let lpos = ppos + 2 * nparams.to_u64()
+                let m = rn_vi(stream, vbase, lpos)
+                let nlpos = lpos + 1 + m.to_u64()
+                let nlocals = rn_vi(stream, vbase, nlpos)
+                let nbody = rn_vi(stream, vbase, nlpos + 1)
+                psc += 12 + 2 * nparams.to_u64() + m.to_u64()
+                let nk_i = nlocals + nbody
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < nk_i {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                let h = t.nt.len().to_u32()
+                let fi = t.fn_node.len().to_u32()
+                let pstart = t.fn_params.len().to_u32()
+                let pi: u32 = 0
+                while pi < nparams {
+                    t.fn_params.push(rn_vi(stream, vbase, ppos + 2 * pi.to_u64() + 1))
+                    pi += 1
+                }
+                t.fn_node.push(h)
+                t.fn_name.push(name)
+                t.fn_line.push(line)
+                t.fn_native.push(is_native)
+                t.fn_pstart.push(pstart)
+                t.fn_plen.push(nparams)
+                rn_add_node(mut t, 22, line, name, fi + 1, nlocals, ks, nk_i)
+            } else if ty == 23 {
+                let line = rn_vi(stream, vbase, sc0 + psc)
+                let p4 = sc0 + psc + 4
+                let m1 = rn_vi(stream, vbase, p4)
+                let p5 = p4 + 1 + m1.to_u64()
+                let m2 = rn_vi(stream, vbase, p5)
+                let p6 = p5 + 1 + m2.to_u64()
+                let ndecls = rn_vi(stream, vbase, p6)
+                psc += (p6 - sc0 - psc) + 1
+                let ks = t.kids.len().to_u32()
+                let j: u32 = 0
+                while j < ndecls {
+                    t.kids.push(rn_vi(stream, vbase, kd0 + pkd))
+                    pkd += 1
+                    j += 1
+                }
+                rn_add_node(mut t, 23, line, 0, 0, 0, ks, ndecls)
+            } else if ty == 24 {
+                let name = rn_vi(stream, vbase, sc0 + psc)
+                let line = rn_vi(stream, vbase, sc0 + psc + 2)
+                let m = rn_vi(stream, vbase, sc0 + psc + 4)
+                psc += 5 + m.to_u64()
+                let ks = t.kids.len().to_u32()
+                rn_add_node(mut t, 24, line, name, 0, 0, ks, 0)
+            } else {
+                return false
+            }
+            ni += 1
+        }
+        if psc != ns.to_u64() || pkd != nk.to_u64() {
+            return false
+        }
+        g += 1
+    }
+    if vbase + (ip + 1) * 4 > stream.len() {
+        return false
+    }
+    let nc = rn_vi(stream, vbase, ip)
+    ip += 1 + 2 * nc.to_u64()
+    if vbase + (ip + 1) * 4 > stream.len() {
+        return false
+    }
+    let nend = rn_vi(stream, vbase, ip)
+    ip += 1 + nend.to_u64()
+    if vbase + (ip + 1) * 4 > stream.len() {
+        return false
+    }
+    let nitems = rn_vi(stream, vbase, ip)
+    ip += 1
+    if vbase + (ip + nitems.to_u64()) * 4 > stream.len() {
+        return false
+    }
+    let ii: u32 = 0
+    while ii < nitems {
+        t.items.push(rn_vi(stream, vbase, ip))
+        ip += 1
+        ii += 1
+    }
+    let nfn = t.fn_node.len()
+    let fi: u32 = 0
+    while fi < nfn {
+        let node = t.fn_node[fi]
+        let nl = t.a2[node]
+        let start = t.fn_locals.len().to_u32()
+        let kstart = t.ks[node]
+        let j: u32 = 0
+        while j < nl {
+            let ch = t.kids[(kstart + j).to_u64()]
+            if ch != 0 {
+                t.fn_locals.push(t.s1[ch])
+            }
+            j += 1
+        }
+        t.fn_lstart.push(start)
+        t.fn_llen.push(t.fn_locals.len().to_u32() - start)
+        fi += 1
+    }
+    t.func_of = Vec.filled((nstr.to_u64() + 1), 0u32)
+    let iti: u32 = 0
+    while iti < t.items.len() {
+        let it = t.items[iti]
+        if t.nt[it] == 22 {
+            let fnum = t.a1[it]
+            if fnum != 0 {
+                let fi2 = fnum - 1
+                if t.fn_native[fi2] == 0 {
+                    let nm = t.fn_name[fi2]
+                    t.func_of.items.set(nm.to_u64(), fnum)
+                }
+            }
+        }
+        iti += 1
+    }
+    true
+}
+
+struct RnState {
+    max_depth: u32,
+    max_templates: u32,
+    native_by_str: Vec<u32>,
+    nat_pstart: Vec<u32>,
+    nat_plen: Vec<u32>,
+    pair_idx: Vec<u32>,
+    pair_kind: Vec<u32>,
+    tpl_idx: Vec<u32>,
+    tpl_key: Vec<u32>,
+    tpl_head: Vec<u32>,
+    tpl_tail: Vec<u32>,
+    tpl_count: Vec<u32>,
+    t_expr: Vec<u32>,
+    t_native: Vec<u32>,
+    t_kind: Vec<u32>,
+    t_line: Vec<u32>,
+    t_next: Vec<u32>,
+    site_head: Vec<u32>,
+    site_tail: Vec<u32>,
+    s_caller: Vec<u32>,
+    s_call: Vec<u32>,
+    s_next: Vec<u32>,
+    l_raw: Vec<u32>,
+    l_native: Vec<u32>,
+    l_kind: Vec<u32>,
+    l_fname: Vec<u32>,
+    l_line: Vec<u32>,
+    g_expr: Vec<u32>,
+    g_native: Vec<u32>,
+    g_kind: Vec<u32>,
+    g_fname: Vec<u32>,
+    g_line: Vec<u32>,
+    g_how: Vec<u32>,
+    quoted: Set<u32>,
+    unresolved: u32,
+    walk_stack: Vec<u32>,
+    cls_stack: Vec<u32>,
+    done: Set<(u32, u32, u32)>,
+}
+
+fn RnState.new(nstr: u32, max_depth: u32, max_templates: u32) -> RnState {
+    let tpl_key = Vec.new<u32>()
+    tpl_key.push(0)
+    let tpl_head = Vec.new<u32>()
+    tpl_head.push(0)
+    let tpl_tail = Vec.new<u32>()
+    tpl_tail.push(0)
+    let tpl_count = Vec.new<u32>()
+    tpl_count.push(0)
+    let t_expr = Vec.new<u32>()
+    t_expr.push(0)
+    let t_native = Vec.new<u32>()
+    t_native.push(0)
+    let t_kind = Vec.new<u32>()
+    t_kind.push(0)
+    let t_line = Vec.new<u32>()
+    t_line.push(0)
+    let t_next = Vec.new<u32>()
+    t_next.push(0)
+    let s_caller = Vec.new<u32>()
+    s_caller.push(0)
+    let s_call = Vec.new<u32>()
+    s_call.push(0)
+    let s_next = Vec.new<u32>()
+    s_next.push(0)
+    let n1 = nstr.to_u64() + 1
+    RnState {
+        max_depth: max_depth,
+        max_templates: max_templates,
+        native_by_str: Vec.filled(n1, 0u32),
+        nat_pstart: Vec.new<u32>(),
+        nat_plen: Vec.new<u32>(),
+        pair_idx: Vec.new<u32>(),
+        pair_kind: Vec.new<u32>(),
+        tpl_idx: Vec.filled(n1, 0u32),
+        tpl_key: tpl_key,
+        tpl_head: tpl_head,
+        tpl_tail: tpl_tail,
+        tpl_count: tpl_count,
+        t_expr: t_expr,
+        t_native: t_native,
+        t_kind: t_kind,
+        t_line: t_line,
+        t_next: t_next,
+        site_head: Vec.filled(n1, 0u32),
+        site_tail: Vec.filled(n1, 0u32),
+        s_caller: s_caller,
+        s_call: s_call,
+        s_next: s_next,
+        l_raw: Vec.new<u32>(),
+        l_native: Vec.new<u32>(),
+        l_kind: Vec.new<u32>(),
+        l_fname: Vec.new<u32>(),
+        l_line: Vec.new<u32>(),
+        g_expr: Vec.new<u32>(),
+        g_native: Vec.new<u32>(),
+        g_kind: Vec.new<u32>(),
+        g_fname: Vec.new<u32>(),
+        g_line: Vec.new<u32>(),
+        g_how: Vec.new<u32>(),
+        quoted: Set.new<u32>(),
+        unresolved: 0u32,
+        walk_stack: Vec.new<u32>(),
+        cls_stack: Vec.new<u32>(),
+        done: Set.new<(u32, u32, u32)>(),
+    }
+}
+
+fn rn_in_list(v: Vec<u32>, start: u32, len: u32, nm: u32) -> bool {
+    let i: u32 = 0
+    while i < len {
+        if v[((start + i)).to_u64()] == nm {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn rn_tpl_append(mut s: RnState, fname: u32, expr: u32, native: u32, kind: u32, line: u32) {
+    let li0 = s.tpl_idx[fname.to_u64()]
+    let li = if li0 == 0 {
+        let newli = s.tpl_head.len().to_u32()
+        s.tpl_key.push(fname)
+        s.tpl_head.push(0)
+        s.tpl_tail.push(0)
+        s.tpl_count.push(0)
+        s.tpl_idx.items.set(fname.to_u64(), newli)
+        newli
+    } else {
+        li0
+    }
+    let entry = s.t_expr.len().to_u32()
+    s.t_expr.push(expr)
+    s.t_native.push(native)
+    s.t_kind.push(kind)
+    s.t_line.push(line)
+    s.t_next.push(0)
+    let tail = s.tpl_tail[li.to_u64()]
+    if tail == 0 {
+        s.tpl_head.items.set(li.to_u64(), entry)
+    } else {
+        s.t_next.items.set(tail.to_u64(), entry)
+    }
+    s.tpl_tail.items.set(li.to_u64(), entry)
+    s.tpl_count.items.set(li.to_u64(), s.tpl_count[li.to_u64()] + 1)
+}
+
+fn rn_add_site(mut s: RnState, callee: u32, caller: u32, call: u32) {
+    let idx = s.s_caller.len().to_u32()
+    s.s_caller.push(caller)
+    s.s_call.push(call)
+    s.s_next.push(0)
+    let tail = s.site_tail[callee.to_u64()]
+    if tail == 0 {
+        s.site_head.items.set(callee.to_u64(), idx)
+    } else {
+        s.s_next.items.set(tail.to_u64(), idx)
+    }
+    s.site_tail.items.set(callee.to_u64(), idx)
+}
+
+fn rn_classify(src: [u8], t: RnTree, mut s: RnState, expr: u32, fname: u32, native: u32, kind: u32,
+               line: u32, how: u32, depth: u32) {
+    let ety = t.nt[expr.to_u64()]
+    if ety == 3 {
+        if t.a1[expr.to_u64()] == 2 {
+            s.l_raw.push(t.s1[expr.to_u64()])
+            s.l_native.push(native)
+            s.l_kind.push(kind)
+            s.l_fname.push(fname)
+            s.l_line.push(line)
+        }
+        return
+    }
+    let fnum = t.func_of[fname.to_u64()]
+    let fi = if fnum == 0 { 0u32 } else { fnum - 1 }
+    let lstart = if fnum == 0 { 0u32 } else { t.fn_lstart[fi.to_u64()] }
+    let llen = if fnum == 0 { 0u32 } else { t.fn_llen[fi.to_u64()] }
+    let pstart = if fnum == 0 { 0u32 } else { t.fn_pstart[fi.to_u64()] }
+    let plen = if fnum == 0 { 0u32 } else { t.fn_plen[fi.to_u64()] }
+    let has_par = false
+    let has_unk = false
+    s.cls_stack.clear()
+    s.cls_stack.push(expr)
+    while s.cls_stack.len() > 0 {
+        let top = s.cls_stack.len() - 1
+        let n = s.cls_stack[top]
+        s.cls_stack.truncate(top)
+        let nty = t.nt[n.to_u64()]
+        if nty == 1 {
+            let nm = t.s1[n.to_u64()]
+            if fnum != 0 {
+                if rn_in_list(t.fn_locals, lstart, llen, nm) {
+                    s.cls_stack.clear()
+                    s.unresolved += 1
+                    return
+                }
+                if rn_in_list(t.fn_params, pstart, plen, nm) {
+                    has_par = true
+                }
+            }
+            if t.glflag[nm.to_u64()] == 0 {
+                has_unk = true
+            }
+        }
+        let kl = t.kl[n.to_u64()]
+        let ks = t.ks[n.to_u64()]
+        let j: u32 = kl
+        while j > 0 {
+            j -= 1
+            let ch = t.kids[(ks + j).to_u64()]
+            if ch != 0 {
+                s.cls_stack.push(ch)
+            }
+        }
+    }
+    if has_par {
+        let li = s.tpl_idx[fname.to_u64()]
+        let cnt = if li == 0 { 0u32 } else { s.tpl_count[li.to_u64()] }
+        if depth < s.max_depth && cnt < s.max_templates {
+            rn_tpl_append(mut s, fname, expr, native, kind, line)
+        } else {
+            s.unresolved += 1
+        }
+        return
+    }
+    if has_unk {
+        s.unresolved += 1
+        return
+    }
+    s.g_expr.push(expr)
+    s.g_native.push(native)
+    s.g_kind.push(kind)
+    s.g_fname.push(fname)
+    s.g_line.push(line)
+    s.g_how.push(how)
+}
+
+fn rn_add_clone(mut t: RnTree, ty: u32, line: u32, s1: u32, a1: u32, ch: [u32]) -> u32 {
+    let h = t.nt.len().to_u32()
+    let ks = t.kids.len().to_u32()
+    let i: u32 = 0
+    while i < ch.len().to_u32() {
+        t.kids.push(ch[i.to_u64()])
+        i += 1
+    }
+    t.nt.push(ty)
+    t.line.push(line)
+    t.s1.push(s1)
+    t.a1.push(a1)
+    t.a2.push(0)
+    t.ks.push(ks)
+    t.kl.push(ch.len().to_u32())
+    h
+}
+
+fn rn_subst(mut t: RnTree, expr: u32, g: u32, call: u32) -> u32 {
+    let ty = t.nt[expr.to_u64()]
+    if ty == 1 {
+        let nm = t.s1[expr.to_u64()]
+        let ps = t.fn_pstart[g.to_u64()]
+        let pl = t.fn_plen[g.to_u64()]
+        let cks = t.ks[call.to_u64()]
+        let j: u32 = pl
+        while j > 0 {
+            j -= 1
+            if t.fn_params[(ps + j).to_u64()] == nm {
+                return t.kids[(cks + j).to_u64()]
+            }
+        }
+        return expr
+    }
+    if ty == 2 {
+        let cks = t.ks[expr.to_u64()]
+        let argc = t.kl[expr.to_u64()]
+        let name = t.s1[expr.to_u64()]
+        let line = t.line[expr.to_u64()]
+        let nk = Vec.new<u32>()
+        let i: u32 = 0
+        while i < argc {
+            let ch = t.kids[(cks + i).to_u64()]
+            let nc = rn_subst(mut t, ch, g, call)
+            nk.push(nc)
+            i += 1
+        }
+        return rn_add_clone(mut t, 2, line, name, 0, nk.view_of())
+    }
+    if ty == 4 {
+        let op = t.a1[expr.to_u64()]
+        let line = t.line[expr.to_u64()]
+        let ks = t.ks[expr.to_u64()]
+        let l = t.kids[ks.to_u64()]
+        let r = t.kids[(ks + 1).to_u64()]
+        let nl = rn_subst(mut t, l, g, call)
+        let nr = rn_subst(mut t, r, g, call)
+        return rn_add_clone(mut t, 4, line, 0, op, [nl, nr])
+    }
+    if ty == 5 {
+        let op = t.a1[expr.to_u64()]
+        let line = t.line[expr.to_u64()]
+        let kid = t.kids[t.ks[expr.to_u64()].to_u64()]
+        let nk = rn_subst(mut t, kid, g, call)
+        return rn_add_clone(mut t, 5, line, 0, op, [nk])
+    }
+    if ty == 6 {
+        let line = t.line[expr.to_u64()]
+        let kid = t.kids[t.ks[expr.to_u64()].to_u64()]
+        let nk = rn_subst(mut t, kid, g, call)
+        return rn_add_clone(mut t, 6, line, 0, 0, [nk])
+    }
+    if ty == 7 {
+        let line = t.line[expr.to_u64()]
+        let ks = t.ks[expr.to_u64()]
+        let base = t.kids[ks.to_u64()]
+        let ix = t.kids[(ks + 1).to_u64()]
+        let nb = rn_subst(mut t, base, g, call)
+        let ni = rn_subst(mut t, ix, g, call)
+        return rn_add_clone(mut t, 7, line, 0, 0, [nb, ni])
+    }
+    expr
+}
+
+fn rn_prec(op: u32) -> u32 {
+    if op == 0 {
+        1u32
+    } else if op == 1 {
+        2u32
+    } else if op == 2 || op == 3 {
+        3u32
+    } else if op >= 4 && op <= 7 {
+        4u32
+    } else if op == 8 || op == 9 {
+        5u32
+    } else if op == 10 || op == 11 {
+        6u32
+    } else {
+        0u32
+    }
+}
+
+fn rn_is_assoc(op: u32) -> bool {
+    op == 0 || op == 1 || op == 8 || op == 10
+}
+
+fn rn_needs_parens(child: u32, parent: u32, right: bool) -> bool {
+    let p = rn_prec(child)
+    let q = rn_prec(parent)
+    p < q || (right && p == q && !(child == parent && rn_is_assoc(child)))
+}
+
+fn rn_push_op(mut out: std.bytes.Bytes, op: u32) {
+    if op == 0 {
+        out.push_byte(97)
+        out.push_byte(110)
+        out.push_byte(100)
+    } else if op == 1 {
+        out.push_byte(111)
+        out.push_byte(114)
+    } else if op == 2 {
+        out.push_byte(61)
+        out.push_byte(61)
+    } else if op == 3 {
+        out.push_byte(33)
+        out.push_byte(61)
+    } else if op == 4 {
+        out.push_byte(60)
+    } else if op == 5 {
+        out.push_byte(60)
+        out.push_byte(61)
+    } else if op == 6 {
+        out.push_byte(62)
+    } else if op == 7 {
+        out.push_byte(62)
+        out.push_byte(61)
+    } else if op == 8 {
+        out.push_byte(43)
+    } else if op == 9 {
+        out.push_byte(45)
+    } else if op == 10 {
+        out.push_byte(42)
+    } else if op == 11 {
+        out.push_byte(47)
+    } else if op == 12 {
+        out.push_byte(110)
+        out.push_byte(111)
+        out.push_byte(116)
+    }
+}
+
+fn rn_ue_into(src: [u8], t: RnTree, expr: u32, mut out: std.bytes.Bytes) {
+    let ety = t.nt[expr.to_u64()]
+    if ety == 1 {
+        rn_push_str(src, t, t.s1[expr.to_u64()], mut out)
+    } else if ety == 2 {
+        rn_push_str(src, t, t.s1[expr.to_u64()], mut out)
+        out.push_byte(40)
+        let ks = t.ks[expr.to_u64()]
+        let argc = t.kl[expr.to_u64()]
+        let i: u32 = 0
+        while i < argc {
+            if i > 0 {
+                out.push_byte(44)
+                out.push_byte(32)
+            }
+            let ch = t.kids[(ks + i).to_u64()]
+            rn_ue_into(src, t, ch, mut out)
+            i += 1
+        }
+        out.push_byte(41)
+    } else if ety == 3 {
+        rn_push_str(src, t, t.s1[expr.to_u64()], mut out)
+    } else if ety == 4 {
+        let chain = Vec.new<u32>()
+        let cur = expr
+        while t.nt[cur.to_u64()] == 4 {
+            chain.push(cur)
+            cur = t.kids[t.ks[cur.to_u64()].to_u64()]
+        }
+        let buf = std.bytes.Bytes.new()
+        rn_ue_into(src, t, cur, mut buf)
+        let clen = chain.len()
+        let k: u64 = 0
+        while k < clen {
+            let b = chain[clen - 1 - k]
+            let op = t.a1[b.to_u64()]
+            buf.push_byte(32)
+            rn_push_op(mut buf, op)
+            buf.push_byte(32)
+            let bks = t.ks[b.to_u64()]
+            let right = t.kids[(bks + 1).to_u64()]
+            if t.nt[right.to_u64()] == 4 && rn_needs_parens(t.a1[right.to_u64()], op, true) {
+                buf.push_byte(40)
+                rn_ue_into(src, t, right, mut buf)
+                buf.push_byte(41)
+            } else {
+                rn_ue_into(src, t, right, mut buf)
+            }
+            if k + 1 < clen {
+                let parent = chain[clen - 2 - k]
+                if rn_needs_parens(op, t.a1[parent.to_u64()], false) {
+                    let w = std.bytes.Bytes.with_capacity(buf.len() + 2)
+                    w.push_byte(40)
+                    w.push_bytes(buf.view_of())
+                    w.push_byte(41)
+                    buf = w
+                }
+            }
+            k += 1
+        }
+        out.push_bytes(buf.view_of())
+    } else if ety == 5 {
+        let op = t.a1[expr.to_u64()]
+        if op == 12 {
+            out.push_byte(110)
+            out.push_byte(111)
+            out.push_byte(116)
+            out.push_byte(32)
+        } else {
+            rn_push_op(mut out, op)
+        }
+        let operand = t.kids[t.ks[expr.to_u64()].to_u64()]
+        if t.nt[operand.to_u64()] == 4 && (op != 12 || rn_prec(t.a1[operand.to_u64()]) < 5) {
+            out.push_byte(40)
+            rn_ue_into(src, t, operand, mut out)
+            out.push_byte(41)
+        } else {
+            rn_ue_into(src, t, operand, mut out)
+        }
+    } else if ety == 6 {
+        out.push_byte(40)
+        rn_ue_into(src, t, t.kids[t.ks[expr.to_u64()].to_u64()], mut out)
+        out.push_byte(41)
+    } else if ety == 7 {
+        let ks = t.ks[expr.to_u64()]
+        let base = t.kids[ks.to_u64()]
+        let ix = t.kids[(ks + 1).to_u64()]
+        rn_ue_into(src, t, base, mut out)
+        out.push_byte(91)
+        rn_ue_into(src, t, ix, mut out)
+        out.push_byte(93)
+    } else if ety == 8 {
+        out.push_byte(102)
+        out.push_byte(117)
+        out.push_byte(110)
+        out.push_byte(99)
+        out.push_byte(116)
+        out.push_byte(105)
+        out.push_byte(111)
+        out.push_byte(110)
+        out.push_byte(32)
+        rn_push_str(src, t, t.s1[expr.to_u64()], mut out)
+    }
+}
+
+fn rn_wr_str(mut out: std.bytes.Bytes, src: [u8], t: RnTree, k: u32) {
+    let st = t.soff[k.to_u64()]
+    let ln = t.slen[k.to_u64()]
+    wr_u32_bytes(mut out, ln.to_u32())
+    out.push_bytes(src[st..st + ln])
+}
+
+fn rn_analisa(stream: [u8], mut t: RnTree, mut s: RnState) {
+let ii: u64 = 0
+while ii < t.items.len() {
+    let item = t.items[ii]
+    let is_func = t.nt[item.to_u64()] == 22
+    let fname = if is_func { t.s1[item.to_u64()] } else { 0u32 }
+    let fline = if is_func { t.line[item.to_u64()] } else { 0u32 }
+    s.walk_stack.clear()
+    s.walk_stack.push(item)
+    while s.walk_stack.len() > 0 {
+        let top = s.walk_stack.len() - 1
+        let n = s.walk_stack[top]
+        s.walk_stack.truncate(top)
+        let nty = t.nt[n.to_u64()]
+        if nty == 3 && t.a1[n.to_u64()] == 2 {
+            s.quoted.insert(t.s1[n.to_u64()])
+        } else if nty == 2 && is_func {
+            let cn = t.s1[n.to_u64()]
+            let fcn = t.func_of[cn.to_u64()]
+            if fcn == 0 {
+                let nat = s.native_by_str[cn.to_u64()]
+                if nat != 0 {
+                    let nj = nat - 1
+                    let ps = s.nat_pstart[nj.to_u64()]
+                    let pl = s.nat_plen[nj.to_u64()]
+                    let call_kl = t.kl[n.to_u64()]
+                    let cline = if t.line[n.to_u64()] != 0 { t.line[n.to_u64()] } else { fline }
+                    let pi: u32 = 0
+                    while pi < pl {
+                        let idx = s.pair_idx[(ps + pi).to_u64()]
+                        if idx < call_kl {
+                            let arg = t.kids[(t.ks[n.to_u64()] + idx).to_u64()]
+                            rn_classify(stream, t, mut s, arg, fname, nj, s.pair_kind[(ps + pi).to_u64()],
+                                        cline, 0, 0)
+                        }
+                        pi += 1
+                    }
+                }
+            }
+            if fcn != 0 && cn != fname {
+                rn_add_site(mut s, cn, fname, n)
+            }
+        }
+        let kl = t.kl[n.to_u64()]
+        let ks = t.ks[n.to_u64()]
+        let jj: u32 = kl
+        while jj > 0 {
+            jj -= 1
+            let ch = t.kids[(ks + jj).to_u64()]
+            if ch != 0 {
+                s.walk_stack.push(ch)
+            }
+        }
+    }
+    ii += 1
+}
+
+if s.tpl_head.len() > 1 {
+    let round: u32 = 0
+    while round < s.max_depth {
+        let grew = false
+        let nkeys = s.tpl_head.len() - 1
+        let li: u32 = 1
+        while li <= nkeys {
+            let callee = s.tpl_key[li.to_u64()]
+            let fnum = t.func_of[callee.to_u64()]
+            if fnum != 0 {
+                let g = fnum - 1
+                let nparams = t.fn_plen[g.to_u64()]
+                let snapshot = s.tpl_count[li.to_u64()]
+                let entry = s.tpl_head[li.to_u64()]
+                let cnt: u32 = 0
+                while entry != 0 && cnt < snapshot {
+                    let expr = s.t_expr[entry.to_u64()]
+                    let native = s.t_native[entry.to_u64()]
+                    let kind = s.t_kind[entry.to_u64()]
+                    let tline = s.t_line[entry.to_u64()]
+                    let site = s.site_head[callee.to_u64()]
+                    while site != 0 {
+                        let call = s.s_call[site.to_u64()]
+                        let caller = s.s_caller[site.to_u64()]
+                        let key = (callee, expr, call)
+                        if !s.done.contains(key) {
+                            let args_len = t.kl[call.to_u64()]
+                            if args_len == nparams {
+                                s.done.insert(key)
+                                grew = true
+                                let newexpr = rn_subst(mut t, expr, g, call)
+                                let cline = if t.line[call.to_u64()] != 0 { t.line[call.to_u64()] } else { tline }
+                                rn_classify(stream, t, mut s, newexpr, caller, native, kind, cline, 1,
+                                            round + 1)
+                            }
+                        }
+                        site = s.s_next[site.to_u64()]
+                    }
+                    entry = s.t_next[entry.to_u64()]
+                    cnt += 1
+                }
+            }
+            li += 1
+        }
+        if !grew {
+            break
+        }
+        round += 1
+    }
+}
+
+}
+
+@export("bk_runtime_static")
+pub fn bk_runtime_static(req: [u8], mut out: [u8]) -> i64 {
+    if req.len() < 4 {
+        return -2
+    }
+    let pos0: u64 = 0
+    let slen = rd_u32(req, pos0).to_u64()
+    let pos = pos0 + 4
+    if pos + slen + 8 > req.len() {
+        return -2
+    }
+    let stream = req[pos..pos + slen]
+    pos += slen
+    let max_depth = rd_u32(req, pos)
+    let max_templates = rd_u32(req, pos + 4)
+    pos += 8
+    if pos + 4 > req.len() {
+        return -2
+    }
+    let n_natives = rd_u32(req, pos)
+    pos += 4
+    let t = RnTree.new()
+    if !rn_load(stream, mut t) {
+        return -2
+    }
+    let s = RnState.new(t.nstr, max_depth, max_templates)
+    let j: u32 = 0
+    while j < n_natives {
+        if pos + 4 > req.len() {
+            return -2
+        }
+        let nl = rd_u32(req, pos).to_u64()
+        pos += 4
+        if pos + nl > req.len() {
+            return -2
+        }
+        let name = req[pos..pos + nl]
+        let found: u32 = 0
+        let k: u32 = 1
+        while k <= t.nstr {
+            if rn_streq(stream, t, k, name) {
+                found = k
+                k = t.nstr + 1
+            } else {
+                k += 1
+            }
+        }
+        if found != 0 {
+            s.native_by_str.items.set(found.to_u64(), j + 1)
+        }
+        pos += nl
+        if pos + 4 > req.len() {
+            return -2
+        }
+        let npairs = rd_u32(req, pos)
+        pos += 4
+        if pos + npairs.to_u64() * 8 > req.len() {
+            return -2
+        }
+        let pstart = s.pair_idx.len().to_u32()
+        let pi: u32 = 0
+        while pi < npairs {
+            s.pair_idx.push(rd_u32(req, pos))
+            s.pair_kind.push(rd_u32(req, pos + 4))
+            pos += 8
+            pi += 1
+        }
+        s.nat_pstart.push(pstart)
+        s.nat_plen.push(npairs)
+        j += 1
+    }
+
+    rn_analisa(stream, mut t, mut s)
+
+    let resp = std.bytes.Bytes.with_capacity(65536)
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, s.unresolved)
+    let tmp = std.bytes.Bytes.new()
+    let qv = s.quoted.items_view()
+    wr_u32_bytes(mut resp, s.quoted.len().to_u32())
+    let qi: u64 = 0
+    while qi < qv.len() {
+        tmp.clear()
+        rn_push_unescaped(stream, t, qv[qi], mut tmp)
+        wr_u32_bytes(mut resp, tmp.len().to_u32())
+        resp.push_bytes(tmp.view_of())
+        qi += 1
+    }
+    wr_u32_bytes(mut resp, s.l_raw.len().to_u32())
+    let lii: u64 = 0
+    while lii < s.l_raw.len() {
+        tmp.clear()
+        let lk = s.l_raw[lii]
+        rn_push_unescaped(stream, t, lk, mut tmp)
+        wr_u32_bytes(mut resp, tmp.len().to_u32())
+        resp.push_bytes(tmp.view_of())
+        wr_u32_bytes(mut resp, s.l_native[lii])
+        wr_u32_bytes(mut resp, s.l_kind[lii])
+        rn_wr_str(mut resp, stream, t, s.l_fname[lii])
+        wr_u32_bytes(mut resp, s.l_line[lii])
+        lii += 1
+    }
+    wr_u32_bytes(mut resp, s.g_expr.len().to_u32())
+    let gi: u64 = 0
+    while gi < s.g_expr.len() {
+        tmp.clear()
+        let gx = s.g_expr[gi]
+        rn_ue_into(stream, t, gx, mut tmp)
+        wr_u32_bytes(mut resp, tmp.len().to_u32())
+        resp.push_bytes(tmp.view_of())
+        wr_u32_bytes(mut resp, s.g_native[gi])
+        wr_u32_bytes(mut resp, s.g_kind[gi])
+        rn_wr_str(mut resp, stream, t, s.g_fname[gi])
+        wr_u32_bytes(mut resp, s.g_line[gi])
+        wr_u32_bytes(mut resp, s.g_how[gi])
+        gi += 1
+    }
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let rpos: u64 = 0
+    while rpos < rv.len() {
+        out[rpos] = rv[rpos]
+        rpos += 1
+    }
+    resp.len().to_i64()
+}
+
+// ---------------------------------------------------------------- object files (w3u/w3t/w3a/w3d/w3q/w3b/w3h)
+//
+// `bk_obj_le`: the object-file parse of `objetos.le_objetos_bytes` / `objbin.le` (versions 1, 2 and 3; with or
+// without level/dptr; with or without the 4-byte end id; Mods with conjuntos for version 3). Request:
+// `u32 flags` (bit0 com_nivel, bit1 com_fim), `u32 len`, the file bytes. Response: `u32 ver`, `u32 pos`, then
+// for each table: `u32 n`; per object: old4, new4, `u32 n_sets`, n_sets * (flag u32, cnt u32), then the
+// modifications in file order: field4, `u32 tipo`, [com_nivel: nivel u32, ponteiro u32], value (tipo 0/1/2:
+// 4 raw bytes; tipo 3: `u32 vlen` + vlen bytes), [com_fim: 4 raw bytes]. `-2`: not a valid file (the Python
+// falls back to its own reader, with its own error); `-1`: `out` too small.
+// `bk_obj_escreve`: the inverse layout of `objetos.escreve_objetos_bytes` over the same compact records.
+// The 4-byte end id is the writer's `fim` (zero when the modification has none).
+
+fn obj_copy_range(mut out: std.bytes.Bytes, req: [u8], a: u64, b: u64) {
+    out.push_bytes(req[a..b])
+}
+
+fn obj_le_mod(req: [u8], pos: u64, end: u64, com_nivel: bool, com_fim: bool,
+               mut corpo: std.bytes.Bytes) -> i64 {
+    if pos + 8 > end {
+        return -1
+    }
+    obj_copy_range(mut corpo, req, pos, pos + 4)
+    let tipo = rd_u32(req, pos + 4)
+    let p = pos + 8
+    wr_u32_bytes(mut corpo, tipo)
+    if com_nivel {
+        if p + 8 > end {
+            return -1
+        }
+        obj_copy_range(mut corpo, req, p, p + 8)
+        p += 8
+    }
+    if tipo <= 2 {
+        if p + 4 > end {
+            return -1
+        }
+        obj_copy_range(mut corpo, req, p, p + 4)
+        p += 4
+    } else if tipo == 3 {
+        let e = p
+        let achou = false
+        while e < end {
+            if req[e] == 0 {
+                achou = true
+                break
+            }
+            e += 1
+        }
+        if !achou {
+            return -1
+        }
+        let vlen = e - p
+        if vlen > 0xFFFFFFFFu64 {
+            return -1
+        }
+        wr_u32_bytes(mut corpo, vlen.to_u32())
+        obj_copy_range(mut corpo, req, p, e)
+        p = e + 1
+    } else {
+        return -1
+    }
+    if p + 4 > end {
+        return -1
+    }
+    if com_fim {
+        obj_copy_range(mut corpo, req, p, p + 4)
+    }
+    p += 4
+    p.to_i64()
+}
+
+fn obj_le_corpo(req: [u8], base: u64, flen: u64, com_nivel: bool, com_fim: bool,
+                mut corpo: std.bytes.Bytes) -> i64 {
+    let end = base + flen
+    if flen < 12 {
+        return -2
+    }
+    let ver = rd_u32(req, base)
+    if ver < 1 || ver > 3 {
+        return -2
+    }
+    let pos = base + 4
+    let tabela: u32 = 0
+    while tabela < 2 {
+        if pos + 4 > end {
+            return -2
+        }
+        let n = rd_u32(req, pos)
+        pos += 4
+        wr_u32_bytes(mut corpo, n)
+        let k: u32 = 0
+        while k < n {
+            if pos + 8 > end {
+                return -2
+            }
+            obj_copy_range(mut corpo, req, pos, pos + 8)
+            pos += 8
+            if ver >= 3 {
+                if pos + 4 > end {
+                    return -2
+                }
+                let ncj = rd_u32(req, pos)
+                pos += 4
+                if ncj.to_u64() > (end - pos) / 8 {
+                    return -2
+                }
+                wr_u32_bytes(mut corpo, ncj)
+                // the v3 sets are interleaved in the file (flag, cnt, mods...); the compact response puts all
+                // pairs first and the modifications after them
+                let pares = std.bytes.Bytes.new()
+                let mods = std.bytes.Bytes.new()
+                let j: u32 = 0
+                while j < ncj {
+                    if pos + 8 > end {
+                        return -2
+                    }
+                    let flag = rd_u32(req, pos)
+                    let cnt = rd_u32(req, pos + 4)
+                    pos += 8
+                    wr_u32_bytes(mut pares, flag)
+                    wr_u32_bytes(mut pares, cnt)
+                    if cnt.to_u64() > (end - pos) / 8 {
+                        return -2
+                    }
+                    let mi: u32 = 0
+                    while mi < cnt {
+                        let np = obj_le_mod(req, pos, end, com_nivel, com_fim, mut mods)
+                        if np < 0 {
+                            return -2
+                        }
+                        pos = np.to_u64()
+                        mi += 1
+                    }
+                    j += 1
+                }
+                corpo.push_bytes(pares.view_of())
+                corpo.push_bytes(mods.view_of())
+            } else {
+                if pos + 4 > end {
+                    return -2
+                }
+                let cnt = rd_u32(req, pos)
+                pos += 4
+                wr_u32_bytes(mut corpo, 1)
+                wr_u32_bytes(mut corpo, 0)
+                wr_u32_bytes(mut corpo, cnt)
+                if cnt.to_u64() > (end - pos) / 8 {
+                    return -2
+                }
+                let mi: u32 = 0
+                while mi < cnt {
+                    let np = obj_le_mod(req, pos, end, com_nivel, com_fim, mut corpo)
+                    if np < 0 {
+                        return -2
+                    }
+                    pos = np.to_u64()
+                    mi += 1
+                }
+            }
+            k += 1
+        }
+        tabela += 1
+    }
+    let q = pos
+    while q < end {
+        if req[q] != 0 {
+            return -2
+        }
+        q += 1
+    }
+    (pos - base).to_i64()
+}
+
+@export("bk_obj_le")
+pub fn bk_obj_le(req: [u8], mut out: [u8]) -> i64 {
+    if req.len() < 8 {
+        return -2
+    }
+    let flags = rd_u32(req, 0)
+    if flags > 3 {
+        return -2
+    }
+    let flen = rd_u32(req, 4).to_u64()
+    if req.len() != 8 + flen {
+        return -2
+    }
+    let com_nivel = (flags & 1) != 0
+    let com_fim = (flags & 2) != 0
+    let corpo = std.bytes.Bytes.new()
+    let pos_rel = obj_le_corpo(req, 8, flen, com_nivel, com_fim, mut corpo)
+    if pos_rel < 0 {
+        return -2
+    }
+    let ver = rd_u32(req, 8)
+    let resp = std.bytes.Bytes.with_capacity(corpo.len() + 8)
+    wr_u32_bytes(mut resp, ver)
+    wr_u32_bytes(mut resp, pos_rel.to_u32())
+    resp.push_bytes(corpo.view_of())
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let i: u64 = 0
+    while i < rv.len() {
+        out[i] = rv[i]
+        i += 1
+    }
+    resp.len().to_i64()
+}
+
+fn obj_escreve_mod(req: [u8], mut pos: u64, end: u64, com_nivel: bool, mut out: std.bytes.Bytes) -> bool {
+    if pos + 8 > end {
+        return false
+    }
+    let tipo = rd_u32(req, pos + 4)
+    if tipo > 3 {
+        return false
+    }
+    obj_copy_range(mut out, req, pos, pos + 4)
+    wr_u32_bytes(mut out, tipo)
+    pos += 8
+    if com_nivel {
+        if pos + 8 > end {
+            return false
+        }
+        obj_copy_range(mut out, req, pos, pos + 8)
+        pos += 8
+    }
+    if tipo == 3 {
+        if pos + 4 > end {
+            return false
+        }
+        let l = rd_u32(req, pos).to_u64()
+        pos += 4
+        if pos + l > end {
+            return false
+        }
+        obj_copy_range(mut out, req, pos, pos + l)
+        out.push_byte(0)
+        pos += l
+    } else {
+        if pos + 4 > end {
+            return false
+        }
+        obj_copy_range(mut out, req, pos, pos + 4)
+        pos += 4
+    }
+    if pos + 4 > end {
+        return false
+    }
+    obj_copy_range(mut out, req, pos, pos + 4)
+    pos += 4
+    true
+}
+
+@export("bk_obj_escreve")
+pub fn bk_obj_escreve(req: [u8], mut out: [u8]) -> i64 {
+    if req.len() < 8 {
+        return -2
+    }
+    let flags = rd_u32(req, 0)
+    if flags > 1 {
+        return -2
+    }
+    let ver = rd_u32(req, 4)
+    if ver < 1 || ver > 3 {
+        return -2
+    }
+    let com_nivel = (flags & 1) != 0
+    let end = req.len()
+    let pos: u64 = 8
+    let resp = std.bytes.Bytes.with_capacity(end + 16)
+    wr_u32_bytes(mut resp, ver)
+    let tabela: u32 = 0
+    while tabela < 2 {
+        if pos + 4 > end {
+            return -2
+        }
+        let n = rd_u32(req, pos)
+        pos += 4
+        wr_u32_bytes(mut resp, n)
+        let k: u32 = 0
+        while k < n {
+            if pos + 8 > end {
+                return -2
+            }
+            obj_copy_range(mut resp, req, pos, pos + 8)
+            pos += 8
+            let total: u64 = 0
+            if ver >= 3 {
+                if pos + 4 > end {
+                    return -2
+                }
+                let n_sets = rd_u32(req, pos)
+                pos += 4
+                let flags_set: Vec<u32> = []
+                let cnts_set: Vec<u32> = []
+                let starts_set: Vec<u32> = []
+                let j: u32 = 0
+                while j < n_sets {
+                    if pos + 8 > end {
+                        return -2
+                    }
+                    let flag = rd_u32(req, pos)
+                    let cnt = rd_u32(req, pos + 4)
+                    pos += 8
+                    flags_set.push(flag)
+                    cnts_set.push(cnt)
+                    starts_set.push(total.to_u32())
+                    total += cnt.to_u64()
+                    j += 1
+                }
+                wr_u32_bytes(mut resp, n_sets)
+                let h: u64 = 0
+                let mi: u64 = 0
+                while mi < total {
+                    while h < n_sets.to_u64() && starts_set[h].to_u64() == mi {
+                        wr_u32_bytes(mut resp, flags_set[h])
+                        wr_u32_bytes(mut resp, cnts_set[h])
+                        h += 1
+                    }
+                    if !obj_escreve_mod(req, mut pos, end, com_nivel, mut resp) {
+                        return -2
+                    }
+                    mi += 1
+                }
+                while h < n_sets.to_u64() {
+                    if starts_set[h].to_u64() != total {
+                        return -2
+                    }
+                    wr_u32_bytes(mut resp, flags_set[h])
+                    wr_u32_bytes(mut resp, cnts_set[h])
+                    h += 1
+                }
+            } else {
+                if pos + 4 > end {
+                    return -2
+                }
+                let n_mods = rd_u32(req, pos)
+                pos += 4
+                wr_u32_bytes(mut resp, n_mods)
+                let mi: u32 = 0
+                while mi < n_mods {
+                    if !obj_escreve_mod(req, mut pos, end, com_nivel, mut resp) {
+                        return -2
+                    }
+                    mi += 1
+                }
+            }
+            k += 1
+        }
+        tabela += 1
+    }
+    if pos != end {
+        return -2
+    }
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let i: u64 = 0
+    while i < rv.len() {
+        out[i] = rv[i]
+        i += 1
+    }
+    resp.len().to_i64()
+}
