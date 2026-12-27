@@ -41857,6 +41857,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTN_XLE1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN_XLF1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTN_XLQ1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISbynyh.blp
+ReplaceableTextures\CommandButtonsDisabled\DISDUST5AWATER02.blp
 ReplaceableTextures\CommandButtonsDisabled\DISdx1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISgm.blp
 ReplaceableTextures\CommandButtonsDisabled\DISGuijiaoJN0001.blp
@@ -42202,6 +42203,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISPAS_Wings1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPAS_Wings6.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPAS_Wings7.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPAS_Yrel.blp
+ReplaceableTextures\CommandButtonsDisabled\DISPing_Question.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPoint.blp
 ReplaceableTextures\CommandButtonsDisabled\DISsbfl.blp
 ReplaceableTextures\CommandButtonsDisabled\DISsdl1.blp
@@ -50139,6 +50141,7 @@ WangQuanZJ.blp
 wangxiangzhongyan.blp
 WangZheZF.blp
 WanJuQG.blp
+war3AKE_com - tauren.mdx
 war3mapImported\(By XeSHTeG and Crus)GokuSS4_PORTRAIT.mdx
 war3mapImported\(By XeSHTeG)Bull_Skull.blp
 war3mapImported\(By XeSHTeG)ExtraStuff.blp
@@ -57005,9 +57008,18 @@ war3mapImported\pf_zs1_1.blp
 war3mapImported\PhoenixMini_Purple.blp
 war3mapImported\piccoloorange_PORTRAIT.mdx
 war3mapImported\PickSD\Battleship.mdx
+war3mapImported\PickSD\CrystalLamp.mdx
+war3mapImported\PickSD\Fish.mdx
+war3mapImported\PickSD\FrostArmorTarget.mdx
+war3mapImported\PickSD\GlowingRunes4.mdx
+war3mapImported\PickSD\GlowingRunes5.mdx
+war3mapImported\PickSD\GlowingRunes6.mdx
 war3mapImported\PickSD\IcecrownObelisk.mdx
+war3mapImported\PickSD\IceCrownPillar1.mdx
+war3mapImported\PickSD\Icecrown_Crystal0.mdx
 war3mapImported\PickSD\lichking.mdx
 war3mapImported\PickSD\RedDragonMissile.mdx
+war3mapImported\PickSD\RuinsPillar2.mdx
 war3mapImported\PickSD\SpiritOfVengeanceMissile.mdx
 war3mapImported\Piercing Thrust Red_Move.mdx
 war3mapImported\Piercing Thrust_Move.mdx
@@ -62866,6 +62878,7 @@ Zly_Titavn3.blp
 Zly_Titavn4.blp
 ZLZhuanJing.blp
 ZMSY.blp
+ZombieSharksV_595.mdx
 ZombieSword0.mdx
 ZRBY.blp
 ZRHD.blp
