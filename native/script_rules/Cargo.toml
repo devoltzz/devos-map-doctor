@@ -1,0 +1,17 @@
+# The Rust package of the JASS script rules: a C library, no dependencies.
+[package]
+name = "script_rules"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: the JASS script rules (handle_nulls, script_lint, script_locks, cheat_signs) and the reference tables in native code, no dependencies"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
