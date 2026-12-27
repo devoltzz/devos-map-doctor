@@ -208,6 +208,25 @@ def read_config(game, hash_key):
 
 
 _TREES = {}
+_NATIVE_SOUND = [None]
+
+
+def _native():
+    mod = _NATIVE_SOUND[0]
+    if mod is None:
+        try:
+            from doctor.data import casc_native as mod
+        except ImportError:
+            mod = sys.modules.get('_casc_native')
+            if mod is None:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location(
+                    '_casc_native', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'casc_native.py'))
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                sys.modules['_casc_native'] = mod
+        _NATIVE_SOUND[0] = mod
+    return mod.load_data()
 
 
 def _memo():
@@ -259,17 +278,55 @@ class CascWC3(object):
             stored = memo.load('casc', hash_key)
             if not (isinstance(stored, tuple) and len(stored) == 2 and stored[0] and stored[1]):
                 stored = None
-            else:
+            if stored is None:
+                file_ = memo.load('casc2', hash_key)
+                if isinstance(file_, dict) and file_:
+                    self._read_indices()
+                    stored = (self.index_, file_)
+                    memo.save('casc', hash_key, stored)
+            if stored is not None:
                 _TREES[hash_key] = stored
         if stored is not None:
             self.index_, self.file_set = stored
             return
-        self._read_indices()
+        self._casc_raw = None
+        self._compact_index = None
+        nat = _native()
+        native_idx = False
+        if nat is not None and hasattr(nat, 'indices'):
+            try:
+                native_idx = self._read_indices_native(nat)
+            except Exception:
+                native_idx = False
+        if not native_idx:
+            self.index_ = {}
+            self._read_indices()
         if load_tvfs:
-            self._load_tvfs()
+            if native_idx and hasattr(nat, 'compact_entry'):
+                blob = None
+                try:
+                    blob = self._compact_tvfs(nat, self._prepare_tvfs())
+                except Exception:
+                    blob = None
+                if blob is not None:
+                    memo = _memo()
+                    try:
+                        evidence, file_ = memo._casc_decode(blob)
+                    except Exception:
+                        evidence = file_ = None
+                    if file_ is not None:
+                        memo.save_bytes('casc', hash_key, blob)
+                        self.index_, self.file_set = evidence, file_
+                        _TREES[hash_key] = (self.index_, self.file_set)
+                        return
+                self.index_ = {}
+                self._compact_index = None
+                self._read_indices()
+            self._load_tvfs(nat=nat)
             _TREES[hash_key] = (self.index_, self.file_set)
             memo = _memo()
-            memo.save('casc', hash_key, _TREES[hash_key])
+            if not memo.save('casc', hash_key, _TREES[hash_key]) and self._casc_raw is not None:
+                memo.save_bytes('casc2', hash_key, self._casc_raw)
 
     def _open_pack(self):
         import json
@@ -292,6 +349,35 @@ class CascWC3(object):
         idx = tuple(sorted((n, os.path.getsize(os.path.join(self.data_bytes, n))) for n in os.listdir(self.data_bytes)
                            if n.lower().endswith('.idx')))
         return memo.key(self.game.lower(), self.build_key, self.config.get('vfs-root', ''), idx)
+
+    def _read_indices_native(self, nat):
+        newest = {}
+        for fname in os.listdir(self.data_bytes):
+            if not fname.lower().endswith('.idx') or len(fname) != 14:
+                continue
+            try:
+                bucket = int(fname[0:2], 16)
+                version_num = int(fname[2:10], 16)
+            except ValueError:
+                continue
+            if bucket not in newest or version_num > newest[bucket][0]:
+                newest[bucket] = (version_num, fname)
+        if not newest:
+            return False
+        blobs = []
+        for bucket in sorted(newest):
+            with open(os.path.join(self.data_bytes, newest[bucket][1]), 'rb') as f:
+                blobs.append(f.read())
+        packed = nat.indices(blobs)
+        if packed is None:
+            return False
+        try:
+            index_ = _memo()._casc_index_only(packed)
+        except Exception:
+            return False
+        self.index_ = index_
+        self._compact_index = packed
+        return True
 
     def _read_indices(self):
         newest = {}
@@ -406,7 +492,7 @@ class CascWC3(object):
             raise CascError('CKey %s is not in the encoding file' % (ckey if isinstance(ckey, str) else ckey.hex()))
         return self.read_ekey(ek)
 
-    def _load_tvfs(self):
+    def _prepare_tvfs(self):
         if 'vfs-root' not in self.config:
             raise CascError('build config without vfs-root: this reader only knows the WC3 TVFS root')
         self._vfs = set()
@@ -415,8 +501,70 @@ class CascWC3(object):
                 pieces = v.split()
                 if len(pieces) >= 2:
                     self._vfs.add(bytes.fromhex(pieces[1])[:9])
-        root = self.read_ekey(self.config['vfs-root'].split()[1])
-        self._tvfs_directory(root, '')
+        return self.read_ekey(self.config['vfs-root'].split()[1])
+
+    def _load_tvfs(self, nat=None):
+        root = self._prepare_tvfs()
+        if nat is None:
+            nat = _native()
+        if nat is not None:
+            r = self._tvfs_native(nat, root, True)
+            if r is not None:
+                script_tree, self._casc_raw = r
+                if self.file_set:
+                    self.file_set.update(script_tree)
+                else:
+                    self.file_set = script_tree
+                return
+        self._tvfs_directory_py(root, '')
+
+    def _compact_tvfs(self, nat, root):
+        refs = nat.refs(root, self._vfs)
+        if refs is None:
+            return None
+        subs = {}
+        pend = list(refs)
+        i = 0
+        while i < len(pend):
+            ek = pend[i]
+            i += 1
+            if ek in subs:
+                continue
+            try:
+                blob = self.read_ekey(ek)
+            except Exception:
+                return None
+            subs[ek] = blob
+            more = nat.refs(blob, self._vfs)
+            if more is None:
+                return None
+            pend.extend(more)
+        return nat.compact_entry(root, subs, self._vfs, self._compact_index)
+
+    def _tvfs_native(self, nat, root, with_raw=False):
+        refs = nat.refs(root, self._vfs)
+        if refs is None:
+            return None
+        subs = {}
+        pend = list(refs)
+        i = 0
+        while i < len(pend):
+            ek = pend[i]
+            i += 1
+            if ek in subs:
+                continue
+            try:
+                blob = self.read_ekey(ek)
+            except Exception:
+                return None
+            subs[ek] = blob
+            more = nat.refs(blob, self._vfs)
+            if more is None:
+                return None
+            pend.extend(more)
+        if with_raw:
+            return nat.assemble(root, subs, self._vfs, True)
+        return nat.assemble(root, subs, self._vfs)
 
     @staticmethod
     def _tvfs_header(d):
@@ -433,6 +581,19 @@ class CascWC3(object):
                     cft_width=width(cft_size), max_depth=max_depth)
 
     def _tvfs_directory(self, d, prefix):
+        nat = _native()
+        if nat is not None:
+            events_of = nat.analyze(d, prefix, self._vfs)
+            if events_of is not None:
+                for kind, file_path, extra in events_of:
+                    if kind == 'f':
+                        self.file_set[file_path.lower()] = (file_path, extra)
+                    else:
+                        self._tvfs_directory(self.read_ekey(extra), file_path + ':')
+                return
+        self._tvfs_directory_py(d, prefix)
+
+    def _tvfs_directory_py(self, d, prefix):
         h = self._tvfs_header(d)
         self._tvfs_table(d, h, h['off_path'], h['off_path'] + h['path_size'], prefix)
 
@@ -545,9 +706,17 @@ class CascWC3(object):
         return order
 
     def resolve(self, game_path, hd=False):
-        for cand in self.wc3_candidates(game_path, hd):
-            if cand in self.file_set:
-                return self.file_set[cand][0]
+        c = game_path.replace('/', '\\').lstrip('\\').lower()
+        if c.endswith('.mdl'):
+            c = c[:-4] + '.mdx'
+        file_ = self.file_set
+        if hd:
+            k = 'war3.w3mod:_hd.w3mod:' + c
+            if k in file_:
+                return file_[k][0]
+        k = 'war3.w3mod:' + c
+        if k in file_:
+            return file_[k][0]
         return None
 
     def read_wc3(self, game_path, hd=False):
