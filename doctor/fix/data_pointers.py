@@ -4,6 +4,7 @@ import shutil
 import struct
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 
 
 FILES = ('war3map.w3a', 'war3map.w3d', 'war3map.w3q', 'war3mapSkin.w3a', 'war3mapSkin.w3d', 'war3mapSkin.w3q')
@@ -53,6 +54,13 @@ def walk(data):
 
 
 def _fields(data):
+    try:
+        return _fields_leve(data)
+    except Exception:
+        return _fields_lento(data)
+
+
+def _fields_lento(data):
     fields = {}
     for ident, field, level, pointer, off in walk(data):
         fields.setdefault((ident, field), []).append((level, pointer, off))
@@ -65,6 +73,69 @@ def _fields(data):
         levels = [l for l, _p, _o in rows]
         good = next(iter(nonzero)) if len(nonzero) == 1 and len(set(levels)) == len(levels) else None
         out.append((ident, field, rows, good))
+    return out
+
+
+def _fields_leve(data):
+    import struct
+    n = len(data)
+    if n < 12:
+        raise ValueError('short')
+    ver = struct.unpack_from('<I', data, 0)[0]
+    if ver not in VERSIONS:
+        raise ValueError('version')
+    p = 4
+    fields = {}
+    for _table in range(2):
+        cnt = struct.unpack_from('<I', data, p)[0]
+        p += 4
+        for _ in range(cnt):
+            if p + 8 > n:
+                raise ValueError('short')
+            old, new = data[p:p + 4], data[p + 4:p + 8]
+            ident = new if new.strip(b'\0') else old
+            p += 8
+            sets = 1
+            if ver >= 3:
+                sets = struct.unpack_from('<I', data, p)[0]
+                p += 4
+                if sets > (n - p) // 8:
+                    raise ValueError('sets')
+            for _s in range(sets):
+                if ver >= 3:
+                    cnt2 = struct.unpack_from('<II', data, p)[1]
+                    p += 8
+                else:
+                    cnt2 = struct.unpack_from('<I', data, p)[0]
+                    p += 4
+                for _m in range(cnt2):
+                    if p + 16 > n:
+                        raise ValueError('short mod')
+                    field = data[p:p + 4]
+                    vt = struct.unpack_from('<I', data, p + 4)[0]
+                    level, pointer = struct.unpack_from('<II', data, p + 8)
+                    fields.setdefault((ident, field), []).append((level, pointer, p + 12))
+                    p += 16
+                    if vt == 3:
+                        p = data.index(b'\0', p) + 1
+                    elif vt in (0, 1, 2):
+                        p += 4
+                    else:
+                        raise ValueError('value type %d' % vt)
+                    if p + 4 > n:
+                        raise ValueError('short end')
+                    p += 4
+    if p > n or (p != n and data[p:].strip(b'\0')):
+        raise ValueError('leftover')
+    out = []
+    for (ident, field), rows in fields.items():
+        ptrs = set(x[1] for x in rows)
+        if len(ptrs) < 2:
+            continue
+        nonzero = ptrs - {0}
+        levels = [x[0] for x in rows]
+        good = next(iter(nonzero)) if len(nonzero) == 1 and len(set(levels)) == len(levels) else None
+        out.append((ident.decode('latin-1'), field.decode('latin-1'), rows, good))
     return out
 
 
@@ -93,7 +164,7 @@ def _read(a, name):
 def scan(path):
     out = {'files': {}, 'fixable': 0, 'ambiguous': 0}
     try:
-        a = unprotect._open(path)
+        a = map_context.opens(path)
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
