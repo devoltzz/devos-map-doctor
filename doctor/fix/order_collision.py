@@ -111,8 +111,9 @@ def scan_bytes(w3a, w3u, ability_slk=None, unit_slk=None):
 
 def scan(path):
     from doctor.fix import unprotect
+    from doctor.mpq import map_context
     try:
-        a = unprotect._open(path)
+        a = map_context.opens(path)
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
