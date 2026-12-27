@@ -1,0 +1,17 @@
+# The Rust package of the local_branch_audit and fdf_lint kernels: a C library, no dependencies.
+[package]
+name = "lint_scan"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: the local_branch_audit script scan and the fdf_lint FDF rules in native code, no dependencies"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
