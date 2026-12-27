@@ -3,6 +3,7 @@ import os
 import shutil
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 
 
 OBJECT_FILES = ('war3map.w3u', 'war3map.w3t', 'war3map.w3b', 'war3map.w3d', 'war3map.w3a', 'war3map.w3h',
@@ -15,12 +16,71 @@ def _nothing(*_a, **_k):
 
 def _ids_of(data, name):
     from doctor.data import objects
-    _ver, objs, _pos = objects.read_objects_bytes(data, objects.uses_levels(name), name, with_end=True)
+    try:
+        return set(_ids_of_leve(data, name))
+    except Exception:
+        _ver, objs, _pos = objects.read_objects_bytes(data, objects.uses_levels(name), name, with_end=True)
+        ids = set()
+        for _t, orig, novo, _m in objs:
+            ids.add(orig.lower())
+            if novo.strip('\0'):
+                ids.add(novo.lower())
+        return ids
+
+
+def _ids_of_leve(data, name):
+    import struct
+    if len(data) < 12:
+        raise ValueError('short')
+    ver = struct.unpack_from('<I', data, 0)[0]
+    if ver not in (1, 2, 3):
+        raise ValueError('version %d' % ver)
+    levels = name.rsplit('.', 1)[-1].lower() in ('w3a', 'w3d', 'w3q')
+    n = len(data)
+    p = 4
     ids = set()
-    for _t, orig, novo, _m in objs:
-        ids.add(orig.lower())
-        if novo.strip('\0'):
-            ids.add(novo.lower())
+    for _tab in range(2):
+        cnt = struct.unpack_from('<I', data, p)[0]
+        p += 4
+        for _ in range(cnt):
+            if p + 8 > n:
+                raise ValueError('short id')
+            orig = data[p:p + 4].decode('latin-1')
+            novo = data[p + 4:p + 8].decode('latin-1')
+            p += 8
+            ids.add(orig.lower())
+            if novo.strip('\0'):
+                ids.add(novo.lower())
+            if ver >= 3:
+                ncj = struct.unpack_from('<I', data, p)[0]
+                p += 4
+                if ncj > (n - p) // 8:
+                    raise ValueError('sets')
+            else:
+                ncj = 1
+            for _cj in range(ncj):
+                if ver >= 3:
+                    cnt2 = struct.unpack_from('<II', data, p)[1]
+                    p += 8
+                else:
+                    cnt2 = struct.unpack_from('<I', data, p)[0]
+                    p += 4
+                for _m in range(cnt2):
+                    if p + 8 > n:
+                        raise ValueError('short mod')
+                    vt = struct.unpack_from('<I', data, p + 4)[0]
+                    p += 16 if levels else 8
+                    if vt == 3:
+                        p = data.index(b'\0', p) + 1
+                    elif vt in (0, 1, 2):
+                        p += 4
+                    else:
+                        raise ValueError('value type %d' % vt)
+                    if p + 4 > n:
+                        raise ValueError('short end')
+                    p += 4
+    if p > n or (p != n and data[p:].strip(b'\0')):
+        raise ValueError('leftover')
     return ids
 
 
@@ -62,7 +122,7 @@ CLASSIC_ITEM_REQUIRES = frozenset(('ocor', 'ofir', 'oli2', 'olig', 'oven', 'pams
 
 
 def _items_found(objs, base, defined):
-    tab = base.table('item')
+    tab = base.tabela('item')
     found = []
     for tabela, orig, novo, mods in objs:
         if any(mm[0] == 'ureq' for mm in mods):
@@ -82,7 +142,68 @@ def _base(casc):
         casc = import_lint.game_storage()
     if casc is None:
         return None, None
-    return objects.GameBase(casc=casc, balance=None), objects.GameBase(casc=casc, balance='custom_v1')
+    return objects.GameBase(casc, None, None), objects.GameBase(casc, None, 'custom_v1')
+
+
+REQ_CACHE_VERSION = 1
+REQ_LOCALE = 'enus'
+
+
+def _tabela_requires_calcula(casc, balanco, especie):
+    from doctor.data import objects
+
+    def monta():
+        b = objects.GameBase(casc, None, balanco, REQ_LOCALE)
+        tab = b.tabela(especie)
+        return dict((k, str((v or {}).get('requires') or '').strip()) for k, v in tab.items()
+                    if str((v or {}).get('requires') or '').strip())
+
+    raw = None
+    if getattr(casc, 'file_set', None) is not None:
+        try:
+            from doctor.data import memo
+            jogo = getattr(casc, 'game', None)
+            build = getattr(casc, 'build_key', None)
+            if jogo and build:
+                k = memo.key('reqv%d' % REQ_CACHE_VERSION, os.path.abspath(jogo).lower(), build,
+                             getattr(casc, 'version_num', ''), balanco or '', REQ_LOCALE, especie)
+                v = memo.once('req', k, monta, lambda x: isinstance(x, dict) and
+                              all(isinstance(a, str) and isinstance(b, str) for a, b in x.items()))
+                if isinstance(v, dict):
+                    raw = v
+        except Exception:
+            raw = None
+    if raw is None:
+        raw = monta()
+    return dict((k, {'requires': v}) for k, v in raw.items() if v)
+
+
+def _tabela_requires(casc, balanco, especie):
+    from doctor.mpq import map_context
+    return map_context.game_memo(casc, 'requirement_check.tabela.%s.%s' % (balanco or '', especie),
+                                 lambda: _tabela_requires_calcula(casc, balanco, especie))
+
+
+class _BaseLeve(object):
+    def __init__(self, casc, balanco):
+        self.casc = casc
+        self.balanco = balanco
+        self._tab = {}
+
+    def tabela(self, especie):
+        t = self._tab.get(especie)
+        if t is None:
+            t = self._tab[especie] = _tabela_requires(self.casc, self.balanco, especie)
+        return t
+
+
+def _base_leve(casc):
+    if casc is None:
+        from doctor.mpq import import_lint
+        casc = import_lint.game_storage()
+    if casc is None:
+        return None, None
+    return _BaseLeve(casc, None), _BaseLeve(casc, 'custom_v1')
 
 
 def scan(path, progress=None, casc=None):
@@ -90,12 +211,12 @@ def scan(path, progress=None, casc=None):
     p = progress or _nothing
     out = {'abilities': [], 'count': 0, 'new_count': 0, 'bases': {}, 'items': [], 'item_count': 0, 'item_new_count': 0,
            'item_bases': {}, 'game': False}
-    base, classic = _base(casc)
+    base, classic = _base_leve(casc)
     if base is None:
         return out
     out['game'] = True
     try:
-        a = unprotect._open(path)
+        a = map_context.opens(path)
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
