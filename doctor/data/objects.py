@@ -43,6 +43,207 @@ def common_module(fname):
 
 slk = common_module('slk')
 
+
+def _blood_native():
+    mod = sys.modules.get('blood_native')
+    if mod is not None:
+        return mod
+    file_path = os.path.join(SCRIPTS, 'blood_native.py')
+    try:
+        if os.path.isfile(file_path):
+            spec = importlib.util.spec_from_file_location('blood_native', file_path)
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules['blood_native'] = mod
+            try:
+                spec.loader.exec_module(mod)
+            except Exception:
+                sys.modules.pop('blood_native', None)
+                return None
+            return mod
+        return importlib.import_module('blood_native')
+    except Exception:
+        return None
+
+
+_BLOOD = _blood_native()
+_READ_CACHE = _BLOOD.CacheBytes(24 << 20, 48) if _BLOOD is not None and hasattr(_BLOOD, 'CacheBytes') else None
+
+
+def _clone_objects(ver, objects):
+    out = []
+    for table, orig, new, mods in objects:
+        if ver >= 3:
+            m = Mods(mods)
+            c = item_sets(mods)
+            if c is not None:
+                m.item_sets = list(c)
+        else:
+            m = list(mods)
+        out.append((table, orig, new, m))
+    return out
+
+
+def _derive_no_end(ver, objects):
+    out = []
+    for table, orig, new, mods in objects:
+        if ver >= 3:
+            m = Mods()
+            c = item_sets(mods)
+            if c is not None:
+                m.item_sets = list(c)
+            ap = m.append
+        else:
+            m = []
+            ap = m.append
+        for x in mods:
+            ap((x[0], x[1], x[2], x[3], x[4]))
+        out.append((table, orig, new, m))
+    return out
+
+
+def _to_objbin(data, has_levels):
+    if _READ_CACHE is None:
+        return None
+    stored_value = _READ_CACHE.cache_get((data, bool(has_levels), True))
+    if stored_value is None:
+        stored_value = _READ_CACHE.cache_get((data, bool(has_levels), False))
+    if stored_value is None:
+        return None
+    ver, objects, pos = stored_value
+    tabs = [[], []]
+    pack_i, pack_f = _ST_i.pack, _ST_f.pack
+    for table, orig, new, mods in objects:
+        ms = []
+        ap = ms.append
+        if has_levels:
+            for x in mods:
+                t = x[1]
+                if t == 0:
+                    v = pack_i(x[4])
+                elif t <= 2:
+                    v = pack_f(x[4])
+                else:
+                    v = x[4]
+                ap((x[0], t, x[2], x[3], v))
+        else:
+            for x in mods:
+                t = x[1]
+                if t == 0:
+                    v = pack_i(x[4])
+                elif t <= 2:
+                    v = pack_f(x[4])
+                else:
+                    v = x[4]
+                ap((x[0], t, None, None, v))
+        tabs[table].append((orig, new, ms))
+    return ver, tabs, pos
+
+
+if _BLOOD is not None and hasattr(_BLOOD, 'register_object_cache'):
+    _BLOOD.register_object_cache(_to_objbin)
+
+
+def _read_native(d, ver, with_levels, with_end):
+    if _BLOOD is None:
+        return None
+    try:
+        raw = _BLOOD.obj_le(d, with_levels, with_end)
+    except Exception:
+        return None
+    if not raw or len(raw) < 8:
+        return None
+    try:
+        ver_n, pos = _ST_II.unpack_from(raw, 0)
+        if ver_n != ver:
+            return None
+        p = 8
+        nraw = len(raw)
+        u32 = _ST_I.unpack_from
+        ct = _ST_CT.unpack_from
+        uu = _ST_II.unpack_from
+        i32 = _ST_i.unpack_from
+        f32 = _ST_f.unpack_from
+        obj_u = _ST_OBJ.unpack_from
+        objects = []
+        for table in (0, 1):
+            n = u32(raw, p)[0]
+            p += 4
+            for _i in range(n):
+                ob, nb, nsets = obj_u(raw, p)
+                p += 12
+                orig = ob.decode('latin-1')
+                new = nb.decode('latin-1')
+                if ver >= 3:
+                    mods = Mods()
+                    n_sets = mods.item_sets = []
+                    total = 0
+                    if nsets > (nraw - p) // 8:
+                        return None
+                    for _cset in range(nsets):
+                        flag, cnt = uu(raw, p)
+                        p += 8
+                        n_sets.append((flag, cnt))
+                        total += cnt
+                    ap = mods.append
+                else:
+                    _flag, cnt = uu(raw, p)
+                    p += 8
+                    mods = []
+                    total = cnt
+                    ap = mods.append
+                if with_levels:
+                    for _m in range(total):
+                        field_b, kind = ct(raw, p)
+                        level, pointer = uu(raw, p + 8)
+                        p += 16
+                        if kind == 0:
+                            val = i32(raw, p)[0]
+                            p += 4
+                        elif kind == 1 or kind == 2:
+                            val = f32(raw, p)[0]
+                            p += 4
+                        elif kind == 3:
+                            line = u32(raw, p)[0]
+                            p += 4
+                            val = raw[p:p + line]
+                            p += line
+                        else:
+                            return None
+                        if with_end:
+                            ap((field_b.decode('latin-1'), kind, level, pointer, val, raw[p:p + 4]))
+                            p += 4
+                        else:
+                            ap((field_b.decode('latin-1'), kind, level, pointer, val))
+                else:
+                    for _m in range(total):
+                        field_b, kind = ct(raw, p)
+                        p += 8
+                        if kind == 0:
+                            val = i32(raw, p)[0]
+                            p += 4
+                        elif kind == 1 or kind == 2:
+                            val = f32(raw, p)[0]
+                            p += 4
+                        elif kind == 3:
+                            line = u32(raw, p)[0]
+                            p += 4
+                            val = raw[p:p + line]
+                            p += line
+                        else:
+                            return None
+                        if with_end:
+                            ap((field_b.decode('latin-1'), kind, 0, 0, val, raw[p:p + 4]))
+                            p += 4
+                        else:
+                            ap((field_b.decode('latin-1'), kind, 0, 0, val))
+                objects.append((table, orig, new, mods))
+        if p != nraw:
+            return None
+        return ver, objects, pos
+    except Exception:
+        return None
+
+
 WITH_LEVELS = ('.w3a', '.w3d', '.w3q')
 WITHOUT_LEVELS = ('.w3u', '.w3t', '.w3b', '.w3h')
 VERSIONS = (1, 2, 3)
@@ -97,6 +298,7 @@ def uses_levels(file_path):
 _ST_I = struct.Struct('<I')
 _ST_II = struct.Struct('<II')
 _ST_CT = struct.Struct('<4sI')
+_ST_OBJ = struct.Struct('<4s4sI')
 _ST_i = struct.Struct('<i')
 _ST_f = struct.Struct('<f')
 _PK = {(0, True): struct.Struct('<4sIIIi4s').pack, (0, False): struct.Struct('<4sIi4s').pack,
@@ -243,10 +445,32 @@ def read_objects_bytes(d, with_levels, fname='(bytes)', with_end=False):
     ver = struct.unpack_from('<I', d, 0)[0]
     if ver not in VERSIONS:
         raise ObjectError('%s: version %d not supported (measured in the collection: %s)' % (fname, ver, VERSIONS))
-    try:
-        return _read_fast(d, ver, with_levels, with_end)
-    except Exception:
-        pass
+    res = None
+    if type(d) is bytes:
+        cn = bool(with_levels)
+        if _READ_CACHE is not None:
+            hash_key = (d, cn, bool(with_end))
+            stored_value = _READ_CACHE.cache_get(hash_key)
+            if stored_value is not None:
+                return stored_value[0], _clone_objects(stored_value[0], stored_value[1]), stored_value[2]
+            if not with_end:
+                canon = _READ_CACHE.cache_get((d, cn, True))
+                if canon is not None:
+                    res = (canon[0], _derive_no_end(canon[0], canon[1]), canon[2])
+                    _READ_CACHE.saved(hash_key, res)
+                    return res[0], _clone_objects(res[0], res[1]), res[2]
+        res = _read_native(d, ver, with_levels, with_end)
+    if res is None:
+        try:
+            res = _read_fast(d, ver, with_levels, with_end)
+        except Exception:
+            res = None
+    if res is not None:
+        if type(d) is bytes and _READ_CACHE is not None:
+            hash_key = (d, bool(with_levels), bool(with_end))
+            _READ_CACHE.saved(hash_key, res)
+            return res[0], _clone_objects(res[0], res[1]), res[2]
+        return res
     pos = 4
     objects = []
     try:
