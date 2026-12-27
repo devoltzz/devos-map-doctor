@@ -2,6 +2,7 @@
 import re
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 
 
 DISTINCT_WARNING = 2000
@@ -43,7 +44,7 @@ def _slk_lists(slk_bytes):
 def scan(path):
     out = {'types': 0, 'references': 0, 'distinct': 0, 'slk': False, 'risky': False, 'top': []}
     try:
-        a = unprotect._open(path)
+        a = map_context.opens(path)
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
