@@ -10,11 +10,14 @@ KK = os.path.normpath(os.path.join(HERE, '..', 'kk'))
 
 PROGRAM_EXTS = ('.dll', '.exe', '.asi', '.mix', '.sys', '.ocx', '.cpl', '.scr')
 RX_AI_CALL = re.compile(r'\b(?:StartCampaignAI|StartMeleeAI)[ \t]*\([^\r\n]*?,[ \t]*"([^"\r\n]+)"[ \t]*\)')
+_RX_AI_CALL_PADRAO = RX_AI_CALL
 RX_INT32 = re.compile(r'(?<![\w$.])(?:0[xX]([0-9A-Fa-f]{1,8})|\$([0-9A-Fa-f]{1,8})|([1-9][0-9]{0,9}))(?![\w.])')
 RX_HEX32 = re.compile(r'(?:0[xX]|\$)(?=[0-9A-Fa-f])')
 RX_PROGRAM_NAME = re.compile(r'[\w.\-]{1,64}\.(?:dll|exe|asi)\b', re.I)
 _NUMBER_CHARS = frozenset('$0123456789abcdefABCDEFxX')
 RX_NUMBER = re.compile(r'0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+')
+_RX_HEX32_PADRAO = RX_HEX32
+_RX_INT32_PADRAO = RX_INT32
 RX_FILE_NAME = re.compile(r'[\w\-]{1,64}\.[A-Za-z0-9]{2,4}\b')
 SYSTEM_DLLS = frozenset(('kernel32.dll', 'kernelbase.dll', 'ntdll.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll',
                          'shell32.dll', 'ole32.dll', 'oleaut32.dll', 'msvcrt.dll', 'ws2_32.dll', 'wininet.dll',
@@ -96,6 +99,20 @@ def _same_place(text, a, b):
     return a[1] - a[0] == b[1] - b[0] and text[a[0]:a[1]] == text[b[0]:b[1]]
 
 
+def _ai_calls(text):
+    if RX_AI_CALL is _RX_AI_CALL_PADRAO:
+        try:
+            from doctor.fix import checks_native
+            nat = checks_native.load_data()
+            if nat is not None:
+                r = nat.ai_calls(text)
+                if r is not checks_native.NO:
+                    return sorted(set(x.replace('\\\\', '\\') for x in r))
+        except Exception:
+            pass
+    return sorted(set(m.group(1).replace('\\\\', '\\') for m in RX_AI_CALL.finditer(text)))
+
+
 def spelled_names(text, rx=RX_PROGRAM_NAME):
     uniq = {}
     for t in _spelled_texts(text):
@@ -106,6 +123,16 @@ def spelled_names(text, rx=RX_PROGRAM_NAME):
 
 @functools.lru_cache(maxsize=2)
 def _spelled_texts(text):
+    if RX_HEX32 is _RX_HEX32_PADRAO and RX_INT32 is _RX_INT32_PADRAO:
+        try:
+            from doctor.fix import checks_native
+            nat = checks_native.load_data()
+            if nat is not None:
+                r = nat.spelled_texts(text)
+                if r is not checks_native.NO:
+                    return r
+        except Exception:
+            pass
     out = []
     run = []
 
@@ -175,17 +202,17 @@ def _read(a, name):
 
 
 def scan(path, text=None, progress=None, names=None):
-    from doctor.mpq import mpqread
+    from doctor.mpq import map_context
     from doctor.mpq import mpqnames
     from doctor.models import model_check
     p = progress or _nothing
     out = {'binaries': [], 'exploit_scripts': [], 'spelled': [], 'found': False}
-    a = mpqread.Archive(path) if isinstance(path, str) else path
+    a = map_context.opens(path) if isinstance(path, str) else path
     if text is None:
         raw = _read(a, 'war3map.j') or _read(a, 'scripts\\war3map.j') or _read(a, 'war3map.lua') or b''
         text = raw.decode('latin-1')
     names = set(names if names is not None else model_check._names(a))
-    calls = sorted(set(m.group(1).replace('\\\\', '\\') for m in RX_AI_CALL.finditer(text)))
+    calls = _ai_calls(text)
     names.update(calls)
     names.update(program_names(text))
     p('Reading the scripts the map starts')
