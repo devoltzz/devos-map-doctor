@@ -1,0 +1,17 @@
+# The Rust package of the MDX scan: a C library, no dependencies.
+[package]
+name = "mdx_scan"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: the MDX model sanity and value lint scan (mdx_struct/mdx_sanity/mdxdeep) in native code, no dependencies"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
