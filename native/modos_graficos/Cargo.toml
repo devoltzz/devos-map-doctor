@@ -1,0 +1,17 @@
+# The Rust package of the graphics-mode scan kernels: a C library, no dependencies.
+[package]
+name = "modos_graficos"
+version = "0.1.0"
+edition = "2021"
+description = "Devo's Map Doctor: the graphics-mode scan kernels of modos_graficos.py (paths, layers, SLK rows, object data) in native code, no dependencies"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
