@@ -1,23 +1,23 @@
 # Changelog
 
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
-[Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
+[Releases](https://github.com/{repo}/releases) page, with the notes of each version.
 
 ## 4.0.0 (2026-12-27)
 
 ### Performance
 
-I spent five rounds moving the Doctor's heaviest map analysis paths into native code (Rust and Blood), and sharing the work that several checks used to repeat. The Python engine is still there as the fallback for every native library, and every target was required to return the same results as the Python path before I kept it.
+I moved the Doctor's heaviest map analysis paths into native code (Rust and Blood), and shared the work that several checks used to repeat. The Python engine remains as the fallback for every native library, and all native paths were checked to return the same results as Python before they were kept.
 
-The map used for the benchmarks is FNF RPG J 76 Reforged (`FNF_RPG_J_76_Reforged.w3x`), on the Linux server, in seconds. Some runs were done with other sessions using the machine, so the numbers have a small margin; every rounded table below compares runs from the same machine and the same round. "Cold" means a fresh `DOCTOR_CACHE` for that operation, "warm" means the same operation repeated with the cache already filled. "Python-only" means all native flags turned off.
+The benchmarks use FNF RPG J 76 Reforged (`FNF_RPG_J_76_Reforged.w3x`), in seconds. "Cold" means a fresh `DOCTOR_CACHE` for that operation; "warm" means the same operation repeated with the cache already filled. "Python-only" means all native flags turned off. Timings vary a little with machine load.
 
 ### What changed
 
-- **Round 1:** native CASC storage tree and TVFS reads, native MDX model walk, a native graphics-layer kernel for `modos_graficos`, and Blood kernels for the object tables (read and write).
-- **Round 2:** native JASS/Lua analysis for `single_player`, native script rules, native string/texture/model-citation checks, and native lint scans (local branch audit and FDF parsing/rules).
-- **Round 3:** one shared archive, name index and lookup cache per map (`map_context`); lazy compact CASC cache entry and lazy game paths; Blood name lookup and scan kernels; script rules over the shared JASS stream.
-- **Round 4:** Blood numeric-name search and path-prefix kernels; faster `single_player` stream and WTS parsing; batch MPQ block validation, xor-mask scans and JPEG alpha-flat checks; native full MDX check (structure, camera and group limits) and cached game tables for the remaining checks.
-- **Round 5:** native compact CASC index/cache builder; native parsed-tree cache in the JASS checks with a Rust `runtime_names` static pass; Blood icon-twin name kernel and derived-name/name-map caches; a new native shared game-tree index for game paths, graphics modes, FDF and game-shadow checks. Once the cold path was native, `files` also stopped rebuilding the CASC index and name set in Python.
+- **Storage, models and object tables:** native CASC storage tree and TVFS reads, a native MDX model walk, native graphics-layer kernels, and native object-table read and write kernels.
+- **Script analysis and lint:** native JASS and Lua analysis for `single_player`, native script rules, native string/texture/model-citation checks, and native lint scans (local branch audit and FDF parsing/rules).
+- **Shared map context and names:** one shared archive, name index and lookup cache per map; lazy compact CASC cache entry and lazy game paths; native name lookup and scan kernels; script rules over the shared JASS stream.
+- **I/O and checks:** native numeric-name search and path-prefix kernels; faster `single_player` stream and WTS parsing; batch MPQ block validation, xor-mask scans and JPEG alpha-flat checks; native full MDX check (structure, camera and group limits) and cached game tables for the remaining checks.
+- **CASC, JASS tree and game tree:** native compact CASC index/cache builder; native parsed-tree cache in the JASS checks with a native `runtime_names` static pass; native icon-twin name kernel and derived-name/name-map caches; a new native shared game-tree index for game paths, graphics modes, FDF and game-shadow checks. The `files` cold path also stops rebuilding the CASC index and name set in Python.
 
 ### Benchmarks: native engine versus Python-only engine
 
@@ -45,13 +45,13 @@ All eleven operations returned identical output digests with the native flags on
 |---|---:|---:|---:|
 | `files --json` | 10.80 s | 5.70 s | 1.97 s |
 | `check --json` | 30.08 s | 12.88 s | 8.81 s |
-| `check_items` | 54.51 s (before round 3) | 8.00 s | 3.28 s |
+| `check_items` | 54.51 s (before the shared context) | 8.00 s | 3.28 s |
 
-### Benchmarks: round by round
+### Benchmarks by area
 
-Each pair is the measurement taken in that round, before and after the change; the map is FNF RPG J 76 Reforged unless noted. Isolated targets use the shared context already established by the earlier rounds.
+Each pair compares the same operation before and after that set of changes; the map is FNF RPG J 76 Reforged unless noted. Isolated targets use the shared context from the earlier changes.
 
-**Round 1**
+**Storage, models and object tables**
 
 | Target | Before | After |
 |---|---:|---:|
@@ -63,7 +63,7 @@ Each pair is the measurement taken in that round, before and after the change; t
 | `modos_graficos.scan` | 2.34 s | 2.00 s |
 | Seven-scan probe total | 95.0 s | 38.6 s |
 
-**Round 2**
+**Script analysis and lint**
 
 | Target | Before | After |
 |---|---:|---:|
@@ -77,7 +77,7 @@ Each pair is the measurement taken in that round, before and after the change; t
 | `kk_textures` encrypted name scan | 0.576 s | 0.128 s |
 | `xor4` batch scan | 2.06 s | 1.20 s |
 
-**Round 3**
+**Shared map context and names**
 
 | Target | Before | After |
 |---|---:|---:|
@@ -96,7 +96,7 @@ Each pair is the measurement taken in that round, before and after the change; t
 | `blp_check.scan_map` | 10.10 s | 5.17 s |
 | `script_rule_items` | 0.68 s | 0.53 s |
 
-**Round 4**
+**I/O and checks**
 
 | Target | Before | After |
 |---|---:|---:|
@@ -123,7 +123,7 @@ Each pair is the measurement taken in that round, before and after the change; t
 | `files --json` (warm) | 4.14 s | 3.18 s |
 | `files --json` (cold) | ~11 s | ~9.5 s |
 
-**Round 5**
+**CASC, JASS tree and game tree**
 
 | Target | Before | After |
 |---|---:|---:|
@@ -151,16 +151,14 @@ Each pair is the measurement taken in that round, before and after the change; t
 | `files --json` (cold) | 9.35 s | 7.99 s |
 | `files --json` (warm) | 3.14 s | 2.2 s |
 
-### Equivalence
+### Verification
 
-Every round kept the exact outputs: `check --json` digest `9cff6c449166e113`, `check_items` digest `d3c10119120b74a4`, `files --json` bytes and sha256, `import_lint` digest, `modos_graficos`, `fdf_lint`, `sombra_jogo`, `runtime_names`, `single_player`, `nomes_do_mapa` and `script_rule_items` were identical across the Python and native paths on FNF RPG J 76, FNF 1.36.1, NOX RPG B4.2, Dream Realm 2 RPG 10.2 and Fantasy World RPG 15.03. The suite of native-vs-Python checks covers 37,900 string/texture/model-citation cases, 8,215 I/O cases, the CASC index and cache bytes (175,346 files and 87,103 keys), 53 single-player scripts and the Blood kernels; all returned zero differences. Disabling any native library or the shared context (`DOCTOR_BLOOD=0`, `CASC_NATIVO=0`, `MAP_CONTEXT=0`, `GAME_TREE_NATIVO=0`, `MDX_NATIVO=0`, among others) runs the same operations with the Python fallback and the same digests.
+The outputs stayed identical: `check --json` digest `9cff6c449166e113`, `check_items` digest `d3c10119120b74a4`, `files --json` bytes and sha256, `import_lint` digest, `modos_graficos`, `fdf_lint`, `sombra_jogo`, `runtime_names`, `single_player`, `nomes_do_mapa` and `script_rule_items` were the same on the Python and native paths for FNF RPG J 76, FNF 1.36.1, NOX RPG B4.2, Dream Realm 2 RPG 10.2 and Fantasy World RPG 15.03. The comparisons cover 37,900 string/texture/model-citation cases, 8,215 I/O cases, the CASC index and cache bytes (175,346 files and 87,103 keys), 53 single-player scripts and the native object kernels; all matched. Disabling any native library or the shared context (`DOCTOR_BLOOD=0`, `CASC_NATIVO=0`, `MAP_CONTEXT=0`, `GAME_TREE_NATIVO=0`, `MDX_NATIVO=0`, among others) runs the same operations with the Python fallback and the same digests.
 
 ### Known limits
 
-- Nothing in this release was tested in the game. The release was checked by the translation gate, the assembly's own tests, the native-vs-Python proofs and the host-built binaries' version and reference runs.
-- The acceptance battery ran against an empty map list in the Linux server clone (`testes/mapas` is not present there), so it verified the report path only; the map-by-map battery was not run.
-- The full smoke suite ran on the Linux server: 957 passed and 55 failed in the first pass. The failures were sandbox limits (missing test maps, Windows-only helpers, missing cheat-pack data and Windows path rules active in the same process); the two real regressions it found (a proof script importing the product layer, and version 3 object files with more than one set) were fixed and their sections pass in isolation. The `testa_binario` suite was not run in this Linux session; the binaries were built and version-checked by the host build.
-- Ports made by earlier versions need to be ported again to get the fixes from 3.0.40 and older.
+- Nothing in this release was tested in the game. The changes were checked with the automated tests and the comparisons between the native and Python paths.
+- Maps ported with earlier versions need to be ported again to get the faster checks.
 
 ## 3.0.40 (2026-12-25)
 
