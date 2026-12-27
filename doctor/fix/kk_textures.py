@@ -24,6 +24,84 @@ def _encrypted(a, names):
     return out
 
 
+def _encrypted_names(a, names):
+    out, seen, once = [], set(), []
+    for n in names:
+        if n.lower() not in seen:
+            seen.add(n.lower())
+            once.append(n)
+    found = []
+    for n in once:
+        try:
+            found.append(a.find(n))
+        except Exception:
+            found.append(None)
+    try:
+        a.validate_batch([(r[1], n) for n, r in zip(once, found) if r])
+    except Exception:
+        pass
+    resolvidos = []
+    for n, f in zip(once, found):
+        if not f:
+            continue
+        try:
+            if a.validate(f[1], n)[0] != 'ok':
+                f = a.find_locale(n)
+                if not f:
+                    continue
+            resolvidos.append((n, f[1]))
+        except Exception:
+            continue
+    heads = None
+    ctx = getattr(a, '_map_ctx', None)
+    usa_lote = False
+    if resolvidos and hasattr(a, 'validate_light_batch'):
+        if ctx is None:
+            usa_lote = True
+        else:
+            try:
+                falta = sum(1 for n, bi in resolvidos if (bi, n) not in ctx.validate_light)
+                usa_lote = falta >= max(64, len(resolvidos) // 4)
+            except Exception:
+                usa_lote = False
+    if usa_lote:
+        try:
+            heads = a.validate_light_batch([(bi, n) for n, bi in resolvidos])
+        except Exception:
+            heads = None
+        if heads is not None and ctx is not None:
+            try:
+                from doctor.mpq import map_context
+                with map_context._LOCK:
+                    for (n, bi), res in zip(resolvidos, heads):
+                        ctx.store_light_valid((bi, n), res)
+            except Exception:
+                pass
+    for i, (n, bi) in enumerate(resolvidos):
+        if heads is not None:
+            try:
+                st, head = heads[i]
+            except Exception:
+                st, head = 'invalid', b''
+        else:
+            try:
+                st, head = a.validate_light(bi, n)
+            except Exception:
+                st, head = 'invalid', b''
+        if st == 'ok':
+            if len(head) >= 4:
+                if head[:4] == MAGIC:
+                    out.append(n)
+                continue
+            fs = a.blocks[bi][2] if bi < len(a.blocks) else 0
+            if fs < 4:
+                continue
+        d = unprotect._read(a, n)
+        if d and d[:4] == MAGIC:
+            out.append(n)
+    return out
+
+
 def scan(path):
     out = {'files': [], 'count': 0, 'error': None}
     from doctor.models import model_check
@@ -31,7 +109,7 @@ def scan(path):
     if a is None:
         out['error'] = err
         return out
-    out['files'] = [n for n, _d in _encrypted(a, model_check._names(a))]
+    out['files'] = _encrypted_names(a, model_check._names(a))
     out['count'] = len(out['files'])
     return out
 
