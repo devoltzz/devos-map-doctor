@@ -361,7 +361,7 @@ def quiet(reg=None):
 
 def _read(a, fname):
     try:
-        r = a.find_locale(fname) if a.find(fname) else None
+        r = a.find_locale(fname) if mpqnames._find_cached(a, fname) else None
         return a.read(fname, bi=r[1]) if r else None
     except Exception:
         return None
@@ -375,7 +375,7 @@ def _le_many(a, names):
     found = []
     for n in names:
         try:
-            found.append(a.find(n))
+            found.append(mpqnames._find_cached(a, n))
         except Exception:
             found.append(None)
     try:
@@ -407,7 +407,7 @@ def _le_many(a, names):
 
 
 def _valid_for_game(a, fname):
-    f = a.find(fname)
+    f = mpqnames._find_cached(a, fname)
     if f and mpqnames.is_valid_name(a, f[1], fname):
         return f[1]
     if f:
@@ -1320,6 +1320,22 @@ def script_j2b(a, j):
 def scrambled_ids(a, j):
     try:
         with quiet():
+            try:
+                from doctor.mpq import blood_native
+                if blood_native.has_library():
+                    _blood_arqs = []
+                    for _ext, _level, _t in object_ids.TYPES:
+                        try:
+                            _d = a.read('war3map.' + _ext)
+                        except Exception:
+                            _d = None
+                        if _d:
+                            _blood_arqs.append((_level, _d))
+                    _blood_r = blood_native.scrambled_ids(_blood_arqs, j)
+                    if _blood_r is not None:
+                        return _blood_r
+            except Exception:
+                pass
             files_ = object_ids.load_data(a)
     except Exception:
         return 0, 0
@@ -1368,7 +1384,7 @@ def _unnamed_left(a, name_list):
             live.add(bi)
     matches = set()
     for n in name_list:
-        r = a.find(n)
+        r = mpqnames._find_cached(a, n)
         if r is not None:
             matches.add(r[1])
     return bool(live - matches)
