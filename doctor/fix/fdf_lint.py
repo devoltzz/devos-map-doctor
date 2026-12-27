@@ -41,6 +41,14 @@ def _finding(code, severity, file, line, text):
     return {'code': code, 'severity': severity, 'file': file, 'line': line, 'text': text}
 
 
+def _native():
+    try:
+        from doctor.script import lint_native
+        return lint_native.load_data()
+    except Exception:
+        return None
+
+
 def tokens(text):
     out = []
     i, n, line = 0, len(text), 1
@@ -145,6 +153,11 @@ def group(frame_type):
 
 
 def definitions(text):
+    nat = _native()
+    if nat is not None and isinstance(text, str):
+        r = nat.fdf_definitions(text)
+        if r is not None:
+            return r
     names, depth = set(), 0
     for e in events(tokens(text)):
         if e[0] == 'open':
@@ -164,6 +177,24 @@ def _norm(path):
 
 
 def lint_text(text, name='x.fdf', resolve=None, known=None):
+    nat = _native()
+    if nat is not None and isinstance(text, str):
+        r = nat.fdf_lint_text(text)
+        if r is not None:
+            prefix, includes, inherits = r
+            f = [_finding(code, severity, name, line, txt) for code, severity, line, txt in prefix]
+            if resolve is not None:
+                for line, inc in includes:
+                    if resolve(_norm(inc)) is None:
+                        f.append(_finding('fdf_include_missing', 'warning', name, line,
+                                          'IncludeFile "%s": neither the map nor the game has this file.' % inc))
+            if known is not None:
+                for line, parent, in_mains in inherits:
+                    if not in_mains and parent.lower() not in known:
+                        f.append(_finding('fdf_inherits_missing', 'warning', name, line,
+                                          'INHERITS "%s": no FDF file of the map or of the game defines this frame.'
+                                          % parent))
+            return f
     f = []
     mains = {}
     includes = []
@@ -290,15 +321,49 @@ def _ext(n, e):
 _GAME_NAMES = []
 
 
-def game_frame_names(g):
-    for gg, names in _GAME_NAMES:
-        if gg is g:
-            return names
+def _game_names_key(g):
+    c = getattr(g, 'casc', None)
+    if c is None or getattr(c, 'is_pack', False):
+        return None
+    build = getattr(c, 'build_key', None)
+    if not build:
+        return None
+    try:
+        from doctor.data import memo
+        arq = getattr(c, 'file_set', None)
+        cfg = getattr(c, 'config', None) or {}
+        return memo.key('fdfnames1', build, getattr(c, 'version_num', ''), cfg.get('vfs-root', ''),
+                        len(arq) if arq is not None else 0)
+    except Exception:
+        return None
+
+
+def _game_frame_names_scan(g):
     names = set()
     for n in g.glob('.fdf'):
         d = g.read(n)
         if d:
             names |= definitions(d.decode('utf-8', 'replace'))
+    return names
+
+
+def game_frame_names(g):
+    for gg, names in _GAME_NAMES:
+        if gg is g:
+            return names
+    k = _game_names_key(g)
+    names = None
+    if k is not None:
+        try:
+            from doctor.data import memo
+            seq = memo.once('fdfnames1', k, lambda: sorted(_game_frame_names_scan(g)),
+                            lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v))
+            if isinstance(seq, list):
+                names = set(seq)
+        except Exception:
+            names = None
+    if names is None:
+        names = _game_frame_names_scan(g)
     _GAME_NAMES.insert(0, (g, names))
     del _GAME_NAMES[2:]
     return names
@@ -306,18 +371,16 @@ def game_frame_names(g):
 
 def lint(path, progress=None, casc=None):
     p = progress or (lambda *_a, **_k: None)
-    from doctor.fix import unprotect
-    from doctor.models import model_check
+    from doctor.fix import game_paths
     out = {'files': {}, 'counts': {}, 'fixable': 0, 'game': False, 'scanned': 0}
-    a, err = model_check._open(path)
+    a, err = game_paths.open_map(path)
     if a is None:
         out['error'] = err
         return out
     p('Finding the file names')
-    names = sorted((n for n in model_check._names(a) if _ext(n, '.fdf') or _ext(n, '.toc')), key=str.lower)
+    names = sorted((n for n in game_paths.map_names(a) if _ext(n, '.fdf') or _ext(n, '.toc')), key=str.lower)
     if not names:
         return out
-    from doctor.fix import game_paths
     g = game_paths.open_game(casc)
     out['game'] = g is not None
     cache = {}
@@ -325,7 +388,7 @@ def lint(path, progress=None, casc=None):
     def resolve(pth):
         k = pth.lower()
         if k not in cache:
-            d = unprotect._read(a, pth)
+            d = game_paths.read_map(a, pth)
             if d is None and g is not None:
                 d = g.read(pth)
                 if d is None and g.has(pth):
@@ -335,17 +398,19 @@ def lint(path, progress=None, casc=None):
 
     p('Checking the frame files')
     texts = {}
+    datas = {}
     known = None
     if g is not None:
         known = set(game_frame_names(g))
         for n in names:
             if _ext(n, '.fdf'):
-                d = unprotect._read(a, n)
+                d = game_paths.read_map(a, n)
+                datas[n] = d
                 if d is not None:
                     texts[n] = d.decode('utf-8', 'replace')
                     known |= definitions(texts[n])
     for n in names:
-        d = unprotect._read(a, n)
+        d = datas[n] if n in datas else game_paths.read_map(a, n)
         if d is None:
             continue
         out['scanned'] += 1
