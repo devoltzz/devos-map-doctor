@@ -489,9 +489,9 @@ def _quiet():
 
 
 def _open_mpq(path):
-    from doctor.mpq import mpqread
+    from doctor.mpq import map_context
     with _quiet():
-        return mpqread.Archive(path)
+        return map_context.opens(path)
 
 
 def _read_mpq(archive, name):
@@ -902,6 +902,19 @@ _AT_LINE = dict((rx, re.compile(rx.pattern.replace('^', '\\n', 1).replace('(?ms)
 
 
 def script_names(text):
+    got = None
+    if isinstance(text, str):
+        try:
+            from doctor.script import script_rules_native
+            got = script_rules_native.script_names_native(text)
+        except Exception:
+            got = None
+    if got is not None:
+        clean, words = got
+        defined = set(_AT_LINE[RX_FUNCTION].findall(clean))
+        for block in _AT_LINE[RX_GLOBALS].findall(clean):
+            defined.update(RX_GLOBAL.findall(block))
+        return words, defined, set(_AT_LINE[RX_NATIVE].findall(clean))
     clean = '\n' + RX_JASS_NOISE.sub(' ', text.replace('\r\n', '\n').replace('\r', '\n'))
     defined = set(_AT_LINE[RX_FUNCTION].findall(clean))
     for block in _AT_LINE[RX_GLOBALS].findall(clean):
