@@ -615,7 +615,8 @@ class Archive:
             if probe == LONG_PROBE:
                 return self._index_entries(h0, h1, h2)
             i = (idx + probe) & (hn - 1)
-            fh, ft, bl, bi = self.ht[i * 4:i * 4 + 4]
+            ht, b = self.ht, i * 4
+            fh, ft, bl, bi = ht[b], ht[b + 1], ht[b + 2], ht[b + 3]
             if fh == h1 and ft == h2 and (bi & BLOCK_MASK) < len(self.blocks):
                 out.append((i, bl & 0xFFFF, (bl >> 16) & 0xFF, bi & BLOCK_MASK, (bl >> 24) & 0xFF))
             elif bi == 0xFFFFFFFF:
@@ -975,6 +976,17 @@ class Archive:
             return 'ok', data_bytes[:4096]
         except Exception as e:
             return 'invalid', 'the 1st sector does not decompress (%s)' % str(e)[:60]
+
+    def validate_light_batch(self, pairs):
+        nat = _NATIVE_SOUND[0] if _NATIVE_SOUND[0] is not None else _native_sound()
+        if nat and getattr(nat, 'version_num', 0) >= 3 and type(getattr(self, 'd', None)) is bytes:
+            rs = nat.validate_light_batch(self, pairs)
+            if rs is not None:
+                for i, r in enumerate(rs):
+                    if r is None:
+                        rs[i] = self.validate_light(*pairs[i])
+                return rs
+        return [self.validate_light(bi, fname) for bi, fname in pairs]
 
     def _memo_verdicts(self):
         if self._memo is None:
