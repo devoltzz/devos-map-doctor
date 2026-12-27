@@ -1,0 +1,6 @@
+Package {
+    name: "blood_kernels"
+    version: "0.1.0"
+    entry: "blood_kernels.main"
+    ffi: Ffi { symbols: ["bk_ids_embaralhados", "bk_names_initial", "bk_names_numerados", "bk_names_icones", "bk_names_lookup", "bk_names_varredura", "bk_prefixos_caminho", "bk_runtime_static", "bk_obj_le", "bk_obj_escreve"] }
+}
