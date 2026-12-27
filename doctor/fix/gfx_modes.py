@@ -1,9 +1,12 @@
-# Finds the game files a map uses that some graphics mode lacks, and copies them into the map.
+# Finds the game files a map uses that some graphics mode lacks, and copies them into the map; the layers, analysis and model references use the native game-tree index when its library is there.
 import collections
 import os
 import re
 import struct
 import zlib
+
+from doctor.mpq import map_context
+from doctor.fix import gfx_modes_native as _mgn
 
 
 B = chr(92)
@@ -27,28 +30,61 @@ OBJECTS = ('w3u', 'w3t', 'w3a', 'w3b', 'w3d', 'w3h', 'w3q')
 LEVELS = ('w3a', 'w3d', 'w3q')
 VARIATIONS = frozenset(('dfil', 'bfil'))
 BULK = 20
+_WINDOWS = os.name == 'nt'
+_FOLDERS = dict((m, tuple(s.replace(':', B) for s in CHAINS[m] if s)) for m in MODES)
+_FORMS_CACHE = {}
 
 
 def _nothing(*_a, **_k):
     pass
 
 
+def _splitext(p):
+    sep = B if _WINDOWS else '/'
+    si = p.rfind(sep)
+    if _WINDOWS:
+        ai = p.rfind('/')
+        if ai > si:
+            si = ai
+    di = p.rfind('.')
+    if di > si:
+        fi = si + 1
+        while fi < di:
+            if p[fi] != '.':
+                return p[:di], p[di:]
+            fi += 1
+    return p, ''
+
+
 def norm(path):
     p = (path or '').strip().strip('"').replace('/', B)
-    p = re.sub(r'\\+', lambda _m: B, p)
+    if B in p:
+        while B + B in p:
+            p = p.replace(B + B, B)
     return p.lstrip(B).lower()
 
 
-def forms(path):
+def _forms(path):
+    got = _FORMS_CACHE.get(path)
+    if got is not None:
+        return got
     p = norm(path)
-    stem, ext = os.path.splitext(p)
+    stem, ext = _splitext(p)
     if ext in IMAGE:
-        return [stem + e for e in IMAGE]
-    if ext in MODEL:
-        return [stem + '.mdx', stem + '.mdl']
-    if ext in SOUND:
-        return [stem + e for e in SOUND]
-    return [p]
+        got = tuple(stem + e for e in IMAGE)
+    elif ext in MODEL:
+        got = (stem + '.mdx', stem + '.mdl')
+    elif ext in SOUND:
+        got = tuple(stem + e for e in SOUND)
+    else:
+        got = (p,)
+    if len(_FORMS_CACHE) < 200000:
+        _FORMS_CACHE[path] = got
+    return got
+
+
+def forms(path):
+    return list(_forms(path))
 
 
 def _text_paths(text):
@@ -66,19 +102,35 @@ def _text_paths(text):
 
 
 def looks_like_art(p):
-    return os.path.splitext(p)[1] in ART_EXT and ':' not in p and len(p) < 260
+    return _splitext(p)[1] in ART_EXT and ':' not in p and len(p) < 260
 
 
 class Layers(object):
     def __init__(self, casc, tileset=''):
         self.casc = casc
         self.tileset = (tileset or '').lower()
-        self.layer = {}
+        self._res = {}
+        file_ = casc.file_set
+        self._arq = file_
+        self._files = file_ if getattr(file_, 'game_view', None) is not None else dict(file_)
+        self._gt = 0
+        self._gt_tried = False
+        self._layer = None
+        self._chains = dict((m, tuple(self._chain(m))) for m in MODES)
+        self._prefixes = dict((m, tuple(ROOT + sub for sub in self._chains[m])) for m in MODES)
+        n_de = len(self._chains['de']) - len(self._chains['hd'])
+        n_hd = len(self._chains['hd']) - len(self._chains['sd'])
+        self._pre_de = self._prefixes['de'][:n_de]
+        self._pre_hd = self._prefixes['de'][n_de:n_de + n_hd]
+        self._pre_sd = self._prefixes['de'][n_de + n_hd:]
+
+    def _build_layer(self, keys):
+        layer = {}
         subs = set()
         for mode in MODES:
             subs.update(self._chain(mode))
         prefixes = sorted(set(ROOT + s for s in subs), key=len, reverse=True)
-        for k in casc.file_set:
+        for k in keys:
             if not k.startswith(ROOT):
                 continue
             for pre in prefixes:
@@ -86,8 +138,15 @@ class Layers(object):
                     rest = k[len(pre):]
                     if ':' in rest:
                         break
-                    self.layer[(pre[len(ROOT):], rest)] = k
+                    layer[(pre[len(ROOT):], rest)] = k
                     break
+        return layer
+
+    @property
+    def layer(self):
+        if self._layer is None:
+            self._layer = self._build_layer(self._files)
+        return self._layer
 
     def _chain(self, mode):
         out = []
@@ -97,17 +156,111 @@ class Layers(object):
             out += [s, s + '_locales' + B + 'enus.w3mod:']
         return out
 
+    def find_forms(self, fs, mode):
+        return self._resolved(fs)[MODES.index(mode)]
+
     def find(self, path, mode):
-        fs = forms(path)
-        for sub in self._chain(mode):
-            for f in fs:
-                k = self.layer.get((sub, f))
-                if k:
-                    return k
-        return None
+        return self.find_forms(_forms(path), mode)
+
+    def _resolved(self, fs):
+        got = self._res.get(fs)
+        if got is None:
+            got = self._resolve_uncached(fs)
+            if len(self._res) < 200000:
+                self._res[fs] = got
+        return got
+
+    def _resolve_uncached(self, fs):
+        if self._gt:
+            try:
+                from doctor.fix import game_tree_native
+                got = game_tree_native.resolve_many(self._gt, self.tileset, [fs[0]], _WINDOWS)
+                if got is not None and got[0] is not None:
+                    return tuple(got[0])
+            except Exception:
+                pass
+        file_ = self._files
+        clean = fs if not any(':' in f for f in fs) else tuple(f for f in fs if ':' not in f)
+        out = [None, None, None]
+        for pre in self._pre_de:
+            if out[2] is not None:
+                break
+            for f in clean:
+                k = pre + f
+                if k in file_:
+                    out[2] = k
+                    break
+        for pre in self._pre_hd:
+            if out[2] is not None and out[1] is not None:
+                break
+            for f in clean:
+                k = pre + f
+                if k in file_:
+                    if out[2] is None:
+                        out[2] = k
+                    if out[1] is None:
+                        out[1] = k
+                    break
+        for pre in self._pre_sd:
+            if out[2] is not None and out[1] is not None and out[0] is not None:
+                break
+            for f in clean:
+                k = pre + f
+                if k in file_:
+                    for i in (2, 1, 0):
+                        if out[i] is None:
+                            out[i] = k
+                    break
+        return tuple(out)
+
+    def resolve_modes(self, fs):
+        return list(self._resolved(fs))
+
+    def _tree(self):
+        if not self._gt_tried:
+            self._gt_tried = True
+            try:
+                from doctor.fix import game_tree_native
+                self._gt = game_tree_native.tree_for_arq(self._arq, full=True) or 0
+            except Exception:
+                self._gt = 0
+        return self._gt
+
+    def preload(self, paths):
+        try:
+            h = self._tree()
+            if not h:
+                return False
+            from doctor.fix import game_tree_native
+        except Exception:
+            return False
+        res = self._res
+        the_whole = []
+        seen = set()
+        ff = _forms
+        for p in paths:
+            fs = ff(p)
+            if fs in res or fs in seen:
+                continue
+            seen.add(fs)
+            the_whole.append((p, fs))
+        if not the_whole:
+            return True
+        got = game_tree_native.resolve_many(h, self.tileset, [x[0] for x in the_whole], _WINDOWS)
+        if got is None:
+            return False
+        ok = False
+        for (_p, fs), keys in zip(the_whole, got):
+            if keys is None:
+                continue
+            if len(res) < 200000:
+                res[fs] = (keys[0], keys[1], keys[2])
+            ok = True
+        return ok
 
     def where(self, path):
-        return dict((m, k) for m in MODES for k in [self.find(path, m)] if k)
+        keys = self.resolve_modes(_forms(path))
+        return dict((m, keys[i]) for i, m in enumerate(MODES) if keys[i])
 
     def read(self, key):
         try:
@@ -117,6 +270,9 @@ class Layers(object):
 
 
 def _objects(d, levels):
+    got = _mgn.objects(d, levels)
+    if got is not None:
+        return got
     from doctor.data import skin_split
     _v, objs, _end = skin_split._parse(d, levels)
     out = []
@@ -133,20 +289,23 @@ def _objects(d, levels):
 
 
 def _model_paths(field, value, nvar=None):
+    got = _mgn.model_paths(field, value, nvar, _WINDOWS) if _mgn.available() else None
+    if got is not None:
+        return got
     from doctor.fix import model_paths
     out = []
     for part in value.split(','):
         p = norm(part)
         if not p or p in ('.mdl', '.mdx', '_', 'none'):
             continue
-        ext = os.path.splitext(p)[1]
+        ext = _splitext(p)[1]
         if ext not in ART_EXT:
             if field not in model_paths.FALLBACK_FIELDS or ext:
                 continue
             p += '.mdx'
             ext = '.mdx'
         if field in VARIATIONS and ext in MODEL:
-            stem = os.path.splitext(p)[0]
+            stem = _splitext(p)[0]
             out.append(stem + '.mdx')
             out += [stem + str(i) + '.mdx' for i in range(max(1, nvar or 1))]
         else:
@@ -155,6 +314,9 @@ def _model_paths(field, value, nvar=None):
 
 
 def _slk_rows(data, key_col, cols):
+    got = _mgn.slk_rows(data, key_col, cols)
+    if got is not None:
+        return got
     from doctor.data import slk_cols
     line_list, _crlf = slk_cols.lines_of(data)
     names = {}
@@ -179,6 +341,9 @@ def _slk_rows(data, key_col, cols):
 
 
 def _ini_files(text):
+    got = _mgn.ini_files(text) if _mgn.available() else None
+    if got is not None:
+        return got
     out = {}
     sec = None
     for line in text.splitlines():
@@ -198,7 +363,46 @@ def _per_mode(value):
     return dict((m, value.get(m) or value.get('')) for m in MODES if value.get(m) or value.get(''))
 
 
+GAME_TABLES_VERSION = 1
+
+
 def _game_tables(casc):
+    return map_context.game_memo(casc, 'modos_graficos._game_tables', lambda: _game_tables_load(casc))
+
+
+def _game_tables_valid(v):
+    if not isinstance(v, dict):
+        return False
+    for k, x in v.items():
+        if not isinstance(k, str) or not isinstance(x, tuple) or len(x) != 3:
+            return False
+        if not isinstance(x[0], str) or not isinstance(x[2], int):
+            return False
+        if not (isinstance(x[1], str) or (isinstance(x[1], dict) and
+                                          all(isinstance(a, str) and isinstance(b, str) for a, b in x[1].items()))):
+            return False
+    return True
+
+
+def _game_tables_load(casc):
+    def compute():
+        return _game_tables_compute(casc)
+    if getattr(casc, 'file_set', None) is not None:
+        try:
+            from doctor.data import memo
+            game, build = getattr(casc, 'game', None), getattr(casc, 'build_key', None)
+            if game and build:
+                k = memo.key('gfxtablesv%d' % GAME_TABLES_VERSION, os.path.abspath(game).lower(), build,
+                             getattr(casc, 'version_num', ''))
+                v = memo.once('gfxtables', k, compute, _game_tables_valid)
+                if isinstance(v, dict):
+                    return v
+        except Exception:
+            pass
+    return compute()
+
+
+def _game_tables_compute(casc):
     out = {}
     for name, key, nvar in (('doodads' + B + 'doodads.slk', 'doodID', 'numVar'),
                             ('units' + B + 'destructabledata.slk', 'DestructableID', 'numVar')):
@@ -232,6 +436,22 @@ def _add_base(add, base, src):
             add(path, src if every else '@%s %s' % (mode, src))
 
 
+def _refs_memo_key(a):
+    try:
+        path = getattr(a, 'path', None)
+        d = getattr(a, 'd', None)
+        if not path or d is None or not os.path.isfile(path) or len(d) != os.path.getsize(path):
+            return None
+        from doctor.data import memo
+        try:
+            sample = bytes(d[:65536]) + bytes(d[-65536:])
+        except Exception:
+            sample = None
+        return memo.file_key(path, sample)
+    except Exception:
+        return None
+
+
 def references(a, names, casc=None, progress=None):
     from doctor.fix import unprotect
     from doctor.viewers import map_files
@@ -240,33 +460,125 @@ def references(a, names, casc=None, progress=None):
 
     def add(path, src):
         n = norm(path)
-        if looks_like_art(n):
+        if len(n) < 260 and ':' not in n and _splitext(n)[1] in ART_EXT:
+            refs[n].add(src)
+
+    def add_norm(n, src):
+        if len(n) < 260 and ':' not in n and _splitext(n)[1] in ART_EXT:
             refs[n].add(src)
 
     by_lower = dict((n.lower(), n) for n in names)
-    models = [n for n in names if os.path.splitext(n)[1].lower() in MODEL]
-    for i, n in enumerate(models):
-        if i % 200 == 0:
-            p('Reading the models %d/%d' % (i, len(models)))
-        d = unprotect._read(a, n)
-        if not d:
-            continue
+    models = [n for n in names if _splitext(n)[1].lower() in MODEL]
+    by_name, pend = {}, []
+    for n in models:
+        bi = None
         try:
-            for r in map_files.model_refs(d):
-                add(r, 'model')
+            f = a.find(n)
+            fi = a.find_locale(n) if f else None
+            bi = fi[1] if fi else None
         except Exception:
-            continue
-    p('Reading the object data')
-    tables = _game_tables(casc) if casc is not None else {}
-    custom = {}
-    nvars = {}
-    for kind in OBJECTS:
-        for name in ('war3map.' + kind, 'war3mapSkin.' + kind):
-            d = unprotect._read(a, name)
+            pass
+        matches = map_context.map_model_refs(a, bi) if bi is not None else map_context.NOT_CACHED
+        if matches is map_context.NOT_CACHED:
+            pend.append(n)
+        else:
+            by_name[n] = matches
+    cache_key = _refs_memo_key(a) if pend else None
+    cache_refs = None
+    did_read = False
+    if pend and cache_key:
+        try:
+            from doctor.data import memo
+            v = memo.load('gfxmaprefs1', cache_key)
+            if isinstance(v, dict):
+                cache_refs = v
+        except Exception:
+            cache_refs = None
+        if cache_refs:
+            remaining_count = []
+            for n in pend:
+                r = cache_refs.get(n)
+                if isinstance(r, list) and all(isinstance(x, str) for x in r):
+                    by_name[n] = r
+                else:
+                    remaining_count.append(n)
+            pend = remaining_count
+    if pend:
+        did_read = True
+        if hasattr(a, 'read_batch'):
+            stream = ((n, d) for n, _bi, d in unprotect._le_many(a, pend))
+        else:
+            stream = ((n, unprotect._read(a, n)) for n in pend)
+        for i, (n, d) in enumerate(stream):
+            if i % 200 == 0:
+                p('Reading the models %d/%d' % (i, len(pend)))
             if not d:
                 continue
             try:
-                objs = _objects(d, kind in LEVELS)
+                matches = map_files.model_refs(d)
+            except Exception:
+                continue
+            if matches is not None:
+                try:
+                    f = a.find(n)
+                    fi = a.find_locale(n) if f else None
+                    if fi is not None:
+                        map_context.store_model_refs(a, fi[1], matches)
+                except Exception:
+                    pass
+                by_name[n] = matches
+    if did_read and cache_key:
+        try:
+            from doctor.data import memo
+            out = dict(cache_refs or {})
+            for n, rs in by_name.items():
+                out[n] = list(rs)
+            memo.save('gfxmaprefs1', cache_key, out)
+        except Exception:
+            pass
+    for i, n in enumerate(models):
+        if i % 200 == 0:
+            p('Reading the models %d/%d' % (i, len(models)))
+        for r in by_name.get(n, ()):
+            add(r, 'model')
+    p('Reading the object data')
+    tables = _game_tables(casc) if casc is not None else {}
+    files = []
+    for kind in OBJECTS:
+        levels = kind in LEVELS
+        for name in ('war3map.' + kind, 'war3mapSkin.' + kind):
+            d = unprotect._read(a, name)
+            if d:
+                files.append((levels, d))
+    got = _mgn.object_refs(files, _WINDOWS) if files and _mgn.available() else None
+    if got is not None:
+        custom = set()
+        for oid, parent, flags, nv, events, pieces in got:
+            custom.add(oid)
+            if events is not None:
+                nv = None
+                for v in events:
+                    try:
+                        nv = int(v)
+                    except ValueError:
+                        pass
+            src = 'object:' + oid
+            for kind, x, y in pieces:
+                if kind == 0:
+                    for path in x:
+                        refs[path].add(src)
+                else:
+                    for path in _model_paths(x, y, nv):
+                        add_norm(path, src)
+            base = tables.get(parent)
+            if base and not (flags & 7):
+                _add_base(add_norm, base, 'object:' + oid)
+    else:
+        custom = {}
+        nvars = {}
+        for levels, d in files:
+            try:
+                objs = _objects(d, levels)
             except Exception:
                 continue
             for table, parent, new, vals in objs:
@@ -279,13 +591,22 @@ def references(a, names, casc=None, progress=None):
                             nvars[oid] = int(value)
                         except ValueError:
                             pass
-    for oid, (parent, fields) in custom.items():
-        for field, value in fields.items():
-            for path in _model_paths(field, value, nvars.get(oid)):
-                add(path, 'object:' + oid)
-        base = tables.get(parent)
-        if base and base[0] not in fields and not ({'dfil', 'bfil', 'umdl'} & set(fields)):
-            _add_base(add, base, 'object:' + oid)
+        all_vals = [(field, value, nvars.get(oid)) for oid, (_parent, fields) in custom.items()
+                    for field, value in fields.items()]
+        got2 = _mgn.model_paths_many(all_vals, _WINDOWS) if all_vals and _mgn.available() else None
+        pos = 0
+        for oid, (parent, fields) in custom.items():
+            for _field in fields:
+                paths = got2[pos] if got2 is not None else None
+                if paths is None:
+                    field, value, nvar = all_vals[pos]
+                    paths = _model_paths(field, value, nvar)
+                for path in paths:
+                    add_norm(path, 'object:' + oid)
+                pos += 1
+            base = tables.get(parent)
+            if base and base[0] not in fields and not ({'dfil', 'bfil', 'umdl'} & set(fields)):
+                _add_base(add_norm, base, 'object:' + oid)
     doo = unprotect._read(a, 'war3map.doo')
     if doo and tables:
         try:
@@ -294,7 +615,7 @@ def references(a, names, casc=None, progress=None):
                 rid = rid.decode('latin-1')
                 if rid in custom or rid not in tables:
                     continue
-                _add_base(add, tables[rid], 'placed:' + rid)
+                _add_base(add_norm, tables[rid], 'placed:' + rid)
         except Exception:
             pass
     for n in names:
@@ -311,7 +632,7 @@ def references(a, names, casc=None, progress=None):
             add(path, os.path.basename(low))
         for m in RX_FILE_KEY.finditer('\n' + t):
             v = m.group(1).strip()
-            if v and not os.path.splitext(v)[1]:
+            if v and not _splitext(v)[1]:
                 add(v + '.mdx', os.path.basename(low))
     w3i = unprotect._read(a, 'war3map.w3i')
     if w3i:
@@ -323,7 +644,7 @@ def references(a, names, casc=None, progress=None):
                 if isinstance(v, bytes):
                     v = v.decode('utf-8', 'replace')
                 if v:
-                    add(v if os.path.splitext(v)[1] else v + '.mdx', 'w3i')
+                    add(v if _splitext(v)[1] else v + '.mdx', 'w3i')
         except Exception:
             pass
     return refs, by_lower
@@ -376,10 +697,13 @@ def terrain(a, casc=None):
 
 
 def _map_has(path, mode, in_map):
-    folders = [s.replace(':', B) for s in CHAINS[mode] if s]
-    for f in forms(path):
-        if f in in_map or any(d + f in in_map for d in folders):
+    folders = _FOLDERS[mode]
+    for f in _forms(path):
+        if f in in_map:
             return True
+        for d in folders:
+            if d + f in in_map:
+                return True
     return False
 
 
@@ -419,28 +743,69 @@ class Analysis(object):
         added = added or {}
         in_map = set(by_lower)
         for k in added:
-            in_map.update(forms(k))
+            in_map.update(_forms(k))
         base = collections.defaultdict(set)
         for r, s in refs.items():
             base[r].update(s)
         for k, d in added.items():
-            if os.path.splitext(k)[1] in MODEL:
+            if _splitext(k)[1] in MODEL:
                 for r in _model_refs(d, self.cache, 'added:%s:%d:%d' % (k, len(d), zlib.crc32(d))):
                     base[r].add('imported ' + k)
+        if hasattr(self.layers, 'preload'):
+            pm = set(p for p in base if _splitext(p)[1] in MODEL)
+            for refs in self.cache.values():
+                for r in refs:
+                    if _splitext(r)[1] in MODEL:
+                        pm.add(r)
+            self.layers.preload(pm)
         self._read_ahead(base, in_map)
-        for mode in MODES:
-            self._mode(mode, base, in_map)
+        got = None
+        if hasattr(self.layers, '_tree'):
+            try:
+                h = self.layers._tree()
+                if h:
+                    from doctor.fix import game_tree_native
+                    got = game_tree_native.analyse(h, self.layers.tileset, list(in_map), list(base.items()),
+                                                   self.cache, _WINDOWS)
+            except Exception:
+                got = None
+        if got is None and _mgn.available() and hasattr(self.layers, 'find_forms'):
+            paths = set(base)
+            for refs in self.cache.values():
+                paths.update(refs)
+            if hasattr(self.layers, 'preload'):
+                self.layers.preload(paths)
+            resolve = {}
+            ff = _forms
+            rm = self.layers.resolve_modes
+            for p in paths:
+                resolve[p] = rm(ff(p))
+            got = _mgn.analyse(list(in_map), list(base.items()), self.cache, resolve, _WINDOWS)
+        if got is not None:
+            missing, self.where, self.nowhere, self.examined = got
+            self.missing = dict((m, missing[i]) for i, m in enumerate(MODES))
+        else:
+            for mode in MODES:
+                self._mode(mode, base, in_map)
+        if self.ground and hasattr(self.layers, 'preload'):
+            gp = set()
+            for stem, _kind, _tid in self.ground:
+                ns = norm(stem)
+                gp.add(ns + '.dds')
+                gp.add(ns + '_diffuse.dds')
+            self.layers.preload(gp)
         for stem, kind, tid in self.ground:
+            ns = norm(stem)
+            diffuse = ns + '_diffuse.dds'
             for mode in MODES:
                 if not _terrain_missing(stem, mode, in_map, layers):
                     continue
-                diffuse = norm(stem) + '_diffuse.dds'
                 if mode == 'sd' and layers.where(diffuse):
-                    path = norm(stem) + '.blp'
+                    path = ns + '.blp'
                     self.missing[mode].setdefault(path, set()).add('terrain %s %s' % (kind, tid))
                     self.derive[path] = (stem, diffuse)
-                elif layers.where(norm(stem) + '.dds'):
-                    path = norm(stem) + '.dds'
+                elif layers.where(ns + '.dds'):
+                    path = ns + '.dds'
                     self.missing[mode].setdefault(path, set()).add('terrain %s %s' % (kind, tid))
 
     @staticmethod
@@ -454,18 +819,27 @@ class Analysis(object):
             return
         seen = set()
         level = [(p, m) for p, s in base.items() for m in MODES if self._asked(s, m)]
+        pre = getattr(self.layers, 'preload', None)
         while level:
+            if pre is not None:
+                try:
+                    pm = set(p for p, _m in level if _splitext(p)[1] in MODEL)
+                    if pm:
+                        pre(pm)
+                except Exception:
+                    pass
             keys = {}
             for path, mode in level:
-                if os.path.splitext(path)[1] not in MODEL:
+                if _splitext(path)[1] not in MODEL:
                     continue
-                key = (forms(path)[0], mode)
+                ff = _forms(path)
+                key = (ff[0], mode)
                 if key in seen:
                     continue
                 seen.add(key)
                 if _map_has(path, mode, in_map):
                     continue
-                ck = self.layers.find(path, mode)
+                ck = self.layers.find_forms(ff, mode)
                 if ck is not None:
                     keys.setdefault(ck, set()).add(mode)
             for k in keys:
@@ -485,7 +859,7 @@ class Analysis(object):
                 if not any(x.startswith('@%s ' % mode) for x in srcs):
                     continue
                 srcs = set(x.split(' ', 1)[1] for x in srcs if x.startswith('@%s ' % mode))
-            key = forms(path)[0]
+            key = _forms(path)[0]
             if key in seen:
                 if path in self.missing[mode]:
                     self.missing[mode][path].update(srcs)
@@ -504,7 +878,7 @@ class Analysis(object):
                 else:
                     self.nowhere.add(key)
                 continue
-            if os.path.splitext(path)[1] in MODEL:
+            if _splitext(path)[1] in MODEL:
                 for r in _model_refs(None if ck in self.cache else self.layers.read(ck), self.cache, ck):
                     queue.append((r, set(['game model ' + path])))
 
@@ -579,6 +953,10 @@ def classic_tile(diffuse_dds, scale=TERRAIN_SCALE):
 def _open_game(casc=None):
     if casc is not None:
         return casc
+    if map_context.active_body():
+        c = map_context.game_storage()
+        if c is not None:
+            return c
     try:
         from doctor.data import casc_wc3
         return casc_wc3.CascWC3()
