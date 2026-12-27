@@ -1,0 +1,720 @@
+namespace blood_kernels
+
+test "mpq pair hashes the same as mpqlib" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let a = std.bytes.of_str("(listfile)")
+    let r1 = mpq_pair(a.view_of(), 0, a.len(), cv)
+    assert r1.0 == 4251285776u32
+    assert r1.1 == 1318820007u32
+    let b = std.bytes.of_str("foo\\Bar.MDX")
+    let r2 = mpq_pair(b.view_of(), 0, b.len(), cv)
+    assert r2.0 == 1416568969u32
+    assert r2.1 == 1111069127u32
+}
+
+test "rawcode value keeps the signed byte and the backslash-newline" {
+    let a = std.bytes.of_str("Abcd")
+    assert rawcode_val(a.view_of(), 0, 4) == 1096967012u32
+    let b = std.bytes.of_str("\\\n123")
+    assert rawcode_val(b.view_of(), 0, 5) == 170996275u32
+    let c = std.bytes.of_str("\\x123")
+    assert rawcode_val(c.view_of(), 0, 5) == 2016490035u32
+}
+
+test "radix sort orders variable-length byte strings" {
+    let arena = std.bytes.Bytes.new()
+    let recs: Vec<u64> = []
+    for s in ["bb", "b", "a10", "a2", "a", ""] {
+        let st = arena.len()
+        arena.push_bytes(std.bytes.of_str(s).view_of())
+        recs.push(pack_s(st, arena.len() - st))
+    }
+    radix_sort(mut recs, arena.view_of())
+    let view = arena.view_of()
+    let want = ["", "a", "a10", "a2", "b", "bb"]
+    let i: u64 = 0
+    while i < want.len() {
+        assert cmp_bytes(view, s_off(recs[i]), s_len(recs[i]), std.bytes.of_str(want[i]).view_of(), 0,
+                          std.bytes.of_str(want[i]).len()) == .Equal
+        i += 1
+    }
+}
+
+test "ids parser accepts a little object file and finds the scrambled id" {
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 1)
+    wr_u32_bytes(mut req, 0)
+    wr_u32_bytes(mut req, 24)
+    wr_u32_bytes(mut req, 2)
+    wr_u32_bytes(mut req, 0)
+    wr_u32_bytes(mut req, 1)
+    req.push_bytes(std.bytes.of_str("hfoo").view_of())
+    req.push_bytes(std.bytes.of_str("~~~~").view_of())
+    wr_u32_bytes(mut req, 0)
+    let script = std.bytes.of_str("x = ('AAAA' + '====')\n")
+    wr_u32_bytes(mut req, script.len().to_u32())
+    req.push_bytes(script.view_of())
+    let out: [u8; 16] = [0u8; 16]
+    let r = bk_ids_embaralhados(req.view_of(), mut out)
+    assert r == 12
+    assert rd_u32(out, 0) == 0
+    assert rd_u32(out, 4) == 1
+    assert rd_u32(out, 8) == 1
+}
+
+fn tst_unesc(raw: str) -> std.bytes.Bytes {
+    let r = std.bytes.of_str(raw)
+    let out = std.bytes.Bytes.new()
+    rn_unescape_into(r.view_of(), mut out)
+    out
+}
+
+test "runtime unescape follows jass_ast._unescape" {
+    let a = tst_unesc("\"a\\nb\\tc\\r\\d\\b\\f\\\"\"")
+    let av = a.view_of()
+    assert av.len() == 10
+    assert av[0] == 97 && av[1] == 10 && av[2] == 98 && av[3] == 9 && av[4] == 99
+    assert av[5] == 13 && av[6] == 100 && av[7] == 8 && av[8] == 12 && av[9] == 34
+    // unknown escape keeps the character, \\ and \' map, and a backslash at the end of the body stays
+    let b = tst_unesc("\"\\q\\\\\\'x\"")
+    let bv = b.view_of()
+    assert bv.len() == 4
+    assert bv[0] == 113 && bv[1] == 92 && bv[2] == 39 && bv[3] == 120
+    let rb = std.bytes.Bytes.new()
+    rb.push_byte(34)
+    rb.push_byte(97)
+    rb.push_byte(98)
+    rb.push_byte(99)
+    rb.push_byte(92)
+    rb.push_byte(34)
+    let rc = std.bytes.Bytes.new()
+    rn_unescape_into(rb.view_of(), mut rc)
+    assert rc.view_of().len() == 4 && rc.view_of()[3] == 92
+    // latin-1 / invalid UTF-8 bytes stay bytes (the Python side decodes with surrogateescape)
+    let rd = std.bytes.Bytes.new()
+    rd.push_byte(34)
+    rd.push_byte(233)
+    rd.push_byte(34)
+    let e = std.bytes.Bytes.new()
+    rn_unescape_into(rd.view_of(), mut e)
+    assert e.view_of().len() == 1 && e.view_of()[0] == 233
+}
+
+fn tst_intern(mut t: RnTree, mut src: std.bytes.Bytes, b: [u8]) -> u32 {
+    let id = t.soff.len().to_u32()
+    t.soff.push(src.len())
+    t.slen.push(b.len())
+    src.push_bytes(b)
+    id
+}
+
+fn tst_node(mut t: RnTree, ty: u32, line: u32, s1: u32, a1: u32, a2: u32, kids: [u32]) -> u32 {
+    let ks = t.kids.len().to_u32()
+    let i: u32 = 0
+    while i < kids.len().to_u32() {
+        t.kids.push(kids[i.to_u64()])
+        i += 1
+    }
+    rn_add_node(mut t, ty, line, s1, a1, a2, ks, kids.len().to_u32())
+}
+
+test "runtime _ue writes expressions with jass_ast precedence" {
+    assert rn_needs_parens(8, 10, false)
+    assert !rn_needs_parens(10, 8, false)
+    assert rn_needs_parens(9, 9, true)
+    assert !rn_needs_parens(8, 8, true)
+    let t = RnTree.new()
+    let src = std.bytes.Bytes.new()
+    let a = tst_intern(mut t, mut src, std.bytes.of_str("a").view_of())
+    let b = tst_intern(mut t, mut src, std.bytes.of_str("b").view_of())
+    let c = tst_intern(mut t, mut src, std.bytes.of_str("c").view_of())
+    let lit = tst_intern(mut t, mut src, std.bytes.of_str("\"x\"").view_of())
+    let fnm = tst_intern(mut t, mut src, std.bytes.of_str("foo").view_of())
+    let na = tst_node(mut t, 1, 1, a, 0, 0, [])
+    let nb = tst_node(mut t, 1, 1, b, 0, 0, [])
+    let nc = tst_node(mut t, 1, 1, c, 0, 0, [])
+    let nl = tst_node(mut t, 3, 1, lit, 2, 0, [])
+    let bsub = tst_node(mut t, 4, 1, 0, 9, 0, [nb, nc])
+    let par = tst_node(mut t, 6, 1, 0, 0, 0, [bsub])
+    let minus = tst_node(mut t, 4, 1, 0, 9, 0, [na, par])
+    let plus = tst_node(mut t, 4, 1, 0, 8, 0, [na, nb])
+    let mul = tst_node(mut t, 4, 1, 0, 10, 0, [plus, nc])
+    let eq = tst_node(mut t, 4, 1, 0, 2, 0, [na, nb])
+    let notn = tst_node(mut t, 5, 1, 0, 12, 0, [eq])
+    let neg = tst_node(mut t, 5, 1, 0, 9, 0, [plus])
+    let call = tst_node(mut t, 2, 1, fnm, 0, 0, [na, nl])
+    let idx = tst_node(mut t, 7, 1, 0, 0, 0, [na, nb])
+    let fref = tst_node(mut t, 8, 1, fnm, 0, 0, [])
+    let sv = src.view_of()
+    let out = std.bytes.Bytes.new()
+
+    out.clear()
+    rn_ue_into(sv, t, minus, mut out)
+    assert out.to_str()? == "a - (b - c)"
+    out.clear()
+    rn_ue_into(sv, t, mul, mut out)
+    assert out.to_str()? == "(a + b) * c"
+    out.clear()
+    rn_ue_into(sv, t, notn, mut out)
+    assert out.to_str()? == "not (a == b)"
+    out.clear()
+    rn_ue_into(sv, t, neg, mut out)
+    assert out.to_str()? == "-(a + b)"
+    out.clear()
+    rn_ue_into(sv, t, call, mut out)
+    assert out.to_str()? == "foo(a, \"x\")"
+    out.clear()
+    rn_ue_into(sv, t, idx, mut out)
+    assert out.to_str()? == "a[b]"
+    out.clear()
+    rn_ue_into(sv, t, fref, mut out)
+    assert out.to_str()? == "function foo"
+}
+
+test "runtime static analysis walks, classifies, expands templates and counts unresolved" {
+    let t = RnTree.new()
+    let src = std.bytes.Bytes.new()
+    let preload = tst_intern(mut t, mut src, std.bytes.of_str("Preload").view_of())
+    let fx = tst_intern(mut t, mut src, std.bytes.of_str("Fx").view_of())
+    let main = tst_intern(mut t, mut src, std.bytes.of_str("main").view_of())
+    let ps = tst_intern(mut t, mut src, std.bytes.of_str("s").view_of())
+    let lit_abc = tst_intern(mut t, mut src, std.bytes.of_str("\"abc\"").view_of())
+    let loc = tst_intern(mut t, mut src, std.bytes.of_str("loc").view_of())
+    let unk = tst_intern(mut t, mut src, std.bytes.of_str("unknown").view_of())
+    let gid = tst_intern(mut t, mut src, std.bytes.of_str("G").view_of())
+    let lit_x = tst_intern(mut t, mut src, std.bytes.of_str("\"x\"").view_of())
+    t.glflag = Vec.filled(t.soff.len(), 0u32)
+    t.glflag.items.set(gid.to_u64(), 1)
+    // Fx takes string s returns nothing: call Preload(s)
+    let nps = tst_node(mut t, 1, 4, ps, 0, 0, [])
+    let c_pre = tst_node(mut t, 2, 4, preload, 0, 0, [nps])
+    let s_pre = tst_node(mut t, 11, 4, 0, 0, 0, [c_pre])
+    let hfx = tst_node(mut t, 22, 2, fx, 1, 0, [s_pre])
+    // main: local string loc; call Fx("abc"); call Preload(unknown); call Preload(loc);
+    //       call Preload(G + "x")
+    let ldecl = tst_node(mut t, 20, 10, loc, 0, 0, [0])
+    let n_abc = tst_node(mut t, 3, 12, lit_abc, 2, 0, [])
+    let c_fx = tst_node(mut t, 2, 12, fx, 0, 0, [n_abc])
+    let s_fx = tst_node(mut t, 11, 12, 0, 0, 0, [c_fx])
+    let n_unk = tst_node(mut t, 1, 13, unk, 0, 0, [])
+    let c_unk = tst_node(mut t, 2, 13, preload, 0, 0, [n_unk])
+    let s_unk = tst_node(mut t, 11, 13, 0, 0, 0, [c_unk])
+    let n_loc = tst_node(mut t, 1, 14, loc, 0, 0, [])
+    let c_loc = tst_node(mut t, 2, 14, preload, 0, 0, [n_loc])
+    let s_loc = tst_node(mut t, 11, 14, 0, 0, 0, [c_loc])
+    let n_g = tst_node(mut t, 1, 15, gid, 0, 0, [])
+    let n_x = tst_node(mut t, 3, 15, lit_x, 2, 0, [])
+    let add = tst_node(mut t, 4, 15, 0, 8, 0, [n_g, n_x])
+    let c_ground = tst_node(mut t, 2, 15, preload, 0, 0, [add])
+    let s_ground = tst_node(mut t, 11, 15, 0, 0, 0, [c_ground])
+    let hmain = tst_node(mut t, 22, 9, main, 2, 1, [ldecl, s_fx, s_unk, s_loc, s_ground])
+    t.items.push(hfx)
+    t.items.push(hmain)
+    // function records (Fx = 0, main = 1; a1 is index + 1)
+    t.fn_node.push(hfx)
+    t.fn_name.push(fx)
+    t.fn_line.push(2)
+    t.fn_native.push(0)
+    t.fn_pstart.push(0)
+    t.fn_plen.push(1)
+    t.fn_params.push(ps)
+    t.fn_lstart.push(0)
+    t.fn_llen.push(0)
+    t.fn_node.push(hmain)
+    t.fn_name.push(main)
+    t.fn_line.push(9)
+    t.fn_native.push(0)
+    t.fn_pstart.push(1)
+    t.fn_plen.push(0)
+    t.fn_lstart.push(0)
+    t.fn_llen.push(1)
+    t.fn_locals.push(loc)
+    t.func_of = Vec.filled(t.soff.len(), 0u32)
+    t.func_of.items.set(fx.to_u64(), 1)
+    t.func_of.items.set(main.to_u64(), 2)
+    t.nstr = (t.soff.len() - 1).to_u32()
+    let s = RnState.new(t.nstr, 6, 200)
+    s.native_by_str.items.set(preload.to_u64(), 1)
+    s.nat_pstart.push(0)
+    s.nat_plen.push(1)
+    s.pair_idx.push(0)
+    s.pair_kind.push(4)
+    let empty = std.bytes.Bytes.new()
+    let ev = empty.view_of()
+    rn_analisa(ev, mut t, mut s)
+    assert s.unresolved == 2
+    assert s.l_raw.len() == 1
+    assert s.l_raw[0] == lit_abc
+    assert s.l_native[0] == 0 && s.l_kind[0] == 4
+    assert s.l_fname[0] == main && s.l_line[0] == 12
+    assert s.quoted.len() == 2
+    assert s.quoted.contains(lit_abc) && s.quoted.contains(lit_x)
+    assert s.g_expr.len() == 1
+    assert s.g_native[0] == 0 && s.g_kind[0] == 4
+    assert s.g_fname[0] == main && s.g_line[0] == 15 && s.g_how[0] == 0
+    // the ground expression is G + "x"
+    let out = std.bytes.Bytes.new()
+    rn_ue_into(src.view_of(), t, s.g_expr[0], mut out)
+    assert out.to_str()? == "G + \"x\""
+    assert s.tpl_count[1] == 1 && s.site_head[fx] != 0
+}
+
+fn tst_obj_req(mut b: std.bytes.Bytes, flags: u32, corpo: [u8]) {
+    wr_u32_bytes(mut b, flags)
+    wr_u32_bytes(mut b, corpo.len().to_u32())
+    b.push_bytes(corpo)
+}
+
+test "object parse kernel reads versions and layouts" {
+    // v2, with levels and end ids, one original and one new object, trailing zero padding
+    let f = std.bytes.Bytes.new()
+    wr_u32_bytes(mut f, 2)
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("hfoo").view_of())
+    f.push_bytes(std.bytes.of_str("\0\0\0\0").view_of())
+    wr_u32_bytes(mut f, 2)
+    f.push_bytes(std.bytes.of_str("unam").view_of())
+    wr_u32_bytes(mut f, 3)
+    wr_u32_bytes(mut f, 1)
+    wr_u32_bytes(mut f, 2)
+    f.push_bytes(std.bytes.of_str("TRIGSTR_7").view_of())
+    f.push_byte(0)
+    f.push_bytes(std.bytes.of_str("ABCD").view_of())
+    f.push_bytes(std.bytes.of_str("uhpm").view_of())
+    wr_u32_bytes(mut f, 0)
+    wr_u32_bytes(mut f, 3)
+    wr_u32_bytes(mut f, 4)
+    f.push_byte(255)
+    f.push_byte(255)
+    f.push_byte(255)
+    f.push_byte(255)
+    f.push_bytes(std.bytes.of_str("\0\0\0\0").view_of())
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("hfooh000").view_of())
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("usca").view_of())
+    wr_u32_bytes(mut f, 1)
+    wr_u32_bytes(mut f, 0)
+    wr_u32_bytes(mut f, 0)
+    f.push_byte(0)
+    f.push_byte(0)
+    f.push_byte(192)
+    f.push_byte(63)
+    f.push_bytes(std.bytes.of_str("hfoo").view_of())
+    let flen = f.len()
+    f.push_bytes(std.bytes.of_str("\0\0\0\0").view_of())
+    let req = std.bytes.Bytes.new()
+    tst_obj_req(mut req, 3, f.view_of())
+    let out: [u8; 8192] = [0u8; 8192]
+    let r = bk_obj_le(req.view_of(), mut out)
+    assert r > 8
+    assert rd_u32(out, 0) == 2
+    assert rd_u32(out, 4) == flen.to_u32()
+    assert r == 137
+    assert rd_u32(out, 8) == 1
+    assert rd_u32(out, 20) == 1 && rd_u32(out, 24) == 0 && rd_u32(out, 28) == 2
+    assert rd_u32(out, 32) == 0x6d616e75 && rd_u32(out, 36) == 3
+    assert rd_u32(out, 40) == 1 && rd_u32(out, 44) == 2 && rd_u32(out, 48) == 9
+    assert rd_u32(out, 61) == 0x44434241
+    assert rd_u32(out, 65) == 0x6d706875 && rd_u32(out, 69) == 0
+    assert rd_u32(out, 73) == 3 && rd_u32(out, 77) == 4 && rd_u32(out, 81) == 0xFFFFFFFF
+    assert rd_u32(out, 89) == 1 && rd_u32(out, 113) == 0x61637375 && rd_u32(out, 117) == 1
+    assert rd_u32(out, 133) == 0x6f6f6668
+    // invalid: bad version, truncated, non-zero tail, bad type
+    let bad = std.bytes.Bytes.new()
+    tst_obj_req(mut bad, 3, std.bytes.of_str("").view_of())
+    assert bk_obj_le(bad.view_of(), mut out) == -2
+    let vf = f.view_of()
+    let reqt = std.bytes.Bytes.new()
+    tst_obj_req(mut reqt, 3, vf[0..(flen - 1)])
+    assert bk_obj_le(reqt.view_of(), mut out) == -2
+    let f2 = std.bytes.Bytes.new()
+    wr_u32_bytes(mut f2, 2)
+    wr_u32_bytes(mut f2, 0)
+    wr_u32_bytes(mut f2, 0)
+    f2.push_byte(120)
+    let reqn = std.bytes.Bytes.new()
+    tst_obj_req(mut reqn, 3, f2.view_of())
+    assert bk_obj_le(reqn.view_of(), mut out) == -2
+    let ft = std.bytes.Bytes.new()
+    wr_u32_bytes(mut ft, 2)
+    wr_u32_bytes(mut ft, 1)
+    ft.push_bytes(std.bytes.of_str("hfoo\0\0\0\0").view_of())
+    wr_u32_bytes(mut ft, 1)
+    ft.push_bytes(std.bytes.of_str("unam").view_of())
+    wr_u32_bytes(mut ft, 9)
+    ft.push_bytes(std.bytes.of_str("\0\0\0\0ABCD").view_of())
+    wr_u32_bytes(mut ft, 0)
+    let reqb = std.bytes.Bytes.new()
+    tst_obj_req(mut reqb, 3, ft.view_of())
+    assert bk_obj_le(reqb.view_of(), mut out) == -2
+    // buffer too small asks for the size
+    let small: [u8; 16] = [0u8; 16]
+    let rs = bk_obj_le(req.view_of(), mut small)
+    assert rs == -1
+    // sem o fim no pedido a resposta nao leva os 4 bytes de cada mod
+    let req_no_fim = std.bytes.Bytes.new()
+    tst_obj_req(mut req_no_fim, 1, f.view_of())
+    let out2: [u8; 8192] = [0u8; 8192]
+    let r2 = bk_obj_le(req_no_fim.view_of(), mut out2)
+    assert r2 > 8 && r2 < r
+    assert rd_u32(out2, 61) == 0x6d706875
+}
+
+test "object parse kernel reads interleaved version 3 sets" {
+    // v3: the sets are interleaved in the file (flag, cnt, mods...) and the compact response lists the pairs first
+    let f = std.bytes.Bytes.new()
+    wr_u32_bytes(mut f, 3)
+    wr_u32_bytes(mut f, 0)
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("h000X000").view_of())
+    wr_u32_bytes(mut f, 2)
+    // set 0: flag 0, one string mod with level 1 and pointer 2, end id ABCD
+    wr_u32_bytes(mut f, 0)
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("unam").view_of())
+    wr_u32_bytes(mut f, 3)
+    wr_u32_bytes(mut f, 1)
+    wr_u32_bytes(mut f, 2)
+    f.push_bytes(std.bytes.of_str("x").view_of())
+    f.push_byte(0)
+    f.push_bytes(std.bytes.of_str("ABCD").view_of())
+    // set 1: flag 5, one int mod with level 3 and pointer 4, zero end id
+    wr_u32_bytes(mut f, 5)
+    wr_u32_bytes(mut f, 1)
+    f.push_bytes(std.bytes.of_str("uhpm").view_of())
+    wr_u32_bytes(mut f, 0)
+    wr_u32_bytes(mut f, 3)
+    wr_u32_bytes(mut f, 4)
+    wr_u32_bytes(mut f, 7)
+    wr_u32_bytes(mut f, 0)
+    let flen = f.len()
+    let req = std.bytes.Bytes.new()
+    tst_obj_req(mut req, 3, f.view_of())
+    let out: [u8; 4096] = [0u8; 4096]
+    let r = bk_obj_le(req.view_of(), mut out)
+    assert r > 8
+    assert rd_u32(out, 0) == 3 && rd_u32(out, 4) == flen.to_u32()
+    assert rd_u32(out, 8) == 0 && rd_u32(out, 12) == 1
+    assert rd_u32(out, 16) == 0x30303068 && rd_u32(out, 20) == 0x30303058
+    assert rd_u32(out, 24) == 2
+    assert rd_u32(out, 28) == 0 && rd_u32(out, 32) == 1
+    assert rd_u32(out, 36) == 5 && rd_u32(out, 40) == 1
+    assert rd_u32(out, 44) == 0x6d616e75 && rd_u32(out, 48) == 3
+    assert rd_u32(out, 52) == 1 && rd_u32(out, 56) == 2 && rd_u32(out, 60) == 1
+    assert out[64] == 120 && rd_u32(out, 65) == 0x44434241
+    assert rd_u32(out, 69) == 0x6d706875 && rd_u32(out, 73) == 0
+    assert rd_u32(out, 77) == 3 && rd_u32(out, 81) == 4 && rd_u32(out, 85) == 7
+    assert rd_u32(out, 89) == 0
+    // a second set whose count overruns the file is refused (falls back to Python with its own error)
+    let bad = f.view_of()
+    let reqb = std.bytes.Bytes.new()
+    tst_obj_req(mut reqb, 3, bad[0..(flen - 4)])
+    assert bk_obj_le(reqb.view_of(), mut out) == -2
+}
+
+test "object write kernel rebuilds sets and end ids" {
+    // pedido: v3, um objeto, tres conjuntos (0,1), (5,1) e (7,0); dois mods
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 0)
+    wr_u32_bytes(mut req, 3)
+    wr_u32_bytes(mut req, 1)
+    req.push_bytes(std.bytes.of_str("hfooh000").view_of())
+    wr_u32_bytes(mut req, 3)
+    wr_u32_bytes(mut req, 0)
+    wr_u32_bytes(mut req, 1)
+    wr_u32_bytes(mut req, 5)
+    wr_u32_bytes(mut req, 1)
+    wr_u32_bytes(mut req, 7)
+    wr_u32_bytes(mut req, 0)
+    req.push_bytes(std.bytes.of_str("unam").view_of())
+    wr_u32_bytes(mut req, 3)
+    wr_u32_bytes(mut req, 1)
+    req.push_byte(120)
+    req.push_bytes(std.bytes.of_str("hfoo").view_of())
+    req.push_bytes(std.bytes.of_str("uhpm").view_of())
+    wr_u32_bytes(mut req, 0)
+    wr_u32_bytes(mut req, 7)
+    req.push_bytes(std.bytes.of_str("\0\0\0\0").view_of())
+    wr_u32_bytes(mut req, 0)
+    let out: [u8; 4096] = [0u8; 4096]
+    let r = bk_obj_escreve(req.view_of(), mut out)
+    let esperado = std.bytes.Bytes.new()
+    wr_u32_bytes(mut esperado, 3)
+    wr_u32_bytes(mut esperado, 1)
+    esperado.push_bytes(std.bytes.of_str("hfooh000").view_of())
+    wr_u32_bytes(mut esperado, 3)
+    wr_u32_bytes(mut esperado, 0)
+    wr_u32_bytes(mut esperado, 1)
+    esperado.push_bytes(std.bytes.of_str("unam").view_of())
+    wr_u32_bytes(mut esperado, 3)
+    esperado.push_bytes(std.bytes.of_str("x").view_of())
+    esperado.push_byte(0)
+    esperado.push_bytes(std.bytes.of_str("hfoo").view_of())
+    wr_u32_bytes(mut esperado, 5)
+    wr_u32_bytes(mut esperado, 1)
+    esperado.push_bytes(std.bytes.of_str("uhpm").view_of())
+    wr_u32_bytes(mut esperado, 0)
+    wr_u32_bytes(mut esperado, 7)
+    esperado.push_bytes(std.bytes.of_str("\0\0\0\0").view_of())
+    wr_u32_bytes(mut esperado, 7)
+    wr_u32_bytes(mut esperado, 0)
+    wr_u32_bytes(mut esperado, 0)
+    let ev = esperado.view_of()
+    assert r == ev.len().to_i64()
+    let i: u64 = 0
+    while i < ev.len() {
+        assert out[i] == ev[i]
+        i += 1
+    }
+    // pedido com sobra / tipo invalido / sem espaco
+    let bad = std.bytes.Bytes.new()
+    bad.push_bytes(req.view_of())
+    bad.push_byte(1)
+    assert bk_obj_escreve(bad.view_of(), mut out) == -2
+    let small: [u8; 8] = [0u8; 8]
+    assert bk_obj_escreve(req.view_of(), mut small) == -1
+}
+
+fn tst_add_bytes(mut b: std.bytes.Bytes, d: [u8]) {
+    wr_u32_bytes(mut b, d.len().to_u32())
+    b.push_bytes(d)
+}
+
+test "names initial dedupes, sorts, skips chaves, cuts and normalizes slashes" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let req = std.bytes.Bytes.new()
+    let ps = std.bytes.of_str("b\\0.x")
+    let p2 = std.bytes.of_str("b\\2.x")
+    let h0 = mpq_pair(ps.view_of(), 0, ps.len(), cv)
+    let h2 = mpq_pair(p2.view_of(), 0, p2.len(), cv)
+    wr_u32_bytes(mut req, 2)
+    wr_u32_bytes(mut req, h0.0)
+    wr_u32_bytes(mut req, h0.1)
+    wr_u32_bytes(mut req, h2.0)
+    wr_u32_bytes(mut req, h2.1)
+    // chaves: B/1.X
+    wr_u32_bytes(mut req, 1)
+    tst_add_bytes(mut req, std.bytes.of_str("B/1.X").view_of())
+    // extras (duplicates, uppercase, slash and teto order)
+    wr_u32_bytes(mut req, 6)
+    tst_add_bytes(mut req, std.bytes.of_str("b/2.x").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("B/1.X").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("b/0.x").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("b/2.x").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("b/0.x").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("B/1.X").view_of())
+    wr_u32_bytes(mut req, 0)      // no prefixes
+    wr_u32_bytes(mut req, 0)      // no extensions
+    wr_u32_bytes(mut req, 1)      // teto 1
+    let out: [u8; 256] = [0u8; 256]
+    let r = bk_names_initial(req.view_of(), mut out)
+    assert r == 8 + 4 + 5
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 1
+    assert rd_u32(out, 8) == 5
+    assert out[12] == 98 && out[13] == 92 && out[14] == 48 && out[15] == 46 && out[16] == 120
+    // teto 2 keeps both hits in raw sorted order
+    let req2 = std.bytes.Bytes.new()
+    req2.push_bytes(req.view_of()[0..(req.len() - 4)])
+    wr_u32_bytes(mut req2, 2)
+    let out2: [u8; 256] = [0u8; 256]
+    let r2 = bk_names_initial(req2.view_of(), mut out2)
+    assert r2 == 8 + 4 + 5 + 4 + 5
+    assert rd_u32(out2, 4) == 2
+    assert rd_u32(out2, 8) == 5
+    assert out2[21] == 98 && out2[22] == 92 && out2[23] == 50 && out2[24] == 46 && out2[25] == 120
+    // malformed request
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_names_initial(bad.view_of(), mut out) == -2
+}
+
+test "names numerados finds the numeric candidates in the hash pairs" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let n0 = std.bytes.of_str("b\\0.mdx")
+    let n1 = std.bytes.of_str("b\\12.blp")
+    let h0 = mpq_pair(n0.view_of(), 0, n0.len(), cv)
+    let h1 = mpq_pair(n1.view_of(), 0, n1.len(), cv)
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 2)
+    wr_u32_bytes(mut req, h0.0)
+    wr_u32_bytes(mut req, h0.1)
+    wr_u32_bytes(mut req, h1.0)
+    wr_u32_bytes(mut req, h1.1)
+    wr_u32_bytes(mut req, 1)
+    tst_add_bytes(mut req, std.bytes.of_str("b\\").view_of())
+    wr_u32_bytes(mut req, 2)
+    tst_add_bytes(mut req, std.bytes.of_str(".mdx").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str(".blp").view_of())
+    let out: [u8; 128] = [0u8; 128]
+    let r = bk_names_numerados(req.view_of(), mut out)
+    assert r == 8 + 4 + 7 + 4 + 8
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 2
+    assert rd_u32(out, 8) == 7
+    assert out[12] == 98 && out[13] == 92 && out[14] == 48 && out[15] == 46 && out[16] == 109
+    assert rd_u32(out, 19) == 8
+    assert out[23] == 98 && out[24] == 92 && out[25] == 49 && out[26] == 50 && out[27] == 46 && out[28] == 98
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_names_numerados(req.view_of(), mut small) == -(r)
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_names_numerados(bad.view_of(), mut out) == -2
+}
+
+test "prefixos caminho follows the literal rules" {
+    let dados = std.bytes.of_str("\"Foo\\\\Bar\\\\Baz\" \"a/b\" \"x\\\\y.mdx\" \"NoSlash\"")
+    let out: [u8; 512] = [0u8; 512]
+    let r = bk_prefixos_caminho(dados.view_of(), mut out)
+    assert r == 8 + 4 + 11 + 4 + 3
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 2
+    assert rd_u32(out, 8) == 11
+    assert out[12] == 70 && out[13] == 111 && out[14] == 111 && out[15] == 92 && out[16] == 66
+    assert rd_u32(out, 23) == 3
+    assert out[27] == 97 && out[28] == 47 && out[29] == 98
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_prefixos_caminho(dados.view_of(), mut small) == -(r)
+}
+
+test "names lookup returns the indices whose hash pair is in the table" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let n1 = std.bytes.of_str("foo/bar.mdx")
+    let p1 = mpq_pair(n1.view_of(), 0, n1.len(), cv)
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 1)
+    wr_u32_bytes(mut req, p1.0)
+    wr_u32_bytes(mut req, p1.1)
+    wr_u32_bytes(mut req, 4)
+    tst_add_bytes(mut req, std.bytes.of_str("other").view_of())
+    tst_add_bytes(mut req, n1.view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("FOO\\BAR.MDX").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("foo/bar.mdx").view_of())
+    let out: [u8; 128] = [0u8; 128]
+    let r = bk_names_lookup(req.view_of(), mut out)
+    assert r == 8 + 12
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 3
+    assert rd_u32(out, 8) == 1 && rd_u32(out, 12) == 2 && rd_u32(out, 16) == 3
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_names_lookup(req.view_of(), mut small) == -1
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_names_lookup(bad.view_of(), mut out) == -2
+}
+
+fn tst_ic_tem(out: [u8], want: [u8]) -> bool {
+    let pos: u64 = 12
+    let n = rd_u32(out, 4)
+    let i: u32 = 0
+    while i < n {
+        let l = rd_u32(out, pos).to_u64()
+        pos += 4
+        if l == want.len() && cmp_bytes(out, pos, l, want, 0, want.len()) == .Equal {
+            return true
+        }
+        pos += l
+        i += 1
+    }
+    false
+}
+
+test "names icones finds the icon twins with the Python rules" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let c1 = std.bytes.of_str("war3mapImported\\BTNx.blp")
+    let c2 = std.bytes.of_str("ReplaceableTextures\\CommandButtons\\DISBTNx.blp")
+    let c3 = std.bytes.of_str("ReplaceableTextures\\CommandButtons\\PASBTNxy.TGA")
+    let c4 = std.bytes.of_str("war3mapImported\\PASBTNxy.blp")
+    let p1 = mpq_pair(c1.view_of(), 0, c1.len(), cv)
+    let p2 = mpq_pair(c2.view_of(), 0, c2.len(), cv)
+    let p3 = mpq_pair(c3.view_of(), 0, c3.len(), cv)
+    let p4 = mpq_pair(c4.view_of(), 0, c4.len(), cv)
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 4)
+    wr_u32_bytes(mut req, p1.0)
+    wr_u32_bytes(mut req, p1.1)
+    wr_u32_bytes(mut req, p2.0)
+    wr_u32_bytes(mut req, p2.1)
+    wr_u32_bytes(mut req, p3.0)
+    wr_u32_bytes(mut req, p3.1)
+    wr_u32_bytes(mut req, p4.0)
+    wr_u32_bytes(mut req, p4.1)
+    wr_u32_bytes(mut req, 2)
+    tst_add_bytes(mut req, std.bytes.of_str("BTNx.blp").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("dir/sub\\xy.TGA").view_of())
+    let out: [u8; 1024] = [0u8; 1024]
+    let r = bk_names_icones(req.view_of(), mut out)
+    assert r > 12
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 4 && rd_u32(out, 8) == 150
+    assert tst_ic_tem(out, c1.view_of())
+    assert tst_ic_tem(out, c2.view_of())
+    assert tst_ic_tem(out, c3.view_of())
+    assert tst_ic_tem(out, c4.view_of())
+    // names that are no image or too short generate nothing
+    let req0 = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req0, 0)
+    wr_u32_bytes(mut req0, 4)
+    tst_add_bytes(mut req0, std.bytes.of_str("..blp").view_of())
+    tst_add_bytes(mut req0, std.bytes.of_str(".blp").view_of())
+    tst_add_bytes(mut req0, std.bytes.of_str("a.tga").view_of())
+    tst_add_bytes(mut req0, std.bytes.of_str("foo.txt").view_of())
+    let out0: [u8; 64] = [0u8; 64]
+    assert bk_names_icones(req0.view_of(), mut out0) == 12
+    assert rd_u32(out0, 0) == 0 && rd_u32(out0, 4) == 0 && rd_u32(out0, 8) == 0
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_names_icones(req.view_of(), mut small) == -(r)
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_names_icones(bad.view_of(), mut out) == -2
+}
+
+test "names varredura crosses folders, skips ja and cuts at teto" {
+    let crypt = build_crypt()
+    let cv = crypt.view_of()
+    let n0 = std.bytes.of_str("a.mdx")
+    let n1 = std.bytes.of_str("D\\a.mdx")
+    let n2 = std.bytes.of_str("D\\b.blp")
+    let h0 = mpq_pair(n0.view_of(), 0, n0.len(), cv)
+    let h1 = mpq_pair(n1.view_of(), 0, n1.len(), cv)
+    let h2 = mpq_pair(n2.view_of(), 0, n2.len(), cv)
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 3)
+    wr_u32_bytes(mut req, h0.0)
+    wr_u32_bytes(mut req, h0.1)
+    wr_u32_bytes(mut req, h1.0)
+    wr_u32_bytes(mut req, h1.1)
+    wr_u32_bytes(mut req, h2.0)
+    wr_u32_bytes(mut req, h2.1)
+    // bases
+    wr_u32_bytes(mut req, 2)
+    tst_add_bytes(mut req, std.bytes.of_str("a.mdx").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("b.blp").view_of())
+    // pastas
+    wr_u32_bytes(mut req, 2)
+    tst_add_bytes(mut req, std.bytes.of_str("").view_of())
+    tst_add_bytes(mut req, std.bytes.of_str("D").view_of())
+    // ja
+    wr_u32_bytes(mut req, 1)
+    tst_add_bytes(mut req, std.bytes.of_str("B.BLP").view_of())
+    wr_u32_bytes(mut req, 3)
+    let out: [u8; 128] = [0u8; 128]
+    let r = bk_names_varredura(req.view_of(), mut out)
+    assert r == 12 + 24
+    assert rd_u32(out, 0) == 0 && rd_u32(out, 4) == 3 && rd_u32(out, 8) == 3
+    assert rd_u32(out, 12) == 0 && rd_u32(out, 16) == 0
+    assert rd_u32(out, 20) == 1 && rd_u32(out, 24) == 0
+    assert rd_u32(out, 28) == 1 && rd_u32(out, 32) == 1
+    // teto 2 cuts before D\b.blp
+    let req2 = std.bytes.Bytes.new()
+    req2.push_bytes(req.view_of()[0..(req.len() - 4)])
+    wr_u32_bytes(mut req2, 2)
+    let out2: [u8; 128] = [0u8; 128]
+    let r2 = bk_names_varredura(req2.view_of(), mut out2)
+    assert r2 == 12 + 16
+    assert rd_u32(out2, 4) == 2 && rd_u32(out2, 8) == 2
+    assert rd_u32(out2, 20) == 1 && rd_u32(out2, 24) == 0
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_names_varredura(req.view_of(), mut small) == -1
+}
