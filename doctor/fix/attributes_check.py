@@ -31,10 +31,9 @@ _FOUND = []
 
 
 def _open(path):
-    from doctor.mpq import mpqread
-    u = _unprotector()
+    from doctor.mpq import map_context
     try:
-        return (u._open(path) if u is not None else mpqread.Archive(path)), None
+        return map_context.opens(path), None
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise
@@ -46,6 +45,9 @@ def _names(a):
     from doctor.mpq import mpqread
     u = _unprotector()
     if u is not None:
+        if getattr(a, '_map_ctx', None) is not None:
+            from doctor.mpq import map_context
+            return map_context.name_list(a)
         with u.quiet():
             if u._listfile_status(a)['status'] == 'ok':
                 return u.listfile_names(a)
