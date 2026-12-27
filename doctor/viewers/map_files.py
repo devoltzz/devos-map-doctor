@@ -1,4 +1,4 @@
-# The viewers: the files of a map with a preview, the script, and the trigger tree.
+# The viewers: the files of a map with a preview, the script, and the trigger tree, with cached file-name lookups.
 import base64
 import io
 import json
@@ -126,7 +126,7 @@ def _map_names(path, a):
     if names is None:
         with unprotect.quiet():
             names = unprotect.map_names(a)
-            if a.find('war3campaign.w3f'):
+            if mpqnames._find_cached(a, 'war3campaign.w3f'):
                 have = set(n.upper() for n in names)
                 extra = mpqnames.referenced_closure(a, seeds=list(CAMPAIGN_SEEDS))
                 names = sorted(names + [n for n in extra if n.upper() not in have and n.lower() not in SPECIAL],
@@ -136,11 +136,14 @@ def _map_names(path, a):
 
 
 def _game_block(a, name):
-    r = a.find(name)
+    r = mpqnames._find_cached(a, name)
     if not r:
         return None
-    if len(set(e[3] for e in a.hash_entries(name))) > 1 and a.validate_light(r[1], name)[0] != 'ok':
-        r = a.find_locale(name) or r
+    es = mpqnames._entries_cached(a, name)
+    if len(es) > 1:
+        b0 = es[0][3]
+        if any(e[3] != b0 for e in es[1:]) and a.validate_light(r[1], name)[0] != 'ok':
+            r = a.find_locale(name) or r
     return r[1]
 
 
@@ -515,7 +518,8 @@ def list_files(path, progress=None, dictionary=True, classify=False):
         say('Finding the file names')
         names = _map_names(path, a)
         known = {}
-        for n in list(names) + [s for s in SPECIAL if a.find(s)]:
+        mpqnames._warm_hashes(list(names) + list(SPECIAL))
+        for n in list(names) + [s for s in SPECIAL if mpqnames._find_cached(a, s)]:
             bi = _game_block(a, n)
             if bi is None:
                 continue
@@ -539,7 +543,28 @@ def list_files(path, progress=None, dictionary=True, classify=False):
         unnamed = mpqnames.unnamed_blocks(a, set(known.values()))
         if dictionary and unnamed:
             say('Looking up the unnamed files in the name list')
-            extra = _dictionary_names(a, unnamed, dict((n, bi) for n, bi in known.items() if n not in SPECIAL))
+            known_dic = dict((n, bi) for n, bi in known.items() if n not in SPECIAL)
+            extra = None
+            cache_k = None
+            try:
+                cache_k = mpqnames._derived_memo_key(a, sorted(known_dic))
+                if cache_k is not None:
+                    from doctor.data import memo
+                    v = memo.load('dicmapa1', cache_k)
+                    iso = set(unnamed)
+                    if isinstance(v, dict) and all(isinstance(n, str) and isinstance(bi, int) and bi in iso and
+                                                   n not in known_dic for n, bi in v.items()):
+                        extra = v
+            except Exception:
+                extra = None
+            if extra is None:
+                extra = _dictionary_names(a, unnamed, known_dic)
+                if cache_k is not None:
+                    try:
+                        from doctor.data import memo
+                        memo.save('dicmapa1', cache_k, extra)
+                    except Exception:
+                        pass
             for n, bi in sorted(extra.items(), key=lambda x: (x[0].lower(), x[0])):
                 out['files'].append({'name': n, 'size': a.blocks[bi][2], 'stored': _stored(a, bi, n),
                                      'kind': kind_of(n), 'known_name': False, 'block': bi})
