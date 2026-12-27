@@ -22,6 +22,19 @@ def _nothing(*_a, **_k):
     pass
 
 
+def _field_strings(data, levelled, fields):
+    try:
+        from doctor.fix import checks_native
+        nat = checks_native.load_data()
+        if nat is not None:
+            r = nat.object_icon(data, levelled, fields)
+            if r is not checks_native.NO and r is not None:
+                return r
+    except Exception:
+        pass
+    return ((ident, field, value) for ident, field, value in object_strings(data, levelled) if field in fields)
+
+
 def object_strings(data, levelled):
     ver = struct.unpack_from('<I', data, 0)[0]
     if ver not in (1, 2, 3):
@@ -90,6 +103,24 @@ def disabled_path(icon):
     return DISABLED_FOLDER + 'DIS' + icon.replace('/', '\\').rsplit('\\', 1)[-1]
 
 
+_ERRO_ICONES = object()
+
+
+def _linhas_icones(a, name):
+    from doctor.mpq import map_context
+
+    def calcula():
+        data = unprotect._read(a, name)
+        if not data:
+            return None
+        ext = name.rsplit('.', 1)[1]
+        try:
+            return tuple(_field_strings(data, ext in LEVELLED, OBJECT_FIELDS[ext]))
+        except (ValueError, struct.error):
+            return _ERRO_ICONES
+    return map_context.memo(a, ('disabled_icons.rows', name), calcula)
+
+
 def icons(a, names):
     out = {}
 
@@ -98,16 +129,22 @@ def icons(a, names):
             out.setdefault(icon, []).append(where)
 
     for name in OBJECT_FILES:
-        data = unprotect._read(a, name)
-        if not data:
+        linhas = _linhas_icones(a, name)
+        if linhas is None:
             continue
-        ext = name.rsplit('.', 1)[1]
-        try:
-            for ident, field, value in object_strings(data, ext in LEVELLED):
-                if field in OBJECT_FIELDS[ext]:
+        if linhas is _ERRO_ICONES:
+            data = unprotect._read(a, name)
+            if not data:
+                continue
+            ext = name.rsplit('.', 1)[1]
+            try:
+                for ident, field, value in _field_strings(data, ext in LEVELLED, OBJECT_FIELDS[ext]):
                     add(value, '%s %s %s' % (name, ident, field.decode('latin-1')))
-        except (ValueError, struct.error):
+            except (ValueError, struct.error):
+                continue
             continue
+        for ident, field, value in linhas:
+            add(value, '%s %s %s' % (name, ident, field.decode('latin-1')))
     tables = sorted(n for n in names if n.lower().endswith('.txt') and
                     (n.lower().startswith('units\\') or n.lower() == 'war3mapskin.txt'))
     for name in tables:
@@ -202,17 +239,24 @@ def missing_icons(path, casc=None):
     for base in ('war3map', 'war3mapSkin'):
         for ext, fields in OBJECT_FIELDS.items():
             name = '%s.%s' % (base, ext)
-            data = unprotect._read(a, name)
-            if not data:
+            linhas = _linhas_icones(a, name)
+            if linhas is None:
                 continue
             seen = {}
-            try:
-                for ident, field, value in object_strings(data, ext in LEVELLED):
-                    if field in fields:
+            if linhas is _ERRO_ICONES:
+                data = unprotect._read(a, name)
+                if not data:
+                    continue
+                try:
+                    for ident, field, value in _field_strings(data, ext in LEVELLED, fields):
                         seen.setdefault((ext, ident, field), []).append(
                             (value, '%s %s %s' % (name, ident, field.decode('latin-1'))))
-            except (ValueError, struct.error):
-                continue
+                except (ValueError, struct.error):
+                    continue
+            else:
+                for ident, field, value in linhas:
+                    seen.setdefault((ext, ident, field), []).append(
+                        (value, '%s %s %s' % (name, ident, field.decode('latin-1'))))
             values.update(seen)
     cited = {}
     for entries in values.values():
