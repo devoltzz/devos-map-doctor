@@ -5,6 +5,7 @@ import re
 import shutil
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 from doctor.mpq import mpqnames
 
 
@@ -57,6 +58,19 @@ def _finditer_cited_any(data):
     pos = [m.start() for m in _RX_EXT_B.finditer(data)]
     for a, b in _windows(pos, _CITED_BEFORE, 4, len(data)):
         yield from RX_CITED_ANY_B.finditer(data, a, b)
+
+
+def _cited_any_groups(data):
+    try:
+        from doctor.fix import checks_native
+        nat = checks_native.load_data()
+        if nat is not None:
+            r = nat.cited_any(data, True)
+            if isinstance(r, list):
+                return r
+    except Exception:
+        pass
+    return [m.group(0) for m in _finditer_cited_any(data) if any(b >= 0x80 for b in m.group(0))]
 
 
 def _split_bytes(name):
@@ -161,10 +175,8 @@ def _marked_names(a, names=()):
             for cand in _readings(m.group(0)):
                 if marked(cand) and a.find(cand):
                     out.append(cand)
-        for m in _finditer_cited_any(data):
-            if not any(b >= 0x80 for b in m.group(0)):
-                continue
-            for cand in _readings(m.group(0)):
+        for raw in _cited_any_groups(data):
+            for cand in _readings(raw):
                 if not not_utf8(cand):
                     continue
                 for c in (cand, _other_ext(cand)):
@@ -199,7 +211,7 @@ def scan(path, progress=None):
     out = {'renamed': [], 'collisions': [], 'checked': 0, 'error': None}
     p('Reading the map')
     try:
-        a = unprotect._open(path)
+        a = map_context.opens(path)
     except BaseException as e:
         out['error'] = unprotect._error(e)
         return out
