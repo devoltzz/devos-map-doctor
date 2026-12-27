@@ -5,6 +5,7 @@ import re
 from doctor.fix import unprotect
 from doctor.script import jass_ast
 from doctor.script import lua_ast
+from doctor.mpq import map_context
 from doctor.data import map_size
 from doctor.models import model_check
 from doctor.mpq import mpqread
@@ -67,6 +68,14 @@ def _mb(n):
     return '%.1f MB' % (n / 1048576.0)
 
 
+def _reference_tables(common, blizzard, ai):
+    try:
+        from doctor.script import script_rules_native
+        return script_rules_native.game_reference(common, blizzard, ai)
+    except Exception:
+        return None
+
+
 def reference(version=None):
     version = _version(version)
     if version:
@@ -75,31 +84,49 @@ def reference(version=None):
             folder = wc3_versions.scripts_dir(version)
             if folder is None:
                 raise FileNotFoundError('the scripts of Warcraft III %s' % version)
-            ref = {'globals': set(), 'common_globals': set(), 'hidden': frozenset()}
+            texts = {}
             for key, name in (('natives', 'common.j'), ('ai_natives', 'common.ai'), ('functions', 'blizzard.j')):
-                tree = jass_ast.parse(jass_ast.read_script(os.path.join(folder, name)))
-                src = tree.functions if key == 'functions' else tree.natives
-                ref[key] = dict((f.name, len(f.params)) for f in src)
-                if key != 'ai_natives':
-                    ref['globals'].update(g.name for g in tree.globals)
-                if key == 'natives':
-                    ref['common_globals'].update(g.name for g in tree.globals)
+                texts[name] = jass_ast.read_script(os.path.join(folder, name))
+            t = _reference_tables(texts['common.j'], texts['blizzard.j'], texts['common.ai'])
+            if t is not None:
+                ref = {'globals': set(t['common_globals']) | set(t['blizzard_globals']),
+                       'common_globals': set(t['common_globals']), 'hidden': frozenset(),
+                       'natives': t['natives'], 'ai_natives': t['ai_natives'], 'functions': t['functions']}
+            else:
+                ref = {'globals': set(), 'common_globals': set(), 'hidden': frozenset()}
+                for key, name in (('natives', 'common.j'), ('ai_natives', 'common.ai'), ('functions', 'blizzard.j')):
+                    tree = jass_ast.parse(texts[name])
+                    src = tree.functions if key == 'functions' else tree.natives
+                    ref[key] = dict((f.name, len(f.params)) for f in src)
+                    if key != 'ai_natives':
+                        ref['globals'].update(g.name for g in tree.globals)
+                    if key == 'natives':
+                        ref['common_globals'].update(g.name for g in tree.globals)
             _REFS[version] = ref
         return _REFS[version]
     if not _REF:
         from doctor.triggers import triggerdata
-        ref = {'globals': set()}
+        texts = {}
         for key, name in (('natives', 'common.j'), ('ai_natives', 'common.ai'), ('functions', 'blizzard.j')):
             path = os.path.join(REF_30, name)
             text = jass_ast.read_script(path) if os.path.isfile(path) else triggerdata.game_script(name)
             if not text:
                 raise FileNotFoundError('the Warcraft III 3.0 %s: no copy and no installed game' % name)
-            tree = jass_ast.parse(text)
-            src = tree.functions if key == 'functions' else tree.natives
-            ref[key] = dict((f.name, len(f.params)) for f in src)
-            if key != 'ai_natives':
-                ref['globals'].update(g.name for g in tree.globals)
-        ref['hidden'] = HIDDEN_NATIVES
+            texts[name] = text
+        t = _reference_tables(texts['common.j'], texts['blizzard.j'], texts['common.ai'])
+        if t is not None:
+            ref = {'globals': set(t['common_globals']) | set(t['blizzard_globals']),
+                   'natives': t['natives'], 'ai_natives': t['ai_natives'], 'functions': t['functions'],
+                   'hidden': HIDDEN_NATIVES}
+        else:
+            ref = {'globals': set()}
+            for key, name in (('natives', 'common.j'), ('ai_natives', 'common.ai'), ('functions', 'blizzard.j')):
+                tree = jass_ast.parse(texts[name])
+                src = tree.functions if key == 'functions' else tree.natives
+                ref[key] = dict((f.name, len(f.params)) for f in src)
+                if key != 'ai_natives':
+                    ref['globals'].update(g.name for g in tree.globals)
+            ref['hidden'] = HIDDEN_NATIVES
         _REF.update(ref)
     return _REF
 
@@ -117,7 +144,40 @@ def _names(rows, limit=30):
     return sorted(rows, key=lambda r: (-r['uses'], r['name']))[:limit]
 
 
-def jass_items(tree, own_blizzard=None, version=None):
+def _jass_facts(tree):
+    declared = [(f.name, len(f.params)) for f in tree.natives]
+    defined = [(f.name, len(f.params)) for f in tree.functions]
+    globals_names = [g.name for g in tree.globals]
+    uses = {}
+    calls = []
+    call_idx = {}
+    team_zero = 0
+    call_type, funcref_type = jass_ast.Call, jass_ast.FuncRef
+    literal_type, binary_type, paren_type = jass_ast.Literal, jass_ast.Binary, jass_ast.Paren
+    for n in jass_ast.walk(tree):
+        t = type(n)
+        if t is call_type or t is funcref_type:
+            uses[n.name] = uses.get(n.name, 0) + 1
+            if t is call_type:
+                key = (n.name, len(n.args))
+                idx = call_idx.get(key)
+                if idx is None:
+                    call_idx[key] = len(calls)
+                    calls.append((n.name, len(n.args), 1))
+                else:
+                    name, nargs, count = calls[idx]
+                    calls[idx] = (name, nargs, count + 1)
+        elif t is binary_type and n.op in ('==', '!=', '<', '>', '<=', '>='):
+            sides = (n.left.inner if type(n.left) is paren_type else n.left,
+                     n.right.inner if type(n.right) is paren_type else n.right)
+            if any(type(s) is call_type and s.name == 'GetPlayerTeam' for s in sides) and \
+                    any(type(s) is literal_type and s.kind == 'integer' and s.value == 0 for s in sides):
+                team_zero += 1
+    return {'natives': declared, 'functions': defined, 'globals': globals_names,
+            'uses': list(uses.items()), 'calls': calls, 'team_zero': team_zero}
+
+
+def _jass_items_from_facts(facts, own_blizzard=None, version=None):
     version = _version(version)
     try:
         ref = reference(version)
@@ -127,8 +187,8 @@ def jass_items(tree, own_blizzard=None, version=None):
                           'are not here.' % version, 'none')]
         return [_item('reference_missing', 'info', 'The natives were not checked: the scripts of Warcraft III 3.0 were '
                       'not found (the game is not installed here).', 'none')]
-    declared = dict((f.name, len(f.params)) for f in tree.natives)
-    defined = dict((f.name, len(f.params)) for f in tree.functions)
+    declared = dict(facts['natives'])
+    defined = dict(facts['functions'])
     own_functions = {}
     if version and own_blizzard:
         try:
@@ -136,24 +196,20 @@ def jass_items(tree, own_blizzard=None, version=None):
         except jass_ast.JassSyntaxError:
             own_functions = dict((n, None) for n in missing_natives.declara_functions(own_blizzard))
     functions = dict(ref['functions'], **own_functions) if own_functions else ref['functions']
-    uses, bad_args, team_zero = {}, {}, 0
-    for n in jass_ast.walk(tree):
-        t = type(n)
-        if t is jass_ast.Call or t is jass_ast.FuncRef:
-            uses[n.name] = uses.get(n.name, 0) + 1
-            if t is jass_ast.Call:
-                want = defined.get(n.name, declared.get(n.name, ref['natives'].get(n.name,
-                                                                                  functions.get(n.name))))
-                if want is not None and want != len(n.args):
-                    bad_args.setdefault(n.name, [want, len(n.args), 0])[2] += 1
-        elif t is jass_ast.Binary and n.op in ('==', '!=', '<', '>', '<=', '>='):
-            sides = (n.left.inner if type(n.left) is jass_ast.Paren else n.left,
-                     n.right.inner if type(n.right) is jass_ast.Paren else n.right)
-            if any(type(s) is jass_ast.Call and s.name == 'GetPlayerTeam' for s in sides) and \
-                    any(type(s) is jass_ast.Literal and s.kind == 'integer' and s.value == 0 for s in sides):
-                team_zero += 1
+    uses = dict(facts['uses'])
+    bad_args = {}
+    for name, nargs, count in facts['calls']:
+        want = defined.get(name, declared.get(name, ref['natives'].get(name, functions.get(name))))
+        if want is not None and want != nargs:
+            row = bad_args.get(name)
+            if row is None:
+                bad_args[name] = [want, nargs, count]
+            else:
+                row[2] += count
+    team_zero = facts['team_zero']
     if version:
-        return _classic_jass_items(tree, ref, version, declared, defined, own_blizzard, own_functions, uses, bad_args)
+        return _classic_jass_items(facts['globals'], ref, version, declared, defined, own_blizzard, own_functions,
+                                   uses, bad_args)
     items = []
     hidden = [n for n in declared if n in ref['hidden'] and n not in ref['natives']]
     missing = [n for n in declared if n not in ref['natives'] and n not in ref['ai_natives'] and n not in hidden]
@@ -187,7 +243,7 @@ def jass_items(tree, own_blizzard=None, version=None):
     if nowhere:
         items.append(_item('undeclared_functions', 'blocker', 'The script calls %d functions that nothing declares, '
                            'so it does not compile.' % len(nowhere), 'none', functions=_names(nowhere)))
-    again = sorted(set(g.name for g in tree.globals if g.name in ref['globals']) |
+    again = sorted(set(g for g in facts['globals'] if g in ref['globals']) |
                    set(n for n in list(defined) + list(declared) if n in ref['natives'] or n in ref['functions']))
     if again:
         items.append(_item('redeclared_names', 'blocker', 'The script declares again %d names the 3.0 common.j or '
@@ -205,7 +261,11 @@ def jass_items(tree, own_blizzard=None, version=None):
     return items
 
 
-def _classic_jass_items(tree, ref, version, declared, defined, own_blizzard, own_functions, uses, bad_args):
+def jass_items(tree, own_blizzard=None, version=None):
+    return _jass_items_from_facts(_jass_facts(tree), own_blizzard, version)
+
+
+def _classic_jass_items(globals_names, ref, version, declared, defined, own_blizzard, own_functions, uses, bad_args):
     from doctor.data import wc3_versions
     label = _label(version)
     vkey = wc3_versions._key(version)
@@ -265,7 +325,7 @@ def _classic_jass_items(tree, ref, version, declared, defined, own_blizzard, own
             game_globals = game_globals | set(g.name for g in jass_ast.parse(own_blizzard).globals)
         except jass_ast.JassSyntaxError:
             pass
-    again = sorted(set(g.name for g in tree.globals if g.name in game_globals) |
+    again = sorted(set(g for g in globals_names if g in game_globals) |
                    set(n for n in list(defined) + list(declared) if n in names_of_game))
     if again:
         items.append(_item('redeclared_names', 'blocker', 'The script declares again %d names the common.j or '
@@ -541,7 +601,7 @@ def check_items(path, made_for=None):
 
 def wts_cut_scan(path):
     from doctor.data import object_names
-    b = unprotect._read(unprotect._open(path), 'war3map.wts')
+    b = unprotect._read(map_context.opens(path), 'war3map.wts')
     return {'string': object_names.wts_truncated(b) if b else None}
 
 
@@ -551,7 +611,7 @@ _REMOVED_FILES = ('war3map.j', 'scripts\\war3map.j', 'war3map.lua', 'war3map.w3u
 
 
 def removed_ids_scan(path):
-    a = unprotect._open(path)
+    a = map_context.opens(path)
     found = {}
     for name in _REMOVED_FILES:
         b = unprotect._read(a, name)
@@ -563,15 +623,27 @@ def removed_ids_scan(path):
     return {'found': found}
 
 
-def script_rule_items(tree, text, made):
-    items = []
-    old = False
+def _script_rules_old(made):
     try:
         from doctor.data import wc3_versions
         v = (made or {}).get('version')
-        old = bool(v) and wc3_versions.normalize(v) != wc3_versions.REFORGED
+        return bool(v) and wc3_versions.normalize(v) != wc3_versions.REFORGED
     except Exception:
-        old = False
+        return False
+
+
+def script_rule_items(tree, text, made):
+    items = []
+    old = _script_rules_old(made)
+    try:
+        from doctor.script import script_rules_native
+        got = script_rules_native.item_entries(tree, text, old, _item) if isinstance(text, str) else None
+    except Exception:
+        got = None
+    if got is not None:
+        return got
+    if tree is None:
+        tree = jass_ast.parse_shared(text)
     from doctor.fix import cheat_signs
     from doctor.fix import handle_nulls
     from doctor.fix import script_lint
@@ -1020,7 +1092,20 @@ def _script_items(src, diag, progress, version=None, extra=None):
     p('Reading the script')
     text = sc['bytes'].decode('utf-8', 'surrogateescape')
     if extra is not None:
-        extra['made_for'] = made_for(lambda name: unprotect._read(a, name), text, lang, diag.get('byte_size'))
+        try:
+            got = map_context.memo(a, ('reforged_check.made_for', lang, diag.get('byte_size')),
+                                   lambda: made_for(lambda name: unprotect._read(a, name), text, lang,
+                                                    diag.get('byte_size')))
+            if isinstance(got, dict):
+                got = dict(got)
+                for _k in ('reasons', 'fine_reasons'):
+                    if isinstance(got.get(_k), list):
+                        got[_k] = list(got[_k])
+                if isinstance(got.get('w3i'), dict):
+                    got['w3i'] = dict(got['w3i'])
+            extra['made_for'] = got
+        except Exception:
+            extra['made_for'] = made_for(lambda name: unprotect._read(a, name), text, lang, diag.get('byte_size'))
     if not version:
         layer = locale_layer_items(lambda name: unprotect._read(a, name), text, lang)
         if layer:
@@ -1030,8 +1115,26 @@ def _script_items(src, diag, progress, version=None, extra=None):
         return [_item('lua_script', 'blocker', 'The script is Lua, which only 1.31 and later run; %s runs JASS.'
                       % _label(version), 'none')], False
     tree = None
+    stream = None
+    jass_rules_raw = None
+    jass_facts = None
+    if lang == 'jass' and len(text) >= jass_ast.NATIVE_MIN:
+        try:
+            stream = jass_ast.native_stream_shared(text)
+        except Exception:
+            stream = None
+        if stream is not None:
+            try:
+                from doctor.script import script_rules_native
+                prep = script_rules_native.rules_and_facts(
+                    text, _script_rules_old((extra or {}).get('made_for')), stream)
+            except Exception:
+                prep = None
+            if prep is not None:
+                jass_rules_raw, jass_facts = prep
     try:
-        tree = jass_ast.parse_shared(text) if lang == 'jass' else lua_ast.parse(text)
+        if jass_facts is None:
+            tree = jass_ast.parse_shared(text) if lang == 'jass' else lua_ast.parse(text)
     except (jass_ast.JassSyntaxError, lua_ast.LuaSyntaxError) as e:
         vjass = lang == 'jass' and re.search(r'(?m)^\s*(?:scope|library|struct|interface|module)\s+\w', text)
         if vjass:
@@ -1102,11 +1205,26 @@ def _script_items(src, diag, progress, version=None, extra=None):
                                'game does not load that DLL. As it is, the map shows no text and those numbers are 0. '
                                'The port puts them back into the script.' % (n_s, n_i, ht), 'port', hashtable=ht,
                                texts=n_s, numbers=n_i))
-    if tree is not None and lang == 'jass':
+    if (tree is not None or jass_facts is not None) and lang == 'jass':
         p('Checking the natives')
         own = unprotect._read(a, 'scripts\\blizzard.j')
-        items += jass_items(tree, own.decode('latin-1') if own else None, version)
-        items += script_rule_items(tree, text, (extra or {}).get('made_for'))
+        own_text = own.decode('latin-1') if own else None
+        made = (extra or {}).get('made_for')
+        if jass_facts is not None:
+            try:
+                from doctor.script import script_rules_native
+                jass_got = _jass_items_from_facts(jass_facts, own_text, version)
+                rule_got = script_rules_native.items_from_rules(jass_rules_raw, _script_rules_old(made), _item)
+            except Exception:
+                if tree is None:
+                    tree = jass_ast.parse_shared(text)
+                jass_got = jass_items(tree, own_text, version)
+                rule_got = script_rule_items(tree, text, made)
+            items += jass_got
+            items += rule_got
+        else:
+            items += jass_items(tree, own_text, version)
+            items += script_rule_items(tree, text, made)
         if version:
             p('Compiling the script with pjass')
             items += pjass_items(sc['bytes'], version, own)
@@ -1118,7 +1236,7 @@ def _script_items(src, diag, progress, version=None, extra=None):
                 pass
         else:
             p('Running the start of the script')
-            items += thread_items(text, own.decode('latin-1') if own else None)
+            items += thread_items(text, own_text)
     if lang == 'lua':
         try:
             from doctor.models import xor4
@@ -1130,8 +1248,8 @@ def _script_items(src, diag, progress, version=None, extra=None):
                                '%d models and textures of the map are still masked by its Lua engine (wenhao_plugin): '
                                'no key was found for them (their names are not in the map). The game reads them as '
                                'broken files: those models and textures do not show.' % left['total'], 'none', **left))
-    if tree is not None and not version:
-        sp = single_player.analyze(text, lang, strings, tree)
+    if (tree is not None or jass_facts is not None) and not version:
+        sp = single_player.analyze(text, lang, strings, tree, stream=stream)
         if sp['found']:
             items.append(_item('single_player_lock', 'warning', 'The map ends the game in single player mode. Since '
                                '3.0 there is no LAN, so playing alone is single player: the Doctor can unlock it.',
