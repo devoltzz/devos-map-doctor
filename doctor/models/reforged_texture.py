@@ -119,8 +119,8 @@ def console_of_map(ler, skin=None, log=None):
 
 
 def console_of_file(file_path):
-    from doctor.mpq import mpqread
-    a = mpqread.Archive(file_path)
+    from doctor.mpq import map_context
+    a = map_context.opens(file_path)
 
     def ler(fname):
         try:
