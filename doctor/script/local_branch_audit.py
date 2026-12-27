@@ -276,6 +276,49 @@ class _Closer(object):
         return finding
 
 
+_ORIG_CATEGORY = _category_of
+_ORIG_CALLS = _calls
+_ORIG_CLOSER = _Closer
+
+
+def _native_lba(raw_bytes, lua, fname, maximum, follow):
+    if _category_of is not _ORIG_CATEGORY or _calls is not _ORIG_CALLS or _Closer is not _ORIG_CLOSER:
+        return None
+    try:
+        from doctor.script import lint_native
+        nat = lint_native.load_data()
+    except Exception:
+        return None
+    if nat is None:
+        return None
+    raw_lines = raw_bytes.split('\n')
+    marks = []
+    if lua and '@jass' in raw_bytes:
+        for i, line in enumerate(raw_lines):
+            m = RE_JASS.match(line) if '@jass' in line else None
+            if m:
+                marks.append((i, int(m.group(1))))
+    r = nat.lba(raw_bytes, lua, maximum, follow, marks)
+    if r is None:
+        return None
+    n_lines, recs = r
+    if n_lines != len(raw_lines):
+        return None
+    matches = []
+    for txt_ln, jl, fn, cat, call_name, via in recs:
+        if txt_ln >= len(raw_lines):
+            return None
+        a = OrderedDict([
+            ('file_name', fname), ('ln', txt_ln + 1), ('jass', jl), ('function', fn),
+            ('category', cat), ('call_expr', call_name),
+            ('body_text', raw_lines[txt_ln].strip()[:150]),
+        ])
+        if via:
+            a['via'] = via
+        matches.append(a)
+    return matches, lua, n_lines
+
+
 def analyze(file_path, maximum=400, follow=True):
     with io.open(file_path, encoding='utf-8', errors='replace') as fh:
         raw_bytes = fh.read()
@@ -288,6 +331,9 @@ def analyze_text(raw_bytes, lua, fname='script', maximum=400, follow=True):
         from doctor.script import jass_ast
         raw_bytes = jass_ast.lone_cr_to_lf(raw_bytes)
     raw_bytes = raw_bytes.replace('\r\n', '\n').replace('\r', '\n')
+    _nat = _native_lba(raw_bytes, lua, fname, maximum, follow)
+    if _nat is not None:
+        return _nat
     body_text = bitmask(raw_bytes, lua)
     raw_lines = raw_bytes.split('\n')
     line_list = body_text.split('\n')
