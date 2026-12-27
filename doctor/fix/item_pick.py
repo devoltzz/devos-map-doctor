@@ -311,11 +311,32 @@ def _fix_cache_save(store, seen):
             pass
 
 
+def _object_names(a, read):
+    from doctor.data import object_names
+    chave = None
+    try:
+        from doctor.fix import unprotect
+        chave = unprotect._memo_key(a)
+    except Exception:
+        chave = None
+    if chave:
+        try:
+            from doctor.data import memo
+            v = memo.once('objnames', memo.key('item_pick1', chave),
+                          lambda: object_names.names(read, game=False),
+                          lambda x: isinstance(x, dict) and all(isinstance(k, str) and isinstance(w, str)
+                                                                for k, w in x.items()))
+            if isinstance(v, dict):
+                return v
+        except Exception:
+            pass
+    return object_names.names(read, game=False)
+
+
 def scan(path, progress=None, casc=None):
     from doctor.fix import unprotect
     from doctor.fix import game_paths
     from doctor.models import model_check
-    from doctor.data import object_names
     p = progress or _nothing
     out = {'items': [], 'models': {}, 'locust': 0, 'measured': 'table', 'examined': 0}
     a, err = model_check._open(path)
@@ -338,7 +359,7 @@ def scan(path, progress=None, casc=None):
         return out
     out['locust'] = len(set(i for _s, i, w in locust if norm(w) in verdicts))
     try:
-        names = object_names.names(read, game=False)
+        names = _object_names(a, read)
     except Exception:
         names = {}
     seen = set()
