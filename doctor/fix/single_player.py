@@ -1,4 +1,4 @@
-# Finds and removes the lock that ends the game when a map is played alone.
+# Finds and removes the lock that ends the game when a map is played alone, reusing the shared map script and strings of the Doctor context.
 import bisect
 import collections
 import gc
@@ -8,11 +8,13 @@ import shutil
 import tempfile
 
 from doctor.fix import unprotect
+from doctor.mpq import map_context
 from doctor.script import jass_ast
 from doctor.script import lua_ast
 from doctor.mpq import mpqadd
 from doctor.mpq import mpqdoctor
 from doctor.data import object_names
+from doctor.fix import single_player_native
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF_30 = os.path.normpath(os.path.join(HERE, '..', 'ref', '3.0'))
@@ -50,6 +52,26 @@ COUNT_FORCE = frozenset(('CountPlayersInForceBJ',))
 PLAYING = 'PLAYER_SLOT_STATE_PLAYING'
 RX_ANY = re.compile(r'ReloadGameCachesFromDisk|bj_isSinglePlayer|PLAYER_SLOT_STATE_PLAYING|ConvertPlayerSlotState'
                     r'|(?<![\w.])Cheat\s*\(')
+_RX_CHEAT_REST = re.compile(r'\s*\(')
+_LOCK_LITERALS = ('ReloadGameCachesFromDisk', 'bj_isSinglePlayer', 'PLAYER_SLOT_STATE_PLAYING',
+                  'ConvertPlayerSlotState')
+
+
+def _has_cheat_call(text):
+    i = text.find('Cheat')
+    while i >= 0:
+        if i == 0 or not (text[i - 1] == '.' or text[i - 1] == '_' or text[i - 1].isalnum()):
+            if _RX_CHEAT_REST.match(text, i + 5):
+                return True
+        i = text.find('Cheat', i + 1)
+    return False
+
+
+def _has_lock_candidate(text):
+    for lit in _LOCK_LITERALS:
+        if lit in text:
+            return True
+    return 'Cheat' in text and _has_cheat_call(text)
 MESSAGES = frozenset(('DisplayTextToPlayer', 'DisplayTimedTextToPlayer', 'DisplayTextToForce',
                       'DisplayTimedTextToForce', 'DisplayTimedTextFromPlayer', 'BJDebugMsg', 'QuestMessageBJ'))
 RENAME = 'SetPlayerName'
@@ -1000,7 +1022,7 @@ def _result(language=None, file=None):
 
 def _analyze(text, language, strings=None, tree=None):
     res = _result(language)
-    if not RX_ANY.search(text):
+    if not _has_lock_candidate(text):
         return res, [], tree
     enabled = gc.isenabled()
     gc.disable()
@@ -1021,13 +1043,41 @@ def _analyze(text, language, strings=None, tree=None):
     res['sites'] = [dict((k, v) for k, v in x.items() if not k.startswith('_')) for x in sites]
     res['other_uses'] = others
     res['found'] = bool(sites)
-    if sites and not any('_cheat' in x for x in sites) and re.search(r'(?<![\w.])Cheat\s*\(', text):
+    if sites and not any('_cheat' in x for x in sites) and _has_cheat_call(text):
         res['notes'].append('The script also calls Cheat(), another test that works only in single player; it is '
                             'left as it is.')
     return res, sites, tree
 
 
-def analyze(text, language, strings=None, tree=None):
+def analyze(text, language, strings=None, tree=None, stream=None):
+    nat = single_player_native.load_data()
+    if nat is not None and language in ('jass', 'lua'):
+        if not _has_lock_candidate(text):
+            return _result(language)
+        out = None
+        if language == 'jass':
+            got = jass_ast.native_stream_info_cached(text)
+            if got is not None:
+                cached_stream, latin = got
+                if stream is None or stream is cached_stream or stream == cached_stream:
+                    stream = cached_stream
+                if not latin or text.isascii():
+                    try:
+                        text.encode('utf-8')
+                        valid = True
+                    except UnicodeEncodeError:
+                        valid = False
+                    if valid:
+                        out = nat.analyze_stream(stream, strings)
+        if out is None:
+            out = nat.analyze(text, language, strings)
+        if out is not None:
+            notes = []
+            if out['sites'] and not out['cheat'] and _has_cheat_call(text):
+                notes.append('The script also calls Cheat(), another test that works only in single player; it is '
+                             'left as it is.')
+            return {'found': out['found'], 'language': language, 'file': None, 'sites': out['sites'],
+                    'other_uses': out['other_uses'], 'notes': notes, 'reason': None}
     return _analyze(text, language, strings, tree)[0]
 
 
@@ -1050,10 +1100,22 @@ def script_of(a):
 
 
 def read_map(path):
-    a = unprotect._open(path)
-    sc = script_of(a)
-    strings = object_names.strings(unprotect._read(a, 'war3map.wts'))
-    return a, sc, strings
+    a = map_context.opens(path)
+
+    def build():
+        sc = script_of(a)
+        raw = unprotect._read(a, 'war3map.wts')
+        nat = single_player_native.load_data()
+        strings = nat.wts_strings(raw) if nat is not None else None
+        if strings is None:
+            strings = object_names.strings(raw)
+        return sc, strings
+
+    sc, strings = map_context.memo(a, 'single_player.read_map', build)
+    out = dict(sc)
+    if isinstance(out.get('copies'), list):
+        out['copies'] = list(out['copies'])
+    return a, out, strings
 
 
 def _find(path):
