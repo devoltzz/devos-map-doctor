@@ -440,6 +440,11 @@
 3 (46).mdx
 3 (52).mdx
 30e4a5a3c0ae2f28.mdx
+31_Wall_1.mdx
+31_Wall_2.mdx
+31_Wall_3.mdx
+31_Wall_4.blp
+31_Wall_5.blp
 34ee1ad89829520a.mdx
 38 (3).mdx
 3ce1c87c35d8d0c2.mdx
@@ -1089,6 +1094,15 @@ AO_3.tga
 Arale2.mdx
 ArcaneMissileComplete3.mdx
 ArcaneMissileComplete4.mdx
+Arcane_Barrack.mdx
+Arcane_Barrack1.blp
+Arcane_Deco.mdx
+Arcane_Deco1.blp
+Arcane_Nexus.mdx
+Arcane_Nexus1.blp
+Arcane_Nexus2.blp
+Arcane_Tower.mdx
+Arcane_Tower1.blp
 Archer Skill 07B.mdx
 archer_UBW.mdx
 Area_Dq_Rock_Common_Full_M_01_Diffuse (2).blp
@@ -13302,6 +13316,114 @@ BTNHF_SealStr.blp
 BTNHF_Sigil.blp
 BTNHF_Totem.blp
 BTNHollowIchigoQ.blp
+BTNIcon_Challenge (56).blp
+BTNIcon_Challenge (57).blp
+BTNIcon_Challenge (58).blp
+BTNIcon_Challenge (59).blp
+BTNIcon_Challenge (60).blp
+BTNIcon_Item_Ac (102).blp
+BTNIcon_Item_Ac (103).blp
+BTNIcon_Item_Ac (104).blp
+BTNIcon_Item_Ac (105).blp
+BTNIcon_Item_Ac (106).blp
+BTNIcon_Item_Ac (107).blp
+BTNIcon_Item_Ac (108).blp
+BTNIcon_Item_Ac (109).blp
+BTNIcon_Item_Ac (110).blp
+BTNIcon_Item_Ac (111).blp
+BTNIcon_Item_Ac (112).blp
+BTNIcon_Item_Ac (113).blp
+BTNIcon_Item_Ac (114).blp
+BTNIcon_Item_Ac (115).blp
+BTNIcon_Item_Ac (116).blp
+BTNIcon_Item_Ac (117).blp
+BTNIcon_Item_Ac (118).blp
+BTNIcon_Item_Ac (119).blp
+BTNIcon_Item_Ac (120).blp
+BTNIcon_Item_Ac(121).blp
+BTNIcon_Item_Ac(122).blp
+BTNIcon_Item_Ac(123).blp
+BTNIcon_Item_Ac(124).blp
+BTNIcon_Item_Armor (69).blp
+BTNIcon_Item_Armor (70).blp
+BTNIcon_Item_Armor (71).blp
+BTNIcon_Item_Armor (74).blp
+BTNIcon_Item_Armor (75).blp
+BTNIcon_Item_Armor (76).blp
+BTNIcon_Item_Armor (77).blp
+BTNIcon_Item_Armor (79).blp
+BTNIcon_Item_Armor (80).blp
+BTNIcon_Item_Armor (81).blp
+BTNIcon_Item_Armor (82).blp
+BTNIcon_Item_Boots(15).blp
+BTNIcon_Item_Boots(18).blp
+BTNIcon_Item_Boots(19).blp
+BTNIcon_Item_Boots(20).blp
+BTNIcon_Item_Other (275).blp
+BTNIcon_Item_Other (276).blp
+BTNIcon_Item_Other (278).blp
+BTNIcon_Item_Other (280).blp
+BTNIcon_Item_Other (281).blp
+BTNIcon_Item_Other (282).blp
+BTNIcon_Item_Other (283).blp
+BTNIcon_Item_Other (285).blp
+BTNIcon_Item_Other (286).blp
+BTNIcon_Item_Other (287).blp
+BTNIcon_Item_Other (288).blp
+BTNIcon_Item_Other (289).blp
+BTNIcon_Item_Other (290).blp
+BTNIcon_Item_Other (291).blp
+BTNIcon_Item_Other (298).blp
+BTNIcon_Item_Other (303).blp
+BTNIcon_Item_Other (304).blp
+BTNIcon_Item_Other (305).blp
+BTNIcon_Item_Other (306).blp
+BTNIcon_Item_Other (307).blp
+BTNIcon_Item_Other (308).blp
+BTNIcon_Item_Other (309).blp
+BTNIcon_Item_Other (310).blp
+BTNIcon_Item_Other (311).blp
+BTNIcon_Item_Other (312).blp
+BTNIcon_Item_Other (313).blp
+BTNIcon_Item_Other (314).blp
+BTNIcon_Item_Other (315).blp
+BTNIcon_Item_Other (316).blp
+BTNIcon_Item_Other (317).blp
+BTNIcon_Item_Other (318).blp
+BTNIcon_Item_Other (319).blp
+BTNIcon_Item_Other (320).blp
+BTNIcon_Item_Other (321).blp
+BTNIcon_Item_Other (322).blp
+BTNIcon_Item_Other (323).blp
+BTNIcon_Item_Other (324).blp
+BTNIcon_Item_Other (325).blp
+BTNIcon_Item_Other (326).blp
+BTNIcon_Item_Other (327).blp
+BTNIcon_Item_Other (328).blp
+BTNIcon_Item_Other (329).blp
+BTNIcon_Item_Other (330).blp
+BTNIcon_Item_Other (331).blp
+BTNIcon_Item_Other (332).blp
+BTNIcon_Item_Other (333).blp
+BTNIcon_Item_Other (334).blp
+BTNIcon_Item_Other (335).blp
+BTNIcon_Item_Other (336).blp
+BTNIcon_Item_Other (337).blp
+BTNIcon_Item_Other (338).blp
+BTNIcon_Item_Other (339).blp
+BTNIcon_Item_Other (340).blp
+BTNIcon_Item_Other (341).blp
+BTNIcon_Item_Potion (43).blp
+BTNIcon_Item_Talisman (1).blp
+BTNIcon_Item_Weapon (167).blp
+BTNIcon_Item_Weapon (168).blp
+BTNIcon_Item_Weapon (169).blp
+BTNIcon_Item_Weapon (170).blp
+BTNIcon_Item_Weapon (171).blp
+BTNIcon_Item_Weapon (172).blp
+BTNIcon_Item_Weapon (173).blp
+BTNIcon_Orc.blp
+BTNIcon_Serachiel.blp
 BTNITEM_Champ_A_K1.blp
 BTNITEM_Champ_A_K2.blp
 BTNITEM_Champ_A_K3.blp
@@ -16279,6 +16401,34 @@ cwup094_4.blp
 cw_0.blp
 CZ1.mdx
 CZ4.mdx
+C_BLP 0_00 A1.blp
+C_BLP 0_00 A2.blp
+C_BLP 0_00 A3.blp
+C_BLP 0_11 A1.blp
+C_BLP 0_11 A2.blp
+C_BLP 5150715 A1.blp
+C_BLP 5150715 A2.blp
+C_BLP 5150715 A3.blp
+C_BLP 5150715 A4.blp
+C_BLP 5150715 A5.blp
+C_BLP 5150715 A6.blp
+C_BLP aas06021 A1.blp
+C_BLP aas06021 A2.blp
+C_BLP aas06021 A3.blp
+C_BLP aas06021 A4.blp
+C_BLP abdh94 A1.blp
+C_BLP abdh94 A2.blp
+C_BLP aksjdk123 A1.blp
+C_BLP aksjdk123 A2.blp
+C_BLP althskfk1 A1.blp
+C_BLP althskfk1 A2.blp
+C_BLP althskfk1 A3.blp
+C_BLP althskfk1 A4.blp
+C_BLP althskfk1 A5.blp
+C_BLP althskfk1 A6.blp
+C_BLP althskfk1 A7.blp
+C_BLP althskfk1 A8.blp
+C_BLP althskfk1 A9.blp
 c_ClukaySSR01_slg_axe_d.blp
 c_ClukaySSR01_slg_cloth1_d.blp
 c_ClukaySSR01_slg_cloth2_d.blp
