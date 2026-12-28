@@ -1755,6 +1755,8 @@ AutumnGlow_RED.blp
 AutumnStar_RED.blp
 AWZBS.MDX
 axDGm35TnT6.mdx
+Axe_2H_OutlandRaid_D_01Cape.blp
+Axe_2H_OutlandRaid_D_02_RedCape.blp
 az-zidanyellow1.mdx
 az-zidan_6.blp
 azusa_Mizugi_PORTRAIT.mdx
@@ -13805,6 +13807,7 @@ BTN_TF_TB_592.blp
 BTN_TF_TB_593.blp
 BTN_TF_TB_594.blp
 BTN_TF_TB_595.blp
+Buckler_Damaged_A_01Purple.blp
 budongrushan.blp
 BuffAkashic.mdx
 BuffAkashic_fl.blp
@@ -30924,6 +30927,10 @@ file_0069897.blp
 file_0069898.blp
 file_0069899.blp
 fire slam.mdx
+Firearm_2H_Rifle_A_01Silver.blp
+Firearm_2H_Rifle_Blood_D_01Silver.blp
+firearm_2h_rifle_Outlandraid_D_02.blp
+Firearm_2H_Rifle_PvPAlliance_A_01.blp
 Firebolt Classic5.mdx
 Firebolt Classic_fix2_x3.mdx
 FireDrakon2.blp
@@ -31927,6 +31934,7 @@ hudbar_mana_e.blp
 HudBlack.blp
 huimiezhanjia.blp
 hulao.blp
+HumanHunterBow.blp
 HumanTransportShipV2.mdx
 hundunlingzhu.mdx
 HunDunLY.blp
@@ -35148,6 +35156,7 @@ LiFengXia_1.blp
 LiFengXia_2.blp
 LiFengXia_3.blp
 LiFengXia_4.blp
+LIGHTNING4X2.BLP
 Lightning\lightning_01.blp
 Lightning\lightning_03.blp
 Lightning\lightning_04.blp
@@ -45841,6 +45850,7 @@ StarMusicLyricSettings.tga
 starscreenfx.lua
 StarScreenFXConfig.lua
 stave2hpanprogb01red01.blp
+Stave_2H_Feral_D_02Black.blp
 StormreaverBlueTrollAuxiliaryHeadhunterV2.mdx
 straigtwind.mdx
 sudu.blp
@@ -50826,6 +50836,8 @@ war3mapImported\avatarsao_Gold.mdx
 war3mapImported\avatarsao_green.mdx
 war3mapImported\avatarsao_purple.mdx
 war3mapImported\avatarsao_White.mdx
+war3mapImported\axe_17.mdx
+war3mapImported\axe_19.mdx
 war3mapImported\axe_vfx\Dust5A_332688f2823e.blp
 war3mapImported\axixn2.mdx
 war3mapImported\az3751.blp
@@ -51466,6 +51478,7 @@ war3mapImported\Boss_thiencuongtinh.mdx
 war3mapImported\Boss_thothan.mdx
 war3mapImported\Boss_thuhogiaphetich.mdx
 war3mapImported\Boss_tunglamthuhogia.mdx
+war3mapImported\Bow_1H_Nexus_D_01.mdx
 war3mapImported\bql_skin1.mdx
 war3mapImported\Brazier1.mdx
 war3mapImported\breaker_vfx\CloudSingle_867032bbd5ec.blp
@@ -56345,6 +56358,12 @@ war3mapImported\huanjing_quan_7.mdx
 war3mapImported\huijia_0.blp
 war3mapimported\huixingruo5.blp
 war3mapImported\human soul 3.mdx
+war3mapImported\HumanbowHunter.mdx
+war3mapImported\HumanCaster.mdx
+war3mapImported\HumanDoubleBlade.mdx
+war3mapImported\HumanDoubleBlade2.mdx
+war3mapImported\HumanPaladin.mdx
+war3mapImported\HumanRifleHunter.mdx
 war3mapImported\Human_Male_Hair_Yellow.blp
 war3mapImported\hunter_vfx\Flare_7a74a231aab8.blp
 war3mapImported\hunter_vfx\ShockwaveWater1_e45010a5c97c.blp
@@ -57581,6 +57600,11 @@ war3mapImported\reon_dummy_PORTRAIT.mdx
 war3mapImported\reon_PORTRAIT.mdx
 war3mapImported\ReynaDumaurier.blp
 war3mapImported\Rhonin.blp
+war3mapImported\Rifle_01.mdx
+war3mapImported\Rifle_21.mdx
+war3mapImported\Rifle_22.mdx
+war3mapImported\Rifle_23.mdx
+war3mapImported\Rifle_25.mdx
 war3mapimported\Ring_1.blp
 war3mapImported\RN_Empty.blp
 war3mapImported\RN_G0.blp
@@ -57840,6 +57864,7 @@ war3mapImported\shaye.mdx
 war3mapImported\shengdanniluchongwu.mdx
 war3mapImported\shenshu.blp
 war3mapImported\ShHo_weapon1.blp
+war3mapImported\Shield_Illidan_D_01.mdx
 war3mapImported\ShiningFlare_Outer135_Core100.mdx
 war3mapImported\Shio_Amiya_Tx_Yb2.blp
 war3mapImported\Shio_Amiya_Tx_Yb3.blp
@@ -57913,6 +57938,7 @@ war3mapImported\Skin_kante_Weapon_1_desert01.blp
 war3mapImported\Skin_kante_ya_desert01.blp
 war3mapImported\Skin_kante_yibi_desert01.blp
 war3mapImported\Skin_kante_Zyl_Wevan4_desert01.blp
+war3mapImported\Skyfire Hawk-Bow.mdx
 war3mapImported\skz5.mp3
 war3mapImported\skz6.wav
 war3mapImported\skz7.wav
@@ -57993,6 +58019,9 @@ war3mapImported\Starburst45.mdx
 war3mapImported\Statue01_bb.mdx
 war3mapImported\Statue01_DD.blp
 war3mapImported\status_panel_frame_extracted.blp
+war3mapImported\Stave_06.mdx
+war3mapImported\Stave_10.mdx
+war3mapImported\Stave_14.mdx
 war3mapImported\StormfallRing_Shared.blp
 war3mapImported\storm_ring_crimson\tx_0092_01.blp
 war3mapImported\Storm_Sorcerer_Kul-Tiras_HD_TC2.mdx
@@ -58016,6 +58045,7 @@ war3mapImported\SwordStrike.blp
 war3mapImported\SwordStrike.mdx
 war3mapImported\SwordStrike2.blp
 war3mapImported\SwordTiger3.mdx
+war3mapImported\Sword_11.mdx
 war3mapImported\SYG1.blp
 war3mapImported\SYG2.blp
 war3mapImported\SySsk_T5.blp
