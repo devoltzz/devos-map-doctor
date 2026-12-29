@@ -29,6 +29,7 @@ from doctor.mpq import kk_came
 from doctor.mpq import kk_ehta
 from doctor.mpq import kk_japiw
 from doctor.mpq import w3xe
+from doctor.mpq import xw3x
 from doctor.fix import platform_seal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,9 +41,23 @@ SPECIAL_FILES = ('(listfile)', '(attributes)', '(signature)')
 EDITOR_FILES = ('war3map.wtg', 'war3map.wct', 'war3map.w3r', 'war3map.w3c', 'war3mapUnits.doo')
 OBJECT_IDS_FILES = tuple('war3map.' + e for e, _n, _t in object_ids.TYPES) + ('war3map.j', 'scripts\\war3map.j')
 HEADER_MARKS = {0x504F7856: 'vexorian', 0x00200102: 'w3p', 0x2E324750: 'pg2', 0x6F725053: 'sprotect'}
-EDITOR_BLOCKERS = ('read_only', 'fake_header', 'missing_hm3w', 'virtual_tables', 'sprotect', 'kk_encrypted', 'w3xe',
-                   'scrambled_ids', 'locale_decoy', 'inflated_counts', 'invalid_doodad', 'unreadable_tables',
-                   'script_kkwe', 'script_j2b')
+EDITOR_BLOCKERS = (
+    'read_only',
+    'fake_header',
+    'missing_hm3w',
+    'virtual_tables',
+    'sprotect',
+    'kk_encrypted',
+    'w3xe',
+    'xw3x',
+    'scrambled_ids',
+    'locale_decoy',
+    'inflated_counts',
+    'invalid_doodad',
+    'unreadable_tables',
+    'script_kkwe',
+    'script_j2b',
+)
 BUTTON3_ONLY = ('inflated_counts', 'invalid_doodad', 'script_kkwe', 'script_j2b', 'lua_wc3fuscator', 'lua_layers')
 LUA_ROUTE_ONLY = ('ydwe_qimp',)
 LIMIT_ONLY = ('jrp1', 'came_kept')
@@ -50,11 +65,11 @@ ONLY_ART = ('xor_art', 'webp_art')
 EDITOR_SCRIPTS = ('jass', 'lua', 'kkwe', 'j2b')
 TEXTS_NOT_BACK = ('the texts the platform DLL fills in at startup did not come back into the script, so the '
                   'triggers show the table reads instead')
-DATA_ONLY = ('slk_file_column', 'slk_levels', 'slk_buttonpos', 'fdf_stray_comment', 'slk_id_list', 'slk_quoted_numbers',
-             'w3i_graphics_mode')
-SLK_CODE = {'file_column': 'slk_file_column', 'levels': 'slk_levels', 'buttonpos': 'slk_buttonpos',
-            'fdf_comment': 'fdf_stray_comment', 'id_lists': 'slk_id_list', 'quoted_numbers': 'slk_quoted_numbers',
-            'graphics_lock': 'w3i_graphics_mode'}
+DATA_ONLY = ('slk_file_column', 'slk_levels', 'slk_coluna_desconhecida', 'slk_buttonpos', 'fdf_stray_comment',
+             'slk_id_list', 'slk_quoted_numbers', 'w3i_graphics_mode')
+SLK_CODE = {'file_column': 'slk_file_column', 'levels': 'slk_levels', 'unknown_columns': 'slk_coluna_desconhecida',
+            'buttonpos': 'slk_buttonpos', 'fdf_comment': 'fdf_stray_comment', 'id_lists': 'slk_id_list',
+            'quoted_numbers': 'slk_quoted_numbers', 'graphics_lock': 'w3i_graphics_mode'}
 
 
 def _nothing(*_a, **_k):
@@ -606,6 +621,41 @@ def _diagnose_w3xe(file_path, d, progress, depth, extra_ids, doodads_version):
     return r
 
 
+def _diagnostica_xw3x(file_path, info, progress, depth, extra_ids, doodads_version):
+    t, details = xw3x.restore(file_path)
+    inf = dict((k, details.get(k)) for k in ('format', 'version_num', 'total', 'payload_end', 'chunks', 'priority',
+                                             'asset_id', 'tamanho_original') if details.get(k) is not None)
+    inf['code'] = 'xw3x'
+    if t is None:
+        inf['err'] = details.get('err')
+        return {
+            'file_name': os.path.abspath(file_path),
+            'byte_size': os.path.getsize(file_path),
+            'mpq': None,
+            'fname': None,
+            'protections': [inf],
+            'warnings': [],
+            'script': None,
+            'listfile': None,
+            'editor': {'w3i': 'ok', 'missing_items': list(EDITOR_FILES), 'imp': False, 'status': 'impossible'},
+            'err': details.get('err'),
+            'fixable': 'impossible',
+            'no_edit': None,
+            'jassnative': None,
+            'repacker': None,
+            'without_jasshelper': False,
+        }
+    r = diagnose(t, progress, depth, extra_ids, _ntfs=False, doodads_version=doodads_version)
+    r['file_name'] = os.path.abspath(file_path)
+    r['byte_size'] = os.path.getsize(file_path)
+    r['restored'] = t
+    r['protections'].insert(0, inf)
+    if r['fixable'] == 'nothing':
+        r['fixable'] = 'yes'
+    if (r.get('editor') or {}).get('status') == 'ready':
+        r['editor']['status'] = 'needs_work'
+    return r
+
 def _is_campaign(file_path):
     try:
         with quiet():
@@ -615,7 +665,7 @@ def _is_campaign(file_path):
         return False
 
 
-PACKAGE_EXTENSIONS = ('.mix', '.asi', '.dll', '.mpq', '.w3mod', '.exe', '.cpg')
+PACKAGE_EXTENSIONS = ('.mix', '.asi', '.dll', '.mpq', '.w3mod', '.exe', '.cpg', '.xmpq')
 MAP_FILE_NAMES = ('war3map.j', 'scripts\\war3map.j', 'war3map.lua', 'war3map.w3i', 'war3campaign.w3f')
 
 
@@ -815,6 +865,14 @@ def diagnose(file_path, progress=None, depth=0, extra_ids=(), _ntfs=True, doodad
         r['protections'].append(info)
 
     p('read_map')
+    try:
+        _xw = xw3x.probe_file(file_path)
+    except Exception:
+        _xw = None
+    if _xw is not None:
+        if _xw['format'] == 'XMPQ':
+            return _diagnose_package(r, file_path, 'mpq', p)
+        return _diagnostica_xw3x(file_path, _xw, progress, depth, extra_ids, doodads_version)
     d = mpqread.bytes_of_map(file_path)
     if _ntfs and ntfs_undo.detect_ntfs(d) is not None:
         rn = _diagnose_ntfs_copy(file_path, bytes(d), progress, depth, extra_ids)
@@ -1995,6 +2053,8 @@ def unprotect(file_path, output, progress=None, diag=None, options=None):
         return _unprotect_japiw(file_path, output, p, res, options)
     if 'ntfs_copy' in codes:
         return _unprotect_ntfs_copy(file_path, output, p, diag, res, options)
+    if 'xw3x' in codes:
+        return _desprotege_xw3x(file_path, output, p, diag, res, options)
     if 'w3xe' in codes:
         return _unprotect_w3xe(file_path, output, p, diag, res, options)
     do_xor = 'xor_art' in codes and step_on(options, 'xor_art')
@@ -2201,6 +2261,18 @@ def _unprotect_w3xe(file_path, output, p, diag, res, options=None):
         res['err'] = 'w3xe: %s' % details.get('err')
         return res
     res['steps']['w3xe'] = dict((k, v) for k, v in details.items() if k in ('header_size', 'payload_size'))
+    return _unprotect_restored(t, output, p, res, options)
+
+
+def _desprotege_xw3x(file_path, output, p, diag, res, options=None):
+    p('xw3x')
+    t, details = xw3x.restore(file_path)
+    if t is None:
+        res['status'] = 'failed'
+        res['err'] = 'xw3x: %s' % details.get('err')
+        return res
+    res['steps']['xw3x'] = dict((k, v) for k, v in details.items()
+                                if k in ('format', 'total', 'payload_end', 'chunks', 'tamanho_original'))
     return _unprotect_restored(t, output, p, res, options)
 
 
