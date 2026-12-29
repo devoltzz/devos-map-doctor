@@ -530,10 +530,25 @@ class Archive:
     _memo = _memo_key = None
     _memo_new = None
 
-    def __init__(self, path):
+    def __init__(self, path, _disco=False):
         self.path = path
         self._identity = _file_identity(path)
-        self.d = bytes_of_map(path)
+        self.xw3x = None
+        try:
+            from doctor.mpq import xw3x as _xw
+            _xi = _xw.probe_file(path)
+        except Exception:
+            _xi = None
+        if _xi is not None:
+            _t, _rel = _xw.restore(path)
+            if _t is None:
+                raise M.MPQError('XW3X/XMPQ container that does not unwrap: %s' % _rel.get('err'))
+            self.__init__(_t, _disco=os.path.getsize(_t) >= (128 << 20))
+            self.xw3x = _rel
+            self.path = path
+            self._identity = _file_identity(path)
+            return
+        self.d = BytesOnDisk(path) if _disco else bytes_of_map(path)
         if isinstance(self.d, BytesOnDisk):
             self.h, self.skipped = M.file_header(path)
         else:
