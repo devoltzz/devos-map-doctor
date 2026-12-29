@@ -81,7 +81,7 @@ def applies(body_text, sector_slice=SLICE, local_vars=False):
             return body_text, info
         info['local_vars'] = n
     if MARK in body_text:
-        info['failures'].append('step 9c already ran on this text (the deferred main' + "'" + 's marker is there)')
+        info['ja_aplicado'] = True
         return body_text, info
     nl = '\r\n' if '\r\n' in body_text else '\n'
     pos = _body(body_text, 'InitCustomTriggers')
