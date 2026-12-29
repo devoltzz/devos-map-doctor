@@ -444,12 +444,14 @@ class _Analysis(object):
         self._trig_conds = None
         self._units_deep = {}
         self.sets = {}
+        self.set_stmts = {}
         for f in self.units:
             for s in self._deep_of(f):
                 if s.op in ('set', 'local'):
                     key = (f.name, s.name) if s.name in f.locals else s.name
                     if isinstance(key, tuple) or key in self.globals:
                         self.sets.setdefault(key, []).append((s.exprs[0] if s.exprs else None, f))
+                        self.set_stmts.setdefault(key, []).append((s, f))
         self._counts()
         self._aliases()
 
@@ -773,7 +775,21 @@ class _Analysis(object):
                 self._scan_body(f, f.body, [], sites, others)
         self._probes(sites)
         self._trigger_locks(sites, others)
+        self._flag_sites(sites)
         return sites, others
+
+    def _flag_sites(self, sites):
+        keys = []
+        for site in sites:
+            for key in site.get('_vars', ()):
+                if key not in keys:
+                    keys.append(key)
+        for key in keys:
+            for st, f in self.set_stmts.get(key, ()):
+                if st.op in ('set', 'local') and st.exprs:
+                    sites.append({'function': f.name, 'line': st.line, 'detection': D_RELOAD,
+                                  'what': 'keeps the single player flag at its multiplayer value',
+                                  '_set': st, '_mp': self.alias_vars[key]})
 
     def _trigger_locks(self, sites, others):
         for t, conds in self.trigger_conditions.items():
@@ -903,6 +919,16 @@ class _Analysis(object):
             lock = False
         if lock:
             use.update({'what': what, '_stmt': s, '_terms': terms})
+            vars_ = []
+            for _i, ts in terms:
+                for x, _mp in ts:
+                    t = self.term(x, f)
+                    if t is not None and t[0] == 'var':
+                        key = (f.name, x.name) if x.name in f.locals else x.name
+                        if key in self.alias_vars and key not in vars_:
+                            vars_.append(key)
+            if vars_:
+                use['_vars'] = vars_
             sites.append(use)
         else:
             use['kind'] = 'branch'
@@ -1342,6 +1368,20 @@ def _patch_jass(text, sites):
                 raise _Refused('The Cheat call at line %d could not be matched to its text.' % ln)
             edits.setdefault(ln - 1, (site['function'], []))[1].append((toks[args[0]][1], toks[args[1]][2], None))
             continue
+        if '_set' in site:
+            st = site['_set']
+            ln = st.line
+            toks = _jass_tokens(lines[ln - 1]) if 0 < ln <= len(lines) else None
+            toks = [t for t in (toks or ()) if not t[0].startswith('//') and not t[0].startswith('/*')]
+            words = [t for t, _s, _e in toks]
+            if not toks or words[0] not in ('set', 'local') or '=' not in words:
+                raise _Refused('The assignment at line %d could not be matched to its text.' % ln)
+            eq = words.index('=')
+            if eq + 1 >= len(toks):
+                raise _Refused('The assignment at line %d has no value.' % ln)
+            edits.setdefault(ln - 1, (site['function'], []))[1].append(
+                (toks[eq + 1][1], toks[-1][2], site['_mp']))
+            continue
         if '_ret' in site:
             st = site['_ret']
             ln = st.line
@@ -1419,6 +1459,16 @@ def _patch_lua(text, sites):
             if args is None or any(text[s:e] != t for t, s, e in toks[args[0]:args[1] + 1]):
                 raise _Refused('The Cheat call at line %d could not be matched to its text.' % node.line)
             edits.append((toks[args[0]][1], toks[args[1]][2], None, site['function'], lines[args[0]]))
+            continue
+        if '_set' in site:
+            st = site['_set']
+            node = st.node
+            a = bisect.bisect_left(offs, node.span[0]) if node.span else 0
+            b = bisect.bisect_left(offs, node.span[1]) if node.span else 0
+            eq = next((j for j in range(a, b) if toks[j][0] == '='), -1)
+            if not node.span or eq < 0 or eq + 1 >= b:
+                raise _Refused('The assignment at line %d could not be matched to its text.' % node.line)
+            edits.append((toks[eq + 1][1], toks[b - 1][2], site['_mp'], site['function'], lines[a]))
             continue
         if '_ret' in site:
             st = site['_ret']
@@ -1531,6 +1581,17 @@ def _change(text, language, sites, tree, strings):
         if '_cheat' in site:
             call = site['_cheat'].node.call
             call.args[0] = _emptied_node(call.args[0], language)
+            continue
+        if '_set' in site:
+            st = site['_set']
+            mp = site['_mp']
+            mod = jass_ast if language == 'jass' else lua_ast
+            lit = mod.Literal('boolean', 'true' if mp else 'false') if language == 'jass' else \
+                mod.Literal('boolean', 'true' if mp else 'false', mp)
+            if language == 'jass':
+                st.node.value = mod.Paren(mod.Binary('or' if mp else 'and', st.node.value, lit))
+            else:
+                st.node.values[0] = mod.Paren(mod.Binary('or' if mp else 'and', st.node.values[0], lit))
             continue
         if '_ret' in site:
             node = site['_ret'].node
