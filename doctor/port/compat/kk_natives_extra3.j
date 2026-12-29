@@ -55,6 +55,9 @@ function DzCreateFrame takes string frame,integer parent,integer id returns inte
     if f==null then
         return 0
     endif
+    //{{KK_SE:KK_UI_LARGA}}
+    call DB_larga_fdf(f, frame)
+    //{{KK_FIMSE:KK_UI_LARGA}}
     //{{KK_SE:KK_UI_IGUAL}}
     if DB_ui_ht!=null then
         call SaveInteger(DB_ui_ht, DB_fid(f), DB_UI_IG_PAI, parent)
@@ -65,6 +68,7 @@ function DzCreateFrame takes string frame,integer parent,integer id returns inte
         set nid=DB_ui_nosso(DB_fid(f))
         call DB_ui_ht_ok()
         call SaveBoolean(DB_ui_ht, nid, 2, true)
+        call SaveBoolean(DB_ui_ht, nid, DB_UI_SD_PODE, true)
         call DB_ui_foco(f, nid)
         call DB_ui_roda_registra(f, nid)
         return nid
@@ -220,11 +224,39 @@ function DzFrameGetTopMessage takes nothing returns integer
     return DB_origin(ORIGIN_FRAME_TOP_MSG, 0)
 endfunction
 
-function DzFrameHideInterface takes nothing returns nothing
+function DB_ui_nativa_esconde takes nothing returns nothing
     local framehandle ui
     local framehandle dz
-    set DB_ui_escondida=true
-    call BlzHideOriginFrames(true)
+    local framehandle f
+    call BlzEnableUIAutoPosition(false)
+    set f=BlzGetFrameByName("ConsoleBottomBar", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("ConsoleTopBar", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("ResourceBarFrame", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("CommandBarFrame", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("SimpleInventoryBar", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("SimpleInventoryCover", 0)
+    if f!=null then
+        call BlzFrameSetVisible(f, false)
+    endif
+    set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    if f!=null then
+        call BlzFrameSetSize(f, 0.0, 0.0001)
+    endif
     set ui=BlzGetFrameByName("ConsoleUI", 0)
     if ui!=null and BlzFrameGetChildrenCount(ui)>5 then
         set dz=BlzFrameGetChild(ui, 5)
@@ -235,8 +267,25 @@ function DzFrameHideInterface takes nothing returns nothing
             call BlzFrameSetAbsPoint(dz, FRAMEPOINT_TOPRIGHT, -0.5, -0.5)
         endif
     endif
+    set f=BlzGetOriginFrame(ORIGIN_FRAME_MINIMAP, 0)
+    if f!=null then
+        set dz=BlzFrameGetParent(f)
+        if dz!=null and BlzFrameGetChildrenCount(dz)>0 then
+            set ui=BlzFrameGetChild(dz, 0)
+            if ui!=null and ui!=f then
+                call BlzFrameSetVisible(ui, false)
+            endif
+        endif
+    endif
     set dz=null
     set ui=null
+    set f=null
+endfunction
+
+function DzFrameHideInterface takes nothing returns nothing
+    set DB_ui_escondida=true
+    call BlzHideOriginFrames(true)
+    call DB_ui_nativa_esconde()
 endfunction
 
 function DzFrameEditBlackBorders takes real upperHeight,real bottomHeight returns nothing
