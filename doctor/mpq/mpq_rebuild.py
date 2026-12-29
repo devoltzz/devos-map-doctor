@@ -169,6 +169,7 @@ def rebuild(
     replacements ={_norm(k): v for k, v in (replacements or {}).items()}
     new_ones = {_norm(k): v for k, v in (new_ones or {}).items()}
     to_remove = {_norm(n) for n in to_remove}
+    remover_baixo = {n.lower() for n in to_remove}
     a = mpqread.Archive(entry)
     hn = a.hash_n
     hn_read = a.hash_n_read
@@ -191,7 +192,7 @@ def rebuild(
     decoys = []
     for hash_key, slots in clusters.items():
         fname = known.get(hash_key)
-        if fname is not None and fname in to_remove:
+        if fname is not None and fname.lower() in remover_baixo:
             dropped.update(slots)
             continue
         if len(slots) == 1:
@@ -232,7 +233,8 @@ def rebuild(
             if keep[s] is None:
                 keep[s] = n
             replacements[keep[s]] = origin.pop(n)
-    missing_items = [n for n in to_remove if not any(known.get((ht[i][0], ht[i][1])) == n for i in live)]
+    missing_items = [n for n in to_remove if not any((known.get((ht[i][0], ht[i][1])) or '').lower() == n.lower()
+                                                     for i in live)]
     if missing_items:
         log('warning: names to remove that the map does not have: %s' % missing_items)
     def content_of(slot, fname):
@@ -380,7 +382,7 @@ def rebuild(
         'file_set': len(block_list),
         'deleted_slots': len(dropped),
         'decoys': decoys,
-        'removed': sorted(to_remove - set(missing_items)),
+        'removed': sorted(n for n in to_remove if n.lower() not in {f.lower() for f in missing_items}),
         'replaced': sorted(n for n in replacements if n in keep.values()),
         'new_ones': sorted(new_ones),
         'bytes': os.path.getsize(output),
