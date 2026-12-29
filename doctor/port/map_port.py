@@ -15,6 +15,7 @@ from doctor.mpq import mpqread
 from doctor.app import job_progress
 from doctor.port import new
 from doctor.port import dead_type
+from doctor.port import fdf_larga
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -1308,6 +1309,9 @@ def build_w3x(original, output, r, to_remove, no_dot_list, log, name_list=(), sc
                         % (len(gaps), '; '.join(gaps)[:300]))
     item_entries.extend(copies)
     item_entries = object_models_without_dot(original, item_entries, no_dot_list, log)
+    _rem = {n.replace('/', '\\').lstrip('\\').lower() for n in (to_remove or ())}
+    if _rem:
+        item_entries = [(n, v) for n, v in item_entries if n.replace('/', '\\').lstrip('\\').lower() not in _rem]
     entra = [
         (n, v) for n, v, status_kind, _t in map_path.classify_items(item_entries, original) if status_kind != 'equal'
     ]
@@ -2476,23 +2480,47 @@ def negative_selection(r, extract):
 def art_from_another_path(r, original):
     from doctor.models import art_audit
     script = os.path.join(r.OUT, 'war3map_pre_injecao.j')
+    table = os.path.join(r.OUT, 'slk_campos_tabela.j')
+    entry = script
+    if os.path.isfile(script) and os.path.isfile(table):
+        entry = os.path.join(r.OUT, 'arte_audita_entrada.j')
+        with open(entry, 'wb') as _h:
+            _h.write(open(script, 'rb').read() + b'\n' + open(table, 'rb').read())
+            ext = getattr(r, 'EXTRACT', None)
+            if ext and os.path.isdir(ext):
+                for raiz_f, _d, fs in os.walk(ext):
+                    for fn in sorted(fs):
+                        if fn.lower().endswith('.fdf'):
+                            try:
+                                _h.write(b'\n' + open(os.path.join(raiz_f, fn), 'rb').read())
+                            except OSError:
+                                pass
     arte = os.path.join(r.OUT, 'arte')
     tmp = os.path.join(r.OUT, 'art_copies')
     shutil.rmtree(tmp, ignore_errors=True)
     folders = [d for d in (r.DATA, arte) if os.path.isdir(d)]
     try:
-        line_list, _res = art_audit.audit(original, script=script if os.path.isfile(script) else None, folders=folders,
-                                          copies=tmp, log=lambda *a, **k: None)
-    except (Exception, SystemExit):
-        shutil.rmtree(tmp, ignore_errors=True)
-        line_list, _res = art_audit.audit(original, script=script if os.path.isfile(script) else None, folders=folders,
-                                          copies=tmp, with_game=False, log=lambda *a, **k: None)
+        try:
+            line_list, _res = art_audit.audit(original, script=entry if os.path.isfile(entry) else None,
+                                              folders=folders, copies=tmp, log=lambda *a, **k: None,
+                                              copiar_jogo_alt=True)
+        except (Exception, SystemExit):
+            shutil.rmtree(tmp, ignore_errors=True)
+            line_list, _res = art_audit.audit(original, script=entry if os.path.isfile(entry) else None,
+                                              folders=folders, copies=tmp, with_game=False, log=lambda *a, **k: None)
+    finally:
+        if entry != script and os.path.exists(entry):
+            os.remove(entry)
     copies, missing_items = [], 0
     for file_path, where, height, _warnings, _who in line_list:
-        if where != 'MISSING':
-            continue
-        if '[copied]' not in height or ':' in file_path:
-            missing_items += 1
+        copiada = '[copied]' in height and ':' not in file_path
+        if where == 'MISSING':
+            if not copiada:
+                missing_items += 1
+                continue
+        elif where == 'game' and copiada:
+            pass
+        else:
             continue
         fname = file_path[:-4] + '.mdx' if file_path.lower().endswith('.mdl') else file_path
         pieces = [x for x in fname.split(chr(92)) if x and x not in ('.', '..')]
@@ -2652,6 +2680,14 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             log('4. %d unit model(s) the Lua tables set at run time get a carrier unit type' % len(lua_models))
         r = recipe(root, raw_data, diag, blz, listing, heading, added_models=lua_models,
                    carrier=_pair.get('KK_CAR_LIGADO') == 'true')
+        if _pair.get('KK_UI_LARGA') == 'true':
+            r.FDF_INFO = fdf_larga.collect(extract)
+        else:
+            r.FDF_INFO = {'layout': {}, 'ancoras': []}
+        r.FDF_LARGA = _pair.get('KK_UI_LARGA') == 'true' and bool(r.FDF_INFO.get('layout'))
+        if r.FDF_LARGA:
+            log('4. FDF wide screen: %d template(s) use the fixed 16:9 layout centred in the window'
+                % len(r.FDF_INFO['layout']))
         r.MEMORY_LEVEL = memory_hacks
         if main_on_load:
             r.DEFERRED_MAIN = False
@@ -2682,6 +2718,18 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                                 "(the script loads): %s" % '; '.join(error_list[:4]))
                 ok = g1 = g2 = True
         details.update(g1=g1, g2=g2)
+        if r.FDF_LARGA:
+            try:
+                modified = fdf_larga.rewrite(extract, r.DATA)
+                if modified:
+                    for relativ, dados_fdf in modified:
+                        _writes(_destination(r.DATA, relativ), dados_fdf)
+                    log('5. FDF wide screen: %d interface file(s) had their X scaled for the 16:9 design'
+                        % len(modified))
+                    details['fdf_larga'] = [x[0].replace(os.sep, '\\') for x in modified]
+            except Exception as e:
+                WARNINGS.append('the FDF templates could not be prepared for the wide screen (%s: %s): the panels stay '
+                                'in the 4:3 horizontal scale' % (type(e).__name__, e))
         m = re.search(r'(?m)^WARNING 3n: (\d+) interface event record', chain_log)
         if m:
             WARNINGS.append('%s interface event registration(s) get the handler through a variable: they run on every '
@@ -2695,7 +2743,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
                 "%s function(s) of the map have the name of a port layer function; the map's own are kept: %s"
                 % (m.group(1), m.group(2).split(': ', 1)[-1])
             )
-        details['deferred_main'] = bool(re.search(r'(?m)^9c deferred main: \d', chain_log))
+        details['deferred_main'] = bool(re.search(r'(?m)^9c main adiado: (?:ja aplicado|\d)', chain_log))
         m = re.search(r'(?m)^9c deferred main: NOT applied[^:]*: (.*)$', chain_log)
         if m:
             reason = m.group(1).strip()
