@@ -12,7 +12,8 @@ Official download: https://github.com/devoltzz/devos-map-doctor
 usage: doctor <command> <map> [options]
 
 <map> is a map (.w3x, .w3m), a campaign (.w3n) or an art package (a .mix, .asi or .dll with an MPQ inside, a .mpq,
-a .w3mod): a package is read as data, never run; diag, files and extract work on it.
+a .w3mod, an .xmpq): a package is read as data, never run; diag, files and extract work on it. The Moon Java AoS
+containers (.xw3x map, .xmpq pack) are unpacked automatically and read the same way.
 
   diag <map>                      what protects the map and what the World Editor needs (a package: what it carries)
   fix <map> [steps] [extras]      Fix map: saves <map>_fixed.w3x; on an art package with MHEC models (StarWE/MemHack)
