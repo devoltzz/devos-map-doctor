@@ -8,7 +8,7 @@
     port: { label: 'Port to Reforged', params: () => ({ packages: [], memory: true, icons: true, textures: true }) },
     cheatpack_inject: { label: 'Add a cheat pack', perMap: true },
   };
-  const MAP = /\.w3[xmn]$/i;
+  const MAP = /\.(?:w3[xmn]|xw3x)$/i;
   const OURS = /_(fixed|editor|reforged)( \(\d+\))?\.w3[xmn]$/i;
   const canWriteFolder = typeof window.showDirectoryPicker === 'function';
   let running = false;
@@ -49,7 +49,7 @@
       const input = document.createElement('input');
       input.type = 'file';
       input.multiple = true;
-      input.accept = '.w3x,.w3m,.w3n';
+      input.accept = '.w3x,.w3m,.w3n,.xw3x';
       input.onchange = () => resolve({ dir: null, files: Array.from(input.files).filter(f => MAP.test(f.name)) });
       input.addEventListener('cancel', () => resolve(null));
       input.click();
@@ -224,7 +224,7 @@
       let got;
       try { got = canWriteFolder ? await pickFolder() : await pickFiles(); } catch (e) { return; }
       if (!got || !got.files.length) {
-        if (got) window.toast('No maps there (.w3x, .w3m, .w3n).');
+        if (got) window.toast('No maps there (.w3x, .w3m, .w3n, .xw3x).');
         return;
       }
       const action = select.value;
