@@ -314,7 +314,7 @@ function MathRealLn takes real r returns real
         set termo = termo * z2
         set n = n + 2
     endloop
-    return 2.0 * soma + I2R(k) * 0.6931471805599453
+    return 2.0 * soma + I2R(k) * 0.69314718
 endfunction
 
 function MathRealLog takes real r, integer base returns real
