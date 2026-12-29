@@ -1,7 +1,50 @@
 # Changelog
 
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
-[Releases](https://github.com/{repo}/releases) page, with the notes of each version.
+[Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
+
+## 4.0.1 (2026-12-29)
+
+### Map containers and interface fixes
+
+I added support for the Moon Java AoS containers and finished the interface fixes for DHGR 1.5.2.
+
+### Moon Java AoS containers (XW3X / XMPQ)
+
+- The Doctor now opens `MoonJavaAoSv*.xw3x` maps and `MCBU1.xmpq` art packs directly. Both are chunked containers (ChaCha20 + LZSS with an encrypted chunk table); the reader uses pycryptodome when available and a built-in ChaCha20 fallback otherwise, and no separate DLL or license file is needed.
+- `Diagnose`, `Files` and `Extract` work on both containers. `Fix map` unpacks an XW3X map into an ordinary `.w3x` map. An `.xmpq` opens as an art package with the embedded MPQ's files.
+- Checked with the public v1.0.38 files: the map unwraps to 51,186,352 bytes (the expected MD5), `Diagnose` reads it as Moon Java AoS v1.0.38 with no protection found and the usual 3.0 SLK notices, and the art pack unwraps to 689,173,072 bytes (a PE image followed by a 5,315-file MPQ archive, all named).
+- The file pickers and the site drop zone accept `.xw3x` and `.xmpq`.
+
+### DHGR 1.5.2 port
+
+- The wide-screen layout of FDF-based interfaces now rewrites template offsets for the fixed 16:9 block, scales FDF template widths, compacts the bottom HUD around the native minimap, and hides the native time-of-day clock when the map hides its interface. This fixes the overlapping hero and inventory panels, the off-centre bottom HUD and the missing gaps.
+- Tooltips now flip to the left near the right edge for map helpers that call the detected tooltip builder without their own flip call, including the hero productivity button and the large item tooltip.
+- Long real literals in the port layer were replaced with short ones so the classic JASS real parser cannot wrap them and shift the interface.
+- The Reforged native bars stay hidden when a map supplies its own complete HUD and hides the interface.
+
+### Other fixes
+
+- Inflation RPG v0.6.0: direct camera follow and smooth camera timing, with a 16:9 fallback for its startup layout.
+- M16/JN maps: the account is read from the local account name instead of the platform text file; the `JNUse` account gate is recognized (ILIAS RPG); single-player alias flags that guard a save lock keep the multiplayer value (MJSY2 RPG); movement locks and ability permanence are preserved through platform swaps.
+- Translation keeps names and pattern texts searched by the map script translated together.
+- The port no longer re-adds files it removes, and the MPQ rebuild matches removed names case-insensitively.
+- Re-porting a map that was already ported by an earlier Doctor no longer clashes with the old injected layer, and an already deferred start-up is recognized instead of reported as a failure.
+- RDG RPG 3.21.11: unknown columns in `Units\AbilityData.slk` are detected and removed for Reforged 3.0, which should fix the loading freeze.
+- Updated the interface translations for all 16 languages.
+
+### Verification
+
+- Clean port of DHGR 1.5.2: G1/G2 PASS; the generalized port build passed pjass with 0 errors and kept the existing English translation.
+- Synthetic XW3X and XMPQ containers tested through the reader, archive reader, diagnosis, Fix map, file listing and extraction.
+- Release translation gate passed with no missing names or texts.
+
+### Known limits
+
+- The DHGR 1.5.2 interface fixes and the XW3X/XMPQ reader were checked without running the game. The reporter confirmed the DHGR interface fixes in game on an earlier test build; the final generalized tooltip/literal build was checked by the port gates and pjass only.
+- The re-port fix and the unknown `AbilityData.slk` column removal await the reporters' game tests.
+- Decrypting a large XMPQ art pack takes about a minute the first time in a process; the result is cached for the rest of the process (last four containers).
+- Maps that require two or more players to start are still outside the Doctor's single-player module, which only covers maps that end the game, defeat the player or turn their save off when played alone.
 
 ## 4.0.0 (2026-12-27)
 
