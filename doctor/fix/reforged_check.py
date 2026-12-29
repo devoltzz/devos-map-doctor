@@ -949,6 +949,12 @@ _SLK = {
         'Units\\AbilityData.slk stops at level 4: every field of levels 5 and 6 '
         'reads empty, and those skills vanish (section 6).',
     ),
+    'slk_coluna_desconhecida': (
+        'slk_unknown_columns',
+        'blocker',
+        'Units\\AbilityData.slk has a column 3.0 does not '
+        'know: 3.0 freezes or closes on the loading screen before the script runs.',
+    ),
     'slk_id_list': (
         'slk_id_lists',
         'warning',
