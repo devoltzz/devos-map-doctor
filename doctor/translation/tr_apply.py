@@ -82,7 +82,10 @@ ARGUMENTS_KEY['BlzSendSyncData'] = frozenset((0,))
 ARGUMENTS_KEY['BlzTriggerRegisterPlayerSyncEvent'] = frozenset((2,))
 ARGUMENTS_KEY['ExecuteFunc'] = frozenset((0,))
 TEXT_SEARCH = {'JNStringContains': 1, 'JNStringCount': 1, 'JNStringPos': 1, 'JNStringRegex': 1,
-               'JNStringSplit': 1, 'JNStringReplace': 1}
+               'JNStringSplit': 1, 'JNStringReplace': 1,
+               'DzStringContains': 1, 'DzStringFind': 1, 'DzStringFindFirstOf': 1, 'DzStringFindFirstNotOf': 1,
+               'DzStringFindLastOf': 1, 'DzStringFindLastNotOf': 1, 'DzStringReplace': 1}
+SUBSTITUI_TEXTO = frozenset(('JNStringReplace', 'DzStringReplace'))
 RX_LETTER = re.compile(r'[^\W\d_]')
 
 
@@ -133,7 +136,7 @@ def classifica_occurrence(line_str, pos, lit, caution_as_screen=False, script_fl
     if fn in TEXT_SEARCH:
         if idx == TEXT_SEARCH[fn]:
             return 'caution:' + fn
-        if idx == 0 and fn != 'JNStringReplace':
+        if idx == 0 and fn not in SUBSTITUI_TEXTO:
             tgt = searched(
                 line_str[pos + len(lit) + 2 : pos + len(lit) + 402],
                 script_flow.w3p_constants if script_flow else None,
@@ -726,7 +729,7 @@ class ScriptFlow(object):
         if fname in TEXT_SEARCH:
             if idx == TEXT_SEARCH[fname]:
                 return ('mark', EVERYTHING)
-            if idx == 0 and fname != 'JNStringReplace':
+            if idx == 0 and fname not in SUBSTITUI_TEXTO:
                 tgt = searched(line[end_pos:end_pos + 400], self.w3p_constants, fname == 'JNStringRegex')
                 return None if tgt is None else ('mark', tgt)
         if fname in self.functions:
@@ -749,7 +752,7 @@ class ScriptFlow(object):
             if c[0] == 'equal':
                 return ('mark', (('within', c[1]),)) if RX_LETTER.search(RX_MARKUP.sub('', c[1])) else None
             return ('mark', EVERYTHING)
-        if (fname in PASS_ALONG or (fname == 'JNStringReplace' and idx in (0, 2))) and max_depth < 8:
+        if (fname in PASS_ALONG or (fname in SUBSTITUI_TEXTO and idx in (0, 2))) and max_depth < 8:
             return self._use(line, m, c0, _closes(m, c0 + len(fname)), fn, max_depth + 1)
         return None
 
@@ -778,6 +781,289 @@ class ScriptFlow(object):
         if s is None or not self.finds(s, lit):
             return ''
         return label
+
+
+RX_CHAMADA_JASS = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
+
+
+def _args_da_chamada(line_str, opens):
+    out = []
+    max_depth = 0
+    begin = opens + 1
+    i = begin
+    n = len(line_str)
+    em_str = False
+    while i < n:
+        c = line_str[i]
+        if em_str:
+            if c == '\\':
+                i += 2
+                continue
+            if c == '"':
+                em_str = False
+        elif c == '"':
+            em_str = True
+        elif c in '([':
+            max_depth += 1
+        elif c in ')]':
+            if c == ')' and max_depth == 0:
+                out.append((begin, i))
+                return out
+            max_depth -= 1
+        elif c == ',' and max_depth == 0:
+            out.append((begin, i))
+            begin = i + 1
+        i += 1
+    out.append((begin, n))
+    return out
+
+
+def _fim_chamada(line_str, opens):
+    max_depth = 0
+    i = opens
+    em_str = False
+    while i < len(line_str):
+        c = line_str[i]
+        if em_str:
+            if c == '\\':
+                i += 2
+                continue
+            if c == '"':
+                em_str = False
+        elif c == '"':
+            em_str = True
+        elif c == '(':
+            max_depth += 1
+        elif c == ')':
+            max_depth -= 1
+            if max_depth == 0:
+                return i + 1
+        i += 1
+    return len(line_str)
+
+
+def _partes_soma(expr):
+    out = []
+    max_depth = 0
+    begin = 0
+    i = 0
+    em_str = False
+    while i < len(expr):
+        c = expr[i]
+        if em_str:
+            if c == '\\':
+                i += 2
+                continue
+            if c == '"':
+                em_str = False
+        elif c == '"':
+            em_str = True
+        elif c in '([':
+            max_depth += 1
+        elif c in ')]':
+            max_depth -= 1
+        elif c == '+' and max_depth == 0:
+            out.append(expr[begin:i].strip())
+            begin = i + 1
+        i += 1
+    out.append(expr[begin:].strip())
+    return out
+
+
+def _literal_do_expr(expr):
+    e = expr.strip()
+    if len(e) >= 2 and e[0] == '"' and e[-1] == '"':
+        lits = ki.literals(e)
+        if len(lits) == 1 and lits[0][0] == 0 and lits[0][1] == e[1:-1]:
+            return lits[0][1]
+    return None
+
+
+def _norm_slot(expr):
+    return re.sub(r'\s+', '', expr.strip()).lower()
+
+
+def chaves_buscadas(line_list, script_flow=None):
+    if script_flow is None:
+        script_flow = ScriptFlow(line_list)
+    outside = script_flow.outside
+    of_line = script_flow.of_line
+    functions = script_flow.functions
+    value_list = {}
+    try:
+        value_list = script_flow._constant_of[1]
+    except Exception:
+        value_list = {}
+    masks = {}
+    chamadas_cache = {}
+    save_str = [None]
+
+    def bitmask(i):
+        m = masks.get(i)
+        if m is None:
+            m = masks[i] = _mask(line_list[i])
+        return m
+
+    def calls(fname):
+        out = chamadas_cache.get(fname)
+        if out is not None:
+            return out
+        out = []
+        rx = re.compile(r'\b' + re.escape(fname) + r'\s*\(')
+        for i, line_str in enumerate(line_list):
+            if (outside and outside[i]) or fname not in line_str:
+                continue
+            m = bitmask(i)
+            for mo in rx.finditer(m):
+                opens = mo.end() - 1
+                args = [line_str[a:b].strip() for a, b in _args_da_chamada(line_str, opens)]
+                out.append((i, of_line[i], args))
+        chamadas_cache[fname] = out
+        return out
+
+    def por_slot():
+        if save_str[0] is None:
+            d = collections.defaultdict(list)
+            for i, fn, args in calls('SaveStr'):
+                if len(args) >= 4:
+                    d[_norm_slot(args[-2])].append((args[-1], fn))
+            save_str[0] = d
+        return save_str[0]
+
+    def valores_var(fname, fn):
+        out = set()
+        for no, vs in value_list.items():
+            if no[0] == 'v' and no[1] == fname:
+                out |= vs
+            elif no[0] == 'line' and no[1] == fn and no[2] == fname:
+                out |= vs
+        return out
+
+    def resolver(expr, fn, vistos_resolver, max_depth=0):
+        if max_depth > 10:
+            return None
+        e = expr.strip()
+        while e.startswith('(') and e.endswith(')') and _fim_chamada(e, 0) == len(e):
+            e = e[1:-1].strip()
+        if not e:
+            return None
+        lit = _literal_do_expr(e)
+        if lit is not None:
+            return {lit}
+        pieces = _partes_soma(e)
+        if len(pieces) > 1:
+            acc = {''}
+            for p in pieces:
+                vs = resolver(p, fn, vistos_resolver, max_depth + 1)
+                if vs is None:
+                    return None
+                acc = {a + b for a in acc for b in vs}
+                if len(acc) > 400:
+                    acc = set(list(acc)[:400])
+            return acc
+        m = re.match(r'(LoadStr|LoadString)\s*\(', e)
+        if m and _fim_chamada(e, m.end() - 1) == len(e):
+            args = [e[a:b].strip() for a, b in _args_da_chamada(e, m.end() - 1)]
+            if not args:
+                return None
+            slot = _norm_slot(args[-1]) if len(args) >= 3 else _norm_slot(args[-1])
+            mark = ('slot', slot)
+            if not slot or mark in vistos_resolver or '(' in slot or slot.startswith('"'):
+                return None
+            out = set()
+            for val, f2 in por_slot().get(slot, ()):
+                vs = resolver(val, f2, vistos_resolver | {mark}, max_depth + 1)
+                if vs:
+                    out |= vs
+            return out or None
+        m = re.match(r'([A-Za-z_]\w*)\s*(?:\[(.*)\])?$', e)
+        if m:
+            fname = m.group(1)
+            d = functions.get(fn) if fn else None
+            if d and fname in d['params']:
+                idx = d['params'][fname]
+                mark = ('p', fn, idx)
+                if mark in vistos_resolver:
+                    return None
+                out = set()
+                for _i, fn2, args in calls(fn):
+                    if idx < len(args):
+                        vs = resolver(args[idx], fn2, vistos_resolver | {mark}, max_depth + 1)
+                        if vs:
+                            out |= vs
+                return out or None
+            out = valores_var(fname, fn)
+            if out:
+                return out
+            rx = re.compile(r'(?:set\s+)?' + re.escape(fname) + r'\s*(?:\[[^\]]*\])?\s*=(?!=)\s*(.+)$')
+            for line_str in line_list:
+                if fname not in line_str:
+                    continue
+                mo = rx.search(line_str)
+                if mo:
+                    vs = resolver(mo.group(1), fn, vistos_resolver | {('v', fname)}, max_depth + 1)
+                    if vs:
+                        out |= vs
+            return out or None
+        return None
+
+    def padroes_de(expr, fn):
+        e = expr.strip()
+        while e.startswith('(') and e.endswith(')') and _fim_chamada(e, 0) == len(e):
+            e = e[1:-1].strip()
+        pieces = _partes_soma(e)
+        n_sets, i, soltas = [], 0, []
+        while i < len(pieces):
+            p = pieces[i]
+            lit = _literal_do_expr(p)
+            if lit is not None:
+                n_sets.append([lit])
+                i += 1
+                continue
+            vs = resolver(p, fn, set())
+            if vs and len(vs) <= 400:
+                n_sets.append(list(vs))
+                i += 1
+                continue
+            soltas += [x for x in (_literal_do_expr(q) for q in pieces) if x]
+            i += 1
+        if not n_sets:
+            patterns = set(soltas)
+        else:
+            patterns = {''}
+            for vs in n_sets:
+                patterns = {a + b for a in patterns for b in vs}
+                if len(patterns) > 2000:
+                    patterns = set(list(patterns)[:2000])
+            patterns |= set(soltas)
+        keys = set()
+        for p in pieces:
+            if _literal_do_expr(p) is None:
+                vs = resolver(p, fn, set())
+                if vs:
+                    keys |= vs
+        return keys, patterns
+
+    keys, patterns = set(), set()
+    for i, line_str in enumerate(line_list):
+        if outside and outside[i]:
+            continue
+        if not any(n in line_str for n in TEXT_SEARCH):
+            continue
+        m = bitmask(i)
+        for mo in RX_CHAMADA_JASS.finditer(m):
+            fname = mo.group(1)
+            if fname not in TEXT_SEARCH:
+                continue
+            idx = TEXT_SEARCH[fname]
+            opens = mo.end() - 1
+            args = [line_str[a:b].strip() for a, b in _args_da_chamada(line_str, opens)]
+            if idx >= len(args):
+                continue
+            ck, ps = padroes_de(args[idx], of_line[i])
+            keys |= ck
+            patterns |= ps
+    return keys, patterns
 
 
 def classify_call_occurrence(fn, idx):
