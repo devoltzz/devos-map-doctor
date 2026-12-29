@@ -177,8 +177,8 @@
     });
   }
 
-  const ACCEPT = { map: '.w3x,.w3m,.w3n,.mix,.asi,.dll,.mpq,.w3mod', translation: '.json,.html,.htm',
-    package: '.mix,.asi,.dll,.mpq,.w3mod',
+  const ACCEPT = { map: '.w3x,.w3m,.w3n,.xw3x,.mix,.asi,.dll,.mpq,.w3mod,.xmpq', translation: '.json,.html,.htm',
+    package: '.mix,.asi,.dll,.mpq,.w3mod,.xmpq',
     image: '.png,.jpg,.jpeg,.bmp,.tga,.blp',
     log: '.pld', crash: '.txt', replay: '.w3g' };
 
@@ -399,7 +399,7 @@
 
   document.addEventListener('drop', e => {
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f && /\.(w3[xmn]|mix|asi|dll|mpq|w3mod)$/i.test(f.name) && !tooBig(f)) {
+    if (f && /\.(w3[xmn]|xw3x|xmpq|mix|asi|dll|mpq|w3mod)$/i.test(f.name) && !tooBig(f)) {
       emit({ type: 'dropped', path: addPicked(f, '/maps') });
     }
   });
