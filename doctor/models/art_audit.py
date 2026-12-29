@@ -267,7 +267,7 @@ def model_warnings(d, fname):
 
 
 def audit(map_file_path, script=None, folders=None, sounds=False, with_game=True, game=None, copies=None, log=print,
-          classic=None, others=None):
+          classic=None, others=None, copiar_jogo_alt=False):
     rx = re.compile(
         r'[^\x00-\x1b",=|;\r\n]{1,260}?\.(?:%s)(?![0-9A-Za-z])' % (RX_ART + ('|' + RX_SOUNDS if sounds else '')), re.I
     )
@@ -281,6 +281,7 @@ def audit(map_file_path, script=None, folders=None, sounds=False, with_game=True
     where = {}
     warnings = {}
     variation = {}
+    jogo_alt = {}
     while work_queue:
         p = work_queue.pop()
         k = p.lower()
@@ -304,9 +305,13 @@ def audit(map_file_path, script=None, folders=None, sounds=False, with_game=True
                             ped[t].add('model ' + map_name)
                             work_queue.append(t)
             continue
-        if jg and jg.finds(p):
-            where[k] = 'game'
-            continue
+        if jg:
+            r = jg.finds(p)
+            if r:
+                where[k] = 'game'
+                if copiar_jogo_alt and os.path.splitext(p)[1].lower() in ('.blp', '.tga') and jg.c.resolve(p) is None:
+                    jogo_alt[k] = r
+                continue
         root, ext = os.path.splitext(p)
         trunk = root.rsplit(B, 1)[-1].lower()
         if trunk in ('', 'none', '_', '.mdl', '.mdx'):
@@ -328,7 +333,18 @@ def audit(map_file_path, script=None, folders=None, sounds=False, with_game=True
     for p in sorted(ped, key=str.lower):
         height = 'variacao:' + variation[p.lower()] if p.lower() in variation else ''
         alt_content = None
-        if where.get(p.lower()) == 'MISSING':
+        if where.get(p.lower()) == 'game' and p.lower() in jogo_alt:
+            if not ped[p] or any(not q.startswith('model ') for q in ped[p]):
+                height = 'jogo:' + jogo_alt[p.lower()]
+                if copies:
+                    try:
+                        alt_content = (
+                            jg.c.read_data(jogo_alt[p.lower()]),
+                            os.path.splitext(jogo_alt[p.lower()])[1].lower(),
+                        )
+                    except Exception:
+                        alt_content = None
+        elif where.get(p.lower()) == 'MISSING':
             base = p.rsplit(B, 1)[-1]
             in_map = [
                 n
