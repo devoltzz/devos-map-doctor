@@ -4,6 +4,7 @@ from doctor.data import buttonpos_fix
 from doctor.fix import fdf_fix
 from doctor.data import slk2skin
 from doctor.data import slk_cols
+from doctor.data import slk_conhecidas
 from doctor.data import slk_fix
 from doctor.data import slk_levels
 
@@ -20,7 +21,8 @@ PROFILES = ('Units\\UnitSkin.txt', 'Units\\ItemSkin.txt', 'Units\\AbilitySkin.tx
     for kind in ('Unit', 'Ability', 'Upgrade') for part in ('Func', 'Strings'))
 MODEL_TABLES = (('Units\\UnitUI.slk', 'unitUIID', 'Units\\UnitSkin.txt'),
                 ('Units\\ItemData.slk', 'itemID', 'Units\\ItemSkin.txt'))
-PROBLEMS = ('file_column', 'levels', 'buttonpos', 'fdf_comment', 'id_lists', 'quoted_numbers', 'graphics_lock')
+PROBLEMS = ('file_column', 'levels', 'unknown_columns', 'buttonpos', 'fdf_comment', 'id_lists', 'quoted_numbers',
+            'graphics_lock')
 W3I = 'war3map.w3i'
 SKIN_BANNER = ('// Model paths moved out of the SLK tables by Devo\'s Map Doctor: Warcraft III 3.0 crashes on the',
                '// `file` column of UnitUI.slk and ItemData.slk and reads the model from here.')
@@ -170,6 +172,19 @@ def fix_fdf_comment(files, cur, report):
             report.setdefault('fdf_comment', {})[name] = len(removed)
 
 
+def fix_unknown_columns(files, cur, report):
+    name = _find(cur, 'Units\\AbilityData.slk')
+    if not name:
+        return
+    lines, crlf = _lines(cur[name])
+    if not header(lines):
+        return
+    novas, ruins = slk_conhecidas.tira(lines)
+    if ruins:
+        cur[name] = _join(novas, crlf)
+        report.setdefault('unknown_columns', {})[name] = len(ruins)
+
+
 def fix_levels(files, cur, report):
     name = _find(cur, 'Units\\AbilityData.slk')
     if not name:
@@ -192,7 +207,8 @@ def fix_graphics_lock(files, cur, report):
         cur[name] = novo
 
 
-FIXES = (('file_column', fix_file_column), ('quoted_numbers', fix_quoted_numbers), ('id_lists', fix_id_lists),
+FIXES = (('file_column', fix_file_column), ('unknown_columns', fix_unknown_columns),
+         ('quoted_numbers', fix_quoted_numbers), ('id_lists', fix_id_lists),
          ('buttonpos', fix_buttonpos), ('fdf_comment', fix_fdf_comment), ('levels', fix_levels),
          ('graphics_lock', fix_graphics_lock))
 
