@@ -1459,7 +1459,7 @@ function DB_car_passo takes integer i returns nothing
     if DB_ef_car[i]==null then
         return
     endif
-    set g=DB_ef_ry[i]*180.0/3.14159265358979
+    set g=DB_ef_ry[i]*180.0/3.14159265
     loop
         exitwhen g<=90.0
         set g=g-360.0
@@ -1494,7 +1494,7 @@ function DB_ef_porta takes integer i,effect e returns nothing
         endif
     endif
     //{{KK_INCLUI:portadora_antes}}
-    set u=CreateUnit(Player(PLAYER_NEUTRAL_PASSIVE),'eLqP',DB_ef_x[i],DB_ef_y[i],DB_ef_rz[i]*180.0/3.14159265358979)
+    set u=CreateUnit(Player(PLAYER_NEUTRAL_PASSIVE),'eLqP',DB_ef_x[i],DB_ef_y[i],DB_ef_rz[i]*180.0/3.14159265)
     //{{KK_INCLUI:portadora_depois}}
     set DB_ef_car[i]=u
     call KK_leque_poe(u,DB_ef_x[i],DB_ef_y[i])
