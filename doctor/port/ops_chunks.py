@@ -320,11 +320,7 @@ def _remove_loop(loop_lines, F, n, stopped, output, calls_before):
                     '%s    return' % evidence, '%sendif' % evidence]
             continue
         if w == 'return':
-            out += [
-                '%sset %s = true' % (evidence, stopped),
-                '%sset %s = true' % (evidence, output),
-                '%sreturn' % evidence,
-            ]
+            out += ['%sset %s = true' % (evidence, output), '%sreturn' % evidence]
             continue
         out.append(line)
     parent = ['%sset %s = false' % (evidence, output), '%sloop' % evidence,
