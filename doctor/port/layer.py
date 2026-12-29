@@ -666,10 +666,33 @@ def cut_function(body_text, fname):
     return body_text[:m.start()] + body_text[end_pos:], body_text[m.start():end_pos]
 
 
+MINI_INJECAO = (('//@@CAMADA_INLINE_NATIVES_INI', '//@@CAMADA_INLINE_NATIVES_FIM'),
+                ('//@@CAMADA_INLINE_GLOBALS_INI', '//@@CAMADA_INLINE_GLOBALS_FIM'),
+                ('//@@CAMADA_INLINE_FUNCTIONS_INI', '//@@CAMADA_INLINE_FUNCTIONS_FIM'))
+
+
+def sem_camada_anterior(body_text):
+    output = []
+    inside = None
+    for line in body_text.split('\n'):
+        s = line.strip(' \t\r')
+        if inside is None:
+            for begin, end_pos in MINI_INJECAO:
+                if s == begin:
+                    inside = end_pos
+                    break
+            else:
+                output.append(line)
+        elif s == inside:
+            inside = None
+    return '\n'.join(output)
+
+
 def map_native_declarations(origin):
     map_path = open(origin, 'rb').read().decode('utf-8', 'surrogateescape')
     from doctor.script import jass_ast
     map_path = jass_ast.lone_cr_to_lf(map_path)
+    map_path = sem_camada_anterior(map_path)
     decl = {}
     order = []
     for m in re.finditer(
@@ -821,6 +844,7 @@ def main(argv=None):
     map_path = open(origin, 'rb').read().decode('utf-8', 'surrogateescape')
     from doctor.script import jass_ast
     map_path = jass_ast.lone_cr_to_lf(map_path)
+    map_path = sem_camada_anterior(map_path)
     print('natives declared in the map: %d' % len(order))
     if not os.path.isdir(ANALYSIS):
         os.makedirs(ANALYSIS)
