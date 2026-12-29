@@ -141,7 +141,7 @@ function EXEffectMatRotateX takes effect e,real deg returns nothing
     if i<0 then
         return
     endif
-    set DB_ef_rx[i]=DB_ef_rx[i]+deg*3.14159265358979/180.0
+    set DB_ef_rx[i]=DB_ef_rx[i]+deg*3.14159265/180.0
     set DB_ef_pend[i]=false
     if DB_ef_uni[i]!=null then
         return
@@ -158,7 +158,7 @@ function EXEffectMatRotateY takes effect e,real deg returns nothing
     if i<0 then
         return
     endif
-    set DB_ef_ry[i]=DB_ef_ry[i]+deg*3.14159265358979/180.0
+    set DB_ef_ry[i]=DB_ef_ry[i]+deg*3.14159265/180.0
     set DB_ef_pend[i]=false
     if DB_ef_uni[i]!=null then
         return
@@ -175,17 +175,17 @@ function EXEffectMatRotateZ takes effect e,real deg returns nothing
     if i<0 then
         return
     endif
-    set DB_ef_rz[i]=DB_ef_rz[i]+deg*3.14159265358979/180.0
+    set DB_ef_rz[i]=DB_ef_rz[i]+deg*3.14159265/180.0
     set DB_ef_pend[i]=false
     if DB_ef_uni[i]!=null then
-        call BlzSetUnitFacingEx(DB_ef_uni[i], DB_ef_rz[i]*180.0/3.14159265358979)
+        call BlzSetUnitFacingEx(DB_ef_uni[i], DB_ef_rz[i]*180.0/3.14159265)
         return
     endif
     if DB_ef_car[i]==null and DB_CAR_LIGADO and DB_ef_sinc[i] and not DB_ef_solto[i] then
         call DB_ef_porta(i, e)
     endif
     if DB_ef_car[i]!=null then
-        call BlzSetUnitFacingEx(DB_ef_car[i], DB_ef_rz[i]*180.0/3.14159265358979)
+        call BlzSetUnitFacingEx(DB_ef_car[i], DB_ef_rz[i]*180.0/3.14159265)
         return
     endif
     call BlzSetSpecialEffectOrientation(e, DB_ef_rz[i], DB_ef_ry[i], DB_ef_rx[i])
@@ -226,7 +226,7 @@ function DB_efp_aplica takes nothing returns nothing
         if e!=null and DB_ef_pend[i] and DB_ef_vivo[i] and DB_ef_id[i]==GetHandleId(e) then
             set DB_ef_pend[i]=false
             if DB_ef_car[i]!=null then
-                call BlzSetUnitFacingEx(DB_ef_car[i], DB_ef_rz[i]*180.0/3.14159265358979)
+                call BlzSetUnitFacingEx(DB_ef_car[i], DB_ef_rz[i]*180.0/3.14159265)
                 call DB_car_passo(i)
             else
                 call BlzSetSpecialEffectOrientation(e, DB_ef_rz[i], DB_ef_ry[i], DB_ef_rx[i])
@@ -1005,6 +1005,7 @@ constant integer DB_UI_TEX=492
 constant integer DB_UI_TEX_FLAG=493
 constant integer DB_UI_TXT_SOMA=494
 constant integer DB_UI_NOSSO=495
+constant integer DB_UI_SD_PODE=520
 //{{KK_SE:KK_UI_ESCONDE_UMA}}
 constant integer DB_UI_VIS=496
 //{{KK_FIMSE:KK_UI_ESCONDE_UMA}}
@@ -1209,6 +1210,10 @@ leaderboard DB_larga_placar=null
 framehandle DB_larga_raiz=null
 boolean DB_larga_no_placar=false
 integer DB_larga_tentativas=0
+string DB_larga_pai_nome=""
+boolean DB_fdf_fixo=false
+real DB_fdf_mini_dx=0.0
+boolean DB_mini_ok=false
 
 function DB_larga_placar_quadro takes nothing returns framehandle
     local framehandle f=BlzGetFrameByName("Leaderboard", 0)
@@ -1226,6 +1231,20 @@ function DB_larga_raiz_poe takes nothing returns boolean
     if DB_larga_raiz!=null then
         return true
     endif
+    if DB_ui_escondida then
+        set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+        if f==null then
+            set f=DB_fundo_tela
+        endif
+        if f!=null then
+            set DB_larga_raiz=BlzCreateFrameByType("FRAME", "DB_larga_raiz", f, "", 0)
+            if DB_larga_raiz!=null then
+                set DB_larga_no_placar=true
+                set DB_larga_pai_nome="ConsoleUIBackdrop"
+                return true
+            endif
+        endif
+    endif
     if DB_larga_placar==null then
         return false
     endif
@@ -1235,8 +1254,10 @@ function DB_larga_raiz_poe takes nothing returns boolean
     set f=DB_larga_placar_quadro()
     if f!=null then
         set DB_larga_no_placar=true
+        set DB_larga_pai_nome="Leaderboard"
     else
         set f=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+        set DB_larga_pai_nome="ConsoleUIBackdrop"
     endif
     if f==null then
         return false
@@ -1274,10 +1295,16 @@ endfunction
 //{{KK_SE:KK_UI_LARGA}}
 function DB_larga_poe takes nothing returns nothing
     local framehandle f
+    if not DB_mini_ok then
+        call DB_larga_minimapa()
+    endif
     //{{KK_FIMSE:KK_UI_LARGA}}
     //{{KK_SE:KK_UI_LARGA_QUIETA}}
     if DB_larga_raiz==null then
         call DB_larga_raiz_poe()
+        return
+    endif
+    if DB_ui_escondida then
         return
     endif
     if DB_larga_no_placar then
@@ -1288,6 +1315,7 @@ function DB_larga_poe takes nothing returns nothing
         if f!=null then
             call BlzFrameSetParent(DB_larga_raiz, f)
             set DB_larga_no_placar=true
+            set DB_larga_pai_nome="Leaderboard"
         endif
         set f=null
     endif
@@ -1307,6 +1335,30 @@ function DB_larga_poe takes nothing returns nothing
     set f=null
 endfunction
 
+function DB_larga_minimapa takes nothing returns nothing
+    local framehandle f
+    if not DB_fdf_fixo or DB_mini_ok or DB_larga_raiz==null then
+        return
+    endif
+    call DB_larga_mede()
+    if DB_larga_sx<=1.0 then
+        return
+    endif
+    set f=BlzGetOriginFrame(ORIGIN_FRAME_MINIMAP, 0)
+    if f==null then
+        return
+    endif
+    call BlzFrameSetParent(f, DB_larga_raiz)
+    call BlzFrameSetVisible(f, true)
+    call BlzEnableUIAutoPosition(false)
+    call BlzFrameClearAllPoints(f)
+    call BlzFrameSetSize(f, 0.139375, 0.138125)
+    call BlzFrameSetAbsPoint(f, FRAMEPOINT_BOTTOMLEFT, DB_lx(0.009)+DB_fdf_mini_dx, 0.007)
+    call BlzFrameSetAbsPoint(f, FRAMEPOINT_TOPRIGHT, DB_lx(0.009)+DB_fdf_mini_dx+0.139375, 0.145125)
+    set DB_mini_ok=true
+    set f=null
+endfunction
+
 function DB_larga_boot takes nothing returns nothing
     local integer i=0
     local framehandle f
@@ -1321,8 +1373,8 @@ function DB_larga_boot takes nothing returns nothing
     if DB_larga_placar_quadro()!=null then
         set DB_larga_no_placar=true
     endif
-    call DB_larga_raiz_poe()
     call TimerStart(CreateTimer(), 0.5, true, function DB_larga_poe)
+    call DB_larga_minimapa()
     set f=null
 endfunction
 
@@ -1330,16 +1382,27 @@ function DB_larga_mede takes nothing returns nothing
     local integer w
     local integer h
     local real prop
+    if DB_fdf_fixo then
+        set DB_larga_ok=true
+        set DB_larga_sx=4.0/3.0
+        set DB_larga_dx=0.4/3.0
+        return
+    endif
     if DB_larga_ok then
         return
     endif
     set w=BlzGetLocalClientWidth()
     set h=BlzGetLocalClientHeight()
     if w<=0 or h<=0 then
-        return
+        set prop=16.0/9.0
+        set DB_larga_ok=true
+    else
+        set prop=I2R(w)/I2R(h)
+        set DB_larga_ok=true
     endif
-    set DB_larga_ok=true
-    set prop=I2R(w)/I2R(h)
+    if prop<=4.0/3.0 then
+        set prop=16.0/9.0
+    endif
     if prop>2.4 then
         set prop=2.4
     endif
@@ -1432,6 +1495,65 @@ function DB_larga_pai takes integer parent,framehandle p returns framehandle
         endif
     endif
     return p
+endfunction
+
+integer DB_diag_n=0
+integer DB_diag_side=0
+integer DB_diag_gauge=0
+real DB_diag_L=0.0
+real DB_diag_W=0.0
+function DB_diag_w takes integer frame returns real
+    local framehandle f=DB_fh(frame)
+    if f==null then
+        return 0.0
+    endif
+    return BlzFrameGetWidth(f)
+endfunction
+function DB_diag_tick takes nothing returns nothing
+    local string s
+    set DB_diag_n=DB_diag_n+1
+    if GetLocalPlayer()!=Player(0) then
+        return
+    endif
+    set s="[DIAG] w="+I2S(BlzGetLocalClientWidth())+" h="+I2S(BlzGetLocalClientHeight())
+    if DB_larga_ok then
+        set s=s+" ok=1"
+    else
+        set s=s+" ok=0"
+    endif
+    set s=s+" sx="+R2S(DB_larga_sx)+" dx="+R2S(DB_larga_dx)
+    if DB_ui_escondida then
+        set s=s+" esc=1"
+    else
+        set s=s+" esc=0"
+    endif
+    set s=s+" pai="+DB_larga_pai_nome
+    set s=s+" L="+R2S(DB_diag_L)+" W="+R2S(DB_diag_W)
+    set s=s+" sideW="+R2S(DB_diag_w(DB_diag_side))+" gaugeW="+R2S(DB_diag_w(DB_diag_gauge))
+    call DisplayTimedTextToPlayer(GetLocalPlayer(), 0.0, 0.0, 5.0, s)
+endfunction
+function DB_diag_start takes integer side_frame,integer gauge_frame,real screen_l,real screen_w returns nothing
+    set DB_diag_side=side_frame
+    set DB_diag_gauge=gauge_frame
+    set DB_diag_L=screen_l
+    set DB_diag_W=screen_w
+    set DB_diag_n=0
+    call TimerStart(CreateTimer(), 2.0, true, function DB_diag_tick)
+endfunction
+function DB_larga_fdf takes framehandle f,string tmpl returns nothing
+    local real w
+    local integer nid
+    if f==null or tmpl==null or tmpl=="NP_UIOrigin" or DB_larga_estreito then
+        return
+    endif
+    set nid=DB_fid(f)
+    if DB_ui_ht!=null and LoadBoolean(DB_ui_ht, nid, DB_LARGA_ESTREITO) then
+        return
+    endif
+    set w=BlzFrameGetWidth(f)
+    if w>0.0 then
+        call BlzFrameSetSize(f, w*DB_larga_k(), BlzFrameGetHeight(f))
+    endif
 endfunction
 //{{KK_FIMSE:KK_UI_LARGA}}
 //{{KK_SE:KK_UI_FORA}}
@@ -2760,6 +2882,9 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
     if f==null then
         return 0
     endif
+    //{{KK_SE:KK_UI_LARGA}}
+    call DB_larga_fdf(f, template)
+    //{{KK_FIMSE:KK_UI_LARGA}}
     set nid=DB_ui_nosso(DB_fid(f))
     //{{KK_SE:KK_UI_HOVER_SONDA}}
     call DB_ui_ht_ok()
@@ -3001,6 +3126,7 @@ function DB_ui_ht_ok takes nothing returns nothing
 endfunction
 
 hashtable DB_dt_ht=InitHashtable()
+timer DB_dt_relogio=null
 function DB_timer_dt takes nothing returns real
     local timer t=GetExpiredTimer()
     local integer id=GetHandleId(t)
@@ -3009,7 +3135,11 @@ function DB_timer_dt takes nothing returns real
     if t==null then
         return 0.0
     endif
-    set agora=TimerGetElapsed(t)
+    if DB_dt_relogio!=null then
+        set agora=TimerGetElapsed(DB_dt_relogio)
+    else
+        set agora=TimerGetElapsed(t)
+    endif
     set antes=LoadReal(DB_dt_ht, id, 0)
     call SaveReal(DB_dt_ht, id, 0, agora)
     if antes==0.0 then
@@ -3058,7 +3188,7 @@ endfunction
 
 function DB_ui_foco_pedido takes framehandle f,integer id returns nothing
     //{{KK_SE:KK_UI_HOVER_SONDA}}
-    if DB_ui_ht!=null and not LoadBoolean(DB_ui_ht, id, DB_UI_CRIADO_TIPO) then
+    if DB_ui_ht!=null and not LoadBoolean(DB_ui_ht, id, DB_UI_CRIADO_TIPO) and not LoadBoolean(DB_ui_ht, id, DB_UI_SD_PODE) then
         call DB_ui_foco_liga(f, id)
     endif
     //{{KK_FIMSE:KK_UI_HOVER_SONDA}}
@@ -3279,7 +3409,6 @@ endfunction
 //{{KK_FIMSE:KK_UI_ATALHOS}}
 //{{KK_SE:KK_UI_HOVER_SONDA}}
 constant integer DB_UI_CRIADO_TIPO=524
-constant integer DB_UI_SD_PODE=520
 constant integer DB_UI_SD_IDX=521
 constant integer DB_UI_SD_DICA=522
 constant integer DB_UI_SD_AUTOR=523
@@ -3678,20 +3807,18 @@ endfunction
 //{{KK_SE:KK_UI_NOMES_CTX}}
 integer array DB_nmc_id
 integer DB_nmc_n=0
+hashtable DB_nmc_ht=InitHashtable()
 
 function DB_nomes_ctx takes integer id returns nothing
-    local integer i=0
-    loop
-        exitwhen i>=DB_nmc_n
-        if DB_nmc_id[i]==id then
-            return
-        endif
-        set i=i+1
-    endloop
-    if DB_nmc_n<1024 then
-        set DB_nmc_id[DB_nmc_n]=id
-        set DB_nmc_n=DB_nmc_n+1
+    if DB_nmc_n>=1024 then
+        return
     endif
+    if HaveSavedBoolean(DB_nmc_ht, 0, id) then
+        return
+    endif
+    call SaveBoolean(DB_nmc_ht, 0, id, true)
+    set DB_nmc_id[DB_nmc_n]=id
+    set DB_nmc_n=DB_nmc_n+1
 endfunction
 
 function DB_nomes_curinga takes string nome returns nothing
@@ -3827,6 +3954,15 @@ function DB_ui_boot takes nothing returns nothing
     local trigger t=CreateTrigger()
     set DB_sel_g=CreateGroup()
     call DB_ui_ht_ok()
+    //{{KK_SE:KK_UI_LARGA}}
+    if DB_dt_relogio==null then
+        set DB_dt_relogio=CreateTimer()
+        call TimerStart(DB_dt_relogio, 1000000.0, false, null)
+    endif
+    //{{KK_FIMSE:KK_UI_LARGA}}
+    if DB_fundo_tela==null then
+        set DB_fundo_tela=BlzGetFrameByName("ConsoleUIBackdrop", 0)
+    endif
     call DB_init_pontos()
     call DB_init_eventos()
     call TriggerAddAction(t, function DB_sv_prepara)
@@ -4807,8 +4943,8 @@ function DB_mov_aplica takes unit u returns nothing
     if u==null then
         return
     endif
-    if HaveSavedBoolean(DB_mov_ht,GetHandleId(u),0) and GetUnitAbilityLevel(u,'Amov')>0 then
-        call UnitRemoveAbility(u,'Amov')
+    if HaveSavedBoolean(DB_mov_ht,GetHandleId(u),0) then
+        call SetUnitPropWindow(u,0.0)
     endif
 endfunction
 
@@ -4819,18 +4955,14 @@ function EXSetUnitMoveType takes unit u,integer t returns nothing
     endif
     if t==0x00 or t==0x01 then
         call SaveBoolean(DB_mov_ht,GetHandleId(u),0,true)
-        if GetUnitAbilityLevel(u,'Amov')>0 then
-            call UnitRemoveAbility(u,'Amov')
-        endif
+        call SetUnitPropWindow(u,0.0)
         return
     endif
     set i=DB_movetype_indice(t)
     if i>=0 then
         if HaveSavedBoolean(DB_mov_ht,GetHandleId(u),0) then
             call RemoveSavedBoolean(DB_mov_ht,GetHandleId(u),0)
-        endif
-        if GetUnitAbilityLevel(u,'Amov')==0 then
-            call UnitAddAbility(u,'Amov')
+            call SetUnitPropWindow(u,GetUnitDefaultPropWindow(u))
         endif
         call BlzSetUnitIntegerField(u, UNIT_IF_MOVE_TYPE, i)
     endif
@@ -5598,8 +5730,14 @@ function DB_morph_habs takes unit u,integer h,boolean marca returns nothing
         set id=BlzGetAbilityId(a)
         if marca then
             call SaveBoolean(DB_morph_ht,h,id,true)
+            if todas and id!='Amov' and id!='Aatk' and id!='AHer' and id!='ARal' then
+                call UnitMakeAbilityPermanent(u,true,id)
+            endif
         elseif id!=chaos and id!=0 and n<DB_MORPH_HABS then
             if (todas and id!='Amov' and id!='Aatk' and id!='AHer' and id!='ARal') or not LoadBoolean(DB_morph_ht,h,id) then
+                if todas then
+                    call UnitMakeAbilityPermanent(u,true,id)
+                endif
                 call SaveInteger(DB_morph_ht,h,DB_MP_REP+2*n,id)
                 call SaveInteger(DB_morph_ht,h,DB_MP_REP+2*n+1,GetUnitAbilityLevel(u,id))
                 if BlzGetAbilityIntegerLevelField(a,ABILITY_ILF_MAXIMUM_SPELLS,0)>0 or BlzGetAbilityStringLevelField(a,ABILITY_SLF_SPELL_LIST,0)!="" then
