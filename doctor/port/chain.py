@@ -37,6 +37,7 @@ from doctor.port import ui_local
 from doctor.port import ui_frames_local
 from doctor.port import ops_chunks
 from doctor.port import thread_local
+from doctor.port import dica_borda
 
 
 RX_STRINGHASH = re.compile(r'StringHash\("((?:[^"\\]|\\.)*)"\)')
@@ -367,6 +368,89 @@ def single_player_lock(r, t):
     return new_t, info
 
 
+def esconde_nativa_auto(t):
+    nl = '\r\n' if '\r\n' in t else '\n'
+    rx_def = re.compile(r'(?m)^function[ \t]+(\w+)[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\r?$')
+    rx_end = re.compile(r'(?m)^[ \t]*endfunction[ \t]*\r?(?:\n|$)')
+    rx_hide = re.compile(r'(?m)^[ \t]*call[ \t]+DzFrameHideInterface[ \t]*\([ \t]*\)[ \t]*(?://.*)?$')
+    funcs = []
+    pos = 0
+    while True:
+        m = rx_def.search(t, pos)
+        if not m:
+            break
+        e = rx_end.search(t, m.end())
+        if not e:
+            break
+        funcs.append((m.group(1), m.start(), m.end(), e.start(), e.end(), t[m.end():e.start()]))
+        pos = e.end()
+    hides = [f for f in funcs if rx_hide.search(f[5])]
+    if not hides:
+        return t, None
+    dead = []
+    live = False
+    for f in hides:
+        name, begin, _me, _es, end, _body = f
+        rest = t[:begin] + t[end:]
+        if re.search(r'(?<!\w)%s(?!\w)' % re.escape(name), rest):
+            live = True
+        else:
+            dead.append(f)
+    if live or not dead:
+        return t, None
+    w = 'KK_ui_nativa_esconde'
+    while re.search(r'(?<!\w)%s(?!\w)' % re.escape(w), t):
+        w += '_'
+    kk = list(
+        re.finditer(r'(?m)^function[ \t]+KK_adia_(\d+)[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\r?$', t)
+    )
+    if kk:
+        tgt = max(kk, key=lambda x: int(x.group(1)))
+    else:
+        tgt = re.search(r'(?m)^function[ \t]+main[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\r?$', t)
+        if not tgt:
+            return t, None
+    e = rx_end.search(t, tgt.end())
+    if not e:
+        return t, None
+    call_expr = '    call TimerStart(CreateTimer(), 0.00, false, function %s)%s' % (w, nl)
+    t = t[:e.start()] + call_expr + t[e.start():]
+    m = re.search(r'(?m)^function[ \t]+KK_adia_\d+[ \t]+takes', t) or re.search(
+        r'(?m)^function[ \t]+main[ \t]+takes', t
+    )
+    wrapper = 'function %s takes nothing returns nothing%s    call DB_ui_nativa_esconde()%sendfunction%s' % (
+        w,
+        nl,
+        nl,
+        nl,
+    )
+    t = t[:m.start()] + wrapper + t[m.start():]
+    return t, {'funcao_morta': dead[0][0], 'wrapper': w}
+
+
+def fdf_larga_auto(t, data_bytes):
+    if not data_bytes or not data_bytes.get('layout'):
+        return t, None
+    nl = '\r\n' if '\r\n' in t else '\n'
+    rx_main = re.compile(r'(?m)^function[ \t]+main[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[ \t]*\r?$')
+    m = rx_main.search(t)
+    if not m:
+        return t, None
+    p = m.end()
+    if t.startswith('\r\n', p):
+        p += 2
+    elif t.startswith('\n', p):
+        p += 1
+    dx = float(data_bytes.get('mini_dx') or 0.0)
+    txt = '    set DB_fdf_fixo=true%s' % nl
+    if dx > 0.0:
+        num = ('%.6f' % dx).rstrip('0').rstrip('.')
+        txt += '    set DB_fdf_mini_dx=%s%s' % (num, nl)
+    t = t[:p] + txt + t[p:]
+    return t, {'function': 'DB_fdf_fixo', 'templates': len(data_bytes['layout']),
+               'ancoras': list(data_bytes.get('ancoras') or []), 'mini_dx': dx}
+
+
 def assemble(r, argv=None):
     argv = sys.argv[1:] if argv is None else argv
     t0 = time.time()
@@ -501,6 +585,21 @@ def assemble(r, argv=None):
         t, n_smooth_clock = _new_module.smooth_clock(t)
         if n_smooth_clock:
             print('0i: %d smooth interpolation clock(s) -> DB_timer_dt' % n_smooth_clock)
+    if 'SupportMainID' in t and 'EXExecuteScript' in t:
+        from doctor.port import new as _new_module
+        t, n_conta = _new_module.conta_jn(t)
+        if n_conta:
+            print('0i: %d M16 account read(s) through EXExecuteScript -> DB_nome_conta' % n_conta)
+    if 'DzEnableWideScreen' in t and 'Screen__sideLeft' in t and 'View__OnSmooth' in t:
+        from doctor.port import new as _new_module
+        t, n_diag = _new_module.diag_ui(t)
+        if n_diag:
+            print('0i: wide-screen diagnostic -> DB_diag_tick')
+    if 'View_Step' in t and 'View__Apply' in t and 'View__OnSmooth' in t:
+        from doctor.port import new as _new_module
+        t, n_cam = _new_module.camera_direta(t)
+        if n_cam:
+            print('0i: camera direta no View_Step/View__OnTick -> DB_camdiag_tick')
 
     job_progress.step_size('1', 'Building the script: the field table')
     failures, _info, _pixel_data = field_table.run_action(r.TABLE_SOURCE, table, r.LEVEL_FIELDS,
@@ -723,7 +822,9 @@ def assemble(r, argv=None):
         t2, info = deferred_main.applies(t, local_vars=bool(getattr(r, 'MAIN_LOCALS', False)))
         if info['failures'] and requested:
             aborts('9c (deferred main)', info['failures'])
-        if info['failures']:
+        if info.get('ja_aplicado'):
+            print('9c main adiado: ja aplicado neste texto (marcador presente); mantido')
+        elif info['failures']:
             print('9c deferred main: NOT applied (main stays on the loading screen): %s' % '; '.join(info['failures']))
         else:
             t = t2
@@ -739,6 +840,30 @@ def assemble(r, argv=None):
         ops_chunks.report_data(info_ops)
         r.OPS_INFO = info_ops
         medidas['ops_chunks'] = {'functions': len(info_ops.get('functions') or [])}
+
+    t, info_ui = esconde_nativa_auto(t)
+    if info_ui:
+        print('9e UI nativa: %s vivia sem chamada; DB_ui_nativa_esconde() entra num relogio de 0 s depois do inicio'
+              % info_ui['funcao_morta'])
+        medidas['ui_nativa_auto'] = info_ui
+
+    if getattr(r, 'FDF_LARGA', False):
+        dados_fdf = getattr(r, 'FDF_INFO', None)
+        if not dados_fdf or not dados_fdf.get('layout'):
+            from doctor.port import fdf_larga as _fdf_larga
+            dados_fdf = _fdf_larga.collect(r.EXTRACT)
+        t, info_fdf = fdf_larga_auto(t, dados_fdf)
+        if info_fdf:
+            print('9f FDF larga: %d template(s) no modo 16:9 fixo centrado (DB_fdf_fixo=true no main, mini_dx=%.6g)'
+                  % (info_fdf['templates'], info_fdf.get('mini_dx') or 0.0))
+            medidas['fdf_larga'] = {'templates': info_fdf['templates'], 'function': info_fdf['function'],
+                                     'mini_dx': info_fdf.get('mini_dx') or 0.0}
+
+    t, info_dica = dica_borda.applies(t)
+    if info_dica:
+        print('9g tooltip edge flip: %d helper(s) now call the map flip helper after showing the tooltip (%s)'
+              % (info_dica['replacements'], ', '.join(info_dica['functions'][:8])))
+        medidas['dica_borda'] = info_dica
 
     job_progress.step_size('10-12', 'Building the script: the port layer')
     source = ['--source=' + r.NATIVES_SOURCE] if getattr(r, 'NATIVES_SOURCE', None) else []
