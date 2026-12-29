@@ -22,12 +22,13 @@ if _restart:
     sys.exit(0)
 from doctor.fix import unprotect as D
 
-VERSION = '4.0.0'
+VERSION = '4.0.1'
 
 STAGES = {
     'read_map': 'Reading the map...',
     'ntfs': 'Undoing the NTFS compression...',
     'w3xe': 'Decrypting the W3XE map...',
+    'xw3x': 'Unpacking the XW3X map...',
     'carver': 'Rebuilding the archive from the file data...',
     'tables': 'Checking the MPQ archive...',
     'fake_files': 'Checking for fake files...',
@@ -131,6 +132,9 @@ def describe_data(p):
         return '%s: %s in the `file` column; 3.0 crashes on it.' % (where, pluralize(n, 'model', 'models'))
     if c == 'slk_levels':
         return '%s has no columns for ability levels 5 and 6: in 3.0 their values read as 0.' % where
+    if c == 'slk_coluna_desconhecida':
+        return ('%s has %s that 3.0 does not know: 3.0 freezes or closes on the loading screen.'
+                % (where, pluralize(n, 'column', 'columns')))
     if c == 'slk_buttonpos':
         return ('%s half written in %s (like Buttonpos=,2): completed to (0,2).'
                 % (pluralize(n, 'command button position', 'command button positions'), where))
@@ -168,6 +172,10 @@ def data_done(steps):
     if x:
         out.append('Added the columns for ability levels 5 and 6 to %s (%s).'
                    % (_short_names(x), pluralize(sum(x.values()), 'column', 'columns')))
+    x = details.get('unknown_columns')
+    if x:
+        out.append('Removed %s that 3.0 does not know from %s.'
+                   % (pluralize(sum(x.values()), 'column', 'columns'), _short_names(x)))
     x = details.get('buttonpos')
     if x:
         out.append('Completed %s in %s.' % (pluralize(sum(x.values()), 'half-written button position',
@@ -236,6 +244,11 @@ def describe(p):
             return 'Encrypted map (W3XE) that does not decrypt: %s.' % p['err']
         return ('Encrypted map (W3XE): the MPQ archive (%s) is encrypted with AES-256-CCM, like the Reforged '
                 'campaign maps. "Fix map" decrypts it into a normal map.' % mb(p.get('payload_size', 0)))
+    if c == 'xw3x':
+        if p.get('err'):
+            return 'Map container (XW3X) that does not decrypt: %s.' % p['err']
+        return ('Map container (XW3X, Moon Java AoS): the map (%s) is encrypted with ChaCha20 and LZSS. '
+                '"Fix map" unpacks it into a normal map.' % mb(p.get('total', 0)))
     if c == 'kk_came':
         sdk = p.get('sdk') or {}
         return (
@@ -698,6 +711,8 @@ def _fixes_done(details, steps, before):
                       'the package was kept' if steps['xm'].get('package_kept') else 'the package was removed'))
     if steps.get('w3xe'):
         out.append('Decrypted the W3XE map: the MPQ archive inside (%s).' % mb(steps['w3xe'].get('payload_size') or 0))
+    if steps.get('xw3x'):
+        out.append('Unpacked the XW3X container: the map inside (%s).' % mb(steps['xw3x'].get('total') or 0))
     if steps.get('came'):
         cv = steps['came']
         if cv.get('all_items'):
