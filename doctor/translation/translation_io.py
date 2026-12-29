@@ -253,6 +253,10 @@ class MapText(object):
         self.w3i_format = None
         self.longest_object_text = 0
         self.flow = None
+        self.search_keys = set()
+        self.search_patterns = set()
+        self.search_reqs = []
+        self.search_tokens = set()
         self.script_note = None
         self.script_info = []
         self.ttp2 = {}
@@ -727,6 +731,11 @@ def _collect_script(mt, a, read):
     screen = dict((e['text'], e) for e in found if e['kind'] == 'script')
     cats = collections.defaultdict(collections.Counter)
     mt.flow = tr_apply.ScriptFlow(full, layer if any(layer) else None)
+    try:
+        mt.search_keys, mt.search_patterns = tr_apply.chaves_buscadas(full, mt.flow)
+    except Exception:
+        mt.search_keys, mt.search_patterns = set(), set()
+    mt.search_reqs, mt.search_tokens = _search_reqs(mt.search_keys, mt.search_patterns)
     for ln, lit, cat in tr_screen_cjk.occurrences(lines, lambda x: x in screen or RX_TRIGSTR.match(x), protected=(),
                                                   script_flow=mt.flow):
         m = RX_TRIGSTR.match(lit)
@@ -738,11 +747,13 @@ def _collect_script(mt, a, read):
             continue
         cats[lit][cat] += 1
     for e in found:
-        if e['kind'] != 'script':
+        lit = e['text']
+        forced = bool(_de_origem(lit)) and (lit in mt.search_tokens or
+                                            any(p in lit for p, _t, _s in mt.search_reqs))
+        if e['kind'] != 'script' and not forced:
             mt.skipped['script: compared or key text' if e['kind'] == 'command' else 'script: data read by position'] \
                 += 1
             continue
-        lit = e['text']
         c = cats[lit]
         groups = collections.Counter()
         for cat, n in c.items():
@@ -766,6 +777,8 @@ def _collect_script(mt, a, read):
             reason = 'not screen text'
         else:
             reason = None
+        if reason and forced:
+            reason = None
         if reason:
             mt.skipped['script: ' + reason] += 1
             continue
@@ -773,8 +786,12 @@ def _collect_script(mt, a, read):
         where = 'function %s' % functions[ln] if functions[ln] else 'globals'
         entry = mt.add(id='script:' + hashlib.sha1(_encode(lit)).hexdigest()[:12], source='script', file=name,
                        context='%s: %s' % (where, _short(e['contexts'][0])), text=lit, _kind='script', _where=None,
-                       _screen=groups['screen'])
-        if groups['hash_key']:
+                       _screen=e['count'] if forced else groups['screen'])
+        if forced:
+            entry['_group'] = 'script'
+            entry['note'] = ('The script searches for this text inside other texts: every copy of it in the script '
+                             'gets this translation, and the texts that carry it keep it before "+" or "-".')
+        elif groups['hash_key']:
             entry['note'] = 'Also used as a key by the script: those %d copies stay as they are.' % groups['hash_key']
     return src, found
 
@@ -921,6 +938,61 @@ def _lua_links(mt):
                             sorted(other[text])[0]
 
 
+def _search_reqs(keys, patterns):
+    keys = {x for x in (keys or ()) if x and _de_origem(x)}
+    pats = {x for x in (patterns or ()) if x and _de_origem(x)}
+    reqs, have = [], set()
+    for p in sorted(pats):
+        hit = False
+        for sign in '+-':
+            if p.endswith(sign) and p[:-1] in keys:
+                reqs.append((p, p[:-1], sign))
+                have.add(p[:-1])
+                hit = True
+        if not hit:
+            reqs.append((p, p, ''))
+            have.add(p)
+    for k in sorted(keys - have):
+        reqs.append((k, k, ''))
+    return reqs, set(t for _p, t, _s in reqs)
+
+
+def _search_rules(mt):
+    tokens = getattr(mt, 'search_tokens', None)
+    if not tokens:
+        return
+    pats = [p for p, _t, _s in (getattr(mt, 'search_reqs', None) or ()) if p]
+    for e in mt.entries:
+        t = e['text']
+        if t in tokens:
+            e['_group'] = 'script'
+            e.setdefault('note', 'The script searches for this text inside other texts: give every entry with it the '
+                                 'same translation, and keep it before "+" or "-" in the texts that carry it.')
+        elif any(p in t for p in pats) and not e.get('_group'):
+            e['_group'] = 'search'
+
+
+def _search_errors(mt, e, tr, token_tr):
+    reqs = getattr(mt, 'search_reqs', None) or ()
+    if not reqs or e['text'] in (getattr(mt, 'search_tokens', None) or ()):
+        return []
+    errs, seen = [], set()
+    for pat, tok, sign in reqs:
+        if pat not in e['text'] or (tok, sign) in seen:
+            continue
+        seen.add((tok, sign))
+        nome = token_tr.get(tok)
+        need = (nome or tok) + sign
+        if need not in tr:
+            if nome:
+                errs.append('the script searches this text for "%s": keep "%s" (the translated name of "%s" is "%s", '
+                            'with no space before the sign)' % (pat, need, tok, nome))
+            else:
+                errs.append('the script searches this text for "%s": keep "%s" (translate the searched name "%s" in '
+                            'the script too, or keep it in the original here)' % (pat, need, tok))
+    return errs
+
+
 def _comparison_rules(mt, src, script_entries, wts_texts):
     data = [e for e in mt.entries if e['source'] != 'script']
     linked, keyed = {}, set()
@@ -1022,6 +1094,7 @@ def collect(a, progress=None):
     _collect_fdf(mt, a, read)
     p('Lua')
     _collect_lua(mt, a, read, script_entries)
+    _search_rules(mt)
     _comparison_rules(mt, src, script_entries, wts_texts)
     _lua_links(mt)
     _object_limits(mt)
@@ -1805,7 +1878,9 @@ def _plan(mt, doc, keep=False):
             continue
         reason = None
         if len(trs) != len(members) or len(set(trs)) != 1:
-            reason = 'the script compares this text: every entry with it needs the same translation'
+            reason = ('the script searches inside this text: every entry with it needs the same translation'
+                      if members[0]['_group'] == 'search' else
+                      'the script compares this text: every entry with it needs the same translation')
         elif members[0]['_group'] == 'script' and ('"' in trs[0] or '\\' in trs[0]):
             reason = 'the script compares this text: no double quote or backslash in its translation'
         if reason:
@@ -1816,6 +1891,21 @@ def _plan(mt, doc, keep=False):
         elif members[0]['_group'] == 'script':
             linked[text] = trs[0]
     wanted = [(e, tr) for e, tr in wanted if e['id'] not in drop]
+    tokens = getattr(mt, 'search_tokens', None) or ()
+    if tokens:
+        token_tr = dict((t, linked[t]) for t in tokens if t in linked)
+        keep, bad = [], set()
+        for e, tr in wanted:
+            errs = _search_errors(mt, e, tr, token_tr)
+            if errs:
+                rejected.append({'id': e['id'], 'text': tr, 'reason': '; '.join(errs)})
+                if e.get('_group'):
+                    bad.add(e['text'])
+            else:
+                keep.append((e, tr))
+        wanted = keep
+        for t in bad:
+            linked.pop(t, None)
     return wanted, linked, rejected, empty, unknown
 
 
