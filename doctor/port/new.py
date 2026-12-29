@@ -314,8 +314,12 @@ def jnuse_gate(body_text):
     line_list = t.split('\n')
     for k, ln in enumerate(line_list):
         if re.match(r'[ \t]*(?:if|elseif)\b', ln) and rx_negate.search(ln):
-            body = next((line.strip() for line in line_list[k + 1:k + 4] if line.strip()), '')
-            if re.match(r'return\b', body):
+            block_entry = []
+            for line in line_list[k + 1:k + 16]:
+                if re.match(r'[ \t]*(?:else|elseif|endif)\b', line):
+                    break
+                block_entry.append(line.strip())
+            if any(re.match(r'return\b', line) for line in block_entry):
                 return 'true'
     bodies = [(m.group(1), m.group(0)) for m in
               re.finditer(r'(?ms)^[ \t]*function\s+(\w+)\b[^\n]*\n.*?^[ \t]*endfunction', t)]
@@ -1233,10 +1237,236 @@ def smooth_clock(body_text):
                 replacements += 1
                 return mi.group(1) + 'DB_timer_dt()'
             body = rx_clockwise_inc.sub(clock_swap_inc, body)
+        body = re.sub(r'RMinBJ[ \t]*\([ \t]*1(?:\.0+)?[ \t]*,[ \t]*[A-Za-z_]\w*[ \t]*/[^()\r\n]*\)',
+                      '1.0', body)
         return header + body + end_pos
     text2 = rx_clock_fn.sub(clock_swap_fn, body_text)
     return (text2, replacements) if replacements else (body_text, 0)
 
+
+def conta_jn(body_text):
+    if 'SupportMainID' not in body_text or 'EXExecuteScript' not in body_text:
+        return body_text, 0
+    rx = re.compile(
+        r'(?m)^([ \t]*function[ \t]+(\w+)[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+string[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)', re.S)
+    replacements = 0
+
+    def swap(m):
+        nonlocal replacements
+        body = m.group(3)
+        if 'SupportMainID' not in body or 'EXExecuteScript' not in body:
+            return m.group(0)
+        replacements += 1
+        nl = '\r\n' if m.group(1).endswith('\r\n') else '\n'
+        evidence = re.search(r'(?m)^([ \t]+)\S', body)
+        return (
+            m.group(1)
+            + (evidence.group(1) if evidence else '    ')
+            + 'return DB_nome_conta(GetLocalPlayer())'
+            + nl
+            + m.group(4)
+        )
+
+    text2 = rx.sub(swap, body_text)
+    return (text2, replacements) if replacements else (body_text, 0)
+
+
+def diag_ui(body_text):
+    if not ('DzEnableWideScreen' in body_text and 'View__OnSmooth' in body_text and
+            'Screen__sideLeft' in body_text and 'Screen__gaugeFill' in body_text and 'call Screen_Init()' in body_text):
+        return body_text, 0
+    if 'DB_diag_start' in body_text:
+        return body_text, 0
+    m = re.search(r'(?m)^([ \t]*)call[ \t]+Screen_Init\(\)[^\r\n]*(\r?\n)', body_text)
+    if not m:
+        return body_text, 0
+    evidence, nl = m.group(1), m.group(2)
+    call = evidence + 'call DB_diag_start(Screen__sideLeft, Screen__gaugeFill, ScreenL, ScreenW)' + nl
+    return body_text[:m.end()] + call + body_text[m.end():], 1
+
+def camera_direta(body_text):
+    need = ('function View_Step takes integer p,real x,real y returns nothing' in body_text and
+            'function View__Apply takes integer p,real t returns nothing' in body_text and
+            'function View__OnSmooth takes nothing returns nothing' in body_text and
+            'function View__OnTick takes nothing returns nothing' in body_text)
+    if not need:
+        return body_text, 0
+    nl = '\r\n' if '\r\n' in body_text else '\n'
+    replacements = 0
+    rx_ge = re.compile(r'(?m)^endglobals\b')
+    if 'timer View__mono' not in body_text:
+        m = rx_ge.search(body_text)
+        if m:
+            body_text = (
+                body_text[: m.start()]
+                + 'timer View__mono=CreateTimer()'
+                + nl
+                + 'real View__fstart=0.0'
+                + nl
+                + body_text[m.start() :]
+            )
+            replacements += 1
+    old = re.compile(r'(?m)^([ \t]*set[ \t]+View__camY0\[p\][ \t]*=[ \t]*y)[^\r\n]*')
+    body_text, n = old.subn(lambda m: m.group(1) + ' + 100.0', body_text, count=1)
+    if n:
+        replacements += 1
+    rx_step = re.compile(
+        r'(?ms)^([ \t]*function[ \t]+View_?Step[ \t]+takes[ \t]+integer[ \t]+p,real[ \t]+x,real[ \t]+y[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)')
+    view_body = (
+        '        if not View__placed[p] then' + nl +
+        '            call View_Snap(p , x , y)' + nl +
+        '            return' + nl +
+        '        endif' + nl +
+        '        set View__heroX0[p]=View__heroX1[p]' + nl +
+        '        set View__heroY0[p]=View__heroY1[p]' + nl +
+        '        set View__camX0[p]=View__camX1[p]' + nl +
+        '        set View__camY0[p]=View__camY1[p]' + nl +
+        '        set View__heroX1[p]=x' + nl +
+        '        set View__heroY1[p]=y' + nl +
+        '        set View__camX1[p]=x' + nl +
+        '        set View__camY1[p]=y + 100.0' + nl +
+        '        set View__fstart=TimerGetElapsed(View__mono)' + nl)
+    body_text, n = rx_step.subn(lambda m: m.group(1) + view_body + m.group(3), body_text, count=1)
+    if n:
+        replacements += 1
+    rx_smooth = re.compile(
+        r'(?ms)^([ \t]*function[ \t]+View__OnSmooth[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)')
+    smooth = (
+        '        local integer p=0'
+        + nl
+        + '        local real t=(TimerGetElapsed(View__mono)-View__fstart)/FRAME_TIME'
+        + nl
+        + '        if t<0.0 then'
+        + nl
+        + '            set t=0.0'
+        + nl
+        + '        elseif t>1.0 then'
+        + nl
+        + '            set t=1.0'
+        + nl
+        + '        endif'
+        + nl
+        + '        loop'
+        + nl
+        + '            exitwhen p>=MAX_PLAYERS'
+        + nl
+        + '            if PWatch[p]>=0 and not ( View_CanWatch(p) and PActive[PWatch[p]] and View__placed[PWatch[p]] ) then'
+        + nl
+        + '                set PWatch[p]=- 1'
+        + nl
+        + '            endif'
+        + nl
+        + '            if View__placed[p] then'
+        + nl
+        + '                call View__Apply(p , t)'
+        + nl
+        + '            endif'
+        + nl
+        + '            set p=p+1'
+        + nl
+        + '        endloop'
+        + nl
+    )
+    body_text, n = rx_smooth.subn(lambda m: m.group(1) + smooth + m.group(3), body_text, count=1)
+    if n:
+        replacements += 1
+    rx_sl = re.compile(
+        r'(?ms)^([ \t]*function[ \t]+Screen_Layout[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)')
+    def troca_sl(m):
+        nonlocal replacements
+        b = m.group(2)
+        pat = re.compile(r'if[ \t]+\(?[ \t]*w[ \t]*>[ \t]*0\.0[ \t]+and[ \t]+h[ \t]*>[ \t]*0\.0[ \t]*\)?[ \t]+then')
+        if not pat.search(b):
+            return m.group(0)
+        nb = pat.sub('if w > 0.0 and h > 0.0 and (w / h) > 4.0 / 3.0 then', b, count=1)
+        replacements += 1
+        return m.group(1) + nb + m.group(3)
+    body_text = rx_sl.sub(troca_sl, body_text, count=1)
+    old = re.compile(r'(?m)^[ \t]*set[ \t]+View__since[ \t]*=[ \t]*0\.0[^\r\n]*\r?\n')
+    body_text, n = old.subn('', body_text)
+    if n:
+        replacements += 1
+    rx_tick = re.compile(
+        r'(?ms)^([ \t]*function[ \t]+View__OnTick[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*\r?\n)'
+        r'(.*?)(^[ \t]*endfunction\b)')
+    tick = (
+        '    local real w=DzGetWindowWidth()' + nl +
+        '    local real h=DzGetWindowHeight()' + nl +
+        '    local real aspect=16.0/9.0' + nl +
+        '    local real dist' + nl +
+        '    if w>0.0 and h>0.0 then' + nl +
+        '        set aspect=w/h' + nl +
+        '    endif' + nl +
+        '    if aspect==View__since then' + nl +
+        '        return' + nl +
+        '    endif' + nl +
+        '    set View__since=aspect' + nl +
+        '    set dist=VIEW_HEIGHT_PX * SCALE * aspect / ( 2.0 * Tan(VIEW_FOV * 0.5 * bj_DEGTORAD) )' + nl +
+        '    call SetCameraField(CAMERA_FIELD_ANGLE_OF_ATTACK, VIEW_ANGLE, 0.0)' + nl +
+        '    call SetCameraField(CAMERA_FIELD_ROTATION, 90.0, 0.0)' + nl +
+        '    call SetCameraField(CAMERA_FIELD_FIELD_OF_VIEW, VIEW_FOV, 0.0)' + nl +
+        '    call SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, dist, 0.0)' + nl +
+        '    call SetCameraField(CAMERA_FIELD_FARZ, dist + 1000.0, 0.0)' + nl +
+        '    call SetCameraField(CAMERA_FIELD_ZOFFSET, 0.0, 0.0)' + nl)
+    text2, n = rx_tick.subn(lambda m: m.group(1) + tick + m.group(3), body_text, count=1)
+    if n:
+        body_text = text2
+        replacements += 1
+    if 'function DB_camdiag_tick ' not in body_text and 'function DB_camdiag_tick(' not in body_text:
+        fn = (
+            'function DB_camdiag_tick takes nothing returns nothing'
+            + nl
+            + '    local integer p=0'
+            + nl
+            + '    local real sy'
+            + nl
+            + '    local string pl="0"'
+            + nl
+            + '    if GetLocalPlayer()!=Player(0) then'
+            + nl
+            + '        return'
+            + nl
+            + '    endif'
+            + nl
+            + '    if View__placed[p] then'
+            + nl
+            + '        set pl="1"'
+            + nl
+            + '    endif'
+            + nl
+            + '    set sy=VIEW_HEIGHT_PX * 0.5 - ( View__heroY1[p] - View__camY1[p] ) / SCALE'
+            + nl
+            + '    call DisplayTimedTextToPlayer(GetLocalPlayer(),0.0,0.0,5.0,"[CAM] heroY="+R2S(View__heroY1[p])+" camY="+R2S(View__camY1[p])+" camRealY="+R2S(GetCameraTargetPositionY())+" sy="+R2S(sy)+" maxY="+R2S(GetCameraBoundMaxY())+" minY="+R2S(GetCameraBoundMinY())+" placed="+pl)'
+            + nl
+            + 'endfunction'
+            + nl
+        )
+        m = re.search(r'(?m)^[ \t]*function[ \t]+View__Init[ \t]+takes', body_text)
+        if m:
+            body_text = body_text[:m.start()] + fn + body_text[m.start():]
+            replacements += 1
+    rx_init = re.compile(
+        r'(?ms)^([ \t]*function[ \t]+View__Init[ \t]+takes[ \t]+nothing[ \t]+returns[ \t]+nothing[^\r\n]*\r?\n)(.*?)(^[ \t]*endfunction\b)'
+    )
+    init_body = (
+        '        local integer p=0' + nl +
+        '        loop' + nl +
+        '            exitwhen p>=MAX_PLAYERS' + nl +
+        '            set PWatch[p]=- 1' + nl +
+        '            set p=p+1' + nl +
+        '        endloop' + nl +
+        '        call TimerStart(View__mono, 1000000.0, false, null)' + nl +
+        '        call TimerStart(View__tick, View__PERIOD, true, function View__OnTick)' + nl +
+        '        call TimerStart(View__smooth, View__SMOOTH, true, function View__OnSmooth)' + nl +
+        '        call TimerStart(CreateTimer(), 2.0, true, function DB_camdiag_tick)' + nl)
+    body_text, n = rx_init.subn(lambda m: m.group(1) + init_body + m.group(3), body_text, count=1)
+    if n:
+        replacements += 1
+    return (body_text, replacements) if replacements else (body_text, 0)
 
 RX_LOCAL_WRAPPER = re.compile(r'(?m)^(function KK_loc_\w+ takes nothing returns (nothing|boolean)[ \t]*(\r?\n)'
                               r'\tif GetTriggerPlayer\(\)==GetLocalPlayer\(\) then[ \t]*\r?\n)')
