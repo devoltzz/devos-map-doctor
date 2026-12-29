@@ -17,9 +17,12 @@ import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = "Devo's Map Doctor"
-MAP_TYPES = ('Warcraft III maps campaigns and art packages (*.w3x;*.w3m;*.w3n;*.mix;*.asi;*.dll;*.mpq;*.w3mod)',
-             'Warcraft III maps and campaigns (*.w3x;*.w3m;*.w3n)',
-             'Art packages (*.mix;*.asi;*.dll;*.mpq;*.w3mod)', 'All files (*.*)')
+MAP_TYPES = (
+    'Warcraft III maps campaigns and art packages (*.w3x;*.w3m;*.w3n;*.xw3x;*.mix;*.asi;*.dll;*.mpq;*.w3mod;*.xmpq)',
+    'Warcraft III maps and campaigns (*.w3x;*.w3m;*.w3n;*.xw3x)',
+    'Art packages (*.mix;*.asi;*.dll;*.mpq;*.w3mod;*.xmpq)',
+    'All files (*.*)',
+)
 NO_WINDOW = 0x08000000
 
 
@@ -322,6 +325,7 @@ STEP_TEXT = {
     ),
     'data:file_column': ('Move the unit and item models to the skin files', 'Crashes 3.0 on the first unit.'),
     'data:levels': ('Add ability levels 5 and 6', 'Copies of level 4.'),
+    'data:unknown_columns': ('Remove columns 3.0 does not know', 'Crashes 3.0 on the loading screen.'),
     'data:buttonpos': ('Complete half-written button positions', 'Like Buttonpos=,2.'),
     'data:fdf_comment': ('Remove the stray */ in frame files', '3.0 closes on the loading screen.'),
     'data:id_lists': ('Remove the |n from ability lists', '3.0 reads a nonexistent ability.'),
@@ -1713,7 +1717,7 @@ REPORT_MAP_URL = 'https://doctor.devoltz.party/api/report-map'
 REPORT_MAP_MAX = 1 << 30
 REPORT_MAP_PIECE = 48 << 20
 REPORT_MAP_HEAD = 1 << 20
-REPORT_MAP_TYPES = ('.w3x', '.w3m', '.w3n', '.mix', '.asi', '.dll', '.mpq', '.w3mod')
+REPORT_MAP_TYPES = ('.w3x', '.w3m', '.w3n', '.xw3x', '.mix', '.asi', '.dll', '.mpq', '.w3mod', '.xmpq')
 REPORT_MAP_LABEL = 'Sending the map to the author...'
 
 
@@ -1735,7 +1739,13 @@ def report_map_send(url, path, progress=None, piece=None, timeout=60):
     with open(path, 'rb') as f:
         head = f.read(REPORT_MAP_HEAD)
         found = None
-        if total >= 32:
+        if kind in ('.xw3x', '.xmpq'):
+            try:
+                from doctor.mpq import xw3x
+                found = xw3x.probe_file(path)
+            except Exception:
+                found = None
+        elif total >= 32:
             try:
                 found, _skipped = mpqlib.find_header(head, 'map' + kind if kind else None, total)
             except Exception:
@@ -2589,7 +2599,7 @@ class Api:
     def pick_file(self, kind):
         import webview
         types = {'translation': ('Translation files (*.json;*.html;*.htm)', 'All files (*.*)'),
-                 'package': ('Art packages (*.mix;*.asi;*.dll;*.mpq;*.w3mod;*.zip)', 'All files (*.*)'),
+                 'package': ('Art packages (*.mix;*.asi;*.dll;*.mpq;*.w3mod;*.xmpq;*.zip)', 'All files (*.*)'),
                  'image': ('Images (*.png;*.jpg;*.jpeg;*.bmp;*.tga;*.blp)', 'All files (*.*)'),
                  'log': ('Diagnostic logs (*.pld)', 'All files (*.*)'),
                  'crash': ('Crash reports and game logs (*.txt)', 'All files (*.*)'),
