@@ -188,6 +188,11 @@ def applies(extract, data_bytes, raw_data, segment, tr_dir=None, expected_count=
     has_abil = os.path.isfile(objects.no_box(units, 'AbilityData.slk'))
     info['warnings'] = []
     if has_abil:
+        from doctor.data import slk_conhecidas
+        rc, out = run_action(slk_conhecidas, [objects.no_box(units, 'AbilityData.slk')])
+        if rc:
+            failures.append('slk_conhecidas: %s' % out[-300:])
+        info['slk_desconhecidas'] = out.strip().splitlines()[-3:]
         from doctor.data import slk_levels
         rc, out = run_action(slk_levels, [objects.no_box(units, 'AbilityData.slk')])
         if rc:
