@@ -40041,6 +40041,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNhanshuangcui.blp
 replaceabletextures\commandbuttonsdisabled\DISBTNhebao.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHelmetChaos.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_BaiHua.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_DaGengRen.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_DeRozan.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_Di.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNHero_DiaoLing.blp
@@ -40337,6 +40338,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_KeYanXue.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_KuangGongXue.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_KuangLuanJieZhi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_LangYaJian.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_LanXueHuLu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_LeiDao.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_LeiSheTouKui.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNItem_LeiYunFaZhang.blp
@@ -41655,6 +41657,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_BaiHuaWuJi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_GuiTong1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_HeMin.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_SLY.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_Sofi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_WuLanShouWei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_YinYouShuShi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSkin1_ZhanChuiShaoNv.blp
@@ -41677,6 +41680,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_DiaoLingZhiXi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_DuSheShouWei.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_ErWeiChuangZao.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_EYunJiuChan.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_FeiFaChuJue2.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_GangLeiJian.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_GangTianTianChuang.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_GaoYuanHuXi.blp
@@ -41694,6 +41698,8 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_HuangJiaYaoShui1.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_HuanLeSong.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_HuanYinLianYi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_HuoHuaFeiWu.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_JingHuaXueRen.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_JingXueBoDuo2.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_JinJieXuanLv.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_JinJiZhiShu.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_JinJiZhuShe.blp
@@ -41768,7 +41774,9 @@ ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_ZhongLiHuoHua.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_ZiFuFengShao.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNSpell_ZuoZhanZhuShou.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNStaff_78.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNStatue_DaFuWen.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNStatue_DiaoSuJia.blp
+ReplaceableTextures\CommandButtonsDisabled\DISBTNStatue_GuanXingShi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNStatue_HeiJiangJun2.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNStatue_SanShengZi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISBTNStaute_JiuShiZhu.blp
@@ -42839,6 +42847,7 @@ ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_GuiZuQZ.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_HongHePing.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_HouYuanBuJi.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_HuanLeSong.blp
+ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_JingHuaXueRen.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_JinJieXuanLv.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_JueYingJianZhen.blp
 ReplaceableTextures\CommandButtonsDisabled\DISPASBTNSpell_KeWang.blp
@@ -51526,6 +51535,7 @@ war3mapImported\adult_gohan_gi_ultimate_PORTRAIT.mdx
 war3mapImported\AFDalaran Farm.mdx
 war3mapImported\AFDwarvenAltarOfKings.mdx
 war3mapImported\AFDwarwenBarracks.mdx
+war3mapImported\Affliction040_Purple_2.mdx
 war3mapImported\AFHighaltar.mdx
 war3mapImported\AFHumanOilPlatform.mdx
 war3mapImported\AFltarofElders.mdx
@@ -52739,6 +52749,7 @@ war3mapImported\BTNhanshuangcui.blp
 war3mapImported\BTNHead_YSBE.blp
 war3mapImported\BTNHelmetChaos.blp
 war3mapImported\BTNHero_BaiHua.blp
+war3mapImported\BTNHero_DaGengRen.blp
 war3mapImported\BTNHero_DeRozan.blp
 war3mapImported\BTNHero_Di.blp
 war3mapImported\BTNHero_DiaoLing.blp
@@ -53027,6 +53038,7 @@ war3mapImported\BTNItem_KeYanXue.blp
 war3mapImported\BTNItem_KuangGongXue.blp
 war3mapImported\BTNItem_KuangLuanJieZhi.blp
 war3mapImported\BTNItem_LangYaJian.blp
+war3mapImported\BTNItem_LanXueHuLu.blp
 war3mapImported\BTNItem_LeiDao.blp
 war3mapImported\BTNItem_LeiSheTouKui.blp
 war3mapImported\BTNItem_LeiYunFaZhang.blp
@@ -53316,6 +53328,7 @@ war3mapImported\BTNSkin1_BaiHuaWuJi.blp
 war3mapImported\BTNSkin1_GuiTong1.blp
 war3mapImported\BTNSkin1_HeMin.blp
 war3mapImported\BTNSkin1_SLY.blp
+war3mapImported\BTNSkin1_Sofi.blp
 war3mapImported\BTNSkin1_WuLanShouWei.blp
 war3mapImported\BTNSkin1_YinYouShuShi.blp
 war3mapImported\BTNSkin1_ZhanChuiShaoNv.blp
@@ -53335,6 +53348,7 @@ war3mapImported\BTNSpell_DiaoLingZhiXi.blp
 war3mapImported\BTNSpell_DuSheShouWei.blp
 war3mapImported\BTNSpell_ErWeiChuangZao.blp
 war3mapImported\BTNSpell_EYunJiuChan.blp
+war3mapImported\BTNSpell_FeiFaChuJue2.blp
 war3mapImported\BTNSpell_GangLeiJian.blp
 war3mapImported\BTNSpell_GangTianTianChuang.blp
 war3mapImported\BTNSpell_GaoYuanHuXi.blp
@@ -53352,6 +53366,8 @@ war3mapImported\BTNSpell_HuangJiaYaoShui1.blp
 war3mapImported\BTNSpell_HuanLeSong.blp
 war3mapImported\BTNSpell_HuanYinLianYi.blp
 war3mapImported\BTNSpell_HuoHuaFeiWu.blp
+war3mapImported\BTNSpell_JingHuaXueRen.blp
+war3mapImported\BTNSpell_JingXueBoDuo2.blp
 war3mapImported\BTNSpell_JinJieXuanLv.blp
 war3mapImported\BTNSpell_JinJiZhiShu.blp
 war3mapImported\BTNSpell_JinJiZhuShe.blp
@@ -53426,7 +53442,9 @@ war3mapImported\BTNSpell_ZhongLiHuoHua.blp
 war3mapImported\BTNSpell_ZiFuFengShao.blp
 war3mapImported\BTNSpell_ZuoZhanZhuShou.blp
 war3mapImported\BTNStaff_78.blp
+war3mapImported\BTNStatue_DaFuWen.blp
 war3mapImported\BTNStatue_DiaoSuJia.blp
+war3mapImported\BTNStatue_GuanXingShi.blp
 war3mapImported\BTNStatue_HeiJiangJun2.blp
 war3mapImported\BTNStatue_SanShengZi.blp
 war3mapImported\BTNStaute_JiuShiZhu.blp
@@ -55709,6 +55727,7 @@ war3mapImported\ErioKimono_Face_2.blp
 war3mapImported\Escanor3.mdx
 war3mapImported\etff_shoulijian1.mdx
 war3mapImported\ETT_buff1.mdx
+war3mapImported\Eula_New3_Pick01.mdx
 war3mapImported\eve_achl.mdx
 war3mapImported\eve_alice.mdx
 war3mapImported\eve_ana.blp
@@ -58149,6 +58168,7 @@ war3mapImported\PASBTNSpell_HongHePing.blp
 war3mapImported\PASBTNSpell_HongSeXianJi.blp
 war3mapImported\PASBTNSpell_HouYuanBuJi.blp
 war3mapImported\PASBTNSpell_HuanLeSong.blp
+war3mapImported\PASBTNSpell_JingHuaXueRen.blp
 war3mapImported\PASBTNSpell_JinJieXuanLv.blp
 war3mapImported\PASBTNSpell_KeWang.blp
 war3mapImported\PASBTNSpell_LongChe.blp
@@ -59973,6 +59993,7 @@ war3mapImported\U_Varesa2.blp
 war3mapImported\U_Varesa3.blp
 war3mapImported\U_Varesa4.blp
 war3mapImported\Valiant Charge Royal_Large.mdx
+war3mapImported\Valiant Charge_250.mdx
 war3mapimported\vein031_hjzsjtx.blp
 war3mapimported\VendingMachine_Error.blp
 war3mapImported\VendingMachine_Large.mdx
@@ -60131,6 +60152,7 @@ war3mapImported\ws-7.mdx
 war3mapImported\wuer.mdx
 war3mapimported\Wulan_AzurPlate_1213.blp
 war3mapimported\Wulan_AzurShield_1213.blp
+war3mapImported\Wulan_WeaponBlue.mdx
 war3mapImported\WuLe_Heigoku2.mdx
 war3mapImported\wule_maogou.mdx
 war3mapImported\WuLe_Yonsan3.mdx
