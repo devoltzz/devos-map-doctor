@@ -501,12 +501,15 @@
 3 (46).mdx
 3 (52).mdx
 30e4a5a3c0ae2f28.mdx
+3177085.blp
+3177086.blp
 31c3b721f2611607.mdx
 31_Wall_1.mdx
 31_Wall_2.mdx
 31_Wall_3.mdx
 31_Wall_4.blp
 31_Wall_5.blp
+3258451.blp
 34ee1ad89829520a.mdx
 37f1e2bc44064e14.mdx
 38 (3).mdx
@@ -623,6 +626,12 @@
 7bc654fc615cc1f1bb5bc58d8241312c2.mdx
 7d7f01c4ce287940.mdx
 7dc47f48c71dc461.mdx
+7DU_FloorDirt.blp
+7DU_FloorTile_prison.blp
+7DU_Floor_Courtroom_Circle.blp
+7DU_Trims.blp
+7DU_Trims_2.blp
+7DU_Trims_floor.blp
 7e450567d5b3cee89723c734c11889d0_PORTRAIT.mdx
 7edd2f5e638a8f13.mdx
 7fx_alphamask_glow_red512.blp
@@ -669,6 +678,7 @@
 8cc7e70c5ae00aa79.blp
 8cf1fd2b28fee245.mdx
 8f0b276816915c6c2.blp
+8hu_pvp_arathibg_alliancefence01.blp
 9000CaiLiao\A (1).blp
 9000CaiLiao\A (10).blp
 9000CaiLiao\A (100).blp
@@ -17117,6 +17127,18 @@ CodexSoulModels\MagePurple2.blp
 CodexSoulModels\MeleeArthur.mdx
 CodexSoulModels\MeleeArthur1.blp
 CodexSoulModels\MeleeArthur2.blp
+commandbuttons\CWTB1.blp
+commandbuttons\CWTB2.blp
+CommandButtons\DYYJ1.blp
+CommandButtons\GECD.blp
+CommandButtons\TDCD.blp
+CommandButtons\WJTB1.blp
+CommandButtons\WJTB2.blp
+CommandButtons\WJTB3.blp
+CommandButtons\WJTB4.blp
+CommandButtons\YXTX1.blp
+CommandButtons\YXTX2.blp
+CommandButtons\YXTX3.blp
 concrite and metal tube.blp
 concrite barier1.blp
 ConflagrateBlue.mdx
@@ -41333,7 +41355,10 @@ Doodads_Milestone.mdx
 Doodads_Tree (1).mdx
 Doodads_Tree (2).mdx
 Doodads_Wall.mdx
+DOOD_155\war3CZ_archwayentrance01.blp
+doo_all\ss63.blp
 DOO_B1\Panda_21a49260.blp
+DOO_K1\smtt28.blp
 DOO_tietu\6HU_GARRISON_ENCHANTING_EXTRAS_TEXTURE COPY.tga
 DOO_tietu\6HU_GARRISON_ENCHANTING_JARS_TEXTURE COPY.tga
 DOO_tietu\di_ot6.blp
@@ -50813,6 +50838,136 @@ Jandark_PORTRAIT.mdx
 jb-jm.blp
 jb02.mdx
 JBgetianxian.mdx
+jbk (1).mdx
+jbk (2).mdx
+jbk (3).mdx
+jbk (4).mdx
+jbk (5).mdx
+jbk (6).mdx
+jbk (7).mdx
+jbk (8).mdx
+JBTB\JBTB019.blp
+JBTB\JBTB034.blp
+JBTB\JBTB043.blp
+JBTB\JBTB064.blp
+JBTB\JBTB099.blp
+JBTB\JBTB108.blp
+JBTB\JBTB111.blp
+JBTB\JBTB112.blp
+JBTB\JBTB113.blp
+JBTB\JBTB114.blp
+JBTB\JBTB115.blp
+JBTB\JBTB116.blp
+JBTB\JBTB117.blp
+JBTB\JBTB118.blp
+JBTB\JBTB119.blp
+JBTB\JBTB120.blp
+JBTB\JBTB121.blp
+JBTB\JBTB122.blp
+JBTB\JBTB123.blp
+JBTB\JBTB124.blp
+JBTB\JBTB125.blp
+JBTB\JBTB126.blp
+JBTB\JBTB127.blp
+JBTB\JBTB128.blp
+JBTB\JBTB129.blp
+JBTB\JBTB130.blp
+JBTB\JBTB131.blp
+JBTB\JBTB132.blp
+JBTB\JBTB133.blp
+JBTB\JBTB134.blp
+JBTB\JBTB135.blp
+JBTB\JBTB136.blp
+JBTB\JBTB137.blp
+JBTB\JBTB138.blp
+JBTB\JBTB139.blp
+JBTB\JBTB140.blp
+JBTB\JBTB141.blp
+JBTB\JBTB142.blp
+JBTB\JBTB143.blp
+JBTB\JBTB144.blp
+JBTB\JBTB145.blp
+JBTB\JBTB146.blp
+JBTB\JBTB147.blp
+JBTB\JBTB148.blp
+JBTB\JBTB149.blp
+JBTB\JBTB156.blp
+JBTB\JBTB157.blp
+JBTB\JBTB158.blp
+JBTB\JBTB159.blp
+JBTB\JBTB160.blp
+JBTB\JBTB161.blp
+JBTB\JBTB162.blp
+JBTB\JBTB163.blp
+JBTB\JBTB164.blp
+JBTB\JBTB165.blp
+JBTB\JBTB166.blp
+JBTB\JBTB167.blp
+JBTB\JBTB168.blp
+JBTB\JBTB169.blp
+JBTB\JBTB170.blp
+JBTB\JBTB171.blp
+JBTB\JBTB172.blp
+JBTB\JBTB173.blp
+JBTB\JBTB174.blp
+JBTB\JBTB175.blp
+JBTB\JBTB176.blp
+JBTB\JBTB177.blp
+JBTB\JBTB178.blp
+JBTB\JBTB179.blp
+JBTB\JBTB180.blp
+JBTB\JBTB181.blp
+JBTB\JBTB182.blp
+JBTB\JBTB183.blp
+JBTB\JBTB184.blp
+JBTB\JBTB185.blp
+JBTB\JBTB186.blp
+JBTB\JBTB187.blp
+JBTB\JBTB188.blp
+JBTB\JBTB189.blp
+JBTB\JBTB190.blp
+JBTB\JBTB191.blp
+JBTB\JBTB192.blp
+JBTB\JBTB193.blp
+JBTB\JBTB194.blp
+JBTB\JBTB195.blp
+JBTB\JBTB196.blp
+JBTB\JBTB197.blp
+JBTB\JBTB198.blp
+JBTB\JBTB199.blp
+JBTB\JBTB200.blp
+JBTB\JBTB201.blp
+JBTB\JBTB202.blp
+JBTB\JBTB203.blp
+JBTB\JBTB204.blp
+JBTB\JBTB205.blp
+JBTB\JBTB206.blp
+JBTB\JBTB207.blp
+JBTB\JBTB208.blp
+JBTB\JBTB209.blp
+JBTB\JBTB210.blp
+JBTB\JBTB211.blp
+JBTB\JBTB212.blp
+JBTB\JBTB213.blp
+JBTB\JBTB214.blp
+JBTB\JBTB215.blp
+JBTB\JBTB216.blp
+JBTB\JBTB217.blp
+JBTB\JBTB218.blp
+JBTB\JBTB219.blp
+JBTB\JBTB220.blp
+JBTB\JBTB221.blp
+JBTB\JBTB222.blp
+JBTB\JBTB223.blp
+JBTB\JBTB224.blp
+JBTB\JBTB225.blp
+JBTB\JBTB226.blp
+JBTB\JBTB227.blp
+JBTB\JBTB228.blp
+JBTB\JBTB229.blp
+JBTB\JBTB230.blp
+JB\JBCQ.blp
+JB\tslck.blp
 Jcubupao.blp
 JD--jingdian-ldmds_lod2.blp
 JD-1.mdx
@@ -53375,6 +53530,10 @@ LiangGui.mdx
 LianGunJP.blp
 LiangXiuQingShe.blp
 liangzijijia.mdx
+LichKing\bad_ancient001.blp
+LichKing\bad_ancient002.blp
+LichKing\bad_ancient_sphere.blp
+LichKing\FireEnergy.blp
 LieHuoFB.blp
 LIEHUOSHENHUO_0.blp
 LIEHUOSHENHUO_1.blp
@@ -54711,6 +54870,75 @@ model_file\boss\qs05.blp
 model_file\boss\qs06.blp
 model_file\boss\qs07.blp
 model_heijian.mdx
+mod_kolo\klo (1).mdx
+mod_kolo\klo (10).mdx
+mod_kolo\klo (11).mdx
+mod_kolo\klo (12).mdx
+mod_kolo\klo (13).mdx
+mod_kolo\klo (14).mdx
+mod_kolo\klo (15).mdx
+mod_kolo\klo (16).mdx
+mod_kolo\klo (17).mdx
+mod_kolo\klo (18).mdx
+mod_kolo\klo (19).mdx
+mod_kolo\klo (2).mdx
+mod_kolo\klo (20).mdx
+mod_kolo\klo (21).mdx
+mod_kolo\klo (22).mdx
+mod_kolo\klo (23).mdx
+mod_kolo\klo (24).mdx
+mod_kolo\klo (25).mdx
+mod_kolo\klo (26).mdx
+mod_kolo\klo (27).mdx
+mod_kolo\klo (28).mdx
+mod_kolo\klo (29).mdx
+mod_kolo\klo (3).mdx
+mod_kolo\klo (30).mdx
+mod_kolo\klo (31).mdx
+mod_kolo\klo (32).mdx
+mod_kolo\klo (33).mdx
+mod_kolo\klo (34).mdx
+mod_kolo\klo (35).mdx
+mod_kolo\klo (36).mdx
+mod_kolo\klo (37).mdx
+mod_kolo\klo (38).mdx
+mod_kolo\klo (39).mdx
+mod_kolo\klo (4).mdx
+mod_kolo\klo (40).mdx
+mod_kolo\klo (41).mdx
+mod_kolo\klo (42).mdx
+mod_kolo\klo (43).mdx
+mod_kolo\klo (44).mdx
+mod_kolo\klo (45).mdx
+mod_kolo\klo (46).mdx
+mod_kolo\klo (47).mdx
+mod_kolo\klo (48).mdx
+mod_kolo\klo (5).mdx
+mod_kolo\klo (6).mdx
+mod_kolo\klo (7).mdx
+mod_kolo\klo (8).mdx
+mod_kolo\klo (9).mdx
+mod_kolo\polx (1).mdx
+mod_kolo\polx (10).mdx
+mod_kolo\polx (11).mdx
+mod_kolo\polx (12).mdx
+mod_kolo\polx (13).mdx
+mod_kolo\polx (14).mdx
+mod_kolo\polx (15).mdx
+mod_kolo\polx (16).mdx
+mod_kolo\polx (17).mdx
+mod_kolo\polx (18).mdx
+mod_kolo\polx (19).mdx
+mod_kolo\polx (2).mdx
+mod_kolo\polx (20).mdx
+mod_kolo\polx (21).mdx
+mod_kolo\polx (3).mdx
+mod_kolo\polx (4).mdx
+mod_kolo\polx (5).mdx
+mod_kolo\polx (6).mdx
+mod_kolo\polx (7).mdx
+mod_kolo\polx (8).mdx
+mod_kolo\polx (9).mdx
 moerbaonutx.blp
 moerzhinaich.mdx
 mofaaz1.blp
@@ -55670,6 +55898,163 @@ QNCM-new.mdx
 qq14.mdx
 qq23.mdx
 qrjmz57.mdx
+QTTB\JNG1.blp
+QTTB\JNJ1.blp
+QTTB\JNR1.blp
+QTTB\JNZ1.blp
+QTTB\QTWP001.blp
+QTTB\QTWP002.blp
+QTTB\QTWP003.blp
+QTTB\QTWP004.blp
+QTTB\QTWP005.blp
+QTTB\QTWP006.blp
+QTTB\QTWP007.blp
+QTTB\QTWP008.blp
+QTTB\QTWP009.blp
+QTTB\QTWP010.blp
+QTTB\QTWP011.blp
+QTTB\QTWP013.blp
+QTTB\QTWP014.blp
+QTTB\QTWP015.blp
+QTTB\QTWP016.blp
+QTTB\QTWP017.blp
+QTTB\QTWP018.blp
+QTTB\QTWP019.blp
+QTTB\QTWP020.blp
+QTTB\QTWP021.blp
+QTTB\QTWP022.blp
+QTTB\QTWP023.blp
+QTTB\QTWP024.blp
+QTTB\QTWP025.blp
+QTTB\QTWP026.blp
+QTTB\QTWP027.blp
+QTTB\QTWP028.blp
+QTTB\QTWP029.blp
+QTTB\QTWP030.blp
+QTTB\QTWP031.blp
+QTTB\QTWP032.blp
+QTTB\QTYD001.blp
+QTTB\QTYD002.blp
+QTTB\QTYD003.blp
+QTTB\QTYD004.blp
+QTTB\QTYD005.blp
+QTTB\QTYD006.blp
+QTTB\QTYD007.blp
+QTTB\QTYD008.blp
+QTTB\QTYD009.blp
+QTTB\QTYD010.blp
+QTTB\QTYD011.blp
+QTTB\QTYD012.blp
+QTTB\QTYD013.blp
+QTTB\QTYD014.blp
+QTTB\QTYD015.blp
+QTTB\QTYD016.blp
+QTTB\QTYD018.blp
+QTTB\QTYD020.blp
+QTTB\QTYD021.blp
+QTTB\QTYD022.blp
+QTTB\QTYD023.blp
+QTTB\QTYD024.blp
+QTTB\QTYD025.blp
+QTTB\QTYD026.blp
+QTTB\QTYD027.blp
+QTTB\QTYD028.blp
+QTTB\QTYD029.blp
+QTTB\QTYD030.blp
+QTTB\QTYD031.blp
+QTTB\QTYD032.blp
+QTTB\QTYD033.blp
+QTTB\QTYD034.blp
+QTTB\QTYD035.blp
+QTTB\QTYD036.blp
+QTTB\QTYD037.blp
+QTTB\QTYD039.blp
+QTTB\QTYD040.blp
+QTTB\QTYD041.blp
+QTTB\QTYD043.blp
+QTTB\QTYD044.blp
+QTTB\QTYD045.blp
+QTTB\QTYD046.blp
+QTTB\QTYD047.blp
+QTTB\QTYD048.blp
+QTTB\QTYD049.blp
+QTTB\QTYD050.blp
+QTTB\QTYD051.blp
+QTTB\QTYD052.blp
+QTTB\QTYD053.blp
+QTTB\QTYD054.blp
+QTTB\QTYD055.blp
+QTTB\QTYD056.blp
+QTTB\QTYD057.blp
+QTTB\QTYD058.blp
+QTTB\QTYD059.blp
+QTTB\QTYD060.blp
+QTTB\QTYD061.blp
+QTTB\QTYD062.blp
+QTTB\QTYD063.blp
+QTTB\QTYD064.blp
+QTTB\QTYD065.blp
+QTTB\QTYD066.blp
+QTTB\QTYD067.blp
+QTTB\QTYD068.blp
+QTTB\QTYD069.blp
+QTTB\QTYD070.blp
+QTTB\QTYD071.blp
+QTTB\QTYD072.blp
+QTTB\QTYD073.blp
+QTTB\QTYD074.blp
+QTTB\QTYD075.blp
+QTTB\QTYD076.blp
+QTTB\QTYD077.blp
+QTTB\QTYD078.blp
+QTTB\QTYD079.blp
+QTTB\QTYD080.blp
+QTTB\QTYD081.blp
+QTTB\QTYD082.blp
+QTTB\QTYD083.blp
+QTTB\QTYD084.blp
+QTTB\QTYD085.blp
+QTTB\WPG1.blp
+QTTB\WPJ1.blp
+QTTB\WPR1.blp
+QTTB\WPZ1.blp
+QTTB\YXJN001.blp
+QTTB\YXJN002.blp
+QTTB\YXJN003.blp
+QTTB\YXJN004.blp
+QTTB\YXJN005.blp
+QTTB\YXJN006.blp
+QTTB\YXJN007.blp
+QTTB\YXJN008.blp
+QTTB\YXJN009.blp
+QTTB\YXJN010.blp
+QTTB\YXJN011.blp
+QTTB\YXJN012.blp
+QTTB\YXJN013.blp
+QTTB\YXJN014.blp
+QTTB\YXJN015.blp
+QTTB\YXJN016.blp
+QTTB\YXJN017.blp
+QTTB\YXJN021.blp
+QTTB\YXJN022.blp
+QTTB\YXJN023.blp
+QTTB\YXJN024.blp
+QTTB\YXJN025.blp
+QTTB\YXJN026.blp
+QTTB\YXJN027.blp
+QTTB\YXJN028.blp
+QTTB\YXJN029.blp
+QTTB\YXJN030.blp
+QTTB\YXJN031.blp
+QTTB\YXJN032.blp
+QTTB\YXJN033.blp
+QTTB\YXJN034.blp
+QTTB\YXJN035.blp
+QTTB\YXJN036.blp
+QTTB\YXJN037.blp
+QTTB\YXJN038.blp
+QTTB\YXJN039.blp
+QTTB\YXJN040.blp
 qunyoupaobu.blp
 Qusn.blp
 Qusn2.blp
@@ -64128,6 +64513,11 @@ script\happy\ui.lua
 script\happy\zhuang.lua
 script\ui\base\detail\tween.lua
 SDLY-new.mdx
+SDSD\SDBW001.blp
+SDSD\SDBW002.blp
+SDSD\SDBW003.blp
+SDSD\SDBW004.blp
+SDSD\SDSD025.blp
 SD\01\A (24).mdx
 SD\01\A (24)1.blp
 SD\01\A (24)2.blp
@@ -64402,6 +64792,7 @@ ShenSuMoCan.blp
 shenyuanzhihongTX.blp
 ShenZhiLi.blp
 ShenZhiZhuFu.blp
+shenzhuang3 (90).mdx
 Sheren.mdx
 shgebgh.mdx
 ShiHunQiang.blp
@@ -65844,6 +66235,18 @@ tx_jiantou_1.mdx
 tx_paladin_golden_lattice_shield.mdx
 tx_ztnutaozhixiao.mdx
 tyrannomoncs1.mdx
+TY\CDTZN1.blp
+TY\CDTZN2.blp
+TY\CDTZN3.blp
+TY\CDTZN4.blp
+TY\CDTZN5.blp
+TY\CDTZN6.blp
+TY\CDTZN7.blp
+TY\CDTZN8.blp
+TY\CDTZSLD.blp
+TY\GNTB1218 (11).blp
+TY\GNTB1218 (7).blp
+TY\SZZB111.blp
 TZCD\01\voidwalker 2.mdx
 TZCD\01\voidwalker 21.blp
 TZCD\01\voidwalker 22.blp
@@ -69356,6 +69759,7 @@ war3mapImported\000015 1681894917.blp
 war3mapImported\000200 1666696725.blp
 war3mapImported\0088_blue.mdx
 war3mapImported\01_top_title_frame.blp
+war3mapImported\03f4bbb7ecfcbeac.mdx
 war3mapImported\03_03_26_u.mp3
 war3mapImported\04_dungeon_select_title_frame.blp
 war3mapimported\0607_436.BLP
@@ -69373,6 +69777,7 @@ war3mapImported\0ab58d3858e8e5c6142a7935d666cfa8_06.blp
 war3mapImported\0ab58d3858e8e5c6142a7935d666cfa8_07.blp
 war3mapImported\0ab58d3858e8e5c6142a7935d666cfa8_08.blp
 war3mapImported\0ab58d3858e8e5c6142a7935d666cfa8_09.blp
+war3mapImported\0ec101a46905e301.mdx
 war3mapImported\0M.tga
 war3mapImported\1 (31).mdx
 war3mapImported\1 zisefuben (20)_4.blp
@@ -69474,6 +69879,7 @@ war3mapImported\189_5.blp
 war3mapImported\189_8.blp
 war3mapImported\189_9.blp
 war3mapImported\1D-T-YY1.mp3
+war3mapImported\1e42a2f0f9f29ad4.mdx
 war3mapImported\1M.tga
 war3mapImported\1mt_shui1.mdx
 war3mapImported\1mt_shui3.mdx
@@ -69484,12 +69890,15 @@ war3mapImported\211DWAAA.mdx
 war3mapImported\212DWAAA.mdx
 war3mapimported\21_nanhuangnvdi_01_d.blp
 war3mapImported\238_b.blp
+war3mapImported\24d67cf9282acfb3.mdx
 war3mapimported\253_skin3_pink.blp
 war3mapimported\25c30cf4b742db851055b5a3028a41ae.mdx
 war3mapImported\262_a.blp
 war3mapImported\262_B.blp
 war3mapImported\27q1_black.blp
 war3mapImported\2az_zhanji2.mdx
+war3mapImported\2cbd844769c2cead.mdx
+war3mapImported\2cd91ebaa3a14fe6.mdx
 war3mapImported\2D-R-YY1.mp3
 war3mapImported\2D-T-YY1.mp3
 war3mapImported\2hswtx.mdx
@@ -69510,6 +69919,9 @@ war3mapImported\313DWDW (5).mdx
 war3mapimported\32421png1bak.blp
 war3mapImported\32DWAA.mdx
 war3mapImported\32DWAAA.mdx
+war3mapImported\3412b748ce92a4af.mdx
+war3mapImported\34376f1d66aed4cc.mdx
+war3mapImported\347f0c47e450bb51.mdx
 war3mapImported\3huajie_1.mdx
 war3mapImported\3M.tga
 war3mapImported\3sandpoff.mdx
@@ -69559,6 +69971,8 @@ war3mapImported\49XB12.mdx
 war3mapImported\49XB2.mdx
 war3mapImported\49XB21.mdx
 war3mapImported\49XB22.mdx
+war3mapImported\4acfbb66da906ec4.mdx
+war3mapImported\4e8a9473ff8b35fc.mdx
 war3mapImported\4M.tga
 war3mapImported\4XINGLONG.mdx
 war3mapImported\514..LSS7YS2_new1.mdx
@@ -69568,6 +69982,7 @@ war3mapImported\519DWA (3).mdx
 war3mapImported\519DWA (4).mdx
 war3mapImported\519DWA (5).mdx
 war3mapImported\525DWA1.mdx
+war3mapImported\555792589b04d032.mdx
 war3mapImported\59DW1.mdx
 war3mapImported\59DW2.mdx
 war3mapImported\59DW3.mdx
@@ -69613,6 +70028,7 @@ war3mapImported\64XB12.mdx
 war3mapImported\64XB2.mdx
 war3mapImported\64XB21.mdx
 war3mapImported\64XB22.mdx
+war3mapImported\674c0c8ccd3687a2.mdx
 war3mapImported\69_2_PORTRAIT.mdx
 war3mapImported\6a1031439b878207125c38914122b8c6_0.blp
 war3mapImported\6a1031439b878207125c38914122b8c6_1.blp
@@ -69622,11 +70038,15 @@ war3mapImported\6a1031439b878207125c38914122b8c6_5.blp
 war3mapImported\6a1031439b878207125c38914122b8c6_6.blp
 war3mapImported\6a1031439b878207125c38914122b8c6_7.blp
 war3mapImported\6a1031439b878207125c38914122b8c6_8.blp
+war3mapImported\6ac161755add5ead.mdx
+war3mapImported\6c5ae600ace1ca19.mdx
+war3mapImported\6e326e333a61c50d.mdx
 war3mapImported\6fab34886900fe9f1d4f23bce0288eb1.mdx
 war3mapImported\6M.tga
 war3mapImported\6XINGLONG.mdx
 war3mapimported\70000_yuansu_huaban.blp
 war3mapImported\71c4d1f40015a9073cdf8c3ca4ef711b.mdx
+war3mapImported\71cbd7af53f2b7ba.mdx
 war3mapImported\729DW1.mdx
 war3mapImported\7311HeroSteam.mdx
 war3mapImported\732TX1.mdx
@@ -69637,6 +70057,7 @@ war3mapImported\7d3f1c395f8cada5693deb2d1031d6a1.mdx
 war3mapImported\7M.tga
 war3mapImported\7XINGLONG.mdx
 war3mapImported\826DWA1.mdx
+war3mapImported\82bf93f0bc8d1e79.mdx
 war3mapImported\872_0.blp
 war3mapImported\872_1.blp
 war3mapImported\872_3.blp
@@ -69661,6 +70082,7 @@ war3mapImported\8819XB5.mdx
 war3mapImported\8819XB6.mdx
 war3mapImported\8821DW1 (1).mdx
 war3mapImported\8821DW1 (2).mdx
+war3mapImported\8b59bbce73e2d75b.mdx
 war3mapImported\8hres_PORTRAIT.mdx
 war3mapImported\8h_PORTRAIT.mdx
 war3mapImported\8M.tga
@@ -70336,6 +70758,7 @@ war3mapImported\AZ_G004_Black_Slow.mdx
 war3mapImported\AZ_G004_Lavender.mdx
 war3mapImported\AZ_G054_1.MDX
 war3mapImported\AZ_GenericGlow06.TGA
+war3mapImported\AZ_GenericGlowH2.tga
 war3mapImported\AZ_GlowBlue2AAA.blp
 war3mapImported\AZ_GlowBlue2LAN.blp
 war3mapImported\Az_guipaiqigong.mdx
@@ -70398,6 +70821,7 @@ war3mapimported\az_yujianshouhu02_0.blp
 war3mapimported\az_yujianshouhu02_2.blp
 war3mapImported\az_zise_toushewu2.mdx
 war3mapImported\b0922c7a82e22f00de838c9f25e235a7.mdx
+war3mapImported\b9b8b3ff6e106a38.mdx
 war3mapImported\ba004a218977e0772507e1afb3cbc181.mdx
 war3mapImported\BabyBuilt.mp3
 war3mapImported\BabyChrono2.mp3
@@ -70578,6 +71002,7 @@ war3mapImported\BeastShixiang\hero_aoi_6.blp
 war3mapImported\BeastShixiang\hero_aoi_7.blp
 war3mapImported\BeastShixiang\hero_aoi_8.blp
 war3mapImported\BeastShixiang\hero_aoi_9.blp
+war3mapImported\bebe6dfc207c21ca.mdx
 war3mapImported\BedBunk.mdx
 war3mapImported\beihuashu.mdx
 war3mapImported\beimingshengong01_0.blp
@@ -72827,7 +73252,9 @@ war3mapImported\bz_yh.blp
 war3mapImported\c0744_t01_body01_c.blp
 war3mapImported\c0744_t01_gunholder_c.blp
 war3mapImported\c0744_t01_syoukanki_c.blp
+war3mapImported\c2a5b5949002b5fd.mdx
 war3mapImported\c471d7790673d393044baeaf1f6e5d35.mdx
+war3mapImported\c692189b8e7c92f3.mdx
 war3mapImported\caihong.mdx
 war3mapImported\cancel-2.blp
 war3mapImported\Cantarella_Desert_kit01.blp
@@ -73387,6 +73814,7 @@ war3mapImported\C_BLP saoppl A2.blp
 war3mapImported\C_BLP saoppl A3.blp
 war3mapImported\C_BLP saoppl A4.blp
 war3mapimported\c_linlight020a_111.blp
+war3mapImported\d155ecc9c98b299d.mdx
 war3mapImported\d1bbe2ff96bd4f6b.mdx
 war3mapimported\d6p (8)1.blp
 war3mapImported\dadiao2.mdx
@@ -74777,14 +75205,18 @@ war3mapImported\e335_tx_335_s02_4_02_skin1_m14.blp
 war3mapImported\e335_tx_335_s02_4_02_skin1_m15.blp
 war3mapImported\e335_tx_335_s02_4_02_skin1_m16.blp
 war3mapImported\e335_tx_335_s02_4_02_skin1_m17.blp
+war3mapImported\e3900a3283913df3.mdx
 war3mapImported\E3BowMd150011.blp
 war3mapImported\E3BowMd150011Crystal.blp
 war3mapImported\E3SickleMd010011Raven.blp
 war3mapImported\E3SickleMd010011Wand.blp
+war3mapImported\e8d3d82f6c7841fe.mdx
+war3mapImported\e9e5def75f6a9563.mdx
 war3mapimported\EagleSoulSeal.blp
 war3mapimported\EagleSoulSeal_Halo.blp
 war3mapimported\ebh_poisontarget.mdx
 war3mapImported\ed90b26779b004f9503279ed06b7fca7.mdx
+war3mapImported\ee22478d5345542f.mdx
 war3mapImported\eff (88).mdx
 war3mapImported\effect2_lueshizhe.mdx
 war3mapImported\effectspecial_00002.mdx
@@ -76489,6 +76921,7 @@ war3mapImported\FWD_XPet_Fur.blp
 war3mapImported\FWD_XPet_PengRobe.blp
 war3mapImported\FWD_XPet_Rudolph.blp
 war3mapImported\fx-gaoji2.mdx
+war3mapImported\FYTGJH22.mdx
 war3mapImported\g58_dj001_tyg.blp
 war3mapImported\g58_dj005_ggt.blp
 war3mapImported\g58_dj006_ggt.blp
@@ -82093,6 +82526,10 @@ war3mapImported\TX-YLK.blp
 war3mapImported\TX-YS.blp
 war3mapImported\TX-YUAN.blp
 war3mapImported\tx-yunchen.mdx
+war3mapImported\TX-YX-A-KBZS-1.blp
+war3mapImported\TX-YX-A-KBZS-2.blp
+war3mapImported\TX-YX-A-KBZS-3.blp
+war3mapImported\TX-YX-A-KBZS-4.blp
 war3mapImported\TX-YX-SB-1.blp
 war3mapImported\TX-YX-SB-2.blp
 war3mapImported\TX-YX-SB-3.blp
@@ -82746,6 +83183,10 @@ war3mapImported\UI_HeroProficiencyPortraitLock.tga
 war3mapImported\UI_HeroProficiencyPortraitLockH.tga
 war3mapImported\UI_HeroProficiencyPortraitSchedule.tga
 war3mapImported\UI_HeroProficiencyPortraitShade.tga
+war3mapImported\UI_ItemZone1.blp
+war3mapImported\UI_ItemZone2.blp
+war3mapImported\UI_ItemZone3.blp
+war3mapImported\UI_ItemZone4.blp
 war3mapImported\UI_JB_State.tga
 war3mapImported\UI_Knapsack.tga
 war3mapImported\UI_KnapsackBox.tga
@@ -87876,6 +88317,7 @@ Zxie3.blp
 Zxie4.blp
 Zxie5.blp
 zXowE410.mdx
+ZX\DSHAN.blp
 zycc.mdx
 Zyecha.blp
 Zyl_Daoobd1.mdx
