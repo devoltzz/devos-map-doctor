@@ -2661,6 +2661,7 @@ Bardock_Xeno_ss39.blp
 barrel1.blp
 baseblock3.blp
 bat_01_unlit.blp
+baura32.mdx
 bazhongying111.mdx
 bb-11_0.blp
 bb-11_1.blp
@@ -48271,6 +48272,7 @@ file  .mdx
 file .mdx
 File00001189.mdx
 File00001189a_White.mdx
+File00005999.mdx
 File00007219.mdx
 file72.blp
 fileshennv001.mdx
@@ -67658,6 +67660,12 @@ UI\CoMap\Loading\Temple08.tga
 UI\CoMap\Loading\Temple09.tga
 UI\CoMap\Loading\Temple10.tga
 UI\CoMap\Loading\Temple11.tga
+UI\CombinationGuide Button Bg.tga
+UI\CombinationGuide Button Border.tga
+UI\CombinationGuide Card Bg.tga
+UI\CombinationGuide Highlight Gold.tga
+UI\CombinationGuide Panel Bg.tga
+UI\CombinationGuide Panel Border.tga
 ui\common\black70.tga
 ui\console\1-1.tga
 ui\console\2-1.tga
@@ -68065,6 +68073,8 @@ UI\fangju1.tga
 UI\fangju2.tga
 UI\fazhang1.tga
 UI\fazhang2.tga
+UI\FDF_CombinationGuideLite.fdf
+UI\FDF_CombinationGuideLite.toc
 UI\Feedback\CooldownUI-Cooldown-Indicator.mdx
 UI\Feedback\Resources\ResourceMonghwan.blp
 ui\flip\bar1.tga
