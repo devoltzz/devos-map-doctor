@@ -14799,6 +14799,8 @@ BuffAkashic_r2.blp
 BuffAkashic_th.blp
 BuMieJS.blp
 BuSiXQ.blp
+ButtonDamageCloseAndOpen.tga
+ButtonDamageCloseAndOpenHighlight.tga
 Button_Cure.tga
 Button_DamageBear.tga
 Button_DamageValue.tga
@@ -17271,6 +17273,11 @@ dagewolf7.blp
 dagewolf8.blp
 dagewolf9.blp
 dakaT.blp
+DamageDialogBackdrop.tga
+DamageDialogBackdropName.tga
+DamageDialogIconBackdrop.tga
+DamageDialogOpenButton_highlight.tga
+Damage_DialogTitle.tga
 danding.blp
 daoguan.mdx
 daojian.blp
@@ -50939,6 +50946,7 @@ Itachi-39.mdx
 Itachi-40.mdx
 Itachi-41.mdx
 Itachi-42.mdx
+Itachi-6_PORTRAIT.mdx
 Itachi-7.mdx
 ItemAreaText.mdx
 itemAreaText.tga
@@ -79300,6 +79308,7 @@ war3mapImported\Kurumi-BOSS-YY7.mp3
 war3mapImported\Kurumi-BOSS-YY8.mp3
 war3mapImported\Kurumi-BOSS-YY9.mp3
 war3mapImported\Kurumi-D-YY1.mp3
+war3mapImported\Kurumi-E-YY1.mp3
 war3mapImported\Kurumi-E-YY2.mp3
 war3mapImported\Kurumi-F-YX1.mp3
 war3mapImported\Kurumi-F-YY1.mp3
@@ -82239,6 +82248,7 @@ war3mapImported\TF114-6-YY1.mp3
 war3mapImported\TF115-2-YY1.mp3
 war3mapImported\TF115-YY1.mp3
 war3mapImported\TF117-YX1.mp3
+war3mapImported\TF117-YX1.wav
 war3mapImported\TF117-YY1.mp3
 war3mapImported\TF117-YY2.mp3
 war3mapImported\TF118-BGM.mp3
@@ -82570,6 +82580,14 @@ war3mapImported\TFBackground-344-4.tga
 war3mapImported\TFBackground-356-1.tga
 war3mapImported\TFBackground-40-1.tga
 war3mapImported\TFBackground-55-1.tga
+war3mapImported\TFBackground-571-1.tga
+war3mapImported\TFBackground-571-2.tga
+war3mapImported\TFBackground-571-3.tga
+war3mapImported\TFBackground-571-4.tga
+war3mapImported\TFBackground-571-5.tga
+war3mapImported\TFBackground-571-6.tga
+war3mapImported\TFBackground-571.tga
+war3mapImported\TFBackground-572.tga
 war3mapImported\TFBackground-75-3.tga
 war3mapImported\TFBackground-TB-114-7.tga
 war3mapImported\TFBackground-TB-114-8.tga
@@ -82638,6 +82656,13 @@ war3mapImported\TFBackground-TB-351.tga
 war3mapImported\TFBackground-TB-356-1.tga
 war3mapImported\TFBackground-TB-40-1.tga
 war3mapImported\TFBackground-TB-55-1.tga
+war3mapImported\TFBackground-TB-571-1.tga
+war3mapImported\TFBackground-TB-571-2.tga
+war3mapImported\TFBackground-TB-571-3.tga
+war3mapImported\TFBackground-TB-571-4.tga
+war3mapImported\TFBackground-TB-571-5.tga
+war3mapImported\TFBackground-TB-571-6.tga
+war3mapImported\TFBackground-TB-572.tga
 war3mapImported\TFBackground-TB-75-3.tga
 war3mapImported\TFComplete-124.tga
 war3mapImported\TFIntroduceButton.tga
@@ -82789,6 +82814,7 @@ war3mapImported\Touka-F-YY1.mp3
 war3mapImported\Touka-G-YY1.mp3
 war3mapImported\Touka-G-YY2.mp3
 war3mapImported\Touka-Q-YY1.mp3
+war3mapImported\Touka-Q2-YY1.mp3
 war3mapImported\Touka-R-YY1.mp3
 war3mapImported\Touka-T-YY1.mp3
 war3mapImported\Touka-W2-YY1.mp3
@@ -86034,6 +86060,7 @@ WHIS15.blp
 WH_PORTRAIT.mdx
 WindCircle.mdx
 WindSerpentOutland1.mdx
+Windy-2_PORTRAIT.mdx
 Windy-3.mdx
 Windy-6.mdx
 Windy-7.mdx
