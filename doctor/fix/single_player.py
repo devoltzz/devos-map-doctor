@@ -50,11 +50,12 @@ CMP_OPS = {'==': lambda a, b: a == b, '!=': lambda a, b: a != b, '<': lambda a, 
            '<=': lambda a, b: a <= b, '>': lambda a, b: a > b, '>=': lambda a, b: a >= b}
 COUNT_FORCE = frozenset(('CountPlayersInForceBJ',))
 PLAYING = 'PLAYER_SLOT_STATE_PLAYING'
+USER_CONTROL = 'MAP_CONTROL_USER'
 RX_ANY = re.compile(r'ReloadGameCachesFromDisk|bj_isSinglePlayer|PLAYER_SLOT_STATE_PLAYING|ConvertPlayerSlotState'
-                    r'|(?<![\w.])Cheat\s*\(')
+                    r'|MAP_CONTROL_USER|(?<![\w.])Cheat\s*\(')
 _RX_CHEAT_REST = re.compile(r'\s*\(')
 _LOCK_LITERALS = ('ReloadGameCachesFromDisk', 'bj_isSinglePlayer', 'PLAYER_SLOT_STATE_PLAYING',
-                  'ConvertPlayerSlotState')
+                  'ConvertPlayerSlotState', 'MAP_CONTROL_USER')
 
 
 def _has_cheat_call(text):
@@ -463,7 +464,7 @@ class _Analysis(object):
 
     def _playing(self, e, f):
         for x in _exprs(e):
-            if x.op == 'name' and x.name == PLAYING:
+            if x.op == 'name' and x.name in (PLAYING, USER_CONTROL):
                 return True
             if x.op == 'call':
                 if x.name == 'ConvertPlayerSlotState' and len(x.kids) == 1 and x.kids[0].op == 'int' and \
@@ -534,6 +535,7 @@ class _Analysis(object):
                 self.slot_funcs.add(f.name)
         self.player_forces = self._player_forces()
         kinds = {}
+        kinds_fn = {}
 
         def walk(f, body, conds):
             for s in body:
@@ -556,6 +558,8 @@ class _Analysis(object):
                     else:
                         kind = 'other'
                     kinds.setdefault(key, set()).add(kind)
+                    if s.name not in f.locals:
+                        kinds_fn.setdefault((f.name, s.name), set()).add(kind)
                 if self.inline:
                     for x in _flat(s):
                         if x.op == 'func':
@@ -564,11 +568,15 @@ class _Analysis(object):
         for f in self.units:
             walk(f, f.body, [])
         self.count_vars = set(k for k, v in kinds.items() if 'other' not in v and ('inc' in v or 'count' in v))
+        self.count_fn_vars = set(k for k, v in kinds_fn.items()
+                                 if 'other' not in v and ('inc' in v or 'count' in v))
 
     def _is_count(self, e, f):
         if e.op == 'name':
             key = (f.name, e.name) if f is not None and e.name in f.locals else e.name
-            return key in self.count_vars
+            if key in self.count_vars:
+                return True
+            return f is not None and (f.name, e.name) in self.count_fn_vars
         return self._count_call(e, f)
 
     def _count_term(self, e, f):
@@ -601,7 +609,7 @@ class _Analysis(object):
             v = self.alias_vars.get(key)
             if v is not None:
                 return 'var', v
-        elif e.op in CMP_OPS and (self.count_vars or self.slot_funcs or self.player_forces):
+        elif e.op in CMP_OPS and (self.count_vars or self.count_fn_vars or self.slot_funcs or self.player_forces):
             v = self._count_term(e, f)
             if v is not None:
                 return 'count', v
@@ -965,6 +973,11 @@ class _Analysis(object):
                             texts.extend(t for t in map(self._text, x.kids) if t)
                         if x.name in ENDS:
                             labels.add(ENDS[x.name])
+                            for a in x.kids:
+                                t = self._text(a)
+                                if t and RX_SINGLE.search(t):
+                                    labels.add(SP_MESSAGE)
+                                    self._lock_message = self._lock_message or bool(RX_LOCK_MESSAGE.search(t))
                         elif x.name == 'Player' and len(x.kids) == 1 and (_int(x.kids[0]) or 0) < 0:
                             labels.add(CRASH)
                         elif x.name in TRIGGER_OFF and len(x.kids) == 1 and x.kids[0].op == 'name':
