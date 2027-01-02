@@ -48,6 +48,15 @@ def insert_missing(line_list):
 
 
 def complete_lines(line_list):
+    try:
+        from doctor.mpq import blood_native
+        r = blood_native.buttonpos_complete(line_list)
+    except Exception:
+        r = None
+    if r is not None:
+        for i, new in r:
+            line_list[i] = new
+        return len(r)
     n = 0
     for i, line in enumerate(line_list):
         if '=' not in line or line.startswith('[') or line.lstrip().startswith(('//', ';')):
