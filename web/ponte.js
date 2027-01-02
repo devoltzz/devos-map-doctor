@@ -13,10 +13,9 @@
   let newVersion = false;
   const reads = new Map();
   const lost = new Set();
-  const GONE = 'This file is gone: the engine that kept it in memory was restarted (a cancel or a crash). ' +
-    'Run the action again.';
-  const BROKE = 'The engine stopped: the browser most likely ran out of the memory it gives a page for this map. ' +
-    'The program for Windows or Linux has no such limit (Download on GitHub).';
+  const GONE = 'This file is gone: the engine restarted. Run the action again.';
+  const BROKE = 'The engine stopped: the browser probably ran out of memory for this map. ' +
+    'The desktop program has no such limit (Download on GitHub).';
   let next = 0;
   const NEW_VERSION = 'A new version of the Doctor is ready: reload the page to use it.';
 
@@ -44,7 +43,14 @@
 
   function spawn(key) {
     if (newVersion) return stale();
-    const w = new Worker('worker.js', { type: 'module' });
+    let w;
+    try { w = new Worker('worker.js', { type: 'module' }); }
+    catch (e) {
+      const rec = { error: e, ready: Promise.reject(e),
+        w: { postMessage: () => {}, terminate: () => {} } };
+      rec.ready.catch(() => {});
+      return rec;
+    }
     let ok, bad;
     const rec = { w, ready: new Promise((a, b) => { ok = a; bad = b; }) };
     rec.ready.catch(() => {});
@@ -99,7 +105,7 @@
   function request(key, msg) {
     const rid = 'r' + (++next);
     const rec = worker(key);
-    if (rec.stale) return Promise.reject(new Error(NEW_VERSION));
+    if (rec.stale || rec.error) return Promise.reject(rec.error || new Error(NEW_VERSION));
     return new Promise((resolve, reject) => {
       reads.set(rid, { key, resolve, reject });
       rec.w.postMessage(Object.assign({ rid }, msg));
@@ -150,7 +156,7 @@
   function tooBig(file) {
     if (file.size <= SIZE_LIMIT) return false;
     say(file.name + ' is ' + mb(file.size) + ': maps above ' + mb(SIZE_LIMIT) + ' need more memory than a browser ' +
-      'gives a page. Use the program for Windows or Linux (Download on GitHub).', { bad: true, sticky: true,
+      'gives a page. Use the desktop program (Download on GitHub).', { bad: true, sticky: true,
       actions: CONFIG.repository ? [['Open GitHub', () => window.open('https://github.com/' + CONFIG.repository +
         '/releases/latest', '_blank', 'noopener')]] : [] });
     return true;
@@ -248,6 +254,7 @@
     const line = document.createElement('div');
     line.id = 'webMemory';
     line.className = 'muted';
+    line.setAttribute('role', 'note');
     line.style.cssText = 'font-size: 12px; margin-top: 4px;' + (over ? ' color: var(--warn);' : '');
     const add = (text, tag) => { const e = document.createElement(tag || 'span'); e.textContent = text; line.appendChild(e); return e; };
     add('Memory in this browser:', 'b');
@@ -259,7 +266,7 @@
     });
     if (over) {
       add('. ');
-      add('A browser gives a page about 2 GB: a job above it will most likely stop half way. The program for Windows or Linux has no such limit.');
+      add('A page gets about 2 GB in a browser: a job above that may stop. The desktop program has no such limit.');
     }
     const badges = document.getElementById('badges');
     if (badges && badges.parentNode) badges.parentNode.insertBefore(line, badges.nextSibling); else view.prepend(line);
@@ -267,7 +274,8 @@
 
   async function askMemory(need) {
     const title = 'This may need about ' + need + ' MB of memory';
-    const body = 'A browser gives a page about 2 GB, so this will most likely stop half way. The estimate is on the safe side: some maps need much less. The program for Windows or Linux has no such limit.';
+    const body = 'A page gets about 2 GB in a browser, so this will probably stop half way. The estimate is on the ' +
+      'safe side: some maps need much less. The desktop program has no such limit.';
     if (typeof window.dialog === 'function') {
       const p = document.createElement('p');
       p.textContent = body;
@@ -300,7 +308,8 @@
     delete job.quiet;
     const need = memoryNeed(task, job);
     if (need > (allowed ? MEMORY_HARD : MEMORY_BUDGET)) {
-      const ev = { type: 'error', job: id, message: 'This needs about ' + need + ' MB of memory and a browser gives a page about 2 GB: it would stop half way. The program for Windows or Linux has no such limit (Download on GitHub).' };
+      const ev = { type: 'error', job: id, message: 'This needs about ' + need + ' MB of memory; a page gets about ' +
+        '2 GB in a browser and it would stop half way. The desktop program has no such limit (Download on GitHub).' };
       setTimeout(() => (silent ? silent.resolve(ev) : emit(ev)), 0);
       return id;
     }
@@ -346,9 +355,25 @@
     open_url: async url => { if (/^https:\/\//.test(url)) window.open(url, '_blank', 'noopener'); return true; },
     report_problem: async (title, body) => {
       if (!CONFIG.repository) return false;
-      const q = new URLSearchParams({ title: title.slice(0, 200), body: body.slice(0, 6000) });
-      window.open('https://github.com/' + CONFIG.repository + '/issues/new?' + q, '_blank', 'noopener');
-      return true;
+      const base = 'https://github.com/' + CONFIG.repository + '/issues/new?';
+      const head = String(title || '').trim().slice(0, 200);
+      const full = String(body || '');
+      let text = full.slice(0, 6000);
+      let cut = full.length > text.length;
+      const urlFor = t => base + new URLSearchParams({ title: head, body: t });
+      let url = urlFor(text);
+      if (url.length > 7600) {
+        cut = true;
+        let lo = 0, hi = text.length;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (urlFor(text.slice(0, mid)).length <= 7600) lo = mid; else hi = mid - 1;
+        }
+        text = text.slice(0, lo);
+        url = urlFor(text);
+      }
+      window.open(url, '_blank', 'noopener');
+      return cut ? { cut: true } : true;
     },
     start: (task, params) => startVisible(task, params),
     cancel: async id => {
@@ -397,11 +422,21 @@
     saveBytes,
   };
 
+  const DROP = /\.(?:w3[xmn]|xw3x|xmpq|mix|asi|dll|mpq|w3mod)$/i;
   document.addEventListener('drop', e => {
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f && /\.(w3[xmn]|xw3x|xmpq|mix|asi|dll|mpq|w3mod)$/i.test(f.name) && !tooBig(f)) {
-      emit({ type: 'dropped', path: addPicked(f, '/maps') });
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    const target = e.target;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+        (target.closest && target.closest('.overlay')))) return;
+    e.preventDefault();
+    const f = files[0];
+    if (!DROP.test(f.name)) {
+      say('Not a Warcraft III map or art package: choose a .w3x, .w3m, .w3n, .xw3x or a package.', { bad: true });
+      return;
     }
+    if (files.length > 1) say('Drop one map at a time. Use Several maps for a queue.');
+    if (!tooBig(f)) emit({ type: 'dropped', path: addPicked(f, '/maps') });
   });
 
   function adapt() {
@@ -416,7 +451,7 @@
     }
     for (const p of document.querySelectorAll('#welcome .drop p.faint')) {
       if (/next to it/.test(p.textContent)) {
-        p.textContent = 'Your map never leaves your computer and is never changed: results come back as downloads.';
+        p.textContent = 'Your map never leaves your computer. Results come back as downloads; the original is never changed.';
       }
     }
     const ua = navigator.userAgent;
@@ -424,8 +459,8 @@
       (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
     const safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox|FxiOS|CriOS/.test(ua);
     if (mobile || safari) {
-      setTimeout(() => say('Made for Chrome, Edge and Firefox on a computer: here the Doctor may be slow or stop ' +
-        'on big maps.', { sticky: true }), 500);
+      setTimeout(() => say('Best on Chrome, Edge or Firefox on a desktop: here big maps may be slow or fail.',
+        { sticky: true }), 500);
     }
   }
 
