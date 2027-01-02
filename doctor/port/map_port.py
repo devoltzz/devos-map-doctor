@@ -14,6 +14,7 @@ from doctor.port import fast_rx as re
 from doctor.mpq import mpqread
 from doctor.app import job_progress
 from doctor.port import new
+from doctor.port import layer
 from doctor.port import dead_type
 from doctor.port import fdf_larga
 
@@ -2627,6 +2628,13 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         raw_data, forma = map_script(a, extract, os.path.join(root, 'scripts'), log)
         details['forma'] = forma
         body_text = re.sub(r'\r(?!\n)', '\n', open(raw_data, 'rb').read().decode('latin-1'))
+        body_text, previous_layer = layer.previous_layer_blocks(body_text)
+        if previous_layer is not None:
+            _writes(raw_data, body_text.encode('latin-1'))
+            log('2. script: previous port layer found in the map; it is replaced by the new one (%d global line(s), '
+                '%d function line(s) from the old layer)' %
+                (len((previous_layer.get('globals_block') or '').split('\n')),
+                 len((previous_layer.get('functions') or '').split('\n'))))
         lua, raw_data, body_text = lua_route(a, raw_data, body_text, os.path.join(root, 'scripts'), log)
         if only_lua and not lua:
             details['no_lua'] = True
@@ -2680,6 +2688,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
             log('4. %d unit model(s) the Lua tables set at run time get a carrier unit type' % len(lua_models))
         r = recipe(root, raw_data, diag, blz, listing, heading, added_models=lua_models,
                    carrier=_pair.get('KK_CAR_LIGADO') == 'true')
+        r.PREVIOUS_LAYER = previous_layer
         if _pair.get('KK_UI_LARGA') == 'true':
             r.FDF_INFO = fdf_larga.collect(extract)
         else:
@@ -2688,6 +2697,7 @@ def map_port(map_path, work, output=None, stats=None, heading=None, log=print, p
         if r.FDF_LARGA:
             log('4. FDF wide screen: %d template(s) use the fixed 16:9 layout centred in the window'
                 % len(r.FDF_INFO['layout']))
+            r.UI_NATIVE_AUTO = True
         r.MEMORY_LEVEL = memory_hacks
         if main_on_load:
             r.DEFERRED_MAIN = False
