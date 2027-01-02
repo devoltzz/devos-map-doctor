@@ -1878,11 +1878,11 @@ def _e(x):
     return html.escape(str(x), quote=True)
 
 
-def _table(title, cols, rows, empty='Nothing found in the script.'):
+def _table(title, cols, rows, empty='None found in the map.'):
     s = '<section><h2>%s</h2>' % _e(title)
     if not rows:
         return s + '<p class="none">%s</p></section>' % _e(empty)
-    head = ''.join('<th>%s</th>' % _e(c) for c in cols)
+    head = ''.join('<th scope="col">%s</th>' % _e(c) for c in cols)
     body = ''.join('<tr>%s</tr>' % ''.join('<td>%s</td>' % _e(v).replace('\n', '<br>') for v in r) for r in rows)
     return s + '<div class="scroll"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div></section>' % (
         head, body)
@@ -1890,25 +1890,40 @@ def _table(title, cols, rows, empty='Nothing found in the script.'):
 
 PAGE = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>@@TITLE@@ - player guide</title><style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{max-width:72rem;margin:auto;padding:1.3rem;background:#11181c;
-color:#e8f0ee;font:16px/1.5 system-ui,sans-serif}header{border-bottom:1px solid #536363;padding-bottom:1rem}
-h1{font-size:clamp(1.7rem,5vw,3rem);margin:.2em 0}h2{color:#aeebc5}input,button,select{font:inherit;padding:.35rem .55rem}
-section{margin-block:2rem}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.92em}
-th,td{text-align:left;vertical-align:top;padding:.45rem;border-bottom:1px solid #435352}th{background:#263534}
-.none{color:#93a5a2}#viewport{overflow:auto;width:min(100%,40rem);aspect-ratio:1;margin-top:.6rem;
-border:1px solid #617370}#map{position:relative;width:100%;height:100%;background:#172a2c}
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{max-width:72rem;margin:auto;padding:clamp(.9rem,2.5vw,1.6rem);background:#11181c;color:#e8f0ee;
+font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2{line-height:1.2;text-wrap:balance}h1{font-size:clamp(1.7rem,5vw,3rem);margin:.25em 0 .15em;overflow-wrap:anywhere}
+h2{color:#aeebc5;border-bottom:1px solid #2f4443;padding-bottom:.25rem}
+a{color:#9fd2ff}a:hover{color:#c8e6ff}
+header{border-bottom:1px solid #536363;padding-bottom:1rem}
+input,button,select{font:inherit;padding:.4rem .55rem;border-radius:.3rem;border:1px solid #536363;background:#172427;color:inherit}
+button{cursor:pointer}button:hover{border-color:#9fd2ff}
+input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #9fd2ff;outline-offset:2px}
+section{margin-block:2.4rem}.scroll{overflow:auto;border:1px solid #354b4a;border-radius:.4rem}
+table{width:100%;border-collapse:collapse;font-size:.92em}
+th,td{text-align:left;vertical-align:top;padding:.5rem .6rem;border-bottom:1px solid #435352}
+th{background:#263534;position:sticky;top:0;z-index:1;white-space:nowrap}
+tbody tr:hover{background:#162225}
+.none{color:#93a5a2;font-style:italic}
+#viewport{overflow:auto;width:min(100%,40rem);aspect-ratio:1;margin-top:.6rem;border:1px solid #617370;border-radius:.4rem}
+#map{position:relative;width:100%;height:100%;background:#172a2c}
 #map img,#pins{position:absolute;inset:0;width:100%;height:100%}#map img{image-rendering:pixelated}
 #map.grid{background-image:linear-gradient(#2c4245 1px,transparent 1px),linear-gradient(90deg,#2c4245 1px,transparent 1px);
 background-size:10% 10%}.pin{position:absolute;transform:translate(-50%,-50%);border:1px solid #fff;padding:0;
-width:.8rem;height:.8rem;border-radius:100%;background:#e8b36b;cursor:pointer}.pin[data-kind="Shop"]{background:#8ee9a5}
+width:.8rem;height:.8rem;border-radius:100%;background:#e8b36b;cursor:pointer}
+.pin:hover,.pin:focus-visible{transform:translate(-50%,-50%) scale(1.35);z-index:2}
+.pin[data-kind="Shop"]{background:#8ee9a5}
 .pin[data-kind="Hero"]{background:#ff8f8f}.pin[data-kind="Trigger region"]{background:#c9b6ff}
 .pin[data-kind="Item"]{background:#7dd5ff}.pin[data-kind="Contact"]{background:#ffe066}
 .pin[data-kind="NPC"]{background:#f2a6e8}.pin[data-kind="Camp"]{background:#b07a4f;width:.6rem;height:.6rem}.pin[data-kind="Boss"]{background:#ff5050}#places button{display:block;margin:.2rem 0;text-align:left}
-footer{margin-top:3rem;color:#93a5a2;font-size:.85em}[hidden]{display:none!important}
+details summary{cursor:pointer;margin-top:.5rem}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #2f4443;color:#93a5a2;font-size:.85em}
+[hidden]{display:none!important}@media (pointer:coarse){.pin{width:1.1rem;height:1.1rem}}
 </style></head><body><header><small>PLAYER GUIDE</small><h1>@@TITLE@@</h1>
 <label for="search">Search the guide</label> <input id="search" type="search" placeholder="Name, raw code or word">
 <p id="found" role="status"></p></header>@@ATLAS@@<main>@@BODY@@</main>
-<footer>Read from the map's own script and data by Devo's Map Doctor. Nothing here was played: check before you trust a
+<footer>Generated by Devo's Map Doctor from the map's own script and data. Not played in game: check before you trust a
 route.</footer><script id="pin-data" type="application/json">@@PINS@@</script><script>
 const q=document.querySelector('#search');const rows=[...document.querySelectorAll('tbody tr')].map(r=>[r,r.textContent.toLowerCase()]);
 q.oninput=()=>{const v=q.value.trim().toLowerCase();let n=0;for(const [r,t] of rows){r.hidden=!!v&&!t.includes(v);if(!r.hidden)n++}
