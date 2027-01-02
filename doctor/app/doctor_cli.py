@@ -144,12 +144,18 @@ containers (.xw3x map, .xmpq pack) are unpacked automatically and read the same 
 
 Steps of fix / editor (none given: the defaults the window ticks for this map; --no-<step> drops one):
   --unprotect --fake-files --listfile --ids --data --script-back --editor-files --counts --doodads
-  --gui-triggers --script-objects --safe-units
+  --gui-triggers --script-objects --safe-units --identical-textures
   --jrp-open (KK CAME container: open the JRP1 models and textures; on by default)
   --keep-platform-data (KK CAME container: also keep the platform loader and the encrypted container, so the copy
                         still starts on the KK platform; off by default, adds to the default steps; about twice as big)
   --ehta-lua (KK CAME container: open the Lua game of the EHTA package into readable .lua files under ehta\\; on by
               default)
+  --platform (turn off the StarWE/MemHack platform integrity check)
+  --xor-art (decode the models and textures under the platform plugin 16-byte XOR)
+  --webp-art (convert textures stored as WebP images to real BLP/TGA)
+  --xm-unpack --xm-keep-package --xm-open --xm-script (xmload maps: unpack game.pkg, keep it too, open encrypted
+              files, or restore the real script)
+  --lua-reforged (replace the DLL Reforged cannot load with the Port's Lua route)
 Extras of fix / editor (fix turns on by itself the ones the window ticks when its check finds them: --models
   --model-names --data-pointers --kk-textures --green-icons --console-sides --fix-attributes --fix-graphics-modes
   --fix-requirements --fix-model-paths --fix-fdf --strip-comment-blocks; --no-<extra> leaves one out; the others are
@@ -199,7 +205,13 @@ STEP_FLAGS = {'mpq': 'unprotect', 'fake_list': 'fake-files', 'fake_list': 'fake-
               'safe_units': 'safe-units',
               'readable_names': 'readable-names', 'readable_names': 'readable-names',
               'jrp_open': 'jrp-open', 'keep_platform_data': 'keep-platform-data',
-              'ehta_lua': 'ehta-lua'}
+              'ehta_lua': 'ehta-lua',
+              'platform': 'platform', 'platform': 'platform',
+              'xor_art': 'xor-art', 'webp_art': 'webp-art',
+              'xm_unpack': 'xm-unpack', 'xm_unpack': 'xm-unpack',
+              'xm_keep_package': 'xm-keep-package', 'xm_keep_package': 'xm-keep-package',
+              'xm_open': 'xm-open', 'xm_open': 'xm-open',
+              'xm_script': 'xm-script', 'lua_reforged': 'lua-reforged'}
 ADDON_STEPS = frozenset(['keep-platform-data'])
 EXTRA_FLAGS = {
     'models': 'models',
@@ -360,6 +372,8 @@ def pick_extras(action, opts):
         extras['portraits'] = opts['portraits']
     if (opts.get('shrink-models') is True or opts.get('shrink-models-lossy') is True) and action == 'fix':
         extras['shrink_models'] = {'lossy': opts.get('shrink-models-lossy') is True}
+    if opts.get('lobby-image') is True:
+        raise UsageError('--lobby-image needs =<picture>')
     if isinstance(opts.get('lobby-image'), str) and action == 'fix':
         if not os.path.isfile(opts['lobby-image']):
             raise UsageError('no such picture: %s' % opts['lobby-image'])
@@ -815,6 +829,8 @@ def build_job(command, pos, opts, run):
             extras = dict(default_extras(pos[1], opts, run), **extras)
         job = {'task': command, 'map': pos[1], 'options': pick_steps(opened['steps'], command, opts),
                'extras': extras}
+        if command == 'fix' and opts.get('plugin') is True:
+            raise UsageError('--plugin needs =<file>')
         if command == 'fix' and isinstance(opts.get('plugin'), str):
             if not os.path.isfile(opts['plugin']):
                 raise UsageError('--plugin: no such file: %s' % opts['plugin'])
@@ -824,21 +840,29 @@ def build_job(command, pos, opts, run):
         return command, job
     if command == 'port':
         need(pos, 2, '<map>')
-        packages = [p for p in str(opts.get('package') or '').split(',') if p] if opts.get('package') else []
+        if opts.get('package') is True:
+            raise UsageError('--package needs =<art packages>')
+        if opts.get('to') is True:
+            raise UsageError('--to needs =<version>')
+        packages = [p for p in opts['package'].split(',') if p] if isinstance(opts.get('package'), str) else []
         return 'port', {'task': 'port', 'map': pos[1], 'packages': packages,
-                        'memory': not opts.get('keep-memory'), 'icons': opts.get('icons') is not False,
-                        'textures': opts.get('textures') is not False, 'balance': bool(opts.get('balance-numbers')),
+                        'memory': opts.get('keep-memory') is not True, 'icons': opts.get('icons') is not False,
+                        'textures': opts.get('textures') is not False,
+                        'balance': opts.get('balance-numbers') is True,
                         'strip_indent': opts.get('strip-indent') is True,
-                        'game_files': bool(opts.get('remove-game-files')), 'lossy': bool(opts.get('lossy')),
-                        'classic': bool(opts.get('classic-effects')),
-                        'on_load': bool(opts.get('start-on-loading-screen')),
-                        'b0': not opts.get('keep-b0'),
+                        'game_files': opts.get('remove-game-files') is True,
+                        'lossy': opts.get('lossy') is True,
+                        'classic': opts.get('classic-effects') is True,
+                        'on_load': opts.get('start-on-loading-screen') is True,
+                        'b0': opts.get('keep-b0') is not True,
                         'editor_copy': opts.get('editor-copy') is True,
                         'tmo': tmo_choice(opts),
                         'to': opts.get('to') if isinstance(opts.get('to'), str) else ''}
     if command == 'check':
         need(pos, 2, '<map>')
         job = {'task': 'reforged', 'map': pos[1]}
+        if opts.get('game') is True:
+            raise UsageError('--game needs =<version>')
         game = opts.get('game') if isinstance(opts.get('game'), str) else \
             opts.get('version') if isinstance(opts.get('version'), str) else None
         if game:
@@ -910,6 +934,8 @@ def build_job(command, pos, opts, run):
             if opts.get('only') is True:
                 raise UsageError('--only needs =<group>[,<group>...]')
             only = [x for x in str(opts['only']).split(',') if x] if isinstance(opts.get('only'), str) else None
+            if opts.get('quality') is True:
+                raise UsageError('--quality needs =best, =fast or =large')
             quality = opts.get('quality') if isinstance(opts.get('quality'), str) else 'best'
             if quality not in ('best', 'fast', 'large'):
                 raise UsageError('--quality=best, --quality=fast or --quality=large')
@@ -930,6 +956,8 @@ def build_job(command, pos, opts, run):
         source = opts.get('source') is True
         every = opts.get('all') is True or opts.get('models') is True or source
         need(pos, 2 if every else 3, '<map>' if every else '<map> <name> (or --all, --models, --source)')
+        if opts.get('to') is True:
+            raise UsageError('--to needs =<folder>')
         folder = os.path.abspath(opts['to']) if isinstance(opts.get('to'), str) else \
             os.path.splitext(os.path.abspath(pos[1]))[0] + ('_models' if opts.get('models') is True else
                                                             '_source' if source else '_files')
@@ -946,6 +974,8 @@ def build_job(command, pos, opts, run):
         return 'extract', {'task': 'extract', 'map': pos[1], 'names': pos[2:], 'folder': folder}
     if command == 'script':
         need(pos, 2, '<map>')
+        if opts.get('to') is True:
+            raise UsageError('--to needs =<file>')
         if opts.get('lua') is True:
             return 'script lua', {'task': 'script_lua', 'map': pos[1]}
         return 'script', {'task': 'script', 'map': pos[1]}
@@ -969,6 +999,10 @@ def build_job(command, pos, opts, run):
         return 'compare', {'task': 'compare', 'map': pos[1], 'other': pos[2]}
     if command == 'export-models':
         need(pos, 2, '<map> [<map>...]')
+        if opts.get('to') is True:
+            raise UsageError('--to needs =<file.zip>')
+        if opts.get('target') is True:
+            raise UsageError('--target needs =reforged, =reforged204 or =classic')
         target = opts.get('target') if isinstance(opts.get('target'), str) else 'reforged'
         if target not in ('reforged', 'reforged204', 'classic'):
             raise UsageError('--target=reforged, --target=reforged204 or --target=classic')
@@ -984,6 +1018,8 @@ def build_job(command, pos, opts, run):
                                  'target': target, 'zip': out}
     if command == 'diagnose':
         need(pos, 2, '<map>')
+        if opts.get('all') is True and opts.get('init') is True:
+            raise UsageError('diagnose takes --all or --init, not both')
         mode = 'all' if opts.get('all') is True else 'init' if opts.get('init') is True else 'entry'
         return 'diagnose', {'task': 'diag_make', 'map': pos[1], 'mode': mode}
     if command == 'replay':
@@ -992,6 +1028,8 @@ def build_job(command, pos, opts, run):
         return 'replay', {'task': 'replay_read', 'file': os.path.abspath(pos[1])}
     if command == 'save':
         need(pos, 2, '<file.w3z|file.w3v>')
+        if opts.get('to') is True:
+            raise UsageError('--to needs =<folder>')
         folder = os.path.abspath(opts['to']) if isinstance(opts.get('to'), str) else None
         return 'save', {'task': 'save_read', 'file': os.path.abspath(pos[1]), 'folder': folder}
     if command == 'savecode' and savecode_on():
@@ -1032,6 +1070,8 @@ def build_job(command, pos, opts, run):
     if command == 'crash':
         if len(pos) == 1:
             return 'crash list', {'task': 'crash_list'}
+        if opts.get('map') is True:
+            raise UsageError('--map needs =<map>')
         mapa = opts.get('map') if isinstance(opts.get('map'), str) else None
         return 'crash', {'task': 'crash_read', 'file': os.path.abspath(pos[1]), 'map': mapa, 'check_map': bool(mapa)}
     raise UsageError('unknown command %r' % command)
@@ -1137,14 +1177,14 @@ _STEP_NAMES = sorted(set(STEP_FLAGS.values()) | {'data', 'identical-textures'})
 
 
 def tmo_choice(opts):
+    save = opts.get('tmo-save')
+    if save is True:
+        raise UsageError('--tmo-save needs =local or =server')
+    if save is not None and save not in ('local', 'server'):
+        raise UsageError('--tmo-save: local or server')
     if opts.get('tmo') is False:
         return 'off'
-    save = opts.get('tmo-save')
-    if save is None:
-        return 'auto'
-    if save not in ('local', 'server'):
-        raise UsageError('--tmo-save: local or server')
-    return save
+    return save if save is not None else 'auto'
 
 
 def _steps():
@@ -1538,6 +1578,50 @@ def allowed_options(command):
     return set(spec[2] if spec else ()) | set(ALIASES.get(command) or ()) | set(GLOBAL_OPTIONS)
 
 
+_OPTION_KINDS = None
+
+
+def _option_kinds():
+    global _OPTION_KINDS
+    if _OPTION_KINDS is None:
+        flags, values, flex, repeats = set(GLOBAL_OPTIONS), set(), set(), set()
+        flags.discard('version')
+        for _name, _usage, options, _result in CONTRACT:
+            for k, v in options.items():
+                kind = v.get('kind')
+                if kind in ('flag', 'step'):
+                    flags.add(k)
+                elif kind == 'value':
+                    values.add(k)
+                elif kind == 'flag-or-value':
+                    flex.add(k)
+                elif kind == 'repeat':
+                    repeats.add(k)
+        _OPTION_KINDS = (flags, values, flex, repeats)
+    return _OPTION_KINDS
+
+
+def validate_option_values(pos, opts):
+    flags, values, flex, repeats = _option_kinds()
+    for k, v in opts.items():
+        if k == 'version':
+            if not (isinstance(v, bool) or (isinstance(v, str) and pos and pos[0] == 'check')):
+                raise UsageError('--version takes no value' if pos and pos[0] != 'check' else
+                                 '--version= is only for check (use --game=<version>)')
+        elif k in values:
+            if not isinstance(v, str):
+                raise UsageError('--%s needs =<value>' % k)
+        elif k in repeats:
+            if not isinstance(v, list) or any(not isinstance(x, str) for x in v):
+                raise UsageError('--%s takes <key>=<value>' % k)
+        elif k in flex:
+            if not (isinstance(v, bool) or isinstance(v, str)):
+                raise UsageError('--%s takes no value or =<value>' % k)
+        elif k in flags:
+            if not isinstance(v, bool):
+                raise UsageError('--%s takes no value' % k)
+
+
 def outcome_code(command, r):
     if 'outcome' in (r or {}):
         return OUTCOME_CODE.get(r['outcome'], 1)
@@ -1620,21 +1704,21 @@ def main(argv, window, version=''):
         if '--json' in argv:
             print_json(failure(version, '', str(e), 'usage', 2))
         return 2
-    as_json = bool(opts.get('json'))
+    as_json = opts.get('json') is True
     if opts.get('json-schema') is True or (pos and pos[0] == 'schema'):
         print_json(contract(version))
         return 0
-    if opts.get('version') is True or (opts.get('version') and not (pos and pos[0] == 'check')):
+    if opts.get('version') is True:
         if as_json:
             print_json({'schema': JSON_SCHEMA, 'doctor_version': version, 'command': 'version', 'exit_code': 0})
         else:
             print(version)
         return 0
-    if opts.get('help') or not pos:
+    if opts.get('help') is True or not pos:
         sys.stdout.write(usage_text().replace('{version}', version))
-        return 0 if opts.get('help') else 2
+        return 0 if opts.get('help') is True else 2
     asked = ' '.join(pos[:2]) if pos[0] == 'translation' and len(pos) > 1 else pos[0]
-    out = Out(bool(opts.get('quiet')) or bool(opts.get('json')) and not sys.stderr.isatty())
+    out = Out(opts.get('quiet') is True or (as_json and not sys.stderr.isatty()))
     if version and not os.environ.get('DOCTOR_CACHE'):
         os.environ['DOCTOR_CACHE'] = doctor_app.cache_folder(version)
 
@@ -1666,6 +1750,7 @@ def main(argv, window, version=''):
         return 1
 
     try:
+        validate_option_values(pos, opts)
         command, job = build_job(pos[0], pos, opts, run)
         asked = command
         allowed = allowed_options(command)
@@ -1710,7 +1795,7 @@ def main(argv, window, version=''):
     finally:
         sys.stdout = real
     sys.stdout.flush()
-    if not opts.get('quiet') and not opts.get('json'):
+    if opts.get('quiet') is not True and not as_json:
         sys.stderr.write('(%.1f s)\n' % (time.time() - t0))
     return outcome_code(command, r)
 
