@@ -310,7 +310,10 @@ def audit(map_file_path, script=None, folders=None, sounds=False, with_game=True
             if r:
                 where[k] = 'game'
                 if copiar_jogo_alt and os.path.splitext(p)[1].lower() in ('.blp', '.tga') and jg.c.resolve(p) is None:
-                    jogo_alt[k] = r
+                    alt_root = os.path.splitext(r.rsplit(':', 1)[-1].replace('\\', '/').lower())[0]
+                    ped_root = os.path.splitext(p.replace('\\', '/').lower())[0]
+                    if alt_root != ped_root:
+                        jogo_alt[k] = r
                 continue
         root, ext = os.path.splitext(p)
         trunk = root.rsplit(B, 1)[-1].lower()
