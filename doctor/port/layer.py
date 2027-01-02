@@ -671,21 +671,138 @@ MINI_INJECAO = (('//@@CAMADA_INLINE_NATIVES_INI', '//@@CAMADA_INLINE_NATIVES_FIM
                 ('//@@CAMADA_INLINE_FUNCTIONS_INI', '//@@CAMADA_INLINE_FUNCTIONS_FIM'))
 
 
-def sem_camada_anterior(body_text):
+def previous_layer_blocks(body_text):
+    unclosed = {}
+    for hash_key, (begin, end_pos) in (('natives', MINI_INJECAO[0]), ('globals_block', MINI_INJECAO[1]),
+                                       ('functions', MINI_INJECAO[2])):
+        unclosed[begin] = (hash_key, end_pos)
     output = []
+    sections = {}
     inside = None
+    hash_key = None
+    buf = []
     for line in body_text.split('\n'):
         s = line.strip(' \t\r')
         if inside is None:
-            for begin, end_pos in MINI_INJECAO:
-                if s == begin:
-                    inside = end_pos
-                    break
+            if s in unclosed:
+                hash_key, inside = unclosed[s]
+                buf = []
             else:
                 output.append(line)
         elif s == inside:
+            sections[hash_key] = '\n'.join(x.rstrip('\r') for x in buf)
             inside = None
-    return '\n'.join(output)
+            hash_key = None
+            buf = []
+        else:
+            buf.append(line)
+    if inside is not None:
+        return body_text, None
+    if not sections:
+        return body_text, None
+    return '\n'.join(output), sections
+
+
+def sem_camada_anterior(body_text):
+    clean, _sections = previous_layer_blocks(body_text)
+    return clean
+
+
+RX_LAYER_FUNCTION_TEXT = re.compile(
+    r'(?ms)^[ \t]*(?:constant[ \t]+)?function[ \t]+([A-Za-z_]\w*)[ \t]+takes\b.*?'
+    r'^[ \t]*endfunction[ \t]*(?://[^\n]*)?$')
+RX_LAYER_IDENT = re.compile(r'[A-Za-z_]\w*')
+
+
+def _layer_sections(body_text):
+    out = {}
+    for hash_key, (begin, end_pos) in MARKS.items():
+        i = body_text.find(begin)
+        j = body_text.find(end_pos)
+        if i < 0 or j < i:
+            return {}
+        out[hash_key] = body_text[i + len(begin):j]
+    return out
+
+
+def _layer_definitions(global_block, functions_block):
+    functions = {}
+    func_order = []
+    for m in RX_LAYER_FUNCTION_TEXT.finditer(functions_block or ''):
+        n = m.group(1)
+        if n not in functions:
+            functions[n] = m.group(0)
+            func_order.append(n)
+    globals_block = {}
+    global_order = []
+    for line in (global_block or '').split('\n'):
+        s = line.strip()
+        if not s or s.startswith(('//', 'globals', 'endglobals', 'type ')):
+            continue
+        no_comment = s.split('//')[0].strip()
+        if not RX_GLOBAL.match(no_comment):
+            continue
+        m = re.match(r'^(?:constant\s+)?[A-Za-z_]\w*\s+(?:array\s+)?([A-Za-z_]\w*)', no_comment)
+        if not m:
+            continue
+        n = m.group(1)
+        if n not in globals_block:
+            globals_block[n] = s
+            global_order.append(n)
+    return functions, func_order, globals_block, global_order
+
+
+def recover_previous_map_part(old_keys, base_layer_code, clean_script):
+    if not old_keys:
+        return '', {'functions': [], 'globals_block': []}
+    old_sections = {'globals_block': old_keys.get('globals_block') or '', 'functions': old_keys.get('functions') or ''}
+    base_sections = _layer_sections(base_layer_code or '')
+    if not base_sections:
+        return '', {'functions': [], 'globals_block': []}
+    old_funcs, old_func_order, old_globals, old_global_order = _layer_definitions(
+        old_sections['globals_block'], old_sections['functions']
+    )
+    base_funcs, _base_func_order, bg, _base_global_order = _layer_definitions(
+        base_sections.get('globals_block'), base_sections.get('functions')
+    )
+    candidate_funcs = dict((n, old_funcs[n]) for n in old_func_order if n not in base_funcs)
+    candidate_globals = dict((n, old_globals[n]) for n in old_global_order if n not in bg)
+    if not candidate_funcs and not candidate_globals:
+        return '', {'functions': [], 'globals_block': []}
+    in_use = set(RX_LAYER_IDENT.findall(clean_script or ''))
+    selected_funcs = set(n for n in candidate_funcs if n in in_use)
+    selected_globals = set(n for n in candidate_globals if n in in_use)
+    changed = True
+    while changed:
+        changed = False
+        for n in list(selected_funcs):
+            for x in RX_LAYER_IDENT.findall(candidate_funcs[n]):
+                if x in candidate_funcs and x not in selected_funcs:
+                    selected_funcs.add(x)
+                    changed = True
+                elif x in candidate_globals and x not in selected_globals:
+                    selected_globals.add(x)
+                    changed = True
+        for n in list(selected_globals):
+            for x in RX_LAYER_IDENT.findall(candidate_globals[n]):
+                if x in candidate_funcs and x not in selected_funcs:
+                    selected_funcs.add(x)
+                    changed = True
+                elif x in candidate_globals and x not in selected_globals:
+                    selected_globals.add(x)
+                    changed = True
+    if not selected_funcs and not selected_globals:
+        return '', {'functions': [], 'globals_block': []}
+    line_list = ['// [framework KK] map part recovered from an earlier port: what the new layer no longer generates '
+                 '(for example the map Scripts\\Blizzard.j)']
+    for n in old_global_order:
+        if n in selected_globals:
+            line_list.append(candidate_globals[n])
+    for n in old_func_order:
+        if n in selected_funcs:
+            line_list.append(candidate_funcs[n])
+    return '\n'.join(line_list) + '\n', {'functions': [n for n in old_func_order if n in selected_funcs],
+                                        'globals_block': [n for n in old_global_order if n in selected_globals]}
 
 
 def map_native_declarations(origin):
