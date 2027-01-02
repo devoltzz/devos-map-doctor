@@ -1,4 +1,4 @@
-# Runs the hot name search, the numbered name candidates, the icon twins, the path-prefix literals, the lookup and cross-directory scan, the object-file scrambled-ID scan and the static analysis of runtime_names.file_names in Blood (native/blood_kernels) when its library is there; the same results as the Python without it.
+# Runs the hot name search, the numbered name candidates, the icon twins, the path-prefix literals, the lookup and cross-directory scan, the object-file scrambled-ID scan, the SLK model column and Buttonpos line kernels and the static analysis of runtime_names.file_names in Blood (native/blood_kernels) when its library is there; the same results as the Python without it.
 import collections
 import ctypes
 import os
@@ -15,7 +15,8 @@ DLL = 'blood_kernels.so' if sys.platform.startswith('linux') else 'blood_kernels
 _LOADED_DLL = [None]
 _SYMBOLS = ('bk_ids_embaralhados', 'bk_names_initial')
 _SIMBOLOS_OPCIONAIS = ('bk_runtime_static', 'bk_obj_le', 'bk_obj_escreve', 'bk_names_lookup',
-                        'bk_names_varredura', 'bk_names_numerados', 'bk_names_icones', 'bk_prefixos_caminho')
+                        'bk_names_varredura', 'bk_names_numerados', 'bk_names_icones', 'bk_prefixos_caminho',
+                        'bk_slk_modelos', 'bk_buttonpos_completa')
 
 
 def _paths():
@@ -430,6 +431,80 @@ def obj_le(data, with_levels, with_end):
     flags = (1 if with_levels else 0) | (2 if with_end else 0)
     req = struct.pack('<II', flags, len(data)) + data
     return _call(dll, 'bk_obj_le', req)
+
+
+def slk_models(x_id, x_file, line_list):
+    dll = _dll()
+    if not dll or not hasattr(dll, 'bk_slk_modelos'):
+        return None
+    if not isinstance(x_id, int) or not isinstance(x_file, int) or x_id < 0 or x_file < 0:
+        return None
+    try:
+        line_list = list(line_list)
+        if any(not isinstance(line, str) or '\n' in line for line in line_list):
+            return None
+        data = '\n'.join(line_list).encode('utf-8', 'surrogateescape')
+    except Exception:
+        return None
+    if len(data) > 0xFFFFFFFF:
+        return None
+    req = struct.pack('<III', x_id, x_file, len(data)) + data
+    raw = _call(dll, 'bk_slk_modelos', req)
+    if raw is None or len(raw) < 8:
+        return None
+    status, n = struct.unpack('<II', raw[:8])
+    if status != 0:
+        return None
+    p, out = 8, {}
+    for _ in range(n):
+        if p + 4 > len(raw):
+            return None
+        line = struct.unpack('<I', raw[p:p + 4])[0]
+        p += 4
+        if p + line + 4 > len(raw):
+            return None
+        k = raw[p:p + line].decode('utf-8', 'surrogateescape')
+        p += line
+        line = struct.unpack('<I', raw[p:p + 4])[0]
+        p += 4
+        if p + line > len(raw):
+            return None
+        out[k] = raw[p:p + line].decode('utf-8', 'surrogateescape')
+        p += line
+    return out if p == len(raw) else None
+
+
+def buttonpos_complete(line_list):
+    dll = _dll()
+    if not dll or not hasattr(dll, 'bk_buttonpos_completa'):
+        return None
+    try:
+        line_list = list(line_list)
+        if any(not isinstance(line, str) or '\n' in line for line in line_list):
+            return None
+        data = '\n'.join(line_list).encode('utf-8', 'surrogateescape')
+    except Exception:
+        return None
+    if len(data) > 0xFFFFFFFF:
+        return None
+    req = struct.pack('<I', len(data)) + data
+    raw = _call(dll, 'bk_buttonpos_completa', req)
+    if raw is None or len(raw) < 8:
+        return None
+    status, n = struct.unpack('<II', raw[:8])
+    if status != 0:
+        return None
+    p, out = 8, []
+    for _ in range(n):
+        if p + 8 > len(raw):
+            return None
+        idx, line = struct.unpack('<II', raw[p:p + 8])
+        p += 8
+        if p + line > len(raw):
+            return None
+        out.append((idx, raw[p:p + line].decode('utf-8', 'surrogateescape')))
+        p += line
+    return out if p == len(raw) else None
 
 
 def blood_mod():
