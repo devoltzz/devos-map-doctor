@@ -25,6 +25,13 @@ def models_of(line_list, id_column, model_column):
         return {}, col
     if x_id is None:
         return None, col
+    try:
+        from doctor.mpq import blood_native
+        r = blood_native.slk_models(x_id, x_file, line_list)
+    except Exception:
+        r = None
+    if r is not None:
+        return r, col
     cur_x = cur_y = None
     ids, files = {}, {}
     for line in line_list:
