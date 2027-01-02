@@ -63,6 +63,7 @@ pub(crate) struct Consts {
     r_native: StrId,
     flag: StrId,
     playing: StrId,
+    control_user: StrId,
     convert_slot: StrId,
     count_force: StrId,
     force_add_player: StrId,
@@ -102,6 +103,7 @@ impl Consts {
             "ReloadGameCachesFromDisk",
             "bj_isSinglePlayer",
             "PLAYER_SLOT_STATE_PLAYING",
+            "MAP_CONTROL_USER",
             "ConvertPlayerSlotState",
             "CountPlayersInForceBJ",
             "ForceAddPlayer",
@@ -238,6 +240,7 @@ impl Consts {
             r_native: id("ReloadGameCachesFromDisk"),
             flag: id("bj_isSinglePlayer"),
             playing: id("PLAYER_SLOT_STATE_PLAYING"),
+            control_user: id("MAP_CONTROL_USER"),
             convert_slot: id("ConvertPlayerSlotState"),
             count_force: id("CountPlayersInForceBJ"),
             force_add_player: id("ForceAddPlayer"),
@@ -344,6 +347,7 @@ pub(crate) struct SiteOut {
     pub line: u32,
     pub detection: String,
     pub what: String,
+    vars: Vec<Key>,
 }
 
 pub(crate) struct OtherUse {
@@ -370,9 +374,12 @@ pub(crate) struct Analysis<'a> {
     alias_vars: HashMap<Key, bool>,
     sets: Vec<(Key, Vec<(Option<ExprId>, UnitId)>)>,
     sets_idx: HashMap<Key, usize>,
+    set_stmts: Vec<(Key, Vec<(StmtId, UnitId)>)>,
+    set_stmts_idx: HashMap<Key, usize>,
     slot_funcs: HashSet<StrId>,
     player_forces: HashSet<StrId>,
     count_vars: HashSet<Key>,
+    count_fn_vars: HashSet<(StrId, StrId)>,
     triggers: HashMap<StrId, Vec<Action>>,
     trig_conds: Vec<(StrId, Vec<StrId>)>,
     empty_locals: HashSet<StrId>,
@@ -412,9 +419,12 @@ impl<'a> Analysis<'a> {
             alias_vars: HashMap::default(),
             sets: Vec::new(),
             sets_idx: HashMap::default(),
+            set_stmts: Vec::new(),
+            set_stmts_idx: HashMap::default(),
             slot_funcs: HashSet::default(),
             player_forces: HashSet::default(),
             count_vars: HashSet::default(),
+            count_fn_vars: HashSet::default(),
             triggers: HashMap::default(),
             trig_conds: Vec::new(),
             empty_locals,
@@ -468,6 +478,13 @@ impl<'a> Analysis<'a> {
                         let idx = self.sets.len();
                         self.sets.push((key, vec![(e, uid)]));
                         self.sets_idx.insert(key, idx);
+                    }
+                    if let Some(&idx) = self.set_stmts_idx.get(&key) {
+                        self.set_stmts[idx].1.push((sid, uid));
+                    } else {
+                        let idx = self.set_stmts.len();
+                        self.set_stmts.push((key, vec![(sid, uid)]));
+                        self.set_stmts_idx.insert(key, idx);
                     }
                 }
             }
@@ -533,7 +550,7 @@ impl<'a> Analysis<'a> {
             let x = &ir.exprs[xid as usize];
             match x.op {
                 EOp::Name => {
-                    if x.name == Some(self.c.playing) {
+                    if x.name == Some(self.c.playing) || x.name == Some(self.c.control_user) {
                         return true;
                     }
                 }
@@ -596,7 +613,16 @@ impl<'a> Analysis<'a> {
                 None => return false,
             };
             let key = self.key_for_name(n, f);
-            return self.count_vars.contains(&key);
+            if self.count_vars.contains(&key) {
+                return true;
+            }
+            if let Some(uid) = f {
+                let fnname = self.ir.units[uid as usize].name;
+                if self.count_fn_vars.contains(&(fnname, n)) {
+                    return true;
+                }
+            }
+            return false;
         }
         self.count_call(eid, f)
     }
@@ -803,15 +829,24 @@ impl<'a> Analysis<'a> {
         self.slot_funcs = slot;
         self.player_forces = self.compute_player_forces();
         let mut kinds: HashMap<Key, u8> = HashMap::default();
+        let mut fn_vars: HashSet<(StrId, StrId)> = HashSet::default();
         for uid in 0..ir.units.len() as UnitId {
             let mut conds = Vec::new();
-            self.counts_walk(uid, ir.units[uid as usize].body, &mut conds, &mut kinds);
+            let mut fn_kinds: HashMap<StrId, u8> = HashMap::default();
+            self.counts_walk(uid, ir.units[uid as usize].body, &mut conds, &mut kinds, &mut fn_kinds);
+            let fnname = ir.units[uid as usize].name;
+            for (sn, m) in fn_kinds {
+                if (m & KIND_OTHER) == 0 && (m & (KIND_INC | KIND_COUNT)) != 0 {
+                    fn_vars.insert((fnname, sn));
+                }
+            }
         }
         self.count_vars = kinds
             .into_iter()
             .filter(|(_k, m)| (*m & KIND_OTHER) == 0 && (*m & (KIND_INC | KIND_COUNT)) != 0)
             .map(|(k, _m)| k)
             .collect();
+        self.count_fn_vars = fn_vars;
     }
 
     fn inc_pair(&self, v: ExprId, sname: StrId) -> bool {
@@ -826,7 +861,14 @@ impl<'a> Analysis<'a> {
         (is_name(a) && is_one(b)) || (is_one(a) && is_name(b))
     }
 
-    fn counts_walk(&self, f: UnitId, block: BlockId, conds: &mut Vec<ExprId>, kinds: &mut HashMap<Key, u8>) {
+    fn counts_walk(
+        &self,
+        f: UnitId,
+        block: BlockId,
+        conds: &mut Vec<ExprId>,
+        kinds: &mut HashMap<Key, u8>,
+        fn_kinds: &mut HashMap<StrId, u8>,
+    ) {
         let ir = self.ir;
         let unit = &ir.units[f as usize];
         for &sid in &ir.blocks[block as usize] {
@@ -835,19 +877,20 @@ impl<'a> Analysis<'a> {
                 for &(c, b) in &s.branches {
                     if let Some(c) = c {
                         conds.push(c);
-                        self.counts_walk(f, b, conds, kinds);
+                        self.counts_walk(f, b, conds, kinds, fn_kinds);
                         conds.pop();
                     } else {
-                        self.counts_walk(f, b, conds, kinds);
+                        self.counts_walk(f, b, conds, kinds, fn_kinds);
                     }
                 }
             } else if s.op == SOp::Loop {
                 if let Some(b) = s.body {
-                    self.counts_walk(f, b, conds, kinds);
+                    self.counts_walk(f, b, conds, kinds, fn_kinds);
                 }
             } else if matches!(s.op, SOp::Set | SOp::Local) && !s.exprs.is_empty() {
                 if let Some(sn) = s.name {
-                    let key = if unit.locals.contains(&sn) {
+                    let is_local = unit.locals.contains(&sn);
+                    let key = if is_local {
                         Key::Local(unit.name, sn)
                     } else {
                         Key::Global(sn)
@@ -871,6 +914,9 @@ impl<'a> Analysis<'a> {
                         KIND_OTHER
                     };
                     *kinds.entry(key).or_insert(0) |= kind;
+                    if !is_local {
+                        *fn_kinds.entry(sn).or_insert(0) |= kind;
+                    }
                 }
             }
             if self.inline {
@@ -879,7 +925,7 @@ impl<'a> Analysis<'a> {
                     if x.op == EOp::Func {
                         if let Some(b) = x.body {
                             let mut empty = Vec::new();
-                            self.counts_walk(f, b, &mut empty, kinds);
+                            self.counts_walk(f, b, &mut empty, kinds, fn_kinds);
                         }
                     }
                 }
@@ -914,7 +960,10 @@ impl<'a> Analysis<'a> {
                 }
             }
         } else if is_cmp(e.op)
-            && (!self.count_vars.is_empty() || !self.slot_funcs.is_empty() || !self.player_forces.is_empty())
+            && (!self.count_vars.is_empty()
+                || !self.count_fn_vars.is_empty()
+                || !self.slot_funcs.is_empty()
+                || !self.player_forces.is_empty())
         {
             if let Some(v) = self.count_term(eid, f) {
                 return Some((TermKind::Count, v));
@@ -1407,6 +1456,16 @@ impl<'a> Analysis<'a> {
                         }
                         if let Some(&bit) = self.c.ends.get(&name) {
                             state.labels |= bit;
+                            for &kid in &x.kids {
+                                if let Some(t) = self.text(kid, ir)? {
+                                    if !ir.sbytes(t).is_empty() && regras::rx_single(ir.sbytes(t)) {
+                                        state.labels |= L_SP_MSG;
+                                        if regras::rx_lock_message(ir.sbytes(t)) {
+                                            state.lock_message = true;
+                                        }
+                                    }
+                                }
+                            }
                         } else if name == self.c.player
                             && x.kids.len() == 1
                             && matches!(self.int_val(x.kids[0]), Some(v) if v < 0)
@@ -1727,11 +1786,25 @@ impl<'a> Analysis<'a> {
             lock = false;
         }
         if lock {
+            let mut vars_: Vec<Key> = Vec::new();
+            for (_i, ts) in terms {
+                for &(xid, _mp) in ts {
+                    if let Some((TermKind::Var, _)) = self.term(xid, Some(f)) {
+                        if let Some(xn) = ir.exprs[xid as usize].name {
+                            let key = self.key_for_name(xn, Some(f));
+                            if self.alias_vars.contains_key(&key) && !vars_.contains(&key) {
+                                vars_.push(key);
+                            }
+                        }
+                    }
+                }
+            }
             sites.push(SiteOut {
                 function: unit.name,
                 line: st.line,
                 detection: det_str,
                 what,
+                vars: vars_,
             });
         } else {
             others.push(OtherUse {
@@ -1933,6 +2006,7 @@ impl<'a> Analysis<'a> {
                         line: s.line,
                         detection: D_CHEAT.to_string(),
                         what: labels_what(labels),
+                        vars: Vec::new(),
                     });
                     *cheat = true;
                 }
@@ -2017,12 +2091,40 @@ impl<'a> Analysis<'a> {
                     let ds = self.detections(&terms, fc, &mut seen);
                     ds.join(", ")
                 };
-                sites.push(SiteOut { function: cname, line: st.line, detection: det, what });
+                sites.push(SiteOut { function: cname, line: st.line, detection: det, what, vars: Vec::new() });
                 added.insert(cname);
             }
         }
         let _ = others;
         Ok(())
+    }
+
+    fn flag_sites(&self, sites: &mut Vec<SiteOut>, ir: &Ir) {
+        let mut keys: Vec<Key> = Vec::new();
+        let n = sites.len();
+        for i in 0..n {
+            for &key in &sites[i].vars {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            }
+        }
+        for key in keys {
+            if let Some(&idx) = self.set_stmts_idx.get(&key) {
+                for &(sid, uid) in &self.set_stmts[idx].1 {
+                    let st = &ir.stmts[sid as usize];
+                    if matches!(st.op, SOp::Set | SOp::Local) && !st.exprs.is_empty() {
+                        sites.push(SiteOut {
+                            function: ir.units[uid as usize].name,
+                            line: st.line,
+                            detection: D_RELOAD.to_string(),
+                            what: "keeps the single player flag at its multiplayer value".to_string(),
+                            vars: Vec::new(),
+                        });
+                    }
+                }
+            }
+        }
     }
 
     pub(crate) fn scan(&self, ir: &Ir) -> Result<AnalysisOut, ()> {
@@ -2039,6 +2141,7 @@ impl<'a> Analysis<'a> {
         }
         self.probes(&mut sites, &mut cheat, ir)?;
         self.trigger_locks(&mut sites, &mut others, ir)?;
+        self.flag_sites(&mut sites, ir);
         sites.sort_by_key(|s| s.line);
         Ok(AnalysisOut { sites, others, cheat })
     }
