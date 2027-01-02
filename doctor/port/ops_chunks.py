@@ -1,4 +1,5 @@
 # Splits map functions that build their interface in one call into sequential chunks and loop helpers, so no thread passes the game operation limit.
+import os
 import re
 
 
@@ -502,3 +503,224 @@ def report_data(info, log=print):
             len(f['helpers']), '' if len(f['helpers']) == 1 else 's') for f in info['functions'][:6])))
     for outside in info.get('outside', [])[:6]:
         log('   left as is: %s' % outside)
+
+
+RX_DEF = re.compile(r'(?m)^[ \t]*(?:constant[ \t]+)?function[ \t]+(\w+)[ \t]+takes\b')
+RX_ACTION_DECL = re.compile(r'TriggerAddAction[ \t]*\([ \t]*(\w+)[ \t]*,[ \t]*function[ \t]+(\w+)[ \t]*\)')
+RX_EXEC = re.compile(r'^([ \t]*)call[ \t]+ExecuteFunc[ \t]*\([ \t]*"(\w+)"[ \t]*\)[ \t]*(?://.*)?$')
+RX_SIMPLE_CALL = re.compile(r'^[ \t]*call[ \t]+(\w+)[ \t]*\(.*\)[ \t]*(?://.*)?$')
+RX_ARG = re.compile(r'\([ \t]*(\w+)[ \t]*\)')
+RX_DEINDEX = re.compile(r'^([ \t]*)call[ \t]+TriggerRegisterPlayerUnitEvent[ \t]*\([ \t]*\w+[ \t]*,[ \t]*'
+                        r'Player[ \t]*\([^)]*\)[ \t]*,[ \t]*EVENT_PLAYER_UNIT_ISSUED_ORDER[ \t]*,[ \t]*'
+                        r'Condition[ \t]*\([ \t]*function[ \t]+(\w+)[ \t]*\)[ \t]*\)[ \t]*(?://.*)?$')
+RX_GLOBAL_DECL = re.compile(r'^[ \t]*(?:constant[ \t]+)?(\w+)[ \t]+(array[ \t]+)?(\w+)[ \t]*(?:=.*)?$')
+RX_SET = re.compile(r'^set[ \t]+(\w+)[ \t]*=(.*)$')
+MIN_CHAIN = 8
+
+
+def _without_cr(line):
+    return line[:-1] if line.endswith('\r') else line
+
+
+def _cr(line):
+    return '\r' if line.endswith('\r') else ''
+
+
+def _bodies(line_list):
+    out = []
+    i = 0
+    while i < len(line_list):
+        m = RX_DEF.match(_without_cr(line_list[i]))
+        if not m:
+            i += 1
+            continue
+        j = i + 1
+        while j < len(line_list) and _first(_without_cr(line_list[j])) != 'endfunction':
+            j += 1
+        if j >= len(line_list):
+            i += 1
+            continue
+        out.append((i, j, m.group(1)))
+        i = j + 1
+    return out
+
+
+def _global_types(line_list):
+    types = {}
+    inside = False
+    for line in line_list:
+        c = _without_cr(line).strip()
+        if c == 'globals':
+            inside = True
+            continue
+        if c == 'endglobals':
+            break
+        if not inside:
+            continue
+        m = RX_GLOBAL_DECL.match(_without_cr(line))
+        if m:
+            types[m.group(3)] = m.group(1) + (' array' if m.group(2) else '')
+    return types
+
+
+def _only_strings(body, types):
+    seen = set()
+    achou = False
+    for line in body.split('\n'):
+        c = _code(_without_cr(line)).strip()
+        if not c:
+            continue
+        m = RX_SET.match(c)
+        if not m:
+            return False
+        fname, assign_rhs = m.group(1), m.group(2)
+        if types.get(fname) not in ('string', 'integer'):
+            return False
+        for ref in re.findall(r'\b[A-Za-z_]\w*\b', assign_rhs):
+            if ref in types and ref not in seen:
+                return False
+        seen.add(fname)
+        achou = True
+    return achou
+
+
+def trigger_list(body_text):
+    info = {'trigger_list': [], 'removed': [], 'multiboard': [], 'deindex': [], 'early': []}
+    line_list = body_text.split('\n')
+    defined_ones = set()
+    for line in line_list:
+        m = RX_DEF.match(_without_cr(line))
+        if m:
+            defined_ones.add(m.group(1))
+    try:
+        file_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ref', '3.0', 'blizzard.j')
+        with open(file_path, 'rb') as file_:
+            defined_ones.update(RX_DEF.findall(file_.read().decode('latin-1')))
+    except (OSError, IOError):
+        defined_ones.add('InitBlizzard')
+    added = []
+    for line in line_list:
+        c = _without_cr(line)
+        m = RX_EXEC.match(c)
+        if m and m.group(2) not in defined_ones:
+            info['removed'].append(m.group(2))
+            added.append(
+                m.group(1) + '// [framework KK] ExecuteFunc("' + m.group(2) + '"): no such function' + _cr(line)
+            )
+            continue
+        added.append(line)
+    line_list = added
+    bodies = _bodies(line_list)
+    for begin, end_pos, fname in bodies:
+        block_entry = '\n'.join(_without_cr(line) for line in line_list[begin:end_pos + 1])
+        if 'CreateMultiboardBJ' in block_entry and 'GetPlayerName(GetLocalPlayer())' in block_entry and \
+                'GetForLoopIndexA' in block_entry:
+            block2 = block_entry.replace('GetPlayerName(GetLocalPlayer())', 'GetPlayerName(Player(0))')
+            block2 = block2.replace('GetConvertedPlayerId(GetLocalPlayer())', '1')
+            block2 = block2.replace('GetLocalPlayer()', 'Player(0)')
+            if block2 != block_entry:
+                cr = _cr(line_list[begin])
+                line_list[begin:end_pos + 1] = [x + cr for x in block2.split('\n')]
+                info['multiboard'].append(fname)
+    bodies = _bodies(line_list)
+    bodies_by_name = dict((n, '\n'.join(_without_cr(line) for line in line_list[begin + 1:end_pos]))
+                          for begin, end_pos, n in bodies)
+    added = []
+    for line in line_list:
+        c = _without_cr(line)
+        m = RX_DEINDEX.match(c)
+        if m:
+            body = bodies_by_name.get(m.group(2), '')
+            if 'GetFilterUnit' in body and 'DestroyTrigger' in body and 'RemoveSavedInteger' in body:
+                info['deindex'].append(m.group(2))
+                added.append(m.group(1) + '// [framework KK] order deindex filter off: ' + m.group(2) + _cr(line))
+                continue
+        added.append(line)
+    line_list = added
+    action_codes = set(
+        fn for _trig_var, fn in RX_ACTION_DECL.findall('\n'.join(_without_cr(line) for line in line_list))
+    )
+    action_by_trigger = dict(
+        (trigger_var, fn)
+        for trigger_var, fn in RX_ACTION_DECL.findall('\n'.join(_without_cr(line) for line in line_list))
+    )
+    types = _global_types(line_list)
+    in_use = set(re.findall(r'\bKKgf_\w+\b', body_text))
+    replacements = []
+    early = []
+    bodies = _bodies(line_list)
+    for begin, end_pos, fname in bodies:
+        if fname not in action_codes:
+            continue
+        block_entry = [_without_cr(line) for line in line_list[begin + 1:end_pos]]
+        code_part = [line for line in block_entry if line.strip() and not line.strip().startswith('//')]
+        if len(code_part) < MIN_CHAIN:
+            continue
+        if not all(RX_SIMPLE_CALL.match(line) for line in code_part):
+            continue
+        ch = [RX_SIMPLE_CALL.match(line).group(1) for line in code_part]
+        if not all(x in ('TriggerExecute', 'ConditionalTriggerExecute', 'ExecuteFunc') for x in ch):
+            continue
+        if len(re.findall(r'\b' + re.escape(fname) + r'\b', '\n'.join(_without_cr(line) for line in line_list))) != 2:
+            continue
+        cr = _cr(line_list[begin])
+        for line, called_fn in zip(code_part, ch):
+            if called_fn in ('TriggerExecute', 'ConditionalTriggerExecute'):
+                m = RX_ARG.search(line)
+                tgt = action_by_trigger.get(m.group(1)) if m else None
+                target_body = bodies_by_name.get(tgt, '')
+                if tgt and tgt not in early and _only_strings(target_body, types):
+                    early.append(tgt)
+        block_list = []
+        helper_names = []
+        for k in range(2, len(code_part) + 1):
+            fn = 'KKgf_%s_%d' % (fname, k)
+            while fn in in_use:
+                fn += '_'
+            in_use.add(fn)
+            helper_names.append(fn)
+        for k in range(len(code_part), 1, -1):
+            block_list.append('function ' + helper_names[k - 2] + ' takes nothing returns nothing' + cr)
+            block_list.append(code_part[k - 1] + cr)
+            if k < len(code_part):
+                block_list.append(
+                    '    call TimerStart(CreateTimer(), 0.0, false, function ' + helper_names[k - 1] + ')' + cr
+                )
+            block_list.append('endfunction' + cr)
+        new = block_list + ['function ' + fname + ' takes nothing returns nothing' + cr]
+        new.append(code_part[0] + cr)
+        new.append('    call TimerStart(CreateTimer(), 0.0, false, function ' + helper_names[0] + ')' + cr)
+        new.append('endfunction' + cr)
+        replacements.append((begin, end_pos + 1, new, fname, len(code_part)))
+    for begin, end_pos, new, fname, n in sorted(replacements, reverse=True):
+        line_list[begin:end_pos] = new
+        info['trigger_list'].append({'fname': fname, 'calls': n})
+    info['trigger_list'].reverse()
+    if early:
+        for begin, end_pos, fname in _bodies(line_list):
+            if fname != 'InitCustomTriggers':
+                continue
+            cr = _cr(line_list[begin])
+            body = '\n'.join(_without_cr(line) for line in line_list[begin + 1:end_pos])
+            early_calls = [fn for fn in early if ('call ' + fn + '()') not in body]
+            if early_calls:
+                line_list[begin + 1:begin + 1] = ['    call ' + fn + '()' + cr for fn in early_calls]
+                info['early'] = early_calls
+            break
+    return '\n'.join(line_list), info
+
+
+def report_trigger_fixes(info, log=print):
+    pieces = []
+    if info.get('trigger_list'):
+        pieces.append('calls split: ' + ', '.join('%s (%d)' % (g['fname'], g['calls']) for g in info['trigger_list']))
+    if info.get('removed'):
+        pieces.append('missing ExecuteFunc removed: ' + ', '.join(info['removed']))
+    if info.get('multiboard'):
+        pieces.append('multiboard local player fixed: ' + ', '.join(info['multiboard']))
+    if info.get('deindex'):
+        pieces.append('order deindex filter off: ' + ', '.join(info['deindex']))
+    if info.get('early'):
+        pieces.append('early string setup: ' + ', '.join(info['early']))
+    if pieces:
+        log('9d2 map start and events: ' + '; '.join(pieces))
