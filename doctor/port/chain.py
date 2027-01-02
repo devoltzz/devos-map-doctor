@@ -840,12 +840,16 @@ def assemble(r, argv=None):
         ops_chunks.report_data(info_ops)
         r.OPS_INFO = info_ops
         medidas['ops_chunks'] = {'functions': len(info_ops.get('functions') or [])}
+        t, trigger_info = ops_chunks.trigger_list(t)
+        if any(trigger_info.get(k) for k in ('trigger_list', 'removed', 'multiboard', 'deindex')):
+            ops_chunks.report_trigger_fixes(trigger_info)
 
-    t, info_ui = esconde_nativa_auto(t)
-    if info_ui:
-        print('9e UI nativa: %s vivia sem chamada; DB_ui_nativa_esconde() entra num relogio de 0 s depois do inicio'
-              % info_ui['funcao_morta'])
-        medidas['ui_nativa_auto'] = info_ui
+    if getattr(r, 'UI_NATIVE_AUTO', False):
+        t, info_ui = esconde_nativa_auto(t)
+        if info_ui:
+            print('9e UI nativa: %s vivia sem chamada; DB_ui_nativa_esconde() entra num relogio de 0 s depois do inicio'
+                  % info_ui['funcao_morta'])
+            medidas['ui_nativa_auto'] = info_ui
 
     if getattr(r, 'FDF_LARGA', False):
         dados_fdf = getattr(r, 'FDF_INFO', None)
@@ -874,6 +878,29 @@ def assemble(r, argv=None):
                             if os.path.basename(p) != os.path.basename(chars)]
     n_chars, sha_chars = char_table.make_table(texts, chars, generator=r.GENERATOR)
     print('DB_SH character table: %d characters -> %s (sha %s)' % (n_chars, chars, sha_chars))
+    old_keys = getattr(r, 'PREVIOUS_LAYER', None)
+    if old_keys:
+        base_layer_report = os.path.join(r.OUT, 'base_layer_report.j')
+        rc = layer.main(['--no-pjass', '--layer=' + base_layer_report] + source)
+        if rc:
+            aborts('12 (re-port base)', ['camada.main returned %s' % rc])
+        base_layer_text = open(base_layer_report, 'rb').read().decode('latin-1')
+        recovered_map_part, map_part_info = layer.recover_previous_map_part(old_keys, base_layer_text, t)
+        if recovered_map_part:
+            map_part_file = os.path.join(r.OUT, 'previous_map_part.j')
+            open(map_part_file, 'wb').write(recovered_map_part.encode('latin-1', 'replace'))
+            print('10-12: re-port: %d function(s) and %d global(s) from the previous layer kept in '
+                  'out/previous_map_part.j' % (len(map_part_info['functions']), len(map_part_info['globals_block'])))
+            r.PARTS = list(r.PARTS) + ['out/previous_map_part.j']
+            r.LAYER_GLOBALS_ON_TOP = True
+            layer.configure_layer(r.ROOT, r.PARTS, compat=r.COMPAT, out=r.OUT, output=blizzard, analise=r.OUT,
+                                  map_natives=map_natives, generator=r.GENERATOR, no_stub=no_stub,
+                                  types=layer_types)
+            texts = [to_utf8(t), recovered_map_part] + [layer.read_part_utf8(p) for p in layer.layer_files()
+                                                        if os.path.basename(p) != os.path.basename(chars)]
+            n_chars, sha_chars = char_table.make_table(texts, chars, generator=r.GENERATOR)
+            print('DB_SH character table: %d characters -> %s (sha %s)'
+                  % (n_chars, chars, sha_chars))
     rc = layer.main(['--no-pjass', '--output=' + blizzard] + source)
     if rc:
         aborts('11 (blizzard.j of the layer)', ['camada.main returned %s' % rc])
