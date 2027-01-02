@@ -3,6 +3,56 @@
 What each version of Devo's Map Doctor brought, the newest first. The downloads are on the
 [Releases](https://github.com/devoltzz/devos-map-doctor/releases) page, with the notes of each version.
 
+## 4.1.0 (2027-01-02)
+
+### A cleaner interface, faster SLK and Buttonpos checks, and port fixes
+
+This release brings a refreshed interface for the desktop program and the site, moves two more map checks into the native library, and adds the port fixes merged since 4.0.1.
+
+### Interface and site
+
+- New shared design tokens and a light theme for both the program and the site. The sun and moon button at the top switches between the dark and light theme, and the choice is remembered.
+- The goals card ("What do you want to do?") is gone. The map card now shows the map name, its badges and the Diagnosis box; the modes stay on the left.
+- The Fix, Editor, Port, Cheat packs, QoL, Translation, Inspect, Export models, Diagnose and Player guide screens were reviewed and restyled: clearer labels and option explanations, tidier groups of options, and better states for cards, badges, dependent options and trigger focus.
+- The option rules were tightened: presets and remembered choices now cover both the main steps and the extras, applying a preset works even with "remember choices" off, dependent options only appear with their parent option, and mutually exclusive options clear each other.
+- The command line exposes the missing step flags and validates option values.
+- The site About page was rewritten in concise text with links filled from the site configuration, and the map queue and drop zone give clearer feedback. The queue uses the window's default Fix map options.
+- A one-time, closable Happy New Year notice appears when the program or site opens. It is shown once and remembered.
+- The player guide's generated page styles and labels were polished.
+
+### Native SLK and Buttonpos kernels
+
+- The row loop that reads the model column from SLK tables (`slk2skin.modelos_de`) and the line scan that completes Buttonpos entries (`buttonpos_fix.completa_linhas`) now run in the Blood library when it is present. The Python code remains the fallback, and the Python and Blood results were checked to be equal on synthetic cases and on the issue 363 map.
+- Benchmarks on the issue 363 map:
+  - Reading `Units\ItemData.slk` (25,081 lines, 1,313 models): 0.1007 s in Python to 0.0175 s in Blood, 5.75x faster.
+  - Completing Buttonpos on the four `Units\*.txt` files (33,516 lines): 0.0306 s to 0.0219 s, 1.40x faster.
+  - `slk_patch.patch` in a cold process: 0.442 s in Python to 0.329 s with Blood, 1.34x faster (1.31x faster than the previous Blood library).
+  - `Diagnose` on the cold map with all Doctor Blood kernels: 2.760 s to 1.597 s, 1.73x faster.
+- The Blood test suite now has 18 tests, all passing.
+
+### Port and engine fixes
+
+- Startup and order-event fixes from the Mapleoriginal work (issue 378) are now part of the generic port: pure trigger-action chains are split into a first step plus chained zero-second timers while keeping their order and thread budget, the deindex filter follows the ModifiedEvents order, local-player use in multiboards is handled, and calls to missing trigger functions and setup-only actions are handled without breaking initialization. These fixes only run where they apply and are idempotent.
+- Single-player detection (issue 379) now counts humans on user-controlled slots and reads defeat messages, so maps that end the game, defeat the player or turn their save off are recognized correctly. The artifact audit no longer copies game-own `.dds` textures over `.blp` paths in the same folder, which could override game files and cause crashes.
+- Re-porting a map that was already ported by an earlier Doctor (issue 380) now strips the previous injected layer first and recovers the map parts kept in it, avoiding clashes. When the option to remove the map's game files is enabled, every game-path override is removed.
+- The name list learned from the issue 382 report adds 135 new file names.
+- Native interface hiding in the wide-layout port is now opt-in (for the Doctor's wide HUD layout and explicit recipes), and the BACKDROP mouse-focus skip is an opt-in layer flag for recipes that need it.
+
+### Translations
+
+- All 16 interface languages were updated for the new and changed screen text: 4,058 of 4,058 texts in each language, including 373 new keys. No old translation was lost.
+
+### Verification
+
+- Blood kernels: 18 of 18 tests passed; synthetic comparison of Python and Blood passed for the SLK and Buttonpos kernels; the release translation gate passed with no missing names or texts; the desktop and Linux binaries were built from the release folder.
+- The interface build and the site page were checked statically (JavaScript syntax and page checks). The release was not tested in game.
+
+### Known limits
+
+- The interface redesign, the theme and the new screens were checked by page tests and static checks, not in a game or by opening the window in this environment.
+- The port fixes from issues 378, 379, 380 and 382 await the reporters' game tests.
+- The new SLK and Buttonpos kernels keep the same output as the Python code; the speedup is on the affected tables and the full cold diagnostic run.
+
 ## 4.0.1 (2026-12-29)
 
 ### Map containers and interface fixes
