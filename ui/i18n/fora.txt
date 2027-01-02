@@ -219,3 +219,6 @@ Map sent to the author: {0}
 {0}:plain
 no key
 array-limit={0}
+AbortError
+button, input, textarea, select, a[href]
+Tab
