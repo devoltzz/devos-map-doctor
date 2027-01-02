@@ -3650,3 +3650,529 @@ pub fn bk_obj_escreve(req: [u8], mut out: [u8]) -> i64 {
     }
     resp.len().to_i64()
 }
+
+// ===== R5 kernels: SLK model column and Buttonpos completion.
+
+fn v_push_range(mut b: std.bytes.Bytes, d: [u8], off: u64, len: u64) {
+    let i: u64 = 0
+    while i < len {
+        b.push_byte(d[off + i])
+        i += 1
+    }
+}
+
+fn v_push_str(mut b: std.bytes.Bytes, s: str) {
+    let x = std.bytes.of_str(s)
+    b.push_bytes(x.view_of())
+}
+
+fn v_is_ws(c: u8) -> bool {
+    c == 32 || (c >= 9 && c <= 13) || (c >= 28 && c <= 31)
+}
+
+// `bk_slk_modelos` extracts the id -> model mapping of an SLK from the two column indexes
+// (`slk2skin.modelos_de`'s row loop). Request: u32 x_id, u32 x_file, u32 text_len, text lines
+// joined by '\n'. Response: u32 status 0, u32 n_pairs, then u32+bytes id and u32+bytes model.
+fn slk_push_trimmed_quotes(d: [u8], off: u64, len: u64, mut resp: std.bytes.Bytes) {
+    let a = off
+    let b = off + len
+    let s = a
+    let e = b
+    while s < e && d[s] == 34 {
+        s += 1
+    }
+    while e > s && d[e - 1] == 34 {
+        e -= 1
+    }
+    wr_u32_bytes(mut resp, (e - s).to_u32())
+    let i = s
+    while i < e {
+        resp.push_byte(d[i])
+        i += 1
+    }
+}
+
+@export("bk_slk_modelos")
+@overflow(wrap)
+pub fn bk_slk_modelos(req: [u8], mut out: [u8]) -> i64 {
+    if req.len() < 12 {
+        return -2
+    }
+    let x_id = rd_u32(req, 0).to_u64()
+    let x_file = rd_u32(req, 4).to_u64()
+    let tlen = rd_u32(req, 8).to_u64()
+    if 12 + tlen != req.len() {
+        return -2
+    }
+    let base: u64 = 12
+    let end = 12 + tlen
+    let ids_y: Vec<u64> = []
+    let ids_rec: Vec<u64> = []
+    let files_rec: Vec<u64> = []
+    let ids_map = Map.new<u64, u64>()
+    let files_map = Map.new<u64, u64>()
+    let cur_x: u64 = 0
+    let cur_y: u64 = 0
+    let has_x = false
+    let has_y = false
+    let line_start: u64 = base
+    let stop = false
+    while !stop {
+        let ls = line_start
+        let le = ls
+        while le < end && req[le] != 10 {
+            le += 1
+        }
+        if le - ls >= 2 && req[ls] == 67 && req[ls + 1] == 59 {
+            let x_set = false
+            let y_set = false
+            let k_set = false
+            let x_val: u64 = 0
+            let y_val: u64 = 0
+            let k_off: u64 = 0
+            let k_len: u64 = 0
+            let raw_start = ls + 2
+            let done = false
+            let pending = false
+            let pstart: u64 = 0
+            while !done {
+                let ps = raw_start
+                let pe = ps
+                while pe < le && req[pe] != 59 {
+                    pe += 1
+                }
+                // quote parity over a range
+                let qcount: u64 = 0
+                if pending {
+                    let qi = pstart
+                    while qi < pe {
+                        if req[qi] == 34 {
+                            qcount += 1
+                        }
+                        qi += 1
+                    }
+                    if qcount % 2 == 0 {
+                        // complete field [pstart, pe)
+                        let fs = pstart
+                        let fe = pe
+                        if fe > fs {
+                            let c0 = req[fs]
+                            if c0 == 88 && fe - fs >= 2 && req[fs + 1] >= 48 && req[fs + 1] <= 57 {
+                                let v: u64 = 0
+                                let di = fs + 1
+                                while di < fe && req[di] >= 48 && req[di] <= 57 {
+                                    v = v * 10 + (req[di] - 48).to_u64()
+                                    di += 1
+                                }
+                                let bad = false
+                                let bi = di
+                                while bi < fe {
+                                    if req[bi] >= 128 {
+                                        bad = true
+                                    }
+                                    bi += 1
+                                }
+                                if bad {
+                                    return -2
+                                }
+                                x_set = true
+                                x_val = v
+                            } else if c0 == 89 && fe - fs >= 2 && req[fs + 1] >= 48 && req[fs + 1] <= 57 {
+                                let v: u64 = 0
+                                let di = fs + 1
+                                while di < fe && req[di] >= 48 && req[di] <= 57 {
+                                    v = v * 10 + (req[di] - 48).to_u64()
+                                    di += 1
+                                }
+                                let bad = false
+                                let bi = di
+                                while bi < fe {
+                                    if req[bi] >= 128 {
+                                        bad = true
+                                    }
+                                    bi += 1
+                                }
+                                if bad {
+                                    return -2
+                                }
+                                y_set = true
+                                y_val = v
+                            } else if c0 == 75 {
+                                k_set = true
+                                k_off = fs + 1
+                                k_len = fe - fs - 1
+                            }
+                        }
+                        pending = false
+                    }
+                } else {
+                    let qi = ps
+                    while qi < pe {
+                        if req[qi] == 34 {
+                            qcount += 1
+                        }
+                        qi += 1
+                    }
+                    let is_kq = pe > ps + 1 && req[ps] == 75 && req[ps + 1] == 34
+                    if is_kq && qcount % 2 == 1 {
+                        pending = true
+                        pstart = ps
+                    } else {
+                        let fs = ps
+                        let fe = pe
+                        if fe > fs {
+                            let c0 = req[fs]
+                            if c0 == 88 && fe - fs >= 2 && req[fs + 1] >= 48 && req[fs + 1] <= 57 {
+                                let v: u64 = 0
+                                let di = fs + 1
+                                while di < fe && req[di] >= 48 && req[di] <= 57 {
+                                    v = v * 10 + (req[di] - 48).to_u64()
+                                    di += 1
+                                }
+                                let bad = false
+                                let bi = di
+                                while bi < fe {
+                                    if req[bi] >= 128 {
+                                        bad = true
+                                    }
+                                    bi += 1
+                                }
+                                if bad {
+                                    return -2
+                                }
+                                x_set = true
+                                x_val = v
+                            } else if c0 == 89 && fe - fs >= 2 && req[fs + 1] >= 48 && req[fs + 1] <= 57 {
+                                let v: u64 = 0
+                                let di = fs + 1
+                                while di < fe && req[di] >= 48 && req[di] <= 57 {
+                                    v = v * 10 + (req[di] - 48).to_u64()
+                                    di += 1
+                                }
+                                let bad = false
+                                let bi = di
+                                while bi < fe {
+                                    if req[bi] >= 128 {
+                                        bad = true
+                                    }
+                                    bi += 1
+                                }
+                                if bad {
+                                    return -2
+                                }
+                                y_set = true
+                                y_val = v
+                            } else if c0 == 75 {
+                                k_set = true
+                                k_off = fs + 1
+                                k_len = fe - fs - 1
+                            }
+                        }
+                    }
+                }
+                if pe >= le {
+                    done = true
+                } else {
+                    raw_start = pe + 1
+                }
+            }
+            if pending {
+                let fs = pstart
+                let fe = le
+                if fe > fs {
+                    let c0 = req[fs]
+                    if c0 == 75 {
+                        k_set = true
+                        k_off = fs + 1
+                        k_len = fe - fs - 1
+                    }
+                }
+            }
+            if x_set {
+                cur_x = x_val
+                has_x = true
+            }
+            if y_set {
+                cur_y = y_val
+                has_y = true
+            }
+            if k_set && !has_y {
+                return -2
+            }
+            if k_set && cur_y != 1 {
+                // trim quotes now and store absolute slice in an arena buffer
+                let s = k_off
+                let e = k_off + k_len
+                while s < e && req[s] == 34 {
+                    s += 1
+                }
+                while e > s && req[e - 1] == 34 {
+                    e -= 1
+                }
+                if has_x && cur_x == x_id {
+                        let iv = ids_map.lookup(cur_y) ?? 0
+                        if iv == 0 {
+                            let ni = ids_rec.len()
+                            ids_y.push(cur_y)
+                            ids_rec.push(pack_s(s, e - s))
+                            ids_map.insert(cur_y, ni + 1)
+                        } else {
+                            let idx = (iv - 1)
+                            ids_rec.items.set(idx, pack_s(s, e - s))
+                        }
+                    } else if has_x && cur_x == x_file {
+                        let fv = files_map.lookup(cur_y) ?? 0
+                        if fv == 0 {
+                            let ni = files_rec.len()
+                            files_rec.push(pack_s(s, e - s))
+                            files_map.insert(cur_y, ni + 1)
+                        } else {
+                            let idx = (fv - 1)
+                            files_rec.items.set(idx, pack_s(s, e - s))
+                        }
+                    }
+            }
+        }
+        if le >= end {
+            stop = true
+        } else {
+            line_start = le + 1
+        }
+    }
+    // count emitted pairs
+    let npairs: u64 = 0
+    let ii: u64 = 0
+    while ii < ids_rec.len() {
+        let y = ids_y[ii]
+        let fv = files_map.lookup(y) ?? 0
+        if fv != 0 {
+            let fr = files_rec[(fv - 1)]
+            if s_len(fr) > 0 {
+                npairs += 1
+            }
+        }
+        ii += 1
+    }
+    let resp = std.bytes.Bytes.with_capacity(8 + npairs * 32)
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, npairs.to_u32())
+    ii = 0
+    while ii < ids_rec.len() {
+        let y = ids_y[ii]
+        let fv = files_map.lookup(y) ?? 0
+        if fv != 0 {
+            let fr = files_rec[(fv - 1)]
+            if s_len(fr) > 0 {
+                let ir = ids_rec[ii]
+                slk_push_trimmed_quotes(req, s_off(ir), s_len(ir), mut resp)
+                slk_push_trimmed_quotes(req, s_off(fr), s_len(fr), mut resp)
+            }
+        }
+        ii += 1
+    }
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let k: u64 = 0
+    while k < rv.len() {
+        out[k] = rv[k]
+        k += 1
+    }
+    resp.len().to_i64()
+}
+
+// `bk_buttonpos_completa` scans the TXT lines of `buttonpos_fix.completa_linhas` and returns the
+// changed lines only. Request: u32 text_len, lines joined by '\n'. Response: u32 status 0,
+// u32 n_changes, then u32 line index, u32 new_len, new line bytes.
+
+fn bp_trim(d: [u8], a0: u64, b0: u64) -> (u64, u64) {
+    let a = a0
+    let b = b0
+    while a < b && v_is_ws(d[a]) {
+        a += 1
+    }
+    while b > a && v_is_ws(d[b - 1]) {
+        b -= 1
+    }
+    (a, b)
+}
+
+@export("bk_buttonpos_completa")
+@overflow(wrap)
+pub fn bk_buttonpos_completa(req: [u8], mut out: [u8]) -> i64 {
+    if req.len() < 4 {
+        return -2
+    }
+    let tlen = rd_u32(req, 0).to_u64()
+    if 4 + tlen != req.len() {
+        return -2
+    }
+    let base: u64 = 4
+    let end = 4 + tlen
+    let changes = std.bytes.Bytes.with_capacity(64)
+    let nv = std.bytes.Bytes.new()
+    let full = std.bytes.Bytes.new()
+    let nchg: u32 = 0
+    let line_start: u64 = base
+    let li: u32 = 0
+    let stop = false
+    let suffix = std.bytes.of_str("buttonpos")
+    let suffix_v = suffix.view_of()
+    let sl = suffix_v.len()
+    while !stop {
+        let ls = line_start
+        let le = ls
+        while le < end && req[le] != 10 {
+            le += 1
+        }
+        // find '='
+        let eq: i64 = -1
+        let p = ls
+        while p < le {
+            if req[p] == 61 {
+                eq = p.to_i64()
+                break
+            }
+            p += 1
+        }
+        let candidato = eq >= 0
+        if candidato && le > ls && req[ls] == 91 {
+            candidato = false
+        }
+        if candidato {
+            // l.lstrip() comment check
+            let (wa, wb) = bp_trim(req, ls, le)
+            if wa < wb && (req[wa] == 59 || (wa + 1 < wb && req[wa] == 47 && req[wa + 1] == 47)) {
+                candidato = false
+            }
+        }
+        if candidato {
+            let eqi = eq.to_u64()
+            // key bytes contain non-ASCII -> Python may strip/lower differently
+            let bad = false
+            let ki = ls
+            while ki < eqi {
+                if req[ki] >= 128 {
+                    bad = true
+                }
+                ki += 1
+            }
+            if bad {
+                return -2
+            }
+            let (ka, kb) = bp_trim(req, ls, eqi)
+            let kl = kb - ka
+            let matchk = kl >= sl
+            if matchk {
+                let si: u64 = 0
+                while si < sl {
+                    if ic_low(req[ka + kl - sl + si]) != ic_low(suffix_v[si]) {
+                        matchk = false
+                        break
+                    }
+                    si += 1
+                }
+            }
+            if matchk {
+                let vs = eqi + 1
+                let ve = le
+                // Python algorithm on raw value after '='
+                let (va, vb) = bp_trim(req, vs, ve)
+                // check if value contains non-ASCII whitespace risk -> fallback only in candidate value
+                let badv = false
+                let vi = vs
+                while vi < ve {
+                    if req[vi] >= 128 {
+                        badv = true
+                    }
+                    vi += 1
+                }
+                if badv {
+                    return -2
+                }
+                nv.clear()
+                // v.strip() = req[va..vb]
+                let qa = va
+                let qb = vb
+                while qa < qb && req[qa] == 34 {
+                    qa += 1
+                }
+                while qb > qa && req[qb - 1] == 34 {
+                    qb -= 1
+                }
+                if qa == qb {
+                    v_push_str(mut nv, "0,0")
+                } else {
+                    // comma in v.strip()?
+                    let comma: i64 = -1
+                    let ci = va
+                    while ci < vb {
+                        if req[ci] == 44 {
+                            comma = ci.to_i64()
+                            break
+                        }
+                        ci += 1
+                    }
+                    if comma < 0 {
+                        v_push_range(mut nv, req, va, vb - va)
+                        v_push_str(mut nv, ",0")
+                    } else {
+                        let ci2 = comma.to_u64()
+                        let (xa, xb) = bp_trim(req, va, ci2)
+                        let (ya, yb) = bp_trim(req, ci2 + 1, vb)
+                        if xa == xb {
+                            v_push_str(mut nv, "0")
+                        } else {
+                            v_push_range(mut nv, req, xa, xb - xa)
+                        }
+                        nv.push_byte(44)
+                        if ya == yb {
+                            v_push_str(mut nv, "0")
+                        } else {
+                            v_push_range(mut nv, req, ya, yb - ya)
+                        }
+                    }
+                }
+                let same = nv.len() == (vb - va) &&
+                    cmp_bytes(nv.view_of(), 0, nv.len(), req, va, vb - va) == .Equal
+                if !same {
+                    full.clear()
+                    v_push_range(mut full, req, ls, eqi - ls)
+                    full.push_byte(61)
+                    v_push_range(mut full, req, 0, 0)
+                    let nvv = nv.view_of()
+                    let ni: u64 = 0
+                    while ni < nvv.len() {
+                        full.push_byte(nvv[ni])
+                        ni += 1
+                    }
+                    wr_u32_bytes(mut changes, li)
+                    wr_u32_bytes(mut changes, full.len().to_u32())
+                    changes.push_bytes(full.view_of())
+                    nchg += 1
+                }
+            }
+        }
+        if le >= end {
+            stop = true
+        } else {
+            line_start = le + 1
+            li += 1
+        }
+    }
+    let resp = std.bytes.Bytes.with_capacity(8 + changes.len())
+    wr_u32_bytes(mut resp, 0)
+    wr_u32_bytes(mut resp, nchg)
+    resp.push_bytes(changes.view_of())
+    if out.len() < resp.len() {
+        return -1
+    }
+    let rv = resp.view_of()
+    let k: u64 = 0
+    while k < rv.len() {
+        out[k] = rv[k]
+        k += 1
+    }
+    resp.len().to_i64()
+}
