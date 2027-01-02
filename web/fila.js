@@ -8,9 +8,34 @@
     port: { label: 'Port to Reforged', params: () => ({ packages: [], memory: true, icons: true, textures: true }) },
     cheatpack_inject: { label: 'Add a cheat pack', perMap: true },
   };
+  const DEFAULT_EXTRAS = [['models', 'models'], ['model_names', 'model_names'], ['data_pointers', 'data_pointers'],
+    ['kk_textures', 'kk_textures'], ['disabled_icons', 'disabled_icons'], ['attributes', 'attributes'],
+    ['console_sides', 'console_sides'], ['graphics_modes', 'graphics_modes'], ['requirements', 'requirements'],
+    ['model_paths', 'model_paths'], ['fdf', 'fdf'], ['comment_blocks', 'comment_blocks']];
+
+  async function defaultFixParams(W, path, item) {
+    const out = { options: null, extras: {} };
+    const opened = await W.run('open', { map: path }, label => item.r.note(label));
+    if (opened.type === 'result' && opened.data) {
+      const steps = (opened.data.steps || []).filter(s => s.action === 'fix');
+      if (steps.length) {
+        out.options = {};
+        for (const s of steps) out.options[s.key] = s.locked ? s.applies : (s.applies && s.on);
+      }
+    }
+    if (stop) return out;
+    const checked = await W.run('reforged', { map: path }, label => item.r.note(label));
+    if (checked.type === 'result' && checked.data) {
+      for (const [found, key] of DEFAULT_EXTRAS) {
+        if (((checked.data[found] || {}).fixable)) out.extras[key] = true;
+      }
+    }
+    return out;
+  }
   const MAP = /\.(?:w3[xmn]|xw3x)$/i;
   const OURS = /_(fixed|editor|reforged)( \(\d+\))?\.w3[xmn]$/i;
   const canWriteFolder = typeof window.showDirectoryPicker === 'function';
+  const NO_MAPS = 'No maps there (.w3x, .w3m, .w3n, .xw3x).';
   let running = false;
   let stop = false;
 
@@ -62,14 +87,18 @@
 
   function row(file) {
     const state = el('span', { class: 'badge', text: 'Waiting' });
+    const spin = el('span', { class: 'spinner hidden', 'aria-hidden': 'true' });
     const note = el('div', { class: 'faint', text: window.mb ? window.mb(file.size) : '' });
     const extra = el('div');
-    const li = el('li', { class: 'step' }, el('div', { class: 'grow' }, el('div', { class: 'mono', text: file.name }),
-      note, extra), state);
+    const li = el('li', { class: 'step', 'aria-busy': 'false' }, el('div', { class: 'grow' },
+      el('div', { class: 'mono', text: file.name }), note, extra), spin, state);
     return { li, extra, set(kind, text) {
       const b = BADGE[kind] || ['info', kind];
+      const busy = kind === 'running';
       state.className = 'badge ' + b[0];
       state.textContent = b[1];
+      spin.classList.toggle('hidden', !busy);
+      li.setAttribute('aria-busy', busy ? 'true' : 'false');
       if (text !== undefined) note.textContent = text;
     }, note(text) { note.textContent = text; } };
   }
@@ -77,7 +106,7 @@
   function packChooser(item, list) {
     const packs = list.packs || [];
     const select = el('select', { class: 'field' }, packs.map(p => el('option', { value: p.id, text: p.title })));
-    const fields = el('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-top:6px' });
+    const fields = el('div', { class: 'row wrap', style: 'gap:8px;margin-top:6px;text-align:left' });
     const values = {};
     const show = () => {
       const pack = packs.find(p => p.id === select.value);
@@ -85,7 +114,7 @@
       fields.replaceChildren(...(pack ? pack.options : []).map(o => {
         if (!keep || !(o.key in values)) values[o.key] = o.default;
         const input = el('input', { class: 'field', type: 'text', value: values[o.key],
-          style: 'width:15em;height:auto;margin:0;flex:none',
+          style: 'width:15em;max-width:100%;height:auto;margin:0;flex:none',
           title: o.note ? o.label + ' -- ' + o.note : o.label, oninput: e => { values[o.key] = e.target.value; } });
         return el('label', { class: 'faint', style: 'display:flex;flex-direction:column;gap:3px;font-size:12.5px' },
           o.label, input);
@@ -108,9 +137,10 @@
       return true;
     };
     item.r.extra.style.textAlign = 'left';
-    item.r.extra.replaceChildren(el('div', { class: 'row', style: 'gap:8px;margin-top:6px' },
-      el('span', { class: 'faint', style: 'white-space:nowrap', text: (list.language || '').toUpperCase() + ' script' }),
-      select), fields);
+    item.r.extra.replaceChildren(el('div', { class: 'row wrap', style: 'gap:8px;margin-top:6px;text-align:left' },
+      el('label', { class: 'row', style: 'gap:6px' }, el('span', { class: 'faint', text: 'Cheat pack' }), select),
+      el('span', { class: 'faint', style: 'white-space:nowrap;font-size:12.5px',
+        text: (list.language || '').toUpperCase() + ' script' })), fields);
   }
 
   async function readPacks(picked) {
@@ -150,7 +180,13 @@
       }
       r.set('running', 'Starting...');
       const path = item.path || W.addPicked(file, '/maps');
-      const params = item.params ? item.params() : ACTIONS[action].params();
+      let params;
+      if (action === 'fix') {
+        params = await defaultFixParams(W, path, item);
+        if (stop) { r.set('cancelled', ''); continue; }
+      } else {
+        params = item.params ? item.params() : ACTIONS[action].params();
+      }
       const ev = await W.run(action, Object.assign({ map: path }, params), label => r.note(label));
       if (ev.type === 'cancelled') { r.set('cancelled', ''); continue; }
       if (ev.type !== 'result') { r.set('failed', ev.message || 'The engine stopped.'); continue; }
@@ -185,7 +221,7 @@
         const z = await W.zip(zipped, 'Devos Map Doctor results.zip');
         W.saveBytes(z.bytes, z.name);
       } catch (e) {
-        foot.replaceChildren(el('div', { class: 'report' }, el('div', { class: 'l bad',
+        foot.replaceChildren(el('div', { class: 'report', role: 'alert' }, el('div', { class: 'l bad',
           text: 'Could not save the result: ' + (e && e.message || e) })));
         for (const p of zipped) await W.remove(p).catch(() => null);
         return;
@@ -197,22 +233,32 @@
   }
 
   function card() {
-    const select = el('select', { class: 'field', style: 'width:auto' }, Object.entries(ACTIONS).map(([k, a]) =>
-      el('option', { value: k, text: a.label })));
-    const list = el('ul', { class: 'steps' });
-    const foot = el('div', { class: 'foot row', style: 'margin-top:10px' });
+    const select = el('select', { class: 'field', id: 'queueAction', style: 'width:auto' },
+      Object.entries(ACTIONS).map(([k, a]) => el('option', { value: k, text: a.label })));
+    const list = el('ul', { class: 'steps', style: 'margin:12px 0 0' });
+    const foot = el('div', { class: 'foot row wrap', role: 'status', 'aria-live': 'polite',
+      style: 'margin-top:10px;min-height:20px' });
     const start = el('button', { class: 'btn', text: canWriteFolder ? 'Choose a folder...' : 'Choose maps...' });
     const cancel = el('button', { class: 'btn ghost hidden', text: 'Stop' });
-    cancel.onclick = async () => { stop = true; await window.doctorWeb.cancelAll(); };
+    cancel.disabled = false;
+    cancel.onclick = async () => {
+      if (!running || stop) return;
+      stop = true;
+      cancel.disabled = true;
+      await window.doctorWeb.cancelAll();
+    };
     const busy = on => {
       running = on;
       start.disabled = on;
       select.disabled = on;
+      list.setAttribute('aria-busy', on ? 'true' : 'false');
       cancel.classList.toggle('hidden', !on);
+      cancel.disabled = false;
     };
     const go = async (action, picked) => {
       busy(true);
       stop = false;
+      cancel.disabled = false;
       try {
         await runQueue(action, picked, list, foot);
       } finally {
@@ -222,11 +268,12 @@
     start.onclick = async () => {
       if (running) return;
       let got;
-      try { got = canWriteFolder ? await pickFolder() : await pickFiles(); } catch (e) { return; }
-      if (!got || !got.files.length) {
-        if (got) window.toast('No maps there (.w3x, .w3m, .w3n, .xw3x).');
+      try { got = canWriteFolder ? await pickFolder() : await pickFiles(); } catch (e) {
+        if (!e || e.name !== 'AbortError') window.toast('Could not open the folder: ' + ((e && e.message) || e));
         return;
       }
+      if (!got) return;
+      if (!got.files.length) { window.toast(NO_MAPS); return; }
       const action = select.value;
       const picked = got.files.map(file => ({ file, r: row(file) }));
       picked.dir = got.dir;
@@ -262,14 +309,17 @@
       foot.replaceChildren(el('span', { class: 'muted grow', text: 'Choose the pack and the activators of each map.' }),
         ready.length > 1 ? same : null, inject);
     };
-    return el('div', { class: 'card', id: 'queue', style: 'margin-top:14px' },
-      el('h3', { text: 'Several maps' }),
-      el('p', { class: 'muted', text: canWriteFolder ?
-        'Run one action on every map of a folder: each result is saved next to its map. Fix map, Open in World Editor and ' +
-        'Port to Reforged use the default options; the cheat pack and its activators are chosen per map.' :
-        'Run one action on several maps: the results come back as one zip. Fix map, Open in World Editor and Port to ' +
-        'Reforged use the default options; the cheat pack and its activators are chosen per map.' }),
-      el('div', { class: 'row', style: 'gap:10px;align-items:center' }, select, start, cancel), list, foot);
+    return el('div', { class: 'card', id: 'queue', style: 'margin-top:14px;text-align:left' },
+      el('h3', { style: 'margin-top:0', text: 'Several maps' }),
+      el('p', { class: 'muted', style: 'margin:0 0 12px', text: canWriteFolder ?
+        'Run one action on every map in a folder. Results are saved next to each map. Fix, Editor and Port use default ' +
+        'options; cheat packs and activators are chosen per map.' :
+        'Run one action on several maps. Results come back as one zip. Fix, Editor and Port use default options; ' +
+        'cheat packs and activators are chosen per map.' }),
+      el('div', { class: 'row wrap', style: 'gap:10px;align-items:center' },
+        el('label', { class: 'row', style: 'gap:6px' },
+          el('span', { class: 'faint', text: 'Action' }), select), start, cancel),
+      list, foot);
   }
 
   window.addEventListener('DOMContentLoaded', () => {
