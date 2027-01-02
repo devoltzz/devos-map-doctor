@@ -23,6 +23,11 @@ function el(tag, attrs, ...kids) {
 function mb(n) { return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + ' MB'; }
 function clock(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function base(path) { return (path || '').split(/[\\/]/).pop(); }
+function setOff(btn, off) {
+  if (off) btn.setAttribute('data-off', '');
+  else if (typeof btn.removeAttribute === 'function') btn.removeAttribute('data-off');
+  else if (btn.attrs) delete btn.attrs['data-off'];
+}
 const web = () => !!(state.hello && state.hello.web);
 const WEB_LABELS = { 'Show in folder': 'Download the map', 'Show the report': 'Download the report',
   'Show the chain log': 'Download the chain log' };
@@ -32,6 +37,12 @@ const folderButton = (path, what) => el('button', { class: 'btn', text: showLabe
 function showFile(path) {
   return Promise.resolve(api().open_folder(path)).catch(e => toast((e && e.message) || String(e), { bad: true }));
 }
+function revealCard(sel) {
+  const box = $(sel);
+  if (box && box.scrollIntoView) try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  catch (e) { }
+}
+
 function status(text) {
   state.say = text;
   state.sayAt = Date.now();
@@ -41,11 +52,12 @@ function status(text) {
 
 function toast(text, opts) {
   opts = opts || {};
-  const t = el('div', { class: 'toast' + (opts.bad ? ' bad' : '') },
-    el('button', { class: 'x', title: 'Close', 'aria-label': 'Close', text: '\u00d7', onclick: () => t.remove() }),
+  const t = el('div', { class: 'toast' + (opts.bad ? ' bad' : ''), role: opts.bad ? 'alert' : null },
+    el('button', { class: 'x', type: 'button', title: 'Close', 'aria-label': 'Close', text: '\u00d7',
+      onclick: () => t.remove() }),
     el('div', { text }));
   if (opts.actions) t.appendChild(el('div', { class: 'act' }, opts.actions.map(([label, fn]) =>
-    el('button', { class: 'btn small', text: label, onclick: () => { t.remove(); fn(); } }))));
+    el('button', { class: 'btn small', type: 'button', text: label, onclick: () => { t.remove(); fn(); } }))));
   $('#toasts').appendChild(t);
   if (!opts.sticky) setTimeout(() => t.remove(), opts.ms || 6000);
   return t;
@@ -60,7 +72,8 @@ function dialog(title, body, buttons) {
     const list = buttons || [['Close', null]];
     const id = 'dlg' + (++dialogSeq);
     const btns = list.map(([label, value, primary]) =>
-      el('button', { class: 'btn' + (primary ? ' primary' : ''), text: label, onclick: () => close(value) }));
+      el('button', { class: 'btn' + (primary ? ' primary' : ''), type: 'button', text: label,
+        onclick: () => close(value) }));
     const box = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id },
       el('h2', { id, text: title }), body, el('div', { class: 'buttons' }, btns));
     const ov = el('div', { class: 'overlay', onclick: e => { if (e.target === ov) close(null); },
@@ -69,6 +82,12 @@ function dialog(title, body, buttons) {
         else if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
           const main = list.findIndex(b => b[2]);
           if (main >= 0) { e.preventDefault(); close(list[main][1]); }
+        } else if (e.key === 'Tab') {
+          const items = $$('button, input, textarea, select, a[href]', box).filter(x => !x.disabled);
+          if (!items.length) return;
+          const first = items[0], last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
         }
       } }, box);
     document.body.appendChild(ov);
@@ -83,37 +102,31 @@ function showAbout() {
   if (web()) { location.href = 'about.html'; return; }
   const h = state.hello || {};
   const repo = h.repository;
-  const link = (label, url) => el('button', { class: 'btn small', text: label,
+  const link = (label, url) => el('button', { class: 'btn small', type: 'button', text: label,
     onclick: () => api().open_url(url) });
   const body = el('div', { class: 'about' },
     el('p', { class: 'muted', translate: 'no', text: 'v' + (h.version || '?') }),
-    el('h3', { text: 'What this is' }),
-    el('p', { text: 'Devo\'s Map Doctor opens protected Warcraft III maps, fixes what stops them on Reforged 3.0, ' +
-      'prepares them for the World Editor and ports the maps of the KK and M16 platforms. It also checks whether a ' +
-      'map runs on Reforged or on an older game, adds cheat packs and quality of life edits, translates maps and ' +
-      'finds out why a map fails in the game (Diagnose reads the crash reports, the logs of a diagnostic copy and ' +
-      'the replays). The window is in English and 16 other languages.' }),
+    el('p', { text: 'Devo\'s Map Doctor is free. If you paid for it, you were scammed.' }),
+    el('h3', { text: 'What it does' }),
+    el('p', { text: 'Opens protected Warcraft III maps, fixes them for Reforged 3.0, prepares them for the World ' +
+      'Editor, ports KK and M16 maps, checks compatibility, adds cheat packs and QoL edits, translates, exports ' +
+      'models, inspects files and diagnoses crashes. The window is in English and 16 other languages.' }),
     el('h3', { text: 'Privacy' }),
     el('ul', {},
-      el('li', { text: 'Everything runs on this computer: your maps are never sent anywhere unless you tick the box ' +
-        'of "Report a problem" (below), and the original map is never written.' }),
-      el('li', { text: 'When it opens, the program asks GitHub whether a new version is out. The file name index and ' +
-        'the data of the old game versions are downloaded only when they are needed and you accept.' }),
-      el('li', { text: 'When a map has file names the shared name list does not know, the program offers to share ' +
-        'them: a GitHub issue opens in your browser with the names of the files only (never the map, its name or ' +
-        'its folder), and you decide whether to send it.' }),
-      el('li', { text: '"Report a problem" opens a GitHub issue in your browser with the report filled in: you read ' +
-        'it and decide whether to send it.' }),
-      el('li', { text: 'In "Report a problem" you can also tick a box to send the open map to the Doctor\'s author ' +
-        '(off by default). It goes only to the author, who uses it to fix the problem, and it is deleted after 30 ' +
-        'days; the issue gets only a short code of it.' })),
-    el('h3', { text: 'The command line' }),
-    el('p', { text: 'Every action also runs from a terminal: doctor --help lists them. On Windows, doctor.exe appears next to ' +
-      'the program the first time you open it; on Linux the program takes the commands itself.' }),
+      el('li', { text: 'Everything runs on this computer. Your maps are never sent anywhere unless you tick the box ' +
+        'in Report a problem; the original map is never written.' }),
+      el('li', { text: 'On start, the program checks GitHub for updates. The file name index and old game data are ' +
+        'downloaded only when needed and you accept.' }),
+      el('li', { text: 'Unknown file names in a map can be shared as a GitHub issue with file names only; you decide ' +
+        'whether to send it.' }),
+      el('li', { text: 'Report a problem opens a GitHub issue with the report filled in; you decide whether to send ' +
+        'it. Sending the open map to the author is a separate box, off by default, deleted after 30 days.' })),
+    el('h3', { text: 'Command line' }),
+    el('p', { text: 'Every action also runs from a terminal: doctor --help lists them. On Windows, doctor.exe is ' +
+      'added next to the program on first launch; on Linux the program takes the commands directly.' }),
     el('h3', { text: 'Licenses' }),
-    el('p', { text: 'The Doctor is open source under the MIT license. The parts of other projects it carries and ' +
-      'their licenses are listed in THIRD_PARTY_NOTICES.txt (THIRD_PARTY_NOTICES-linux.txt on Linux), in each ' +
-      'release.' }),
+    el('p', { text: 'Open source under the MIT license. Third-party licenses are in THIRD_PARTY_NOTICES.txt ' +
+      '(THIRD_PARTY_NOTICES-linux.txt on Linux).' }),
     el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-top:6px' },
       repo ? link('Project page', 'https://github.com/' + repo) : null,
       repo ? link('Releases', 'https://github.com/' + repo + '/releases') : null,
@@ -139,11 +152,11 @@ function rgbaCanvas(img, maxSide) {
   return c;
 }
 
-const GUIDE_SECTIONS = [['quests', 'Quests', 'The quest log and the objectives of each quest.'],
-  ['items', 'Items, recipes and shops', 'The recipes, where each item comes from and what each shop sells.'],
-  ['heroes', 'Heroes', 'The heroes the map offers and the abilities they learn.'],
-  ['modes', 'Commands and choices', 'The chat commands, the choices of the dialogs and where the difficulty is read.'],
-  ['atlas', 'Map', 'The minimap with pins: shops, heroes, items on the ground, units that drop items, trigger regions.']];
+const GUIDE_SECTIONS = [['quests', 'Quests', 'The quest log, descriptions and objectives.'],
+  ['items', 'Items, recipes and shops', 'Recipes, item sources and shop stock.'],
+  ['heroes', 'Heroes', 'Heroes and the abilities they learn.'],
+  ['modes', 'Commands and choices', 'Chat commands, dialogs and difficulty modes.'],
+  ['atlas', 'Map', 'Minimap with pins: shops, heroes, items, drops and trigger regions.']];
 
 function mapState() {
   return {
@@ -154,6 +167,7 @@ function mapState() {
     gameCheck: null,
     extras: { card: null, translation: null, models: null, modelNames: null, singlePlayer: null, portraits: null,
       dataPointers: null, kkTextures: null, disabledIcons: null, consoleSides: null, uabi: null, preload: null, attributes: null, gameOverrides: null, graphicsModes: null, requirements: null, modelPaths: null, fdf: null, slkObjects: null, lobbyImage: null, commentBlocks: null },
+    stepChoice: {},
     trGroups: null, trSkip: new Set(), trReview: null, trOverride: null,
     cheatpacks: null, cheatPack: { id: null, options: {}, result: null },
     qol: null, qolOpt: {}, qolResult: null,
@@ -164,11 +178,10 @@ function mapState() {
     portB0: null,
     portTmo: null,
     diag: { mode: 'entry', result: null, logs: null, log: null, crashes: null, crash: null, replays: null, replay: null,
-      checkMap: true },
+      checkMap: true, listsLoaded: false },
     models: { maps: [], list: null, filter: '', mapFilter: -1, hidePortraits: false, page: 1, sel: new Set(),
       pick: null, preview: null, previewSeq: 0, original: false, result: null },
     guide: { sections: GUIDE_SECTIONS.map(x => x[0]), result: null, review: false },
-    goal: null,
   };
 }
 
@@ -685,7 +698,6 @@ async function openMap(path) {
   state.quietJobs.clear();
   Object.assign(state, mapState(), { map: path });
   TABS.forEach(n => setTabState(n, 'wait'));
-  renderGoals();
   $('#welcome').classList.add('hidden');
   $('#mapview').classList.remove('hidden');
   $('#btnOpen').classList.remove('hidden');
@@ -694,7 +706,11 @@ async function openMap(path) {
   $('#badges').replaceChildren(el('span', { class: 'badge', text: 'Checking...' }));
   $('#diagLines').replaceChildren();
   $$('.tab').forEach(t => { if (!ACTIONS[t.id.slice(4)]) t.replaceChildren(); });
-  Object.keys(ACTIONS).forEach(a => { $('#action-' + a).replaceChildren(); $('#results-' + a).replaceChildren(); });
+  Object.keys(ACTIONS).forEach(a => {
+    $('#results-' + a).replaceChildren();
+    $('#action-' + a).replaceChildren(el('div', { class: 'card' }, el('div', { class: 'job' },
+      el('div', { class: 'spinner' }), el('div', { class: 'label muted', text: 'Checking the map...' }))));
+  });
   $('#app').classList.add('hasmap');
   selectTab('fix');
   const ctx = $('#thumb').getContext('2d');
@@ -707,7 +723,6 @@ async function openMap(path) {
     remember(path);
     renderHeader();
     renderActions();
-    renderGoals();
     status('Ready.');
     if (r.summary.package) { openPackage(gen); return; }
     if (r.summary.no_edit) { openNoEdit(gen); return; }
@@ -732,6 +747,10 @@ async function openMap(path) {
     $('#badges').replaceChildren(el('span', { class: 'badge bad', text: 'Could not check the map' }));
     TABS.forEach(n => { tabBody(n, el('div', { class: 'card muted', text: 'The map could not be checked.' }));
       setTabState(n, 'failed'); });
+    Object.keys(ACTIONS).forEach(a => {
+      $('#action-' + a).replaceChildren(el('div', { class: 'card' }, el('h2', { text: ACTIONS[a].title }),
+        el('p', { class: 'muted', text: 'The map could not be checked.' })));
+    });
     failed(e, 'Checking the map');
   }
 }
@@ -772,57 +791,6 @@ function noMapLines() {
   return bad < 0 ? lines : lines.slice(bad);
 }
 const JN_EDITOR = 'JassNative Editor';
-
-function needsPort(s, reforged) {
-  return !!(reforged && (reforged.items || []).some(it => it.fix === 'port')) || /kk|j2b/.test(s.script || '') ||
-    !!s.b0 || !!s.tmo;
-}
-const REFORGED_LINE = { 'v-no': 'Does not run on Reforged as it is', 'v-probably': 'Probably runs on Reforged',
-  'v-unknown': 'Runs on Reforged? unknown' };
-function mapGoals(open, reforged, reforgedTab) {
-  const s = open && open.summary;
-  if (!s || s.package || s.no_map) return [];
-  if (s.no_edit) return [{ id: 'reforged', title: 'Runs on Reforged?', line: NO_EDIT_NOTE, tab: 'reforged', task: 'reforged' }];
-  const has = action => (open.steps || []).some(x => x.action === action && x.applies);
-  const verdict = reforged ? reforged.verdict_code : null;
-  const port = needsPort(s, reforged);
-  const goals = [];
-  if (has('editor')) goals.push({ id: 'editor', title: 'Open it in the World Editor', line: ACTIONS.editor.lead,
-    tab: 'editor', task: 'editor' });
-  if (port) goals.push({ id: 'reforged', title: 'Make it run on Reforged', line: 'It needs a port, not a fix.',
-    tab: 'port', task: 'port' });
-  else if (verdict !== 'v-yes') goals.push({ id: 'reforged', title: 'Make it run on Reforged', tab: 'reforged',
-    task: 'reforged', line: reforgedTab === 'failed' ? 'Runs on Reforged? could not check' :
-      !verdict ? 'Runs on Reforged? checking...' : REFORGED_LINE[verdict] || REFORGED_LINE['v-unknown'] });
-  goals.push(has('fix') ? { id: 'fix', title: 'Fix a map that does not open', line: ACTIONS.fix.lead, tab: 'fix',
-    task: 'fix' } : { id: 'fix', title: 'Find out why it fails in the game', tab: 'diagnose', task: 'diag_make',
-    line: 'A copy of the map that writes to a log what it does while you play it.' });
-  goals.push({ id: 'translate', title: 'Translate its texts', tab: 'translation', task: 'translation_export',
-    line: 'Export the texts, translate them here or anywhere, load them back.' });
-  goals.push({ id: 'models', title: 'Take the models out', tab: 'models', task: 'models_export',
-    line: 'Every model in one zip, free to use in your own map.' });
-  const fix = has('fix') && (s.protected || verdict === 'v-no');
-  const pick = port ? 'reforged' : fix ? 'fix' : !s.editor_ready && has('editor') ? 'editor' : null;
-  for (const g of goals) g.primary = g.id === pick;
-  return goals;
-}
-function renderGoals() {
-  const box = $('#goals');
-  const goals = state.goal ? [] : mapGoals(state.open, state.reforged, state.tabState.reforged);
-  box.classList.toggle('hidden', !goals.length);
-  box.replaceChildren(...(goals.length ? [el('h2', { text: 'What do you want to do?' }),
-    el('ul', { class: 'steps' }, goals.map(g => el('li', { class: 'step goal' },
-      el('button', { class: 'btn' + (g.primary ? ' primary' : ''), 'data-goal': g.id, text: g.title,
-        onclick: () => pickGoal(g) }),
-      el('div', { class: 'd', text: g.line }))))] : []));
-}
-function pickGoal(g) {
-  if (!ACTIONS[g.tab] && state.tabState[g.tab] === 'wait') { toast('Loading: the tab opens when its data is ready.'); return; }
-  if (g.tab === 'port' && state.portTarget) { state.portTarget = ''; renderPort(); }
-  state.goal = g.id;
-  renderGoals();
-  selectTab(g.tab);
-}
 
 function renderHeader() {
   const o = state.open, s = o.summary;
@@ -869,9 +837,9 @@ function linesView(lines) {
   const full = reportLines(lines);
   const chips = el('div', { class: 'chips filter' });
   const chip = (label, n, cls) => n || cls === '' ? el('button', { class: 'chip' + (cls === '' ? ' on' : ''),
-    onclick: e => {
-      $$('.chip', chips).forEach(c => c.classList.remove('on'));
-      e.currentTarget.classList.add('on');
+    'aria-pressed': cls === '' ? 'true' : 'false', onclick: e => {
+      $$('.chip', chips).forEach(c => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+      e.currentTarget.classList.add('on'); e.currentTarget.setAttribute('aria-pressed', 'true');
       full.classList.toggle('only-bad', cls === 'bad');
       full.classList.toggle('only-warn', cls === 'warn');
     } }, el('span', { text: label }), el('span', { class: 'n', text: String(n) })) : null;
@@ -905,9 +873,10 @@ function reportView(o) {
     ['Fixed by "Fix map"', items.filter(it => it.fix === 'doctor').length, it => it.dataset.fix === 'doctor']];
   for (const [label, n, keep] of filters) {
     if (!n) continue;
-    chips.appendChild(el('button', { class: 'chip' + (label === 'All' ? ' on' : ''), onclick: e => {
-      $$('.chip', chips).forEach(c => c.classList.remove('on'));
-      e.currentTarget.classList.add('on');
+    chips.appendChild(el('button', { class: 'chip' + (label === 'All' ? ' on' : ''),
+      'aria-pressed': label === 'All' ? 'true' : 'false', onclick: e => {
+      $$('.chip', chips).forEach(c => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+      e.currentTarget.classList.add('on'); e.currentTarget.setAttribute('aria-pressed', 'true');
       list.classList.toggle('all', label === 'All');
       for (const it of $$('.item', list)) it.classList.toggle('hide', label !== 'All' && !keep(it));
     } }, el('span', { text: label }), el('span', { class: 'n', text: String(n) })));
@@ -975,7 +944,6 @@ async function checkReforgedQuietly(gen) {
       badge.onclick = () => selectTab('reforged'); }
     renderReforged();
     setTabState('reforged', 'ready');
-    renderGoals();
     const sp = r.single_player;
     if (sp && sp.found) { state.extras.singlePlayer = sp; renderActions(); }
     if (r.models && r.models.fixable) { state.extras.models = r.models; renderActions(); }
@@ -1001,7 +969,6 @@ async function checkReforgedQuietly(gen) {
     const badge = $('#reforgedBadge');
     if (badge) badge.textContent = 'Runs on Reforged? could not check';
     tabFailed('reforged', e);
-    renderGoals();
   }
 }
 
@@ -1010,7 +977,7 @@ const ACTIONS = {
     lead: 'Saves a copy without the protection and with the 3.0 fixes.' },
   editor: { title: 'Open in World Editor', suffix: '_editor',
     label: 'Preparing the map for the World Editor...',
-    lead: 'Saves a copy the World Editor opens, triggers back as GUI.' },
+    lead: 'Saves a copy the World Editor opens, with triggers back as GUI.' },
 };
 const EXTRA_STEPS = {
   fix: ['attributes', 'gameOverrides', 'graphicsModes', 'models', 'modelNames', 'portraits', 'dataPointers', 'kkTextures',
@@ -1021,7 +988,7 @@ const EXTRA_STEPS = {
 };
 
 const STRIP_INDENT = { title: 'Remove the script indentation',
-  detail: 'The spaces and tabs at the start of each script line go: a smaller script, the same code.' };
+  detail: 'Drops the leading spaces and tabs of each script line: a smaller script, the same code.' };
 function stripIndentOn() { return state.settings.stripIndent === true; }
 function setStripIndent(on) { state.settings.stripIndent = !!on; saveSettings(); }
 function stripIndentItem() {
@@ -1029,127 +996,165 @@ function stripIndentItem() {
     onchange: e => setStripIndent(e.target.checked) });
 }
 
+function savedChoices(action) {
+  return state.settings.remember !== false ? ((state.settings.last || {})[action] || {}) : {};
+}
+
 function choices(action) {
-  const saved = state.settings.remember !== false ? ((state.settings.last || {})[action] || {}) : {};
+  const saved = savedChoices(action);
+  const cur = state.stepChoice[action] || {};
   const out = {};
   for (const s of state.open.steps.filter(x => x.action === action)) {
-    out[s.key] = s.locked ? s.applies : (s.applies && (s.key in saved ? saved[s.key] : s.on));
+    out[s.key] = s.locked ? s.applies : (s.applies && (s.key in cur ? cur[s.key] :
+      (s.key in saved ? saved[s.key] : s.on)));
   }
   return out;
+}
+
+function extraChecked(action, key, dflt) {
+  if (key === 'x:stripIndent') return stripIndentOn();
+  const cur = state.stepChoice[action] || {};
+  if (key in cur) return !!cur[key];
+  const saved = savedChoices(action);
+  return key in saved ? !!saved[key] : !!dflt;
+}
+
+function setChoice(action, key, value) {
+  state.stepChoice = Object.assign({}, state.stepChoice,
+    { [action]: Object.assign({}, state.stepChoice[action], { [key]: !!value }) });
+}
+
+function dropRemembered(action, keys) {
+  const last = state.settings.last;
+  if (!last || !last[action]) return;
+  const cur = Object.assign({}, last[action]);
+  let changed = false;
+  for (const k of keys) if (k in cur) { delete cur[k]; changed = true; }
+  if (!changed) return;
+  state.settings.last = Object.assign({}, last, { [action]: cur });
+  saveSettings();
 }
 
 function extraSteps(action) {
   const x = state.extras, out = [];
   for (const k of EXTRA_STEPS[action]) {
     if (k === 'models' && x.models) out.push({ key: 'x:models', label: 'Fix the models that crash the game',
-      detail: x.models.fixable + ' imported ' + (x.models.fixable === 1 ? 'model has' : 'models have') +
+      detail: x.models.fixable + (x.models.fixable === 1 ? ' imported model has' : ' imported models have') +
         ' a problem the Doctor can fix.', on: true, applies: true, group: 'extra' });
     if (k === 'modelNames' && x.modelNames) out.push({ key: 'x:modelNames',
-      label: 'Give the models their name back',
-      detail: x.modelNames.fixable + ' model ' + (x.modelNames.fixable === 1 ? 'name carries' :
-        'names carry') + ' the suffix the "Model_Encrypt" tool adds (体): they are renamed back.',
+      label: 'Restore the model names',
+      detail: x.modelNames.fixable + (x.modelNames.fixable === 1 ? ' model name carries' :
+        ' model names carry') + ' the suffix the Model_Encrypt tool adds (体): it is renamed back.',
       on: true, applies: true, group: 'extra' });
     if (k === 'portraits' && x.portraits) out.push({ key: 'x:portraits', label: 'Fix black portraits',
-      detail: x.portraits.fixable + ' portrait ' + (x.portraits.fixable === 1 ? 'model has' : 'models have') +
+      detail: x.portraits.fixable + (x.portraits.fixable === 1 ? ' portrait model has' : ' portrait models have') +
         ' an old camera that shows black in 3.0; it is removed. Check in game.',
       on: false, applies: true, group: 'extra' });
-    if (k === 'portraits' && x.portraits) {
-      out.push({ key: 'x:portraitStamp', label: '... and stamp the model version 1800 (test)',
-        detail: 'With "Fix black portraits": also writes the portrait models as version 1800. Not tested in game: try ' +
-          'one hero first.', on: false, applies: true, group: 'extra' });
-      out.push({ key: 'x:portraitUpgrade', label: '... and widen the layout to the 3.0 one (test)',
-        detail: 'With "Fix black portraits": the version 1800 and the fields the 3.0 models have. Not tested in game: ' +
+    if (k === 'portraits' && x.portraits && extraChecked(action, 'x:portraits', false)) {
+      out.push({ key: 'x:portraitStamp', label: 'Also stamp portrait models as version 1800 (test)',
+        detail: 'Needs "Fix black portraits": also writes the portrait models as version 1800. Not tested in game: ' +
+          'try one hero first.', on: false, applies: true, group: 'extra' });
+      out.push({ key: 'x:portraitUpgrade', label: 'Also widen portrait models to the 3.0 layout (test)',
+        detail: 'Needs "Fix black portraits": writes version 1800 and the fields 3.0 models have. Not tested in game: ' +
           'try one hero first.', on: false, applies: true, group: 'extra' });
     }
     if (k === 'dataPointers' && x.dataPointers) out.push({ key: 'x:dataPointers', label: 'Fix the leveled data pointers',
-      detail: x.dataPointers.fixable + ' leveled ' + (x.dataPointers.fixable === 1 ? 'field points' : 'fields point') +
+      detail: x.dataPointers.fixable + (x.dataPointers.fixable === 1 ? ' leveled field points' : ' leveled fields point') +
         ' to another data column on some levels.', on: true, applies: true, group: 'extra' });
     if (k === 'kkTextures' && x.kkTextures) out.push({ key: 'x:kkTextures',
       label: 'Decrypt the KK textures',
       detail: x.kkTextures.fixable + (x.kkTextures.fixable === 1 ? ' texture is' : ' textures are') +
-        ' encrypted by the KK platform (BLX1): the game shows the models without them and the icons green.',
+        ' encrypted by the KK platform (BLX1): models show without them and icons turn green.',
       on: true, applies: true, group: 'extra' });
     if (k === 'disabledIcons' && x.disabledIcons) out.push({ key: 'x:disabledIcons',
       label: 'Fix the green icons',
-      detail: x.disabledIcons.fixable + ' imported ' + (x.disabledIcons.fixable === 1 ? 'icon has' : 'icons have') +
-        ' no disabled art, so the game draws it green (a dead hero, another unit\'s items); it is made from each icon.',
-      on: true, applies: true, group: 'extra' });
+      detail: x.disabledIcons.fixable + (x.disabledIcons.fixable === 1 ? ' imported icon has' : ' imported icons have') +
+        ' no disabled art, so the game draws it green (a dead hero, another unit\'s items). Disabled art is made ' +
+        'from each icon.', on: true, applies: true, group: 'extra' });
     if (k === 'consoleSides' && x.consoleSides) out.push({ key: 'x:consoleSides',
       label: 'Hide the console pieces the map does not cover',
-      detail: x.consoleSides.fixable + ' console ' + (x.consoleSides.fixable === 1 ? 'piece' : 'pieces') +
-        ' that the game draws since 1.29 beside the map\'s own console show the default stone over its interface;' +
-        ' they are made transparent.',
+      detail: x.consoleSides.fixable === 1 ?
+        '1 console piece drawn since 1.29 beside the map\'s own console shows the default stone over its interface: ' +
+          'it is made transparent.' :
+        x.consoleSides.fixable + ' console pieces drawn since 1.29 beside the map\'s own console show the default ' +
+          'stone over their interface: they are made transparent.',
       on: true, applies: true, group: 'extra' });
     if (k === 'uabi' && x.uabi) out.push({ key: 'x:uabi', label: 'Move the unit ability lists to the script',
       detail: x.uabi.distinct + ' distinct abilities in the unit lists; reported to drop games on ' +
-        'Reforged. Test it before sharing.', on: false, applies: true, group: 'extra' });
+        'Reforged. Test before sharing.', on: false, applies: true, group: 'extra' });
     if (k === 'preload' && x.preload) out.push({ key: 'x:preload',
       label: 'Load the first seconds under the loading screen',
       detail: x.preload.units + ' unit types and ' + x.preload.abilities +
-        ' abilities are loaded before play starts, so the game does not freeze.',
+        ' abilities load before play starts, so the game does not freeze.',
       on: false, applies: true, group: 'extra' });
     if (k === 'singlePlayer' && x.singlePlayer) out.push({ key: 'x:singlePlayer',
       label: 'Let it run in single player',
       detail: 'The map ends the game when played alone.',
       on: false, applies: true, group: 'extra' });
     if (k === 'card' && x.card) out.push({ key: 'x:card', label: 'Apply the map card changes',
-      detail: Object.keys(x.card).length + ' changed in the Map card tab.', on: true, applies: true, group: 'extra' });
+      detail: cardChangeCount(x.card) + (cardChangeCount(x.card) === 1 ? ' change' : ' changes') +
+        ' in the Map card tab.', on: true, applies: true, group: 'extra' });
     if (k === 'translation' && x.translation && !x.translation.check.error) out.push({ key: 'x:translation',
       label: 'Apply the translation',
       detail: base(x.translation.file) + ', from the Translation tab.', on: true, applies: true, group: 'extra' });
     if (k === 'attributes' && x.attributes) out.push({ key: 'x:attributes', label: 'Redo the file checksums',
-      detail: x.attributes.fixable + ' file checksums in (attributes) no longer match, and the game can refuse the map as ' +
-        'corrupted.', on: true, applies: true, group: 'extra' });
+      detail: 'Redo the file checksums in (attributes): ' + x.attributes.fixable +
+        (x.attributes.fixable === 1 ? ' checksum is' : ' checksums are') +
+        ' out of date, and the game can refuse the map as corrupted.', on: true, applies: true, group: 'extra' });
     if (k === 'gameOverrides' && x.gameOverrides) out.push({ key: 'x:gameOverrides',
       label: 'Remove map files that replace the game\'s own',
-      detail: x.gameOverrides.count + ' images and models of the map have the path of a game file, and the game has ' +
-        'closed on maps that ship them. A map can replace an icon on purpose, so this is off by default. Needs the ' +
-        'game installed.',
-      on: false, applies: true, group: 'extra' });
+      detail: x.gameOverrides.count + (x.gameOverrides.count === 1 ? ' image or model has' : ' images and models have') +
+        ' the path of a game file, and the game has closed on maps that ship such files. A map can replace an icon ' +
+        'on purpose, so this is off by default. Needs the game installed.',
+      on: false, applies: true, group: 'extra', exclusive: 'x:gameOverridesIdentical' });
     if (k === 'gameOverrides' && x.gameOverrides && x.gameOverrides.identical) out.push({ key: 'x:gameOverridesIdentical',
-      label: '... or only the ones that are copies of the game\'s file',
-      detail: x.gameOverrides.identical + ' of them are byte-for-byte copies of the game\'s own file: taking them out ' +
-        'changes nothing the map shows, and the game uses its own. Needs the game installed.',
-      on: false, applies: true, group: 'extra' });
+      label: 'Only the ones that are exact copies of the game\'s file',
+      detail: 'Nothing the map shows changes: ' + x.gameOverrides.identical +
+        (x.gameOverrides.identical === 1 ? ' file is a copy' : ' files are copies') +
+        ' of the game\'s own file, byte for byte, and the game uses its own. Needs the game installed.',
+      on: false, applies: true, group: 'extra', exclusive: 'x:gameOverrides' });
     if (k === 'graphicsModes' && x.graphicsModes) out.push({ key: 'x:graphicsModes',
       label: 'Make the map work in every graphics mode',
-      detail: x.graphicsModes.fixable + ' game files the map uses exist only in some graphics modes (Classic, ' +
-        'Reforged, Definitive Edition). They are copied from the game into the map, as many as fit below 512 MB. ' +
-        'Needs the game installed.', on: true, applies: true, group: 'extra' });
+      detail: x.graphicsModes.fixable + (x.graphicsModes.fixable === 1 ? ' game file the map uses exists' :
+        ' game files the map uses exist') + ' only in some graphics modes (Classic, Reforged, Definitive Edition). ' +
+        'Copies from the game go into the map, as many as fit below 512 MB. Needs the game installed.',
+      on: true, applies: true, group: 'extra' });
     if (k === 'requirements' && x.requirements) out.push({ key: 'x:requirements',
       label: 'Unlock abilities and items that require a tech the map lacks',
-      detail: x.requirements.fixable + ' abilities and items inherit a requirement that only the 3.0 game data has and ' +
-        'the map does not define: an empty requirement is written.', on: true, applies: true, group: 'extra' });
+      detail: x.requirements.fixable + (x.requirements.fixable === 1 ? ' ability or item inherits' :
+        ' abilities and items inherit') + ' a requirement that only the 3.0 game data has and the map does not ' +
+        'define: an empty requirement is written.', on: true, applies: true, group: 'extra' });
     if (k === 'modelPaths' && x.modelPaths) out.push({ key: 'x:modelPaths', label: 'Fix model paths that name no file',
-      detail: x.modelPaths.fixable + ' model paths of the object data name no file but match exactly one model of the ' +
-        'map (or only repeat the war3mapImported folder): they are pointed at it. Script strings and placeholders ' +
-        'are left alone.', on: true, applies: true, group: 'extra' });
+      detail: x.modelPaths.fixable + (x.modelPaths.fixable === 1 ? ' model path in the object data names' :
+        ' model paths in the object data name') + ' no file. Each is pointed at the one model that matches it (or ' +
+        'at the war3mapImported folder). Script strings and placeholders stay.',
+      on: true, applies: true, group: 'extra' });
     if (k === 'fdf' && x.fdf) out.push({ key: 'x:fdf', label: 'Fix frame file lists',
-      detail: 'Adds the final line break a .toc needs, so the game reads its last frame file.',
+      detail: 'Adds the final line break a .toc needs so the game reads its last frame file.',
       on: true, applies: true, group: 'extra' });
     const jass = /jass/.test((state.open && state.open.summary && state.open.summary.script) || '');
     if (k === 'nullHandles' && jass) out.push({ key: 'x:nullHandles', label: 'Null handle locals',
-      detail: 'Writes the missing set x = null before each return and at the end of the functions of the script, so ' +
-        'handle ids can be recycled (pjass checks the result).', on: false, applies: true, group: 'extra' });
+      detail: 'Adds the missing "set x = null" before each return and at the end of functions, so handle ids can be ' +
+        'recycled (pjass checks the result).', on: false, applies: true, group: 'extra' });
     if (k === 'minify' && jass) out.push({ key: 'x:minify', label: 'Minify script',
-      detail: 'Shrinks war3map.j: no comments, short names, dead functions and globals removed, constants written in ' +
-        'place (pjass checks the result). Readable names are lost.', on: false, applies: true, group: 'extra' });
+      detail: 'Shrinks war3map.j: drops comments and dead code, shortens names, inlines constants (pjass checks the ' +
+        'result). Readable names are lost.', on: false, applies: true, group: 'extra' });
     if (k === 'commentBlocks' && x.commentBlocks) out.push({ key: 'x:commentBlocks', label: 'Remove the recognized comment blocks',
-      detail: x.commentBlocks.files + ' script ' + (x.commentBlocks.files === 1 ? 'file carries' : 'files carry') +
-        ' a comment block the tool recognizes. Only those comment lines go; the rest of each file stays byte for byte.',
+      detail: x.commentBlocks.files + (x.commentBlocks.files === 1 ? ' script file carries' : ' script files carry') +
+        ' a comment block the tool recognizes. Only those comment lines go; the rest stays byte for byte.',
       on: true, applies: true, group: 'extra' });
     if (k === 'shrinkModels') out.push({ key: 'x:shrinkModels', label: 'Shrink models (lossless)',
       detail: 'Removes repeated animation keys from the imported models; each model is read back and compared.', on: false, applies: true, group: 'extra' });
     if (k === 'shrinkModelsLossy') out.push({ key: 'x:shrinkModelsLossy', label: 'Shrink models (lossy)',
-      detail: 'Also drops animation keys that change a movement by less than 0.05 units or a rotation by less than ' +
-        '0.002 rad; the first and last key of every sequence stay.', on: false, applies: true, group: 'extra' });
+      detail: 'Also drops tiny animation keys: movement under 0.05 units or rotation under 0.002 rad; first and last ' +
+        'keys stay.', on: false, applies: true, group: 'extra' });
     if (k === 'slkObjects' && x.slkObjects) out.push({ key: 'x:slkObjects',
       label: 'Make the editor object files from the SLK tables',
       detail: 'A map optimized into SLK/TXT files has no unit, item or ability data the World Editor reads; this ' +
-        'writes it (war3map.w3u/w3t/w3a) from the tables, the parents of units and items inferred. Needs the game ' +
-        'installed.', on: false, applies: true, group: 'extra' });
+        'writes war3map.w3u/w3t/w3a from the tables, inferring unit and item parents. Needs the game installed.',
+      on: false, applies: true, group: 'extra' });
     if (k === 'lobbyImage' && x.lobbyImage) out.push({ key: 'x:lobbyImage', label: 'Use my own lobby image',
-      detail: 'Asks for a picture: it becomes the lobby image (war3mapMap.blp), the minimap moves to ' +
+      detail: 'Asks for a picture: it becomes the lobby image (war3mapMap.blp); the minimap moves to ' +
         'war3mapMap_ingame.blp and the script puts it back in game. Not tested in game.', on: false, applies: true, group: 'extra' });
     if (k === 'stripIndent') out.push({ key: 'x:stripIndent', label: STRIP_INDENT.title, detail: STRIP_INDENT.detail,
       on: stripIndentOn(), applies: true, group: 'extra' });
@@ -1158,7 +1163,7 @@ function extraSteps(action) {
       on: false, applies: true, group: 'extra' });
     if (k === 'shrinkLossy') out.push({ key: 'x:shrinkLossy', label: 'If still above 512 MiB, make the art smaller',
       detail: 'Halves the biggest textures and makes WAV sounds mono at 22 kHz, only until the map fits the game\'s ' +
-        '512 MiB. This loses quality; the map is shrunk losing nothing first.',
+        '512 MiB. Loses quality; the map is shrunk losslessly first.',
       on: false, applies: true, group: 'extra' });
   }
   return out;
@@ -1171,6 +1176,8 @@ function renderActions() {
 
 const FLAGS = { mpq: 'unprotect', falsos: 'fake-files', fake_list: 'fake-files', lista: 'listfile',
   listing: 'listfile', ids: 'ids', desprotecao: 'unprotect', unprotection: 'unprotect', script_de_volta: 'script-back',
+  plataforma: 'platform', xm_soltar: 'xm-unpack', xm_unpack: 'xm-unpack',
+  xm_abrir: 'xm-open', xm_open: 'xm-open', xm_manter_pacote: 'xm-keep-package', xm_keep_package: 'xm-keep-package',
   script_restore: 'script-back', arquivos_do_editor: 'editor-files', editor_only_files: 'editor-files',
   contagem_inflada: 'counts', inflated_counts: 'counts', doodads_invalidos: 'doodads', invalid_doodads: 'doodads',
   gatilhos_gui: 'gui-triggers', objetos_do_script: 'script-objects', unidades_seguras: 'safe-units',
@@ -1194,6 +1201,7 @@ function shellLine(action) {
     const k = box.dataset.key;
     let f = /^data:/.test(k) ? 'data' : FLAGS[k] || k.replace(/^x:/, '').replace(/[:_]/g, '-');
     if (k === 'x:translation' && state.extras.translation) f += '="' + base(state.extras.translation.file) + '"';
+    if (k === 'x:lobbyImage') f += '="<picture>"';
     if (!flags.includes(f)) flags.push(f);
     if (k === 'x:translation' && state.extras.translation && state.extras.translation.keep &&
         state.extras.translation.check.keepable) flags.push('translation-keep');
@@ -1204,6 +1212,11 @@ function shellLine(action) {
   if (action === 'editor' && state.editorVersion !== 'reforged') flags.push(['editor-version', state.editorVersion].join('='));
   $('.shell .cmd', card).textContent = 'doctor ' + action + ' "' + name + '"' +
     flags.map(f => ' --' + f).join('');
+  const count = $('#optcount-' + action);
+  if (count) {
+    const n = $$('input[data-key]', card).filter(b => b.checked).length;
+    count.textContent = n === 1 ? '1 option on' : n + ' options on';
+  }
 }
 
 function editorVersionRow() {
@@ -1211,14 +1224,18 @@ function editorVersionRow() {
   const versions = ev.available || [];
   if (!versions.length) return null;
   const guess = ev.guess;
-  const sel = el('select', { class: 'field', style: 'width:auto', 'data-editor-version': '1',
-    title: 'The World Editor that will open the map: Reforged, or the one of the map\'s own version, which keeps it.',
+  const sel = el('select', { class: 'field', style: 'width:auto', id: 'editor-version', 'data-editor-version': '1',
+    'aria-label': 'World Editor version',
+    title: 'The World Editor that opens the map: Reforged, auto (the version the map was saved for), or a specific version, which keeps it.',
     onchange: e => { state.editorVersion = e.target.value; shellLine('editor'); } },
     el('option', { value: 'reforged', text: 'Reforged (3.0)' }),
+    el('option', { value: 'auto', text: 'Auto (the map\'s version)',
+      title: 'Uses the World Editor the map was saved for when known, else Reforged.' }),
     versions.map(v => el('option', v === 'jn' ? { value: v, translate: 'no', text: JN_EDITOR } : { value: v, text: v })));
-  sel.value = versions.includes(state.editorVersion) ? state.editorVersion : 'reforged';
-  return el('div', { class: 'row', style: 'gap:8px;align-items:center;margin:4px 0 8px' },
-    el('span', { text: 'World Editor' }), sel,
+  const known = ['reforged', 'auto'].concat(versions);
+  sel.value = known.includes(state.editorVersion) ? state.editorVersion : 'reforged';
+  return el('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin:4px 0 8px' },
+    el('label', { class: 'muted', for: 'editor-version', text: 'World Editor' }), sel,
     guess ? el('span', { class: 'muted' }, el('span', { text: 'Made for World Editor' }), ' ',
       el('span', { class: 'mono', text: guess })) : null,
     ev.saved_by ? el('span', { class: 'faint', translate: 'no', text: '(' + ev.saved_by + ')' }) : null,
@@ -1279,13 +1296,12 @@ function renderAction(action) {
       else more.push(s);
     }
   }
-  const item = s => stepItem(action, s, s.key.startsWith('x:') ? s.on : picked[s.key]);
+  const item = s => stepItem(action, s, s.key.startsWith('x:') ? extraChecked(action, s.key, s.on) : picked[s.key]);
   const list = el('div', {},
     needed.length ? el('ul', { class: 'steps' }, el('li', { class: 'grouptitle', text: 'What this map needs' }),
       needed.map(item)) : null,
     foldedGroup(action, 'more', 'More options', more.map(item), !needed.length),
-    foldedGroup(action, 'na', 'Not needed for this map', notNeeded.map(item),
-      !!(state.settings.showNa || {})[action]));
+    foldedGroup(action, 'na', 'Not needed for this map', notNeeded.map(item), false));
   const any = steps.some(s => s.applies) || extras.length;
   const card = el('div', { class: 'card action', 'data-action': action },
     el('div', { class: 'head' }, el('h2', { text: a.title }),
@@ -1295,7 +1311,8 @@ function renderAction(action) {
     any ? list : el('p', { class: 'muted', text: 'Nothing to do here for this map.' }),
     el('div', { class: 'foot' },
       el('button', { class: 'btn primary needs-idle', text: a.title, disabled: !any || !!state.running,
-        'data-off': !any, onclick: () => runAction(action) })),
+        'data-off': !any, onclick: () => runAction(action) }),
+      any ? el('span', { id: 'optcount-' + action, class: 'faint' }) : null),
     any ? el('div', { class: 'shell' }, '$ ', el('span', { class: 'cmd' }), el('span', { class: 'cursor' })) : null);
   if (any) setTimeout(() => shellLine(action));
   return card;
@@ -1316,10 +1333,9 @@ function stepItem(action, s, checked) {
   const locked = s.locked && s.applies;
   const id = 'opt' + (++optionSeq);
   const box = el('input', { type: 'checkbox', checked: !!checked, disabled: locked || !s.applies,
-    'data-key': s.key, 'aria-labelledby': id, onchange: () => {
-      if (s.key === 'x:stripIndent') setStripIndent(box.checked);
-      rememberChoice(action); shellLine(action); } });
-  return el('li', { class: 'step' + (locked ? ' locked' : '') + (s.applies ? '' : ' na'), onclick: e => tickFrom(e, box) },
+    'data-key': s.key, 'aria-labelledby': id, onchange: () => stepChanged(action, s, box) });
+  return el('li', { class: 'step' + (locked ? ' locked' : '') + (s.dep ? ' sub' : '') + (s.applies ? '' : ' na'),
+    onclick: e => tickFrom(e, box) },
     box, el('div', {}, el('div', { class: 't', id, text: s.label }),
       s.detail ? el('div', { class: 'd', text: s.detail }) : null,
       s.why && (locked || !s.applies) ? el('div', { class: 'why', text: s.why }) : null));
@@ -1330,6 +1346,44 @@ function tickFrom(e, box) {
   if (box.disabled || e.target === box || e.target.closest('a, button, input, select, textarea, summary, label')) return;
   if (window.getSelection && String(window.getSelection())) return;
   box.click();
+}
+
+function stepChanged(action, s, box) {
+  if (s.key === 'x:stripIndent') {
+    setStripIndent(box.checked);
+    rememberChoice(action); shellLine(action);
+    return;
+  }
+  setChoice(action, s.key, box.checked);
+  let redraw = false;
+  if (s.key === 'x:portraits') {
+    if (!box.checked) {
+      setChoice(action, 'x:portraitStamp', false);
+      setChoice(action, 'x:portraitUpgrade', false);
+      dropRemembered(action, ['x:portraitStamp', 'x:portraitUpgrade']);
+    }
+    redraw = true;
+  }
+  if (s.key === 'x:gameOverrides' && box.checked && extraChecked(action, 'x:gameOverridesIdentical', false)) {
+    setChoice(action, 'x:gameOverridesIdentical', false); redraw = true;
+  }
+  if (s.key === 'x:gameOverridesIdentical' && box.checked && extraChecked(action, 'x:gameOverrides', false)) {
+    setChoice(action, 'x:gameOverrides', false); redraw = true;
+  }
+  if (s.key === 'x:portraitStamp' && box.checked && extraChecked(action, 'x:portraitUpgrade', false)) {
+    setChoice(action, 'x:portraitUpgrade', false); redraw = true;
+  }
+  if (s.key === 'x:portraitUpgrade' && box.checked && extraChecked(action, 'x:portraitStamp', false)) {
+    setChoice(action, 'x:portraitStamp', false); redraw = true;
+  }
+  if (redraw) {
+    renderActions();
+    rememberChoice(action);
+    shellLine(action);
+  } else {
+    rememberChoice(action);
+    shellLine(action);
+  }
 }
 
 function readChoices(action) {
@@ -1343,42 +1397,58 @@ function readChoices(action) {
   return { options, extras };
 }
 
+function readAllChoices(action) {
+  const card = $('.action[data-action="' + action + '"]');
+  const out = {};
+  for (const box of $$('input[data-key]', card)) {
+    if (box.dataset.key !== 'x:stripIndent') out[box.dataset.key] = box.checked;
+  }
+  return out;
+}
+
 function rememberChoice(action) {
   if (state.settings.remember === false) return;
-  const { options } = readChoices(action);
+  const all = readAllChoices(action);
   state.settings.last = Object.assign({}, state.settings.last, {
-    [action]: Object.assign({}, (state.settings.last || {})[action], options) });
+    [action]: Object.assign({}, (state.settings.last || {})[action], all) });
   saveSettings();
+}
+
+function applyPreset(action, p) {
+  state.settings.last = Object.assign({}, state.settings.last, { [action]: p });
+  state.stepChoice = Object.assign({}, state.stepChoice, { [action]: Object.assign({}, p) });
+  saveSettings(); renderActions();
 }
 
 function presetMenu(action) {
   const presets = (state.settings.presets || {})[action] || {};
-  const sel = el('select', { class: 'field', style: 'width:auto', title: 'Presets',
+  const sel = el('select', { class: 'field', style: 'width:auto', title: 'Presets and remembered choices',
+    'aria-label': 'Presets and remembered choices',
     onchange: async e => {
       const v = e.target.value;
       e.target.value = '';
       if (v === '__default') {
         if (state.settings.last) delete state.settings.last[action];
+        delete state.stepChoice[action];
         saveSettings(); renderActions();
       } else if (v === '__save') {
         const name = await askText('Save these choices as a preset', 'Name');
         if (!name) return;
         state.settings.presets = Object.assign({}, state.settings.presets);
-        state.settings.presets[action] = Object.assign({}, presets, { [name]: readChoices(action).options });
+        state.settings.presets[action] = Object.assign({}, presets, { [name]: readAllChoices(action) });
         saveSettings(); renderActions(); toast('Preset "' + name + '" saved.');
       } else if (v === '__remember') {
         state.settings.remember = state.settings.remember === false;
+        if (state.settings.remember) rememberChoice(action);
         saveSettings(); renderActions();
       } else if (v.startsWith('p:')) {
-        const p = presets[v.slice(2)] || {};
-        state.settings.last = Object.assign({}, state.settings.last, { [action]: p });
-        saveSettings(); renderActions();
+        applyPreset(action, presets[v.slice(2)] || {});
       }
     } },
     el('option', { value: '', text: 'Presets' }),
-    el('option', { value: '__default', text: 'Recommended (the defaults)' }),
+    el('option', { value: '__default', text: 'Reset to the defaults' }),
     Object.keys(presets).map(n => el('option', { value: 'p:' + n, text: n })),
-    el('option', { value: '__save', text: 'Save these choices...' }),
+    el('option', { value: '__save', text: 'Save these choices as a preset...' }),
     el('option', { value: '__remember', text: (state.settings.remember === false ? 'Remember my choices' :
       'Stop remembering my choices') }));
   return sel;
@@ -1725,17 +1795,26 @@ function renderCard() {
     tabBody('card', el('div', { class: 'card muted', text: c.message || 'The map card cannot be read.' }));
     return;
   }
-  const form = el('div', { class: 'form' });
-  for (const [path, label, kind] of CARD_FIELDS) {
+  const noEdit = !!(state.open && state.open.summary.no_edit);
+  const fields = {};
+  for (const [path, label, kind] of CARD_FIELDS) fields[path] = { label, kind };
+  const pendingOf = path => {
+    const ch = state.extras.card;
+    const v = ch ? getPath(ch, path) : undefined;
+    return v !== undefined && v !== null ? v : getPath(c, path);
+  };
+  const fieldRow = path => {
+    const { label, kind } = fields[path];
     const value = getPath(c, path);
-    if (value === undefined || value === null) continue;
-    const pending = state.extras.card && getPath(state.extras.card, path);
-    const input = kind === 'area' ? el('textarea', {}, pending !== undefined && pending !== null ? pending : value) :
-      el('input', { type: 'text', value: pending !== undefined && pending !== null ? pending : value });
+    const shown = pendingOf(path);
+    const id = 'card-' + path.replace(/\./g, '-');
+    const input = kind === 'area' ? el('textarea', { id, rows: '3' }, shown) :
+      el('input', { type: 'text', id, value: shown });
     let preview = colored(input.value);
-    const from = el('input', { type: 'color', value: '#ffcc00' }), to = el('input', { type: 'color', value: '#ff3300' });
+    const from = el('input', { type: 'color', value: '#ffcc00', 'aria-label': 'Gradient start' });
+    const to = el('input', { type: 'color', value: '#ff3300', 'aria-label': 'Gradient end' });
     const grad = el('div', { class: 'gradient' }, el('span', { class: 'faint', text: 'Gradient' }), from, to,
-      el('button', { class: 'btn small', text: 'Apply to the text', onclick: async () => {
+      el('button', { class: 'btn small', text: 'Apply gradient', onclick: async () => {
         const plain = input.value.replace(/\|c[0-9a-fA-F]{8}|\|r/g, '');
         try {
           input.value = await run('gradient', { text: plain, colors: [from.value.slice(1), to.value.slice(1)] },
@@ -1749,17 +1828,35 @@ function renderCard() {
       preview = fresh;
       input.classList.toggle('changed', input.value !== value);
       cardChange(path, input.value);
+      updateCardDirty();
     });
-    input.classList.toggle('changed', input.value !== value);
-    form.append(el('label', { text: label }), el('div', {}, input, preview, kind === 'text' || kind === 'area' ? grad :
-      null));
-  }
-  const players = (c.players || []).length ? el('div', {}, el('h3', { text: 'Players' }), el('div', { class: 'form' },
-    c.players.map(p => [el('label', { text: 'Player ' + (p.index + 1) + (p.race ? ' (' + p.race + ')' : '') }),
-      el('input', { type: 'text', value: p.name, oninput: e => setListName('players', p, e.target) })]).flat())) : null;
-  const forces = (c.forces || []).length ? el('div', {}, el('h3', { text: 'Teams' }), el('div', { class: 'form' },
-    c.forces.map(f => [el('label', { text: 'Team ' + (f.index + 1) }),
-      el('input', { type: 'text', value: f.name, oninput: e => setListName('forces', f, e.target) })]).flat())) : null;
+    input.classList.toggle('changed', shown !== value);
+    return [el('label', { for: id, text: label }), el('div', {}, input, preview, grad)];
+  };
+  const group = (title, paths) => {
+    const rows = paths.filter(p => {
+      const v = getPath(c, p);
+      return v !== undefined && v !== null;
+    });
+    if (!rows.length) return null;
+    return el('div', {}, title ? el('h3', { text: title }) : null,
+      el('div', { class: 'form' }, rows.flatMap(fieldRow)));
+  };
+  const playerRows = c.players || [], forceRows = c.forces || [];
+  const players = playerRows.length ? el('div', {}, el('h3', { text: 'Players' }), el('div', { class: 'form' },
+    playerRows.flatMap(p => {
+      const id = 'card-player-' + p.index;
+      return [el('label', { for: id, text: 'Player ' + (p.index + 1) + (p.race ? ' (' + p.race + ')' : '') }),
+        el('input', { type: 'text', id, value: p.name, oninput: e => {
+          setListName('players', p, e.target); updateCardDirty(); } })];
+    }))) : null;
+  const forces = forceRows.length ? el('div', {}, el('h3', { text: 'Teams' }), el('div', { class: 'form' },
+    forceRows.flatMap(f => {
+      const id = 'card-team-' + f.index;
+      return [el('label', { for: id, text: 'Team ' + (f.index + 1) }),
+        el('input', { type: 'text', id, value: f.name, oninput: e => {
+          setListName('forces', f, e.target); updateCardDirty(); } })];
+    }))) : null;
   const images = el('div', { class: 'row wrap', style: 'gap:18px' },
     ['minimap', 'preview'].map(which => imageSlot(which, (c.images || {})[which])));
   const info = c.info || {};
@@ -1771,15 +1868,46 @@ function renderCard() {
       el('label', { text: 'Language' }), el('div', { style: 'padding-top:7px', text: describeLanguage(info.language) }),
       el('label', { text: 'Save' }), el('div', { style: 'padding-top:7px', text: describeSave(info.save) })),
     chatCommandsBox(info, chatCommandText));
-  const noEdit = !!(state.open && state.open.summary.no_edit);
+  const dirtyBar = el('div', { class: 'row wrap', id: 'cardDirty', style: 'margin-bottom:10px' },
+    el('span', { id: 'cardDirtyText', class: 'grow', style: 'color: var(--warn)' }),
+    el('button', { id: 'cardDiscard', class: 'btn small ghost', text: 'Discard changes', onclick: () => {
+      state.extras.card = null; renderCard(); renderActions(); } }));
   tabBody('card',
     el('div', { class: 'card' }, el('h2', { text: 'Map card' }),
       el('p', { class: 'lead', text: noEdit ? 'Shown as it is: the author of this map does not allow edits.' :
-        'Changes go into the next copy ("Apply the map card changes" in Fix or Editor).' }),
-      form, players, forces,
+        'Changes go into the next copy: tick "Apply the map card changes" in Fix map or Open in World Editor.' }),
+      dirtyBar,
+      group(null, ['name', 'author', 'players_suggested', 'description', 'lobby_name']),
+      group('Loading screen', ['loading.title', 'loading.subtitle', 'loading.text']),
+      group('Prologue', ['prologue.title', 'prologue.subtitle', 'prologue.text']),
+      players, forces,
       el('h3', { text: 'Images' }), images),
     infoCard);
+  updateCardDirty();
   if (noEdit) $$('input, textarea, button', $('#tab-card')).forEach(x => { x.disabled = true; });
+}
+
+function cardChangeCount(ch) {
+  if (!ch) return 0;
+  let n = 0;
+  for (const v of Object.values(ch)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) n += Object.keys(v).length;
+    else if (Array.isArray(v)) n += v.length;
+    else n++;
+  }
+  return n;
+}
+
+function updateCardDirty() {
+  const box = $('#cardDirty');
+  if (!box) return;
+  const n = cardChangeCount(state.extras.card);
+  box.classList.toggle('hidden', !n);
+  const text = $('#cardDirtyText');
+  if (text) text.textContent = n === 0 ? '' : n === 1 ? '1 change pending. It goes into the next copy.' :
+    n + ' changes pending. They go into the next copy.';
+  const discard = $('#cardDiscard');
+  if (discard) discard.disabled = !n;
 }
 
 function setListName(list, item, input) {
@@ -1811,7 +1939,7 @@ function chatCommandsBox(info, chatCommandText) {
       toast('The commands are in the clipboard, one per line.');
     } }) : null);
   if (!list.length && !compared.length) {
-    return el('div', {}, head, el('p', { class: 'muted', text: 'None found in the script.' }));
+    return el('div', {}, head, el('p', { class: 'muted', text: 'No chat commands in the map\'s script.' }));
   }
   const cell = x => {
     if (x.text === '') return el('td', { class: 'faint', text: '(any message)' });
@@ -1850,12 +1978,13 @@ function describeSave(save) {
 
 function imageSlot(which, name) {
   const img = state.imageData[which];
-  const box = el('div', { class: 'preview', style: 'width:200px;height:200px;min-height:0' },
-    img ? rgbaCanvas(img, 180) : el('span', { class: 'faint', text: name ? 'cannot show it' : 'none' }));
   const label = { minimap: 'Minimap', preview: 'Preview' }[which];
+  const box = el('div', { class: 'preview', style: 'width:200px;height:200px;min-height:0', role: 'img',
+    'aria-label': label + (name ? ' (' + name + ')' : '') },
+  img ? rgbaCanvas(img, 180) : el('span', { class: 'faint', text: name ? 'cannot show it' : 'none' }));
   return el('div', {}, el('div', { class: 'muted', text: label + (name ? ' (' + name + ')' : '') }), box,
-    el('button', { class: 'btn small', style: 'margin-top:6px', text: 'Replace...', onclick: () => replaceImage(which,
-      box) }));
+    el('button', { class: 'btn small', style: 'margin-top:6px', text: 'Replace...',
+      'aria-label': 'Replace the ' + label.toLowerCase(), onclick: () => replaceImage(which, box) }));
 }
 
 async function replaceImage(which, box) {
@@ -1892,25 +2021,31 @@ async function replaceImage(which, box) {
 
 function renderReforged() {
   const base = state.reforged;
-  if (!base) { tabBody('reforged', el('div', { class: 'card muted', text: 'Checking...' })); return; }
+  if (!base) {
+    tabBody('reforged', el('div', { class: 'card' }, el('div', { class: 'job' },
+      el('div', { class: 'spinner' }), el('div', { class: 'label muted', text: 'Checking...' }))));
+    return;
+  }
   const g = state.gameCheck;
   const older = g && g.version;
   if (older && !g.result) {
     tabBody('reforged', el('div', { class: 'card' }, gamePicker(base, older),
-      g.error ? el('p', { class: 'muted' }, el('span', { text: 'Could not check:' }), ' ', el('span', { text: g.error }))
-        : el('p', { class: 'muted', text: 'Checking...' })));
+      g.error ? el('div', {},
+        el('p', { class: 'muted', style: 'margin:0 0 8px' }, el('span', { text: 'Could not check:' }), ' ',
+          el('span', { text: g.error })),
+        el('button', { class: 'btn small', text: 'Try again', onclick: () => checkGameVersion(g.version) }))
+        : el('div', { class: 'job' }, el('div', { class: 'spinner' }),
+          el('div', { class: 'label muted', text: 'Checking...' }))));
     return;
   }
   const r = older ? g.result : base;
   const sev = { blocker: 'bad', warning: 'warn', info: 'info' };
   const verdict = older ? ({ 'v-yes': 'Yes, it should run on this version.',
-    'v-probably': 'Probably: nothing known stops it.', 'v-no': 'Not as it is: see the blockers below.',
+    'v-probably': 'Probably: nothing known stops it.', 'v-no': 'Not as it is: see the blockers.',
     'v-unknown': 'Cannot tell.' }[r.verdict_code] || 'Cannot tell.') :
     ({ 'v-yes': 'Yes, it should run on Reforged.', 'v-probably': 'Probably: nothing known stops it.',
-      'v-no': 'Not as it is: see the blockers below.', 'v-unknown': 'Cannot tell.' }[r.verdict_code] ||
+      'v-no': 'Not as it is: see the blockers.', 'v-unknown': 'Cannot tell.' }[r.verdict_code] ||
       'Cannot tell.');
-  const fix = { doctor: '"Fix map" or "Open in World Editor" takes care of it.', port: 'It needs a port, not a fix.',
-    none: '' };
   const made = r.made_for || base.made_for;
   const items = (r.items || []).map(it => ({ sev: sev[it.severity] || 'info', fix: it.fix,
     label: { blocker: 'Blocker', warning: 'Warning' }[it.severity] || 'Note', text: it.text,
@@ -1919,7 +2054,10 @@ function renderReforged() {
   const fixed = items.filter(it => it.fix === 'doctor').length;
   const word = { 'v-yes': ['good', 'Yes'], 'v-probably': ['info', 'Probably'], 'v-no': ['bad', 'No'] }[r.verdict_code] ||
     ['', '?'];
-  const summary = items.length ? [n('bad') + ' blocker(s), ' + n('warn') + ' warning(s), ' + n('info') + ' note(s).',
+  const summary = items.length ? [
+    n('bad') + (n('bad') === 1 ? ' blocker.' : ' blockers.'),
+    n('warn') + (n('warn') === 1 ? ' warning.' : ' warnings.'),
+    n('info') + (n('info') === 1 ? ' note.' : ' notes.'),
     fixed ? '"Fix map" takes care of ' + fixed + ' of them.' : '',
     items.some(it => it.fix === 'port') ? 'The script needs a port.' : ''].filter(Boolean) : [];
   tabBody('reforged', el('div', { class: 'card' }, gamePicker(base, older),
@@ -1939,9 +2077,9 @@ function downgradeCard(version) {
   const g = state.gameCheck || {};
   return el('div', { class: 'card' },
     el('h2', { text: 'Take the map info to this version' }),
-    el('p', { class: 'muted', text: 'Writes war3map.w3i in the format this game reads (flags it does not know cleared). ' +
-      'Only the map info: the object data, the triggers and the terrain stay as they are, and the report lists them.' }),
-    el('p', { class: 'muted', text: 'To take the whole map to this version, use the Port tab.' }),
+    el('p', { class: 'muted', text: 'Writes war3map.w3i in the format this game reads, with unknown flags cleared. ' +
+      'Only the map info changes: object data, triggers and terrain stay as they are, and the report lists them.' }),
+    el('p', { class: 'muted', text: 'To move the whole map to this version, use the Port tab.' }),
     el('div', { class: 'foot' }, el('button', { class: 'btn needs-idle', text: 'Write the older map info',
       disabled: !!state.running, onclick: async () => {
         try {
@@ -1957,8 +2095,9 @@ function downgradeCard(version) {
 function gamePicker(base, current) {
   const list = base.versions || [{ value: '', label: 'Reforged (3.0)' }];
   if (list.length < 2) return null;
-  return el('div', { class: 'row' }, el('span', { class: 'muted', text: 'Check against:' }),
-    el('select', { class: 'field', style: 'width:auto', title: 'The game version to check the map against',
+  return el('div', { class: 'row wrap' }, el('span', { class: 'muted', text: 'Check against:' }),
+    el('select', { class: 'field', style: 'width:auto', 'aria-label': 'Game version to check against',
+      title: 'The game version to check the map against',
       onchange: e => checkGameVersion(e.target.value) },
     ...list.map(x => el('option', { value: x.value, text: x.label, selected: (x.value || '') === (current || '') }))));
 }
@@ -1998,16 +2137,17 @@ function renderFiles() {
       ', the kind found by its content', file: Object.assign({}, x, { name: id }), named: false };
   }));
   const models = all.filter(x => x.kind === 'model').length;
-  const filter = el('input', { class: 'field', type: 'text', placeholder: 'Filter by name or kind',
-    style: 'max-width:320px' });
+  const filter = el('input', { class: 'field', type: 'search', placeholder: 'Filter by name or kind',
+    'aria-label': 'Filter files', style: 'max-width:320px' });
   const rows = el('tbody');
-  const preview = el('div', { class: 'preview' }, el('span', { class: 'faint', text: 'Click a file to see it.' }));
+  const preview = el('div', { class: 'preview' }, el('span', { class: 'faint', text: 'Choose a file to preview it.' }));
   const selected = new Set();
   const shown = () => {
     const q = filter.value.toLowerCase();
     return all.filter(x => !q || x.label.toLowerCase().includes(q) || x.kind.includes(q));
   };
-  const allBox = el('input', { type: 'checkbox', title: 'Select all the files the filter shows', onclick: e => {
+  const allBox = el('input', { type: 'checkbox', title: 'Select all the files the filter shows',
+    'aria-label': 'Select all the files the filter shows', onclick: e => {
     for (const x of shown()) { if (e.target.checked) selected.add(x.id); else selected.delete(x.id); }
     draw();
   } });
@@ -2016,39 +2156,60 @@ function renderFiles() {
     allBox.checked = !!list.length && n === list.length;
     allBox.indeterminate = n > 0 && n < list.length;
   };
+  const extractSel = el('button', { class: 'btn needs-idle', text: 'Extract selected...', disabled: !!state.running,
+    title: 'Extract the ticked files to a folder', onclick: () => {
+      if (!selected.size) { toast('Tick the files to extract first.'); return; }
+      extractFiles('extract', { names: Array.from(selected) });
+    } });
+  const syncSelected = () => {
+    extractSel.textContent = selected.size ? 'Extract selected (' + selected.size + ')...' : 'Extract selected...';
+    const off = !selected.size;
+    setOff(extractSel, off);
+    extractSel.disabled = !!state.running || off;
+  };
   const count = el('span', { class: 'faint' });
   const draw = () => {
     const list = shown();
-    count.textContent = list.length > FILES_LIMIT ? 'showing ' + FILES_LIMIT + ' of ' + list.length : '';
-    rows.replaceChildren(...list.slice(0, FILES_LIMIT).map(x => {
-      const box = el('input', { type: 'checkbox', checked: selected.has(x.id), onclick: e => { e.stopPropagation();
-        if (e.target.checked) selected.add(x.id); else selected.delete(x.id); syncAll(list); } });
-      const tr = el('tr', { class: 'click', onclick: () => {
-        $$('tr.sel', rows).forEach(r => r.classList.remove('sel')); tr.classList.add('sel'); showPreview(x.file, preview);
-      } }, el('td', {}, box), el('td', { class: 'mono' + (x.named ? '' : ' faint'), text: x.label, title: x.about },
-        ...(x.named ? lintBadges(x.id) : [])), el('td', { text: x.kind }),
-      el('td', { style: 'text-align:right', text: (x.size / 1024).toFixed(x.size < 10240 ? 1 : 0) + ' KB' }));
-      return tr;
-    }));
+    count.textContent = list.length > FILES_LIMIT ? 'showing ' + FILES_LIMIT + ' of ' + list.length :
+      list.length !== all.length ? list.length + ' of ' + all.length : '';
+    if (!list.length) {
+      rows.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'table-empty', text: all.length ?
+        'No file matches the filter.' : 'No files in this file.' })));
+    } else {
+      rows.replaceChildren(...list.slice(0, FILES_LIMIT).map(x => {
+        const box = el('input', { type: 'checkbox', checked: selected.has(x.id), 'aria-label': 'Select ' + x.label,
+          onclick: e => { e.stopPropagation(); if (e.target.checked) selected.add(x.id); else selected.delete(x.id);
+            syncAll(list); syncSelected(); } });
+        let tr;
+        const pick = () => {
+          $$('tr.sel', rows).forEach(r => r.classList.remove('sel')); tr.classList.add('sel');
+          showPreview(x.file, preview);
+        };
+        tr = el('tr', { class: 'click', tabindex: '0', title: 'Preview ' + x.label, onclick: pick,
+          onkeydown: e => { if (e.target && e.target.tagName === 'INPUT') return;
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } },
+        el('td', {}, box), el('td', { class: 'mono' + (x.named ? '' : ' faint'), text: x.label, title: x.about },
+          ...(x.named ? lintBadges(x.id) : [])), el('td', { text: x.kind }),
+        el('td', { style: 'text-align:right', text: (x.size / 1024).toFixed(x.size < 10240 ? 1 : 0) + ' KB' }));
+        return tr;
+      }));
+    }
     syncAll(list);
+    syncSelected();
   };
   filter.addEventListener('input', draw);
   draw();
   const pkg = !!(state.open && state.open.summary.package);
   tabBody('files', pkg ? null : rawcodesCard(), pkg ? null : recipesCard(), el('div', { class: 'card' },
-    el('div', { class: 'row' }, el('h2', { class: 'grow', text: f.files.length + ' files' +
+    el('div', { class: 'row wrap' }, el('h2', { class: 'grow', text: f.files.length + ' files' +
       (f.unnamed && f.unnamed.length ? ', ' + f.unnamed.length + ' without a name' : '') }), filter, count,
-      el('button', { class: 'btn needs-idle', text: 'Extract selected...', disabled: !!state.running,
-        onclick: () => {
-          if (!selected.size) { toast('Tick the files to extract first.'); return; }
-          extractFiles('extract', { names: Array.from(selected) });
-        } }),
+      extractSel,
       el('button', { class: 'btn needs-idle', text: 'Extract all...', disabled: !!state.running || !all.length,
-        'data-off': !all.length, title: 'Every file, at its path; the ones without a name in a folder named unnamed',
+        'data-off': !all.length, title: 'Every file at its path; unnamed files go in a folder named unnamed',
         onclick: () => extractFiles('extract_all', {}) }),
       el('button', { class: 'btn needs-idle', text: 'Extract models...', disabled: !!state.running || !models,
-        'data-off': !models, title: 'Every model with the textures and emitter models it needs, at the paths the ' +
-          'models cite, so a model viewer opens them',
+        'data-off': !models, title: 'Every model with its textures and emitter models, at the paths the models ' +
+          'cite, so a model viewer opens them',
         onclick: () => extractFiles('extract_all', { kind: 'models' }) })),
     f.error ? el('div', { class: 'report' }, el('div', { class: 'l bad', text: f.error })) : null,
     (f.notes || []).map(n => el('p', { class: 'muted', text: n })),
@@ -2115,7 +2276,7 @@ function model3dButton(file, box, seq) {
   const stage = el('div', {});
   const btn = el('button', { class: 'btn', text: '3D preview', onclick: async () => {
     btn.disabled = true;
-    stage.replaceChildren(el('span', { class: 'faint', text: 'Loading...' }));
+    stage.replaceChildren(el('span', { class: 'faint', text: 'Loading the 3D preview...' }));
     try {
       const m = await run('model3d', { name: file.name }, { quiet: true });
       if (box.previewSeq !== seq) return;
@@ -2125,7 +2286,7 @@ function model3dButton(file, box, seq) {
         btn.disabled = false;
         return;
       }
-      const canvas = el('canvas', { style: 'width:100%;max-width:520px;height:380px;display:block;background:#222;' +
+      const canvas = el('canvas', { style: 'width:100%;max-width:520px;height:380px;display:block;background:var(--preview-bg);' +
         'touch-action:none' });
       stage.replaceChildren(canvas);
       window.Model3D.t = s => (window.doctorI18n ? window.doctorI18n.tr(s) : s);
@@ -2143,7 +2304,7 @@ void MODEL3D_TEXT;
 
 async function showPreview(file, box) {
   const seq = box.previewSeq = (box.previewSeq || 0) + 1;
-  box.replaceChildren(el('span', { class: 'faint', text: 'Loading...' }));
+  box.replaceChildren(el('span', { class: 'faint', text: 'Loading preview...' }));
   try {
     const p = await run('preview', { name: file.name }, { quiet: true });
     if (box.previewSeq !== seq) return;
@@ -2185,7 +2346,7 @@ function rawcodesCard() {
   } });
   return el('div', { class: 'card' },
     el('div', { class: 'row' }, el('h2', { class: 'grow', text: 'Raw codes' }), btn),
-    el('p', { class: 'lead', text: 'Every object id in the map, with its name.' }),
+    el('p', { class: 'lead', text: 'Every object ID in the map, with its name.' }),
     body);
 }
 
@@ -2238,24 +2399,29 @@ function drawRawcodes(body, r) {
   const view = { kind: null, q: '' };
   const tbody = el('tbody', {});
   const count = el('span', { class: 'faint' });
-  const chips = el('div', { class: 'chips' });
+  const chips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by kind' });
   const draw = () => {
     const q = view.q.toLowerCase();
     const hit = rows.filter(x => (!view.kind || x.kind === view.kind) &&
       (!q || x.shown.toLowerCase().includes(q) || x.name.toLowerCase().includes(q)));
-    tbody.replaceChildren(...hit.slice(0, RAW_LIMIT).map(x => el('tr', {},
-      el('td', { class: 'mono rc-id' + (x.odd ? ' warn' : ''), text: x.shown }),
-      el('td', { class: x.name ? '' : 'faint', text: x.name || '-' }),
-      el('td', { class: 'mono muted', text: x.kind }),
-      el('td', { class: 'mono faint', text: x.source }))));
+    if (hit.length) {
+      tbody.replaceChildren(...hit.slice(0, RAW_LIMIT).map(x => el('tr', {},
+        el('td', { class: 'mono rc-id' + (x.odd ? ' warn' : ''), text: x.shown }),
+        el('td', { class: x.name ? '' : 'faint', text: x.name || '-' }),
+        el('td', { class: 'mono muted', text: x.kind }),
+        el('td', { class: 'mono faint', text: x.source }))));
+    } else {
+      tbody.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'table-empty', text: 'No code matches.' })));
+    }
     count.textContent = hit.length > RAW_LIMIT ? 'showing ' + RAW_LIMIT + ' of ' + hit.length :
       hit.length + (hit.length === 1 ? ' code' : ' codes');
     chips.replaceChildren(...[[null, 'all', rows.length]].concat(Object.entries(perKind).map(([k, n]) => [k, k, n]))
-      .map(([k, label, n]) => el('button', { class: 'chip' + (view.kind === k ? ' on' : ''), onclick: () => {
+      .map(([k, label, n]) => el('button', { class: 'chip' + (view.kind === k ? ' on' : ''),
+        'aria-pressed': view.kind === k ? 'true' : 'false', onclick: () => {
         view.kind = k; draw(); } }, label, el('span', { class: 'n', text: String(n) }))));
   };
-  const search = el('input', { class: 'field', type: 'search', placeholder: 'Search an id or a name',
-    oninput: e => { view.q = e.target.value.trim(); draw(); } });
+  const search = el('input', { class: 'field', type: 'search', placeholder: 'Search an ID or a name',
+    'aria-label': 'Search a raw code or a name', oninput: e => { view.q = e.target.value.trim(); draw(); } });
   draw();
   body.replaceChildren(
     el('div', { class: 'rc-stats' },
@@ -2265,7 +2431,7 @@ function drawRawcodes(body, r) {
     rows.length ? el('div', {}, chips,
       el('div', { class: 'row rc-tools' }, search, count),
       el('div', { class: 'scroll', style: 'max-height:440px' }, el('table', { class: 'grid rc' },
-        el('thead', {}, el('tr', {}, el('th', { text: 'Id' }), el('th', { text: 'Name' }), el('th', { text: 'Kind' }),
+        el('thead', {}, el('tr', {}, el('th', { text: 'ID' }), el('th', { text: 'Name' }), el('th', { text: 'Kind' }),
           el('th', { text: 'Source' }))), tbody))) :
       el('p', { class: 'muted', text: 'No object data to read in this map.' }),
     r.note ? el('p', { class: 'faint', style: 'margin:8px 0 0', text: r.note }) : null,
@@ -2277,16 +2443,17 @@ function drawRawcodes(body, r) {
           el('td', { class: 'muted', text: k.kind }),
           el('td', { text: String(k.count === undefined || k.count === null ? (k.ids || []).length : k.count) }),
           el('td', { class: k.ansii ? 'warn' : 'faint', text: String(k.ansii || 0) })))))) : null,
-    r.text ? el('div', { class: 'row', style: 'margin-top:12px' },
+    r.text ? el('div', { class: 'row wrap', style: 'margin-top:12px' },
       el('button', { class: 'btn', text: 'Copy all', onclick: async () => {
         await copyText(r.text);
         toast('The raw codes are in the clipboard.');
       } }),
-      el('button', { class: 'btn', text: 'Save as...', onclick: async () => {
+      el('button', { class: 'btn', text: 'Save as...', title: 'Save a text file with one code per line',
+        onclick: async () => {
         const p = await api().pick_save(base(state.map).replace(/\.\w+$/, '') + '_rawcodes.txt', 'text');
         if (p) { await api().write_text(p, r.text); toast('Saved ' + base(p) + '.'); }
       } }),
-      el('span', { class: 'faint', text: 'One per line: kind, id, name.' })) : null);
+      el('span', { class: 'faint', text: 'One per line: kind, ID, name.' })) : null);
 }
 
 const RECIPE_LIMIT = 1500;
@@ -2310,7 +2477,7 @@ function recipesCard() {
   } });
   return el('div', { class: 'card' },
     el('div', { class: 'row' }, el('h2', { class: 'grow', text: 'Item recipes' }), btn),
-    el('p', { class: 'lead', text: 'The items the map script combines into another item, with their ids and names.' }),
+    el('p', { class: 'lead', text: 'Items the map script combines into another item, with their IDs and names.' }),
     body);
 }
 
@@ -2326,14 +2493,18 @@ function drawRecipes(body, r) {
   const draw = () => {
     const q = view.q.toLowerCase();
     const hit = list.filter(x => !q || (x.line || '').toLowerCase().includes(q));
-    tbody.replaceChildren(...hit.slice(0, RECIPE_LIMIT).map(x => el('tr', {},
-      el('td', { text: x.line || '' }),
-      el('td', { class: 'faint', text: x.where || '' }))));
+    if (hit.length) {
+      tbody.replaceChildren(...hit.slice(0, RECIPE_LIMIT).map(x => el('tr', {},
+        el('td', { text: x.line || '' }),
+        el('td', { class: 'faint', text: x.where || '' }))));
+    } else {
+      tbody.replaceChildren(el('tr', {}, el('td', { colspan: '2', class: 'table-empty', text: 'No recipe matches.' })));
+    }
     count.textContent = hit.length > RECIPE_LIMIT ? 'showing ' + RECIPE_LIMIT + ' of ' + hit.length :
       hit.length + (hit.length === 1 ? ' recipe' : ' recipes');
   };
-  const search = el('input', { class: 'field', type: 'search', placeholder: 'Search an id or a name',
-    oninput: e => { view.q = e.target.value.trim(); draw(); } });
+  const search = el('input', { class: 'field', type: 'search', placeholder: 'Search an ID or a name',
+    'aria-label': 'Search a recipe', oninput: e => { view.q = e.target.value.trim(); draw(); } });
   draw();
   body.replaceChildren(
     list.length ? el('div', {},
@@ -2342,19 +2513,20 @@ function drawRecipes(body, r) {
         el('thead', {}, el('tr', {}, el('th', { text: 'Recipe' }), el('th', { text: 'Where' }))), tbody))) :
       el('p', { class: 'muted', text: 'No recipe found in the script.' }),
     r.note ? el('p', { class: 'faint', style: 'margin:8px 0 0', text: r.note }) : null,
-    list.length ? el('div', { class: 'row', style: 'margin-top:12px' },
+    list.length ? el('div', { class: 'row wrap', style: 'margin-top:12px' },
       el('button', { class: 'btn', text: 'Copy all', onclick: async () => {
         await copyText(r.text);
         toast('The recipes are in the clipboard.');
       } }),
-      el('button', { class: 'btn', text: 'Save as...', onclick: async () => {
+      el('button', { class: 'btn', text: 'Save as...', title: 'Save as text, JSON or CSV',
+        onclick: async () => {
         const p = await api().pick_save(base(state.map).replace(/\.\w+$/, '') + '_recipes.txt', 'recipes');
         if (!p) return;
         const ext = p.toLowerCase().split('.').pop();
         await api().write_text(p, ext === 'json' ? r.json : ext === 'csv' ? r.csv : r.text);
         toast('Saved ' + base(p) + '.');
       } }),
-      el('span', { class: 'faint', text: 'A .txt file has one recipe per line; .json and .csv keep every field.' })) :
+      el('span', { class: 'faint', text: 'Text: one recipe per line. JSON and CSV: every field.' })) :
       null);
 }
 
@@ -2367,7 +2539,8 @@ async function loadScript(gen) {
     tabBody('script', el('div', { class: 'card' },
       el('div', { class: 'row' }, el('h2', { class: 'grow', text: (s.name || 'Script') + (s.size ? ' (' + mb(s.size) +
         ')' : '') }),
-      s.text ? el('button', { class: 'btn needs-idle', text: 'Export...', onclick: async () => {
+      s.text ? el('button', { class: 'btn needs-idle', text: 'Export...', title: 'Save the script as a file',
+        onclick: async () => {
         if (state.running) return;
         const p = await api().pick_save(base(state.map).replace(/\.\w+$/, '') + (s.language === 'lua' ? '.lua' : '.j'),
           'script');
@@ -2381,7 +2554,7 @@ async function loadScript(gen) {
       s.note ? el('p', { class: 'lead', text: s.note }) : null,
       s.language === 'jass' && s.text ? scriptChecksCard() : null,
       s.language === 'jass' && s.text ? scriptLuaCard() : null,
-      s.text ? el('pre', { class: 'code', text: shown }) :
+      s.text ? el('pre', { class: 'code', translate: 'no', 'aria-label': 'Script text', text: shown }) :
         s.error ? el('div', { class: 'report' }, el('div', { class: 'l bad', text: s.error })) :
           el('p', { class: 'muted', text: 'No readable script.' })));
     setTabState('script', 'ready');
@@ -2394,21 +2567,24 @@ const RULE_TEXT = { discarded: 'created and thrown away', inline: 'created insid
 
 function scriptChecksCard() {
   const box = el('div', { class: 'muted', text: 'Handle leaks, start-up functions nothing calls, globals ' +
-    'read and never set.' });
-  const btn = el('button', { class: 'btn', text: 'Script checks', onclick: async () => {
+    'read but never set.' });
+  const btn = el('button', { class: 'btn', text: 'Script checks', title: 'Look for handle leaks and unused code',
+    onclick: async () => {
     btn.disabled = true;
     box.replaceChildren(el('span', { class: 'faint', text: 'Checking...' }));
     try {
       const r = await run('script_checks', {}, { quiet: true });
       const kids = (r.lines || []).map((l, i) => el(i ? 'div' : 'p', { class: i ? 'mono' : 'lead', text: l }));
       if (r.leaks && r.leaks.length) {
-        const rows = r.leaks.slice(0, 200).map(x => el('tr', {}, el('td', { class: 'mono', text: String(x.line) }),
+        const leaks = r.leaks.slice(0, 200).map(x => el('tr', {}, el('td', { class: 'mono', text: String(x.line) }),
           el('td', { class: 'mono', text: x['function'] }), el('td', { text: x.creator }),
           el('td', { text: RULE_TEXT[x.rule] || x.rule }), el('td', { text: HEAT_TEXT[x.heat] || x.heat })));
         kids.push(el('div', { class: 'scroll', style: 'max-height:260px;margin-top:8px' }, el('table', { class: 'grid' },
           el('thead', {}, el('tr', {}, el('th', { text: 'Line' }), el('th', { text: 'Function' }),
             el('th', { text: 'Creates' }), el('th', { text: 'Leak' }), el('th', { text: 'Runs on' }))),
-          el('tbody', {}, ...rows))));
+          el('tbody', {}, ...leaks))));
+        if (r.leaks.length > 200) kids.push(el('p', { class: 'faint', text: 'Showing 200 of ' + r.leaks.length +
+          ' handle leaks.' }));
       }
       box.replaceChildren(...kids);
     } catch (e) { box.replaceChildren(el('span', { class: 'bad', text: 'The checks failed: ' + (e.message || e) })); }
@@ -2420,10 +2596,10 @@ function scriptChecksCard() {
 
 function scriptLuaCard() {
   const box = el('div', {},
-    el('p', { class: 'muted', text: 'Saves a copy of the map with the script in Lua, for the game 1.31 or later. ' +
-      'The same code, but some cases only the game decides: they are listed after the conversion. Test the map in ' +
-      'game before sharing it.' }));
+    el('p', { class: 'muted', text: 'Saves a copy of the map with the script in Lua, for game 1.31 or later. ' +
+      'Some cases depend only on the game: they are listed after the conversion. Test the copy before sharing it.' }));
   const btn = el('button', { class: 'btn needs-idle', text: 'Convert the script to Lua', disabled: !!state.running,
+    title: 'Save a copy of the map with war3map.lua',
     onclick: async () => {
       if (state.running) return;
       try {
@@ -2431,7 +2607,7 @@ function scriptLuaCard() {
         const cases = r.game_cases || [];
         box.replaceChildren(linesView(r.lines || []),
           cases.length ? el('div', { style: 'margin-top:8px' },
-            el('p', { class: 'lead', text: 'What only the game decides' }),
+            el('p', { class: 'lead', text: 'Cases only the game decides' }),
             el('ul', {}, ...cases.map(c => el('li', { class: c.count ? '' : 'faint',
               text: (c.count ? c.count + ' x ' : 'none: ') + c.text })))) : null,
           r.file ? el('div', { class: 'foot row', style: 'margin-top:10px' },
@@ -2461,14 +2637,14 @@ function renderCheatpacks() {
   const packs = d.packs || [];
   const head = el('div', { class: 'card' },
     el('h2', { text: 'Cheat packs' }),
-    el('p', { class: 'lead', text: 'Puts one cheat pack into the map\'s script, obfuscated, with the ' +
-      'options below. Saves an edited copy.' }),
+    el('p', { class: 'lead', text: 'Adds one cheat pack to the map\'s script, obfuscated, with the options you pick. ' +
+      'Saves an edited copy.' }),
     el('div', { class: 'badges' },
       el('span', { class: 'badge ' + (d.language ? 'info' : 'warn'), text: d.language ?
         'The map script is ' + (d.language === 'lua' ? 'Lua' : 'JASS') : 'The map script cannot be written' }),
       d.script ? el('span', { class: 'badge', text: d.script + (d.size ? ' (' + mb(d.size) + ')' : '') }) : null),
     packs.length ? el('p', { class: 'muted', text: packs.length +
-      (packs.length === 1 ? ' pack fits' : ' packs fit') + ' this map: pick one and inject it.' }) :
+      (packs.length === 1 ? ' pack fits' : ' packs fit') + ' this map: pick one below.' }) :
       el('p', { class: 'muted', text: d.why || 'The map script is not one the Doctor can write.' }),
     d.note ? el('p', { class: 'faint', text: d.note }) : null);
   tabBody('cheatpacks', head, cheatpackFound(d), packs.map(cheatpackCard),
@@ -2490,7 +2666,10 @@ function cheatpackFoundItem(f) {
     el('div', { class: 'row' }, el('span', { class: 'grow t', text: f.title || f.id }),
       el('span', { class: 'badge ' + (f.confidence === 'low' ? 'warn' : 'good'),
         text: f.confidence === 'low' ? 'guess' : 'certain' })),
-    f.activator ? el('div', { style: 'margin-top:2px' }, el('span', { class: 'mono badge', text: f.activator })) : null,
+    f.activator ? el('div', { class: 'row wrap', style: 'margin-top:2px' },
+      el('span', { class: 'mono badge', text: f.activator, title: 'Type this in game' }),
+      el('button', { class: 'btn small ghost', text: 'Copy', 'aria-label': 'Copy the activator', onclick: async () => {
+        await copyText(f.activator); toast('The activator is in the clipboard.'); } })) : null,
     el('div', { class: 'faint', text: [f.where, f.evidence].filter(Boolean).join('  -  ') })));
 }
 
@@ -2498,40 +2677,54 @@ function cheatpackCard(p) {
   const chosen = p.id === state.cheatPack.id;
   const radio = el('input', { type: 'radio', name: 'cheatpack', checked: chosen, title: 'Inject this one',
     'aria-label': 'Choose ' + p.title, onchange: () => { state.cheatPack.id = p.id; renderCheatpacks(); } });
+  const choose = () => { if (!chosen) { state.cheatPack.id = p.id; renderCheatpacks(); } };
   return el('div', { class: 'card', id: 'cheatpack-' + p.id },
-    el('div', { class: 'row' }, radio, el('h2', { class: 'grow', text: p.title }),
+    el('div', { class: 'row' }, radio,
+      el('h2', { class: 'grow', text: p.title, title: chosen ? null : 'Select this pack',
+        style: chosen ? null : 'cursor:pointer', onclick: choose }),
       el('span', { class: 'badge', text: p.language === 'lua' ? 'Lua' : 'JASS' })),
     p.file ? el('div', { class: 'faint mono', text: p.file }) : null,
     p.needs ? el('div', { class: 'muted', style: 'margin-top:4px', text: 'Works on: ' + p.needs }) : null,
-    chosen ? el('div', { class: 'form', style: 'margin-top:12px' }, (p.options || []).map(cheatpackField).flat(),
+    chosen ? el('div', { class: 'form', style: 'margin-top:12px' }, (p.options || []).map(o => cheatpackField(p, o)).flat(),
       el('ul', { class: 'steps', style: 'grid-column:1 / -1' }, stripIndentItem(),
         optionItem({ checked: state.cheatDurable === true,
           title: 'Also keep a readable copy in the map\'s triggers',
-          detail: 'So the pack can survive a save in the World Editor; a call to it goes in the first custom text ' +
+          detail: 'Lets the pack survive a save in the World Editor: a call to it goes in the first custom text ' +
             'trigger. The copy is readable, not obfuscated. Not tested in the World Editor.',
           onchange: e => { state.cheatDurable = e.target.checked; } })),
-      el('div', { style: 'grid-column:1 / -1' }, el('button', { class: 'btn primary needs-idle',
-        text: 'Inject the cheat pack', disabled: !!state.running, onclick: runCheatpack }))) : null);
+      el('div', { style: 'grid-column:1 / -1' },
+        el('button', { class: 'btn primary needs-idle', text: 'Inject the cheat pack', disabled: !!state.running,
+          onclick: runCheatpack }))) : null);
 }
 
-function cheatpackField(o) {
-  const v = state.cheatPack.options[o.key];
+function cheatpackOptionValue(packId, key) {
+  const m = (state.cheatPack.options || {})[packId] || {};
+  return m[key];
+}
+
+function setCheatpackOption(packId, key, value) {
+  state.cheatPack.options[packId] = Object.assign({}, state.cheatPack.options[packId], { [key]: value });
+}
+
+function cheatpackField(p, o) {
+  const v = cheatpackOptionValue(p.id, o.key);
   const value = v === undefined ? o.default : v;
   if (o.kind === 'bool') {
     return [el('ul', { class: 'steps', style: 'grid-column:1 / -1' }, optionItem({
       checked: String(value).toLowerCase() === 'true', title: o.label, detail: o.note, onchange: e => {
-        state.cheatPack.options[o.key] = e.target.checked ? 'true' : 'false'; } }))];
+        setCheatpackOption(p.id, o.key, e.target.checked ? 'true' : 'false'); } }))];
   }
-  return [el('label', { text: o.label }),
-    el('input', { class: 'field', type: 'text', value: value === null || value === undefined ? '' : String(value),
-      oninput: e => { state.cheatPack.options[o.key] = e.target.value; } })];
+  const id = 'cp-' + p.id + '-' + o.key.replace(/[^\w-]/g, '-');
+  return [el('label', { for: id, text: o.label }),
+    el('input', { id, class: 'field', type: 'text', value: value === null || value === undefined ? '' : String(value),
+      oninput: e => { setCheatpackOption(p.id, o.key, e.target.value); } })];
 }
 
 function cheatpackOptions() {
   const p = ((state.cheatpacks || {}).packs || []).find(x => x.id === state.cheatPack.id);
   const out = {};
   ((p && p.options) || []).forEach(o => {
-    const v = state.cheatPack.options[o.key];
+    const v = cheatpackOptionValue(state.cheatPack.id, o.key);
     out[o.key] = v === undefined ? o.default : v;
   });
   return out;
@@ -2549,6 +2742,7 @@ async function runCheatpack() {
     state.cheatPack.result = r;
     state.results.cheatpacks = r;
     renderCheatpacks();
+    revealCard('#result-cheatpacks');
     status(r.outcome === 'ok' ? 'Cheat pack injected.' : 'The injection stopped.');
     if (r.outcome !== 'ok') toast('The cheat pack was not injected.', { bad: true });
   } catch (e) {
@@ -2559,6 +2753,7 @@ async function runCheatpack() {
     if (e && e.trace) e.trace.split('\n').filter(l => l.trim()).forEach(l => lines.push(['info', '  ' + l]));
     state.cheatPack.result = { outcome: 'failed', lines, pack, file: null };
     renderCheatpacks();
+    revealCard('#result-cheatpacks');
   }
 }
 
@@ -2577,13 +2772,13 @@ function cheatpackResult(r) {
 }
 
 const QOL_NUMBERS = [
-  ['xp', 'Experience', 'Multiplies the experience: kills and what the triggers give.'],
+  ['xp', 'Experience', 'Multiplies experience from kills and triggers.'],
   ['gold', 'Gold', 'Multiplies every gold gain: kills, triggers, mining, selling.'],
   ['lumber', 'Lumber', 'Multiplies every lumber gain.'],
-  ['drop', 'Item drop chance', 'Multiplies the chance of the item drops the script rolls (100% at most).'],
-  ['craft', 'Craft success chance', 'Multiplies the chance of the crafts the script rolls (100% at most).'],
-  ['respawn', 'Hero revive time', 'Multiplies the time a dead hero waits: 0.5 is half the time, 0 is at once.'],
-  ['creep', 'Monster respawn time', 'Multiplies the time a dead monster takes to come back: 0.5 is half the time.'],
+  ['drop', 'Item drop chance', 'Multiplies the item drop rolls the script makes (up to 100%).'],
+  ['craft', 'Craft success chance', 'Multiplies the craft rolls the script makes (up to 100%).'],
+  ['respawn', 'Hero revive time', 'Multiplies hero revive time: 0.5 is half, 0 is instant.'],
+  ['creep', 'Monster respawn time', 'Multiplies monster respawn time: 0.5 is half.'],
 ];
 const QOL_FLAGS = { xp: 'xp', gold: 'gold', lumber: 'lumber', drop: 'drop', craft: 'craft', respawn: 'respawn',
   creep: 'creep',
@@ -2617,30 +2812,48 @@ function qolOptions() {
 }
 
 function qolShell() {
-  const cmd = $('#qol-shell .cmd');
-  if (!cmd) return;
   const o = qolOptions();
-  const name = state.open ? state.open.name : base(state.map);
-  cmd.textContent = 'doctor qol "' + name + '"' + Object.keys(o).map(k => ' --' + QOL_FLAGS[k] +
-    (o[k] === true ? '' : '=' + o[k])).join('') + (stripIndentOn() ? ' --strip-indent' : '');
+  const n = Object.keys(o).length;
+  const cmd = $('#qol-shell .cmd');
+  if (cmd) {
+    const name = state.open ? state.open.name : base(state.map);
+    cmd.textContent = 'doctor qol "' + name + '"' + Object.keys(o).map(k => ' --' + QOL_FLAGS[k] +
+      (o[k] === true ? '' : '=' + o[k])).join('') + (stripIndentOn() ? ' --strip-indent' : '');
+  }
+  const count = $('#qol-count');
+  if (count) count.textContent = n === 0 ? 'No changes yet' : n === 1 ? '1 change' : n + ' changes';
+  const apply = $('#qol-apply');
+  if (apply) {
+    apply.disabled = !!state.running || !n;
+    if (!n && apply.setAttribute) apply.setAttribute('data-off', '');
+    else if (apply.removeAttribute) apply.removeAttribute('data-off');
+  }
+  const reset = $('#qol-reset');
+  if (reset) reset.disabled = !Object.keys(state.qolOpt).length;
 }
 
 function qolHint(key, f) {
   if (key === 'xp') {
-    return f.xp_calls + ' call(s) of the map give experience or set its rate.' +
-      (f.xp_set ? ' ' + f.xp_set + ' set a hero\'s experience or level directly: those stay as they are.' : '');
+    return f.xp_calls + (f.xp_calls === 1 ? ' call' : ' calls') +
+      (f.xp_calls === 1 ? ' of the map gives experience or sets its rate.' : ' of the map give experience or set its rate.') +
+      (f.xp_set ? (f.xp_set === 1 ? ' 1 set' : ' ' + f.xp_set + ' sets') +
+        (f.xp_set === 1 ? ' gives a hero experience or level directly: it stays.' :
+          ' give a hero experience or level directly: they stay.') : '');
   }
   if (key === 'gold' && f.save_load) return 'The map has a save/load code: what a load gives back counts as a gain.';
   if (key === 'drop') {
-    if (!f.drop_tables) return f.drop_chances + ' item drop roll(s) found.';
-    return f.drop_chances + ' item drop roll(s) found. ' + f.drop_tables +
-      ' item(s) in the item tables of the World Editor.';
+    const rolls = f.drop_chances + (f.drop_chances === 1 ? ' item drop roll' : ' item drop rolls') + ' found.';
+    if (!f.drop_tables) return rolls;
+    return rolls + ' ' + f.drop_tables + (f.drop_tables === 1 ? ' item in the World Editor item tables.' :
+      ' items in the World Editor item tables.');
   }
-  if (key === 'craft') return f.craft_chances + ' craft roll(s) found.';
-  if (key === 'creep') return f.creep_waits + ' wait(s) or timer(s) of a monster respawn found.';
+  if (key === 'craft') return f.craft_chances + (f.craft_chances === 1 ? ' craft roll' : ' craft rolls') + ' found.';
+  if (key === 'creep') return f.creep_waits + (f.creep_waits === 1 ? ' wait or timer of a monster respawn found.' :
+    ' waits or timers of a monster respawn found.');
   if (key === 'respawn') {
-    return f.revive_waits + ' wait(s) or timer(s) of a hero revive found, in ' + f.revive_functions +
-      ' function(s) that revive.';
+    return f.revive_waits + (f.revive_waits === 1 ? ' wait or timer of a hero revive found, in ' :
+      ' waits or timers of a hero revive found, in ') + f.revive_functions +
+      (f.revive_functions === 1 ? ' function that revives.' : ' functions that revive.');
   }
   return null;
 }
@@ -2651,8 +2864,8 @@ function renderQol() {
   const f = d.found || {};
   const head = el('div', { class: 'card' },
     el('h2', { text: 'Quality of life' }),
-    el('p', { class: 'lead', text: 'Makes the map easier to play: more experience, gold and drops, a faster hero ' +
-      'revive, no camera shakes. Saves an edited copy.' }),
+    el('p', { class: 'lead', text: 'Makes the map easier to play: experience, gold and drops, faster revives, no ' +
+      'camera shakes. Saves an edited copy.' }),
     el('div', { class: 'badges' },
       el('span', { class: 'badge ' + (d.supported ? 'info' : 'warn'), text: !d.supported ?
         'The map cannot take the QoL edits' : d.language === 'lua' ? 'The map script is Lua' :
@@ -2668,35 +2881,42 @@ function renderQol() {
   const rows = [];
   for (const [key, label, detail] of QOL_NUMBERS) {
     const hint = qolHint(key, f);
-    rows.push(el('label', { text: label }), el('div', {},
-      el('div', { class: 'row' }, el('span', { class: 'mono', text: 'x' }), el('input', { class: 'field', type: 'number',
+    const id = 'qol-' + key;
+    rows.push(el('label', { for: id, text: label }), el('div', {},
+      el('div', { class: 'row' }, el('span', { class: 'mono', text: 'x' }), el('input', { id, class: 'field', type: 'number',
         min: '0', step: key === 'respawn' || key === 'creep' ? '0.1' : '0.5', value: String(qolValue(key)), style: 'width:110px',
         'aria-label': label, oninput: e => { state.qolOpt[key] = e.target.value; qolShell(); } })),
       el('div', { class: 'faint', text: detail }), hint ? el('div', { class: 'muted', text: hint }) : null));
   }
   const tick = (key, title, detail, count) => optionItem({ checked: qolValue(key) === true, title, detail, count,
     onchange: e => { state.qolOpt[key] = e.target.checked; qolShell(); } });
-  const names = (f.vip_names || []).length ? ' ' + 'Names found:' + ' ' : '';
   const card = el('div', { class: 'card', id: 'qol-options' },
+    el('div', { class: 'row wrap', style: 'margin-bottom:8px' },
+      el('h2', { class: 'grow', style: 'margin:0', text: 'Edits' }),
+      el('span', { class: 'faint', id: 'qol-count' }),
+      el('button', { class: 'btn small ghost', id: 'qol-reset', text: 'Reset options',
+        disabled: !Object.keys(state.qolOpt).length, onclick: () => { state.qolOpt = {}; renderQol(); } })),
     el('div', { class: 'form' }, rows,
       el('ul', { class: 'steps', style: 'grid-column:1 / -1' },
-        tick('noshake', 'The -noshake command', 'Each player can turn the camera shakes of the map off and on.',
+        el('li', { class: 'grouptitle', text: 'Toggles' }),
+        tick('noshake', 'The -noshake command', 'Players can turn the map\'s camera shakes off and on with -noshake.',
           f.shake_calls),
-        tick('noshake_default', 'Start with the camera shakes off', 'Every player starts with them off; -noshake ' +
-          'turns them back on.'),
-        tick('reveal', 'Reveal the whole map', 'The map starts revealed and stays so.', f.fog_calls),
-        tick('vip', 'VIP for everyone', 'Every check of a player name against the map\'s list answers as for a ' +
-          'listed name. The same checks may guard the author\'s own commands, which open up too.', f.vip_checks),
-        tick('qwer', 'Hero keys Q W E R', 'The four hero abilities of the bottom row on Q W E R, and the tooltips ' +
-          'show the new key. Other buttons of a hero already on those keys are listed, not moved. Test the map in ' +
-          'game.'),
+        tick('noshake_default', 'Start with camera shakes off', 'Every player starts with shakes off; -noshake ' +
+          'still toggles them.'),
+        tick('reveal', 'Reveal the whole map', 'The map starts revealed and stays revealed.', f.fog_calls),
+        tick('vip', 'VIP for everyone', 'Every player-name check against the map\'s VIP list passes. Checks that ' +
+          'also guard the author\'s own commands open up too.', f.vip_checks),
+        tick('qwer', 'Hero keys Q W E R', 'Moves the bottom hero ability row to Q W E R and updates their tooltips. ' +
+          'Other hero buttons already on those keys are listed, not moved. Test in game.'),
         stripIndentItem()),
-      names ? el('div', { class: 'faint', style: 'grid-column:1 / -1' }, el('span', { text: 'Names found:' }), ' ',
+      (f.vip_names || []).length ? el('div', { class: 'faint', style: 'grid-column:1 / -1' },
+        el('span', { text: 'VIP names found:' }), ' ',
         el('span', { class: 'mono', translate: 'no', text: f.vip_names.join(', ') })) : null,
       el('div', { style: 'grid-column:1 / -1' },
         el('div', { class: 'shell', id: 'qol-shell' }, '$ ', el('span', { class: 'cmd' }), el('span', { class: 'cursor' })),
-        el('button', { class: 'btn primary needs-idle', text: 'Apply the QoL edits', disabled: !!state.running,
-          onclick: runQol }))));
+        el('div', { class: 'row', style: 'margin-top:12px' },
+          el('button', { id: 'qol-apply', class: 'btn primary needs-idle', text: 'Apply the QoL edits',
+            disabled: !!state.running, onclick: runQol })))));
   tabBody('qol', head, card, state.qolResult ? qolResult(state.qolResult) : null, saveCodeCard());
   qolShell();
 }
@@ -2877,6 +3097,7 @@ async function runQol() {
     state.qolResult = r;
     state.results.qol = r;
     renderQol();
+    revealCard('#result-qol');
     status(r.outcome === 'ok' ? 'QoL edits written.' : 'The QoL edits stopped.');
     if (r.outcome === 'failed') toast('The QoL edits were not written.', { bad: true });
   } catch (e) {
@@ -2887,6 +3108,7 @@ async function runQol() {
     if (e && e.trace) e.trace.split('\n').filter(l => l.trim()).forEach(l => lines.push(['info', '  ' + l]));
     state.qolResult = { outcome: 'failed', lines, file: null };
     renderQol();
+    revealCard('#result-qol');
   }
 }
 
@@ -2920,47 +3142,81 @@ function renderTriggers(t) {
     (cs.truncated || cs.text.length > 3e6 ? '\n\n(cut short)' : '') : '';
   if (!t.categories || !t.categories.length) {
     tabBody('triggers', el('div', { class: 'card' },
+      el('h2', { text: 'Triggers' }),
       t.error ? el('div', { class: 'report' }, el('div', { class: 'l bad', text: t.error })) :
         el('p', { class: 'muted', text: t.reason || 'No triggers to show.' }),
       notes,
-      cs ? el('div', {}, el('h3', { text: 'custom script' }), el('pre', { class: 'code', text: csText })) : null));
+      cs ? el('div', {}, el('h3', { text: 'Custom script' }), el('pre', { class: 'code', text: csText })) : null));
     return;
   }
-  const view = el('div', { class: 'card', style: 'min-height:200px' }, el('span', { class: 'faint',
-    text: 'Choose a trigger.' }));
-  const root = cs ? el('div', { class: 'trig mono', translate: 'no', text: base(state.map), onclick: e => {
-    $$('.trig.sel', tree).forEach(x => x.classList.remove('sel')); e.target.classList.add('sel');
-    showTrigger({ name: base(state.map), kind: 'text', text: csText }, view);
-  } }) : null;
-  const tree = el('div', { class: 'tree scroll', style: 'padding:8px' }, root, t.categories.map(c => el('details',
+  const count = t.categories.reduce((n, c) => n + c.triggers.length, 0);
+  const view = el('div', {},
+    el('div', { class: 'faint', style: 'padding:6px', text: 'Choose a trigger to see it here.' }));
+  let tree;
+  const pick = (node, g) => {
+    $$('.trig.sel', tree).forEach(x => x.classList.remove('sel'));
+    node.classList.add('sel');
+    showTrigger(g, view);
+  };
+  const keyPick = fn => e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } };
+  let root = null;
+  if (cs) {
+    const g = { name: base(state.map), kind: 'text', text: csText };
+    root = el('div', { class: 'trig mono', translate: 'no', role: 'button', tabindex: '0',
+      'aria-label': 'Custom script: ' + base(state.map), text: base(state.map), onclick: () => pick(root, g),
+      onkeydown: keyPick(() => pick(root, g)) });
+  }
+  tree = el('div', { class: 'tree scroll', style: 'padding:8px' }, root, t.categories.map(c => el('details',
     { open: t.categories.length < 6 }, el('summary', { text: c.name + ' (' + c.triggers.length + ')' }),
-    c.triggers.map(g => el('div', { class: 'trig', text: g.name + (g.kind === 'text' ? '  (text)' : '') +
-      (g.enabled === false ? '  (off)' : ''), onclick: e => {
-      $$('.trig.sel', tree).forEach(x => x.classList.remove('sel')); e.target.classList.add('sel'); showTrigger(g, view);
-    } })))));
-  const src = t.source === 'map' ? 'the map\'s own trigger files' : 'restored from the script';
-  tabBody('triggers', el('div', { class: 'split' }, el('div', {}, el('p', { class: 'muted', text: 'From ' + src + '.' }),
-    notes, tree), view));
+    c.triggers.map(g => {
+      const node = el('div', { class: 'trig', role: 'button', tabindex: '0',
+        text: g.name + (g.kind === 'text' ? '  (text)' : '') + (g.enabled === false ? '  (off)' : ''),
+        onclick: () => pick(node, g), onkeydown: keyPick(() => pick(node, g)) });
+      return node;
+    }))));
+  const srcNote = t.source === 'map' ? 'From the map\'s own trigger files.' : 'Restored from the script.';
+  const left = el('div', { class: 'card' },
+    el('div', { class: 'row wrap', style: 'margin-bottom:6px' },
+      el('h2', { class: 'grow', style: 'margin:0', text: 'Triggers' }),
+      el('span', { class: 'faint', text: count + (count === 1 ? ' trigger' : ' triggers') + ' in ' +
+        t.categories.length + (t.categories.length === 1 ? ' category' : ' categories') + '.' })),
+    el('p', { class: 'muted', style: 'margin:0 0 6px', text: srcNote }),
+    notes, tree);
+  tabBody('triggers', el('div', { class: 'split' },
+    el('div', {}, left),
+    el('div', {}, el('div', { class: 'card', style: 'min-height:220px' }, view))));
 }
 
 function showTrigger(g, view) {
   const block = (title, cls, lines) => lines && lines.length ? el('div', {}, el('h3', { text: title }),
     lines.map(l => el('div', { class: 'gui-line ' + cls, text: '    '.repeat(l.depth || 0) +
       (typeof l === 'string' ? l : l.text) }))) : null;
-  view.replaceChildren(el('h2', { text: g.name }), g.kind === 'text' ? el('pre', { class: 'code', text: g.text || '' }) :
-    el('div', {}, block('Events', 'e', g.events), block('Conditions', 'c', g.conditions), block('Actions', 'a',
-      g.actions)));
+  const tags = [];
+  if (g.kind === 'text') tags.push(el('span', { class: 'badge', text: 'Text trigger' }));
+  if (g.enabled === false) tags.push(el('span', { class: 'badge warn', text: 'Disabled' }));
+  view.replaceChildren(el('h2', { text: g.name }),
+    tags.length ? el('div', { class: 'row wrap', style: 'margin:4px 0 10px' }, tags) : null,
+    g.kind === 'text' ? el('pre', { class: 'code', text: g.text || '' }) :
+      el('div', {}, block('Events', 'e', g.events), block('Conditions', 'c', g.conditions), block('Actions', 'a',
+        g.actions)));
 }
 
 function optionItem(o) {
   const id = 'opt' + (++optionSeq);
-  const box = el('input', { type: 'checkbox', checked: !!o.checked, disabled: !!o.disabled, onchange: o.onchange,
-    'aria-labelledby': id });
+  const radio = !!o.radio || o.type === 'radio';
+  const box = el('input', { type: radio ? 'radio' : 'checkbox', name: o.name, checked: !!o.checked,
+    disabled: !!o.disabled, onchange: o.onchange, 'aria-labelledby': id });
+  if (o.onBox) o.onBox(box);
   return el('li', { class: 'step' + (o.disabled ? ' na' : ''), onclick: e => tickFrom(e, box) },
     box,
     el('div', { class: 'grow' }, el('div', { class: 't', id }, o.title, o.tag ? el('span', { class: 'tag', text: o.tag, translate: o.tagIsName ? 'no' : null }) :
       null), o.detail ? el('div', { class: 'd', text: o.detail }) : null),
     o.count !== undefined ? el('span', { class: 'count', text: String(o.count) }) : null);
+}
+function checkLine(o) {
+  return el('label', { class: 'check' },
+    el('input', { type: 'checkbox', checked: !!o.checked, disabled: !!o.disabled, onchange: o.onchange }),
+    el('div', {}, el('div', { class: 't', text: o.title }), o.detail ? el('div', { class: 'd', text: o.detail }) : null));
 }
 
 async function loadTranslationGroups(gen) {
@@ -2984,7 +3240,7 @@ function pickedGroups() {
 
 function translationGroupsBox() {
   const g = state.trGroups;
-  if (!g) return el('p', { class: 'faint', text: 'Listing the texts of the map...' });
+  if (!g) return el('p', { class: 'faint', text: 'Listing the map\'s texts...' });
   if (g.state === 'failed') return el('div', { class: 'report' }, el('div', { class: 'l bad', text: g.error }));
   const note = g.script_note ? el('div', { class: 'report', style: 'margin:4px 0 8px' },
     el('div', { class: 'l warn', text: g.script_note })) : null;
@@ -2997,8 +3253,9 @@ function translationGroupsBox() {
   const total = g.groups.filter(x => !state.trSkip.has(x.key)).reduce((n, x) => n + x.count, 0);
   return el('div', {}, note, info,
     el('div', { class: 'row', style: 'margin:4px 0 6px' }, el('h3', { class: 'grow', style: 'margin:0',
-      text: 'What to export' }), el('span', { class: 'faint', text: total + ' texts' }),
-    el('button', { class: 'btn small ghost', text: all ? 'None' : 'All', onclick: () => set(!all) })),
+      text: 'What to export' }), el('span', { class: 'faint', text: total + (total === 1 ? ' text' : ' texts') }),
+    el('button', { class: 'btn small ghost', text: all ? 'Select none' : 'Select all',
+      onclick: () => set(!all) })),
     el('ul', { class: 'steps' }, g.groups.map(x => optionItem({ checked: !state.trSkip.has(x.key), title: x.label,
       tag: x.key, tagIsName: true, count: x.count, onchange: e => {
         if (e.target.checked) state.trSkip.delete(x.key); else state.trSkip.add(x.key);
@@ -3007,22 +3264,25 @@ function translationGroupsBox() {
 
 function renderTranslation() {
   const tr = state.extras.translation;
-  const none = !state.trGroups ||
-    (state.trGroups.groups && pickedGroups() !== null && !pickedGroups().length);
+  const none = !state.trGroups || state.trGroups.state !== 'done' ||
+    !(state.trGroups.groups || []).length ||
+    (pickedGroups() !== null && !pickedGroups().length);
   tabBody('translation', el('div', { class: 'card' }, el('h2', { text: 'Export' }),
-    el('p', { class: 'lead', text: 'Choose the texts, export them, translate the file, then load it back below.' }),
+    el('p', { class: 'lead', text: 'Pick the texts to export, then translate the file here or elsewhere and load ' +
+      'it back below.' }),
     translationGroupsBox(),
     imagesOption(),
-    el('div', { class: 'row', style: 'margin-top:12px' },
-      el('button', { class: 'btn needs-idle', text: 'Export as JSON...', disabled: !!state.running || none,
-        onclick: () => exportTexts('json') }),
+    el('div', { class: 'row wrap', style: 'margin-top:12px' },
+      el('button', { class: 'btn primary needs-idle', text: 'Export as JSON...', disabled: !!state.running || none,
+        title: 'Translation file that can be loaded back here', onclick: () => exportTexts('json') }),
       el('button', { class: 'btn needs-idle', text: 'Export for Google Translate / DeepL...',
-        disabled: !!state.running || none, onclick: () => exportTexts('html') }))),
+        disabled: !!state.running || none, title: 'HTML page to translate in Google Translate or DeepL',
+        onclick: () => exportTexts('html') }))),
   machineCard(none),
   el('div', { class: 'card' }, el('h2', { text: 'Import' }),
-    el('p', { class: 'lead', text: 'Load the translated file. It is checked first; then tick "Apply the translation" ' +
+    el('p', { class: 'lead', text: 'Load a translated file. It is checked first; then tick "Apply the translation" ' +
       'in Fix or Editor.' }),
-    el('button', { class: 'btn needs-idle', text: 'Load a translation...', disabled: !!state.running,
+    el('button', { class: 'btn primary needs-idle', text: 'Load a translation...', disabled: !!state.running,
       onclick: async () => {
         if (state.running) return;
         const p = await api().pick_file('translation');
@@ -3035,29 +3295,30 @@ function renderTranslation() {
       } }),
     tr && tr.check.error ? el('div', { style: 'margin-top:14px' }, el('div', { class: 'report' },
       el('div', { class: 'l bad', text: base(tr.file) + ': ' + tr.check.error })),
-    el('button', { class: 'btn small', style: 'margin-top:10px', text: 'Forget this translation', onclick: () => {
-      state.extras.translation = null; renderTranslation(); renderActions(); } })) :
+    el('button', { class: 'btn small ghost', style: 'margin-top:10px', text: 'Forget this translation', onclick: () => {
+      state.extras.translation = null; state.trReview = null; renderTranslation(); renderActions(); } })) :
     tr ? el('div', { style: 'margin-top:14px' }, el('div', { class: 'notice info', text: base(tr.file) + ': ' +
       (tr.check.ok || 0) + ' texts pass the checks' + (tr.check.rejected && tr.check.rejected.length ? ', ' +
       tr.check.rejected.length + ' left out' : '') + '.' }),
-    tr.check.keepable ? el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin-top:10px;cursor:pointer' },
-      el('input', { type: 'checkbox', checked: !!tr.keep, onchange: e => { tr.keep = e.target.checked; } }),
-      el('div', {}, el('div', { text: 'Keep the texts left out only by their wording (' + tr.check.keepable + ')' }),
-        el('div', { class: 'faint', text: 'Numbers that changed, a text much longer than the original, or Chinese, ' +
-          'Japanese or Korean left in it: they go in as written. The other texts left out would break the map.' }))) : null,
-    el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin-top:10px;cursor:pointer' },
-      el('input', { type: 'checkbox', checked: !!tr.layers, onchange: e => { tr.layers = e.target.checked; renderActions(); } }),
-      el('div', {}, el('div', { text: 'Keep the original language too (one map, the game picks by its language)' }),
-        el('div', { class: 'faint', text: 'The translation becomes the default text, and players whose game is in ' +
-          'the map\'s own language still see the original. Not tested in the game yet.' }))),
+    tr.check.keepable ? checkLine({ checked: !!tr.keep, title: 'Keep the texts left out for wording only (' +
+      tr.check.keepable + ')', detail: 'Changed numbers, a longer text or Chinese, Japanese or Korean left in: ' +
+      'they go in as written. The other texts left out would break the map.',
+      onchange: e => { tr.keep = e.target.checked; renderActions(); } }) : null,
+    checkLine({ checked: !!tr.layers, title: 'Keep the original language too (one map, the game picks by its language)',
+      detail: 'The translation becomes the default text, and players whose game is in the map\'s own language still ' +
+        'see the original. Not tested in the game yet.',
+      onchange: e => { tr.layers = e.target.checked; renderActions(); } }),
     tr.check.images && !web() ? el('button', { class: 'btn needs-idle', style: 'margin-top:10px',
-      text: 'Review the images (' + tr.check.images + ')...', disabled: !!state.running, onclick: () => loadReview() }) :
+      text: 'Review images (' + tr.check.images + ')...', disabled: !!state.running, onclick: () => loadReview() }) :
       null,
-    tr.check.rejected && tr.check.rejected.length ? el('div', { class: 'scroll', style: 'margin-top:10px;max-height:300px' },
+    tr.check.rejected && tr.check.rejected.length ? el('div', { style: 'margin-top:10px' },
+      tr.check.rejected.length > 500 ? el('p', { class: 'faint', text: 'Showing the first 500 of ' +
+        tr.check.rejected.length + ' left out.' }) : null,
+      el('div', { class: 'scroll', style: 'max-height:300px' },
       el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, el('th', { text: 'Text' }), el('th', { text: 'Why' }))),
         el('tbody', {}, tr.check.rejected.slice(0, 500).map(x => el('tr', {}, el('td', { class: 'mono',
-          text: x.id || x.text }), el('td', { class: 'muted', text: x.reason || x.why || '' })))))) : null,
-    el('button', { class: 'btn small', style: 'margin-top:10px', text: 'Forget this translation', onclick: () => {
+          text: x.id || x.text }), el('td', { class: 'muted', text: x.reason || x.why || '' }))))))) : null,
+    el('button', { class: 'btn small ghost', style: 'margin-top:10px', text: 'Forget this translation', onclick: () => {
       state.extras.translation = null; state.trReview = null; renderTranslation(); renderActions(); } })) : null),
   reviewCard(),
   overrideCard());
@@ -3068,15 +3329,15 @@ function overrideCard() {
   if (!tr || tr.check.error) return null;
   const o = state.trOverride && state.trOverride.file === tr.file ? state.trOverride.result : null;
   return el('div', { class: 'card' }, el('h2', { text: 'Translation archive for M16' }),
-    el('p', { class: 'lead', text: 'For a map that must stay the original, as in M16 rooms: the translation goes into ' +
-      'an archive of its own, and the map is not touched.' }),
-    el('p', { class: 'faint', text: 'Only the files outside the map checksum go in: the strings, the item and ability ' +
-      'texts, the map info. The script\'s texts, the object data the checksum covers and the texts the script ' +
-      'compares stay in the original.' }),
+    el('p', { class: 'lead', text: 'For a map that must stay the original, as in M16 rooms: the translation goes ' +
+      'into a separate archive, and the map is untouched.' }),
+    el('p', { class: 'faint', text: 'Only files outside the map checksum go in: strings, item and ability texts, ' +
+      'map info. Script texts, checksum-covered object data and strings the script compares stay as in the original.' }),
     el('div', { class: 'notice', style: 'margin-top:10px', text: 'The Doctor does not make the loader: the archive ' +
-      'needs a .mix that opens it above the map (priority 17 or more; the game opens the map at 16). While it is ' +
-      'loaded it replaces the same files of every map, so keep it only while you play this one.' }),
+      'needs a .mix that loads it above the map (priority 17 or more; the game opens the map at 16). Loaded, it ' +
+      'replaces the same files in every map, so keep it only while you play this one.' }),
     el('button', { class: 'btn needs-idle', style: 'margin-top:10px', text: 'Make the archive...',
+      title: 'Write the translated files as a separate archive',
       disabled: !!state.running || !tr.check.ok, onclick: () => makeOverride() }),
     o ? overrideResult(o) : null);
 }
@@ -3118,11 +3379,12 @@ function imagesOption() {
   const m = state.trGroups && state.trGroups.machine;
   const ocr = m && m.ocr;
   if (!ocr) return null;
-  return el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer' },
+  return el('label', { class: 'check',
+    title: 'Applies to the JSON export and local translation, not the HTML export.' },
     el('input', { type: 'checkbox', checked: state.trImages, onchange: e => { state.trImages = e.target.checked; } }),
-    el('span', { text: 'Also read the text in the images (OCR, slower)' }),
+    el('span', { text: 'Also read text inside images (OCR, slower)' }),
     ocr.installed ? null : el('span', { class: 'faint', text: Math.max(1, Math.round(ocr.size / 1048576)) +
-      ' MB to download' }));
+      ' MB download' }));
 }
 
 async function loadReview() {
@@ -3153,20 +3415,20 @@ function reviewCard() {
       toast('Saved ' + (r.changed || 0) + ' changes to ' + base(rv.file) + '.');
     } catch (e) { failed(e, 'Saving the changes'); }
   };
-  return el('div', { class: 'card' }, el('div', { class: 'row' }, el('h2', { class: 'grow', text: 'The images' }),
+  return el('div', { class: 'card' }, el('div', { class: 'row' },
+    el('h2', { class: 'grow', text: 'Images (' + rv.images.length + ')' }),
     el('button', { class: 'btn needs-idle', text: 'Save the changes', disabled: !!state.running, onclick: save })),
-    el('p', { class: 'lead', text: 'Each image as it is and as it will be. Fix the English of a line, or untick it to ' +
-      'keep the original; "Update preview" redraws the image, "Save the changes" writes them to the translation file.' }),
+    el('p', { class: 'lead', text: 'Each image as it is and as it will be. Untick a line to keep the original, or edit ' +
+      'its text; "Update preview" redraws an image and "Save the changes" writes them to the translation file.' }),
     rv.images.map(x => reviewImage(x)));
 }
 
 function reviewImage(x) {
   const pic = (b64, label) => el('figure', { style: 'margin:0;text-align:center' },
-    el('img', { src: 'data:image/png;base64,' + b64, style: 'max-width:100%;image-rendering:pixelated;' +
+    el('img', { alt: label, src: 'data:image/png;base64,' + b64, style: 'max-width:100%;image-rendering:pixelated;' +
       'border:1px solid var(--line, #333)' }), el('figcaption', { class: 'faint', text: label }));
   const imgs = x.error ? el('div', { class: 'notice', text: x.error }) :
-    el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0' },
-      pic(x.original, 'Now'), el('div', { class: 'prev' }, pic(x.preview, 'Translated')));
+    el('div', { class: 'review-grid' }, pic(x.original, 'Now'), el('div', { class: 'prev' }, pic(x.preview, 'Translated')));
   const holder = el('div', {}, imgs);
   const refresh = async () => {
     if (state.running) return;
@@ -3179,61 +3441,68 @@ function reviewImage(x) {
       if (prev) prev.src = 'data:image/png;base64,' + r.preview;
     } catch (e) { failed(e, 'Drawing the image'); }
   };
-  return el('div', { style: 'border-top:1px solid var(--line, #333);padding-top:12px;margin-top:12px' },
+  return el('div', { style: 'border-top:1px solid var(--line);padding-top:12px;margin-top:12px' },
     el('div', { class: 'mono faint', translate: 'no', text: x.members.join('  ') }),
     holder,
-    x.entries.map(e => el('div', { class: 'row', style: 'margin:6px 0;gap:8px;align-items:center' },
-      el('input', { type: 'checkbox', checked: e.apply, title: 'Apply this line',
-        onchange: ev => { e.apply = ev.target.checked; } }),
-      el('span', { class: 'muted', translate: 'no', style: 'min-width:120px', text: e.text }),
-      el('input', { type: 'text', value: e.edit, class: 'grow', style: 'min-width:0',
-        oninput: ev => { e.edit = ev.target.value; if (e.edit) e.apply = true; } }))),
+    x.entries.map(e => {
+      const applyBox = el('input', { type: 'checkbox', checked: e.apply, title: 'Apply this line',
+        'aria-label': 'Apply the line: ' + e.text, onchange: ev => { e.apply = ev.target.checked; } });
+      return el('div', { class: 'row', style: 'margin:6px 0;gap:8px;align-items:center' },
+        applyBox,
+        el('span', { class: 'muted', translate: 'no', style: 'min-width:120px', text: e.text }),
+        el('input', { type: 'text', value: e.edit, class: 'grow', style: 'min-width:0',
+          'aria-label': 'Translation of ' + e.text, placeholder: 'Keep the original',
+          oninput: ev => { e.edit = ev.target.value; if (e.edit) { e.apply = true; applyBox.checked = true; } } }));
+    }),
     x.error ? null : el('button', { class: 'btn small needs-idle', text: 'Update preview', onclick: refresh }));
 }
 
 const MT_LANGUAGES = { zh: 'Chinese', ko: 'Korean', ja: 'Japanese', ru: 'Russian', vi: 'Vietnamese', th: 'Thai' };
 const MT_QUALITY = { best: 'Best', fast: 'Fast', large: 'Large' };
+const MT_QUALITY_NOTE = { best: 'Most accurate for game text.',
+  fast: 'Smaller download; about half the time of Best.',
+  large: 'AI translator: best quality, big download, much slower; uses the graphics card when present.' };
 
 function machineCard(none) {
   const head = [el('h2', { text: 'Local machine translation' }),
-    el('p', { class: 'lead', text: 'Translates the picked texts into English on this computer, with an open ' +
-      'translation model. Nothing is sent anywhere: the model is downloaded once, from the program\'s GitHub page.' })];
+    el('p', { class: 'lead', text: 'Translates the picked texts into English on this computer with an open ' +
+      'translation model. Nothing is sent anywhere: the model is downloaded once, from GitHub.' })];
   if (web()) return el('div', { class: 'card' }, ...head,
-    el('p', { class: 'muted', text: 'Only in the program for Windows and Linux.' }));
+    el('p', { class: 'muted', text: 'Only in the desktop app for Windows and Linux.' }));
   const g = state.trGroups;
-  if (!g || g.state === 'failed' || !(g.groups || []).length) return el('div', { class: 'card' }, ...head);
+  if (!g || g.state === 'failed' || !(g.groups || []).length) {
+    const why = g && g.state === 'no_text' ? 'The map has no text to export.' :
+      g && g.state === 'failed' ? (g.error || 'Listing the texts failed.') : 'Listing the texts of the map...';
+    return el('div', { class: 'card' }, ...head, el('p', { class: 'muted', text: why }));
+  }
   const m = g.machine;
   if (!m || !(m.models || []).length) return el('div', { class: 'card' }, ...head,
-    el('p', { class: 'muted', text: 'The texts of this map are not in a language it knows. It translates Chinese, ' +
+    el('p', { class: 'muted', text: 'The map\'s texts are not in a supported language. It translates Chinese, ' +
       'Korean, Japanese, Russian, Vietnamese and Thai into English.' }));
   const models = m.models.concat(m.large ? [m.large] : []);
   if (!models.some(x => x.quality === state.mtQuality)) state.mtQuality = m.models[0].quality;
   const mb = n => Math.max(1, Math.round(n / 1048576)) + ' MB';
   const size = x => x.installed ? 'already downloaded' : mb(x.size) + ' to download';
-  const choice = models.length > 1 ? el('div', { class: 'row', style: 'margin:8px 0' },
-    models.map(x => el('label', { style: 'display:inline-flex;gap:6px;align-items:center;margin-right:18px;' +
-      'cursor:pointer' }, el('input', { type: 'radio', name: 'mtq', checked: x.quality === state.mtQuality,
-      onchange: () => { state.mtQuality = x.quality; renderTranslation(); } }),
-    el('span', { text: MT_QUALITY[x.quality] }), el('span', { class: 'faint', text: size(x) })))) : null;
+  const choice = models.length > 1 ? el('div', { class: 'quality-list', role: 'radiogroup', 'aria-label': 'Model' },
+    models.map(x => el('label', { class: 'check' }, el('input', { type: 'radio', name: 'mtq',
+      checked: x.quality === state.mtQuality, onchange: () => { state.mtQuality = x.quality; renderTranslation(); } }),
+    el('div', {}, el('div', { class: 't' }, el('span', { text: MT_QUALITY[x.quality] || x.quality }),
+      el('span', { class: 'faint', text: ' - ' + size(x) }),
+      m.large && x === m.large ? el('span', { class: 'tag', text: 'AI' }) : null),
+      MT_QUALITY_NOTE[x.quality] ? el('div', { class: 'd', text: MT_QUALITY_NOTE[x.quality] }) : null)))) : null;
   const picked = models.find(x => x.quality === state.mtQuality);
   return el('div', { class: 'card' }, ...head,
-    el('p', {}, el('span', { text: 'From ' + (MT_LANGUAGES[m.language] || m.language) + ' to English.' }),
-      models.length === 1 ? ' ' : null, models.length === 1 ? el('span', { class: 'faint', text: size(picked) }) :
-        null),
+    el('p', {}, el('span', { text: 'From ' + (MT_LANGUAGES[m.language] || m.language) + ' to English' }),
+      models.length === 1 ? el('span', { class: 'faint', text: ' (' + size(picked) + ')' }) : null, '.'),
     choice,
-    m.models.length > 1 ? el('p', { class: 'faint', text: 'Best reads game text more accurately; Fast is a smaller download ' +
-      'and takes about half the time.' }) : null,
-    m.large ? el('p', { class: 'faint', text: 'Large is an AI translator with the best quality: a big download (from ' +
-      'Hugging Face and the llama.cpp GitHub page) and much slower; it uses the graphics card when there is one.' }) :
-      null,
-    el('button', { class: 'btn needs-idle', text: 'Translate on this computer...', disabled: !!state.running || none,
-      onclick: () => machineTranslate(picked) }),
+    el('button', { class: 'btn primary needs-idle', text: 'Translate on this computer...',
+      disabled: !!state.running || none, onclick: () => machineTranslate(picked) }),
     mtLogView('mtLog'),
     el('p', { class: 'faint', style: 'margin-top:10px' }, el('button', { class: 'btn small', text: 'Show the log',
-      onclick: showSessionLog }), ' ', el('span', { text: 'Ctrl+L, anywhere in the window: how long each job of ' +
-      'this session took.' })),
+      onclick: showSessionLog }), ' ', el('span', { text: 'Ctrl+L opens the session log anywhere: how long each ' +
+      'job took.' })),
     el('p', { class: 'faint', style: 'margin-top:10px', text: 'A machine translation is a first pass: names and ' +
-      'some game words come out literal. The file can be reviewed and loaded again before you share the map.' }));
+      'game words can come out literal. Review and reload the file before sharing the map.' }));
 }
 
 async function machineTranslate(model) {
@@ -3254,7 +3523,7 @@ async function machineTranslate(model) {
     renderTranslation(); renderActions();
     if (r.official) toast(r.official + " of the texts are the game's own: they took Blizzard's official English.");
     toast('Translated ' + (r.translated || 0) + ' of ' + (r.entries || 0) + ' texts into English. Tick "Apply the ' +
-      'translation" in Fix or Editor to write them into a copy of the map.',
+      'translation" in Fix or Editor to write them to a copy of the map.',
       { actions: [[showLabel('Show'), () => showFile(p)]] });
   } catch (e) { failed(e, 'Translating on this computer'); }
 }
@@ -3411,7 +3680,8 @@ async function exportTexts(kind) {
 }
 
 function renderCompare(result) {
-  const pick = el('button', { class: 'btn needs-idle', text: 'Choose the other version...', disabled: !!state.running,
+  const pick = el('button', { class: 'btn' + (result ? '' : ' primary'), text: 'Choose the other version...',
+    disabled: !!state.running, title: 'Pick another .w3x to compare with this map',
     onclick: async () => {
       if (state.running) return;
       const p = await api().pick_file('map');
@@ -3432,23 +3702,33 @@ function renderCompare(result) {
     for (const [file, d] of Object.entries(result.objects || {})) if (d && d.error) notes.push(file + ': ' + d.error);
     if (result.script && result.script.error) notes.push('Script: ' + result.script.error);
     if (notes.length) parts.push(reportLines(notes.map(t => ['warn', t])));
-    const list = (title, items, fmt) => items && items.length ? el('div', {}, el('h3', { text: title + ' (' +
-      items.length + ')' }), el('div', { class: 'scroll', style: 'max-height:220px;padding:6px 10px' },
-      items.slice(0, 2000).map(x => el('div', { class: 'mono', text: fmt ? fmt(x) : (typeof x === 'string' ? x :
+    const list = (title, items, fmt) => items && items.length ? el('div', { class: 'diff-block' },
+      el('h3', { text: title + ' (' + items.length + ')' }),
+      items.length > 2000 ? el('p', { class: 'faint', text: 'Showing the first 2000.' }) : null,
+      el('div', { class: 'scroll', style: 'max-height:220px;padding:6px 10px' },
+      items.slice(0, 2000).map(x => el('div', { class: 'mono diff-line', text: fmt ? fmt(x) : (typeof x === 'string' ? x :
         x.name || JSON.stringify(x)) })))) : null;
-    parts.push(el('p', { class: 'muted', text: 'This map against ' + base(result.other) + '.' }),
-      list('Files only in the other map', f.added), list('Files only in this one', f.removed), list('Files changed',
-        f.changed), list('Map info', result.info && result.info.changed, x => x.field + ': ' + JSON.stringify(x.a) +
+    const objects = result.objects && [].concat(...Object.entries(result.objects).map(([file, d]) =>
+      ['added', 'removed', 'changed'].map(k => ((d && d[k]) || []).map(o => file + '  ' + k + '  ' +
+        (typeof o === 'string' ? o : (o.id || '') + (o.name ? ' (' + o.name + ')' : '')) +
+        (o.fields ? ': ' + o.fields.map(x => x.field + (x.level ? '[' + x.level + ']' : '')).join(', ') : '')))
+        .flat()));
+    const scriptFn = result.script && [].concat(...['added', 'removed', 'changed'].map(k =>
+      (result.script[k] || []).map(x => k + '  ' + (x.name || x))));
+    const strings = result.strings && [].concat(...['added', 'removed', 'changed'].map(k =>
+      (result.strings[k] || []).map(x => k + '  ' + (x.id || x))));
+    const blocks = [
+      list('Files only in the other map', f.added), list('Files only in this one', f.removed),
+      list('Files changed', f.changed),
+      list('Map info', result.info && result.info.changed, x => x.field + ': ' + JSON.stringify(x.a) +
         '  ->  ' + JSON.stringify(x.b)),
-      list('Objects', result.objects && [].concat(...Object.entries(result.objects).map(([file, d]) =>
-        ['added', 'removed', 'changed'].map(k => (d[k] || []).map(o => file + '  ' + k + '  ' +
-          (typeof o === 'string' ? o : (o.id || '') + (o.name ? ' (' + o.name + ')' : '')) +
-          (o.fields ? ': ' + o.fields.map(x => x.field + (x.level ? '[' + x.level + ']' : '')).join(', ') : '')))
-          .flat()))),
-      list('Script functions', result.script && [].concat(...['added', 'removed', 'changed'].map(k =>
-        (result.script[k] || []).map(x => k + '  ' + (x.name || x))))),
-      list('Strings', result.strings && [].concat(...['added', 'removed', 'changed'].map(k =>
-        (result.strings[k] || []).map(x => k + '  ' + (x.id || x))))));
+      list('Objects', objects),
+      list('Script functions', scriptFn),
+      list('Strings', strings)];
+    const changed = blocks.some(Boolean);
+    parts.push(el('p', { class: 'muted', title: result.other, text: 'This map against ' + base(result.other) + '.' }),
+      ...blocks,
+      !changed && !result.error ? el('p', { class: 'muted', text: 'No differences found.' }) : null);
   }
   tabBody('compare', el('div', { class: 'card' }, el('h2', { text: 'Compare two versions' }),
     el('p', { class: 'lead', text: 'What changed against another version of this map.' }), pick, ...parts));
@@ -3468,15 +3748,21 @@ async function loadPortTargets(gen) {
 
 function portTargetPicker() {
   const t = state.portTargets;
-  if (!t || !t.targets || t.targets.length < 2) return null;
+  if (!t) return null;
+  if (t.loading) return el('p', { class: 'faint', text: 'Checking the games this map can go to...' });
+  if (!t.targets || t.targets.length < 2) return null;
   const cur = state.portTarget || '';
+  const blocked = t.targets.some(x => x.reason);
   return el('div', {},
-    el('div', { class: 'row' }, el('span', { class: 'muted', text: 'Port to:' }),
-      el('select', { class: 'field', style: 'width:auto', title: 'The game the ported map is for',
+    el('label', { class: 'row wrap', style: 'margin-bottom:4px' },
+      el('span', { class: 'muted', text: 'Port to:' }),
+      el('select', { class: 'field', style: 'width:auto', 'aria-label': 'Port target',
+        title: 'The game the ported map is for',
         onchange: e => { state.portTarget = e.target.value; renderPort(); } },
       ...t.targets.map(x => el('option', { value: x.value, text: x.reason ? x.label + ' (not for this map)' : x.label,
         title: x.reason || '', disabled: !!x.reason, selected: (x.value || '') === cur })))),
-    t.made_for ? el('p', { class: 'faint', text: 'Made for: ' + t.made_for + '.' }) : null);
+    t.made_for ? el('p', { class: 'faint', style: 'margin:2px 0 0', text: 'Made for: ' + t.made_for + '.' }) : null,
+    blocked ? el('p', { class: 'faint', style: 'margin:2px 0 0', text: 'Greyed games cannot be used for this map.' }) : null);
 }
 
 function renderPort() {
@@ -3496,13 +3782,13 @@ function renderPort() {
       el('div', { class: 'card' },
         el('h2', { text: 'Port' }),
         portTargetPicker(),
-        older ? el('p', { class: 'lead', text: 'Takes the map back to ' + target + ': what this older game does not ' +
-          'have (natives, types, constants and functions of the newer game) is written into the script, with its ' +
-          'equivalent where there is one and neutral where there is not; the map info, the object data, the terrain ' +
-          'and the doodads are written in its formats, and the script is checked with the scripts of ' + target +
-          '. The report lists everything made neutral. Saves the map and a report next to it.' }) :
+        older ? el('p', { class: 'lead', text: 'Takes the map back to ' + target + ': newer natives, types, ' +
+          'constants and functions of the game are written into the script, with an equivalent where there is one ' +
+          'and neutral where there is not. Map info, object data, terrain and doodads take its formats, and the ' +
+          'script is checked with the scripts of ' + target + '. The report lists what was made neutral. Saves the ' +
+          'map and a report next to it.' }) :
         el('p', { class: 'lead', text: 'Takes the map to ' + target + ': the return bug gets its equivalent, the ' +
-          'names the newer game also has are renamed and the script is checked with the scripts of ' + target +
+          'names the newer game also has are renamed, and the script is checked with the scripts of ' + target +
           '. The rest of the map stays. Saves the map and a report next to it.' }),
         el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: 'Port to ' + target,
           disabled: !!state.running, onclick: runPort }))),
@@ -3513,52 +3799,55 @@ function renderPort() {
     el('div', { class: 'card' },
       el('h2', { text: 'Port' }),
       portTargetPicker(),
-      el('p', { class: 'lead', text: 'To Reforged. For KK or M16 maps (DzAPI, japi, JN): fills in the platform ' +
+      el('p', { class: 'lead', text: 'Ports a KK or M16 map (DzAPI, japi, JN) to Reforged: fills in the platform ' +
         'natives, makes the save local and ports the menus. Saves the map and a report next to it.' }),
       platform ? el('p', { class: 'muted', text: platform }) : null,
       tmoAloneNote(),
-      el('p', { class: 'muted', text: 'Big maps take minutes.' }),
       packagesBox(),
       el('ul', { class: 'steps', style: 'margin:6px 0 4px' },
         el('li', { class: 'grouptitle', text: 'Recommended' }),
         optionItem({ checked: state.portMemory !== false, title: 'Neutralize memory hacks',
-          detail: 'What read the old game\'s memory (smart cast, control groups, exit hooks) breaks.',
+          detail: 'Replaces old-game memory reads (smart cast, control groups, exit hooks) with Reforged equivalents; ' +
+            'the rest are neutralized.',
           onchange: e => { state.portMemory = e.target.checked; } }),
         optionItem({ checked: state.portTextures !== false, title: 'Decrypt the KK textures',
-          detail: 'The ones the platform keeps encrypted (BLX1), which the game cannot read.',
+          detail: 'KK-encrypted textures (BLX1), which the game cannot read.',
           onchange: e => { state.portTextures = e.target.checked; } }),
         optionItem({ checked: state.portIcons !== false, title: 'Fix the green icons',
-          detail: 'Makes the disabled art of the imported icons (a dead hero, another unit\'s items).',
+          detail: 'Builds the disabled art of the imported icons (a dead hero, another unit\'s items), so they do ' +
+            'not show green in game.',
           onchange: e => { state.portIcons = e.target.checked; } }),
         b0Item(),
         tmoItem(),
+        el('li', { class: 'grouptitle', text: 'Output' }),
         optionItem({ checked: state.portEditorCopy === true, title: 'Also save a copy for the World Editor',
-          detail: 'Runs Open in World Editor on the ported map in the same job: the _editor copy is the one to edit, ' +
-            'the ported map the one to play.',
+          detail: 'Runs Open in World Editor on the ported map in the same job: edit the _editor copy and play the ported map.',
           onchange: e => { state.portEditorCopy = e.target.checked; } })),
       foldedGroup('port', 'more', 'More options', [
         optionItem({ checked: state.portClassic === true, title: 'Classic look of the game effects',
-          detail: 'The game\'s own effect models the map uses keep their classic (SD) look: copied into the map under ' +
-            'new names, the references rewritten. Reforged shows their HD variant, another effect for many spells.',
+          detail: 'Copies the game\'s classic (SD) effect models into the map under new names and rewrites the ' +
+            'references. Reforged shows their HD variant, another effect for many spells.',
           onchange: e => { state.portClassic = e.target.checked; } }),
         optionItem({ checked: state.portOnLoad === true, title: 'Run the map\'s start on the loading screen',
-          detail: 'For a map that freezes right after it starts and then runs too fast, or skips the character selection. ' +
-            'The loading screen takes longer, and on a very heavy map a player can drop in multiplayer while it loads.',
+          detail: 'For a map that freezes right after start, runs too fast or skips character selection. Loading takes ' +
+            'longer, and a heavy map can drop players while it loads.',
           onchange: e => { state.portOnLoad = e.target.checked; } }),
         optionItem({ checked: state.portBalance === true, title: 'Balance huge numbers',
-          detail: 'Scales life, damage, mana and armor down so the biggest fit the game\'s limit, keeping the proportions.',
+          detail: 'Scales life, damage, mana and armor down to fit the game\'s integer limit, keeping proportions.',
           onchange: e => { state.portBalance = e.target.checked; } }),
         optionItem({ checked: state.portGameFiles === true, title: 'Remove map files that replace the game\'s own',
-          detail: 'Icons, textures and interface models the map carries with the game\'s own path. Try it if the ' +
-            'game crashes on the ported map.',
+          detail: 'Icons, textures and interface models the map carries at the game\'s own paths. Try it if the game ' +
+            'crashes on the ported map; a map can replace an icon on purpose.',
           onchange: e => { state.portGameFiles = e.target.checked; } }),
         optionItem({ checked: state.portLossy === true, title: 'If above 512 MiB, make the art smaller',
-          detail: 'Halves the biggest textures and makes WAV sounds mono at 22 kHz, only until the map fits the ' +
-            'game\'s 512 MiB. This loses quality.',
+          detail: 'Halves the biggest textures and makes WAV sounds mono at 22 kHz until the map fits 512 MiB. This ' +
+            'loses quality.',
           onchange: e => { state.portLossy = e.target.checked; } }),
         stripIndentItem()], false),
-      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: 'Port to Reforged',
-        disabled: !!state.running, onclick: runPort }))),
+      el('div', { class: 'foot row wrap' },
+        el('button', { class: 'btn primary needs-idle', text: 'Port to Reforged',
+          disabled: !!state.running, onclick: runPort }),
+        el('span', { class: 'faint', text: 'Big maps take minutes.' }))),
     r ? portResult(r) : null);
 }
 
@@ -3613,7 +3902,8 @@ async function addModelMap() {
   const p = await api().pick_file('map');
   if (!p) return;
   const m = state.models;
-  if (p === state.map || m.maps.includes(p)) return;
+  if (p === state.map) { toast('That is the map already open.'); return; }
+  if (m.maps.includes(p)) { toast('That map is already in the list.'); return; }
   m.maps.push(p);
   await relistModels();
 }
@@ -3643,37 +3933,60 @@ function renderModels() {
   const list = m.list;
   const maps = (list && list.maps) || [];
   const all = (list && list.models) || [];
-  const picked = all.filter(x => m.sel.has(modelKey(x))).length;
-  const targetRow = el('div', { class: 'chips' }, MODEL_TARGETS.map(([id, label, detail]) =>
-    el('button', { class: 'chip' + (state.modelsTarget === id ? ' on' : ''), title: detail, onclick: () => {
+  const targetRow = el('div', { class: 'chips', role: 'group', 'aria-label': 'Game version' },
+    MODEL_TARGETS.map(([id, label, detail]) =>
+    el('button', { class: 'chip' + (state.modelsTarget === id ? ' on' : ''), title: detail,
+      'aria-pressed': state.modelsTarget === id ? 'true' : 'false', onclick: () => {
       state.modelsTarget = id;
       renderModels();
       if (m.pick) previewModel(m.pick);
     } }, label)));
   const tdetail = (MODEL_TARGETS.find(t => t[0] === state.modelsTarget) || MODEL_TARGETS[0])[2];
-  const mapRows = maps.map((x, i) => el('div', { class: 'row', style: 'gap:10px;align-items:center' },
-    el('span', { class: 'grow mono faint', translate: 'no', text: base(x.path) }),
+  const mapRows = maps.map((x, i) => el('div', { class: 'map-row' },
+    el('span', { class: 'grow mono faint', translate: 'no', title: x.path, text: base(x.path) }),
     x.error ? el('span', { class: 'badge bad', text: x.error }) : el('span', { class: 'badge', text: x.models +
-      ' models' }),
-    i > 0 ? el('button', { class: 'btn small needs-idle', text: 'Remove', disabled: !!state.running, onclick: () => {
-      m.maps.splice(i - 1, 1);
-      m.sel = new Set([...m.sel].filter(k => !k.startsWith(i + '|')));
-      m.pick = null;
-      relistModels();
-    } }) : null));
+      (x.models === 1 ? ' model' : ' models') }),
+    i > 0 ? el('button', { class: 'btn small needs-idle', text: 'Remove', disabled: !!state.running,
+      'aria-label': 'Remove ' + base(x.path) + ' from the list', title: 'Remove this map from the list',
+      onclick: () => {
+        const gone = i;
+        m.maps.splice(i - 1, 1);
+        const remap = k => {
+          const bar = k.indexOf('|');
+          const mi = Number(k.slice(0, bar));
+          if (mi === gone) return null;
+          return (mi > gone ? mi - 1 : mi) + k.slice(bar);
+        };
+        m.sel = new Set([...m.sel].map(remap).filter(Boolean));
+        if (m.pick) {
+          const pi = Number(m.pick.map);
+          if (pi === gone) { m.pick = null; m.preview = null; }
+          else if (pi > gone) m.pick.map = pi - 1;
+        }
+        const left = maps.length - 1;
+        if (m.mapFilter === gone) m.mapFilter = -1;
+        else if (m.mapFilter > gone) m.mapFilter -= 1;
+        if (left < 2 || m.mapFilter >= left) m.mapFilter = -1;
+        m.page = 1;
+        relistModels();
+      } }) : null));
   tabBody('models',
     el('div', { class: 'card' },
       el('h2', { text: 'Export models' }),
-      el('p', { class: 'lead', text: 'Every model of the map taken out free to use: the protections undone (KK ' +
-        'encrypted models and textures, masked files, renamed names), the known crash fixes applied, written for ' +
-        'the game version you pick. Each model goes in a folder of its own with its textures, in one zip.' }),
+      el('p', { class: 'lead', text: 'Every model of the map and of any maps you add: protections undone (KK ' +
+        'encrypted models and textures, masked files, renamed names), known crash fixes applied, written for the ' +
+        'game version you pick. Each model gets its own folder with textures, in one zip.' }),
       el('h3', { text: 'Game version' }), targetRow, el('p', { class: 'muted', text: tdetail }),
-      el('h3', { text: 'Maps' }), el('div', { class: 'report' }, mapRows),
-      el('div', { class: 'foot row' },
-        el('button', { class: 'btn needs-idle', text: 'Add a map...', disabled: !!state.running, onclick: addModelMap }),
+      el('h3', { text: 'Maps' }),
+      el('div', { class: 'report' }, mapRows.length ? mapRows : el('div', { class: 'l muted',
+        text: 'No maps listed yet.' })),
+      el('div', { class: 'foot row wrap' },
+        el('button', { class: 'btn needs-idle', text: 'Add a map...', disabled: !!state.running,
+          title: 'List the models of another map too', onclick: addModelMap }),
         el('span', { class: 'grow' }),
-        el('button', { class: 'btn primary needs-idle', disabled: !!state.running || !all.length,
-          text: picked ? 'Export ' + picked + ' models...' : 'Export all ' + all.length + ' models...',
+        el('button', { id: 'modelExport', class: 'btn primary needs-idle', disabled: !!state.running || !all.length,
+          'data-off': !all.length ? true : null,
+          text: modelsExportLabel(picked, all.length),
           onclick: runModelsExport }))),
     m.result ? modelsResult(m.result) : null,
     el('div', { class: 'card' },
@@ -3685,26 +3998,50 @@ function renderModels() {
         maps.map((x, i) => el('option', { value: String(i), text: base(x.path), selected: m.mapFilter === i,
           translate: 'no' }))) : null,
         el('label', { class: 'row', style: 'gap:6px;align-items:center' }, el('input', { type: 'checkbox',
-          checked: m.hidePortraits, onchange: e => { m.hidePortraits = e.target.checked; m.page = 1;
-            renderModelList(); } }), 'Hide portraits')),
+          checked: m.hidePortraits, title: 'Hide portrait models',
+          onchange: e => { m.hidePortraits = e.target.checked; m.page = 1; renderModelList(); } }), 'Hide portraits')),
       el('div', { class: 'row', style: 'gap:14px;align-items:flex-start;margin-top:10px;flex-wrap:wrap' },
         el('div', { style: 'flex:1 1 300px;min-width:260px' },
           el('div', { class: 'row', style: 'gap:8px;margin-bottom:6px' },
             el('span', { class: 'grow faint', id: 'modelCount' }),
-            el('button', { class: 'btn small', text: 'Select shown', onclick: () => {
-              modelsShown().forEach(x => m.sel.add(modelKey(x))); renderModels(); } }),
-            el('button', { class: 'btn small', text: 'Clear', onclick: () => { m.sel.clear(); renderModels(); } })),
+            el('button', { class: 'btn small', text: 'Select shown', title: 'Tick every model the filter shows',
+              onclick: () => { modelsShown().forEach(x => m.sel.add(modelKey(x))); renderModelList(); } }),
+            el('button', { class: 'btn small', id: 'modelClear', text: 'Clear selection',
+              title: 'Clear the selection', disabled: !m.sel.size,
+              onclick: () => { m.sel.clear(); renderModelList(); } })),
           el('div', { class: 'scroll', id: 'modelList', tabindex: '0', style: 'max-height:62vh',
-            onkeydown: modelListKey })),
+            'aria-label': 'Models', onkeydown: modelListKey })),
         el('div', { style: 'flex:2 1 420px;min-width:320px', id: 'modelPreview' }))));
   renderModelList();
   renderModelPreview();
 }
 
+function modelsExportLabel(picked, total) {
+  return picked ? 'Export ' + picked + (picked === 1 ? ' model' : ' models') + '...' :
+    'Export all ' + total + (total === 1 ? ' model' : ' models') + '...';
+}
+
 function modelCountText(n, picked) {
-  const all = n + ' models';
-  const some = n + ' models, ' + picked + ' selected';
-  return picked ? some : all;
+  return n + (n === 1 ? ' model' : ' models') + (picked ? ', ' + picked + ' selected' : '');
+}
+
+function syncModelSelection() {
+  const m = state.models;
+  const shown = modelsShown();
+  const count = $('#modelCount');
+  if (count) count.textContent = modelCountText(shown.length, m.sel.size);
+  const clear = $('#modelClear');
+  if (clear) clear.disabled = !m.sel.size;
+  const all = (m.list && m.list.models) || [];
+  const picked = all.filter(x => m.sel.has(modelKey(x))).length;
+  const btn = $('#modelExport');
+  if (btn) {
+    btn.textContent = modelsExportLabel(picked, all.length);
+    btn.title = picked ? 'Export only the selected models to one zip' : 'Export every listed model to one zip';
+    const off = !all.length;
+    setOff(btn, off);
+    btn.disabled = !!state.running || off;
+  }
 }
 
 function renderModelList() {
@@ -3713,21 +4050,29 @@ function renderModelList() {
   if (!box) return;
   const shown = modelsShown();
   const n = Math.min(shown.length, m.page * MODEL_PAGE);
-  $('#modelCount').textContent = modelCountText(shown.length, m.sel.size);
+  syncModelSelection();
+  if (!shown.length) {
+    box.replaceChildren(el('div', { class: 'empty-state', text: (m.list && (m.list.models || []).length) ?
+      'No model matches the filter.' : 'No models in this file.' }));
+    return;
+  }
   box.replaceChildren(...[...shown.slice(0, n).map(x => {
     const k = modelKey(x);
     const on = m.pick && modelKey(m.pick) === k;
-    return el('div', { class: 'row', style: 'gap:8px;align-items:center;padding:3px 8px;cursor:pointer' +
-      (on ? ';background:var(--card-2)' : ''), onclick: e => { if (e.target.tagName !== 'INPUT') previewModel(x); } },
-    el('input', { type: 'checkbox', checked: m.sel.has(k), 'aria-label': x.name, onchange: e => {
+    return el('div', { class: 'model-row' + (on ? ' on' : ''), tabindex: '0', title: 'Preview this model',
+      onclick: e => { if (e.target.tagName !== 'INPUT') previewModel(x); },
+      onkeydown: e => { if (e.target && e.target.tagName === 'INPUT') return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); previewModel(x); } } },
+    el('input', { type: 'checkbox', checked: m.sel.has(k), 'aria-label': 'Select ' + x.name, onchange: e => {
       if (e.target.checked) m.sel.add(k); else m.sel.delete(k);
-      $('#modelCount').textContent = modelCountText(shown.length, m.sel.size);
+      syncModelSelection();
     } }),
     el('span', { class: 'grow mono', translate: 'no', style: 'word-break:break-all;font-size:12.5px', text: x.name }),
     x.magic && x.magic !== 'MDLX' ? el('span', { class: 'badge info', translate: 'no', text: x.magic }) : null,
     x.portrait ? el('span', { class: 'badge', text: 'portrait' }) : null);
-  }), n < shown.length ? el('button', { class: 'btn small', style: 'margin:8px', text: 'Show more',
-    onclick: () => { m.page += 1; renderModelList(); } }) : null].filter(Boolean));
+  }), n < shown.length ? el('button', { class: 'btn small', style: 'margin:8px',
+    text: 'Show more (' + (shown.length - n) + ')', title: 'Show more models', onclick: () => { m.page += 1;
+      renderModelList(); } }) : null].filter(Boolean));
 }
 
 function modelListKey(e) {
@@ -3767,21 +4112,21 @@ function renderModelPreview() {
   if (!box) return;
   if (modelsView) { try { modelsView.destroy(); } catch (e) { } modelsView = null; }
   if (!m.pick) {
-    box.replaceChildren(el('div', { class: 'muted', style: 'padding:20px', text: 'Pick a model to see it in 3D ' +
-      'with its textures, as it will be in the zip.' }));
+    box.replaceChildren(el('div', { class: 'empty-state muted', text: 'Choose a model to preview it in 3D with its ' +
+      'textures.' }));
     return;
   }
   const p = m.preview;
   const head = el('div', { class: 'row', style: 'gap:8px;align-items:center;margin-bottom:8px' },
     el('span', { class: 'grow mono', translate: 'no', style: 'word-break:break-all', text: m.pick.name }),
-    el('div', { class: 'chips', style: 'margin:0' },
-      el('button', { class: 'chip' + (m.original ? '' : ' on'), onclick: () => { m.original = false;
-        previewModel(m.pick); } }, 'Exported model'),
-      el('button', { class: 'chip' + (m.original ? ' on' : ''), onclick: () => { m.original = true;
-        previewModel(m.pick); } }, 'Original')));
-  if (!p) { box.replaceChildren(head, el('span', { class: 'faint', text: 'Loading...' })); return; }
+    el('div', { class: 'chips', style: 'margin:0', role: 'group', 'aria-label': 'Model to preview' },
+      el('button', { class: 'chip' + (m.original ? '' : ' on'), 'aria-pressed': m.original ? 'false' : 'true',
+        onclick: () => { m.original = false; previewModel(m.pick); } }, 'Exported model'),
+      el('button', { class: 'chip' + (m.original ? ' on' : ''), 'aria-pressed': m.original ? 'true' : 'false',
+        onclick: () => { m.original = true; previewModel(m.pick); } }, 'Original')));
+  if (!p) { box.replaceChildren(head, el('span', { class: 'faint', text: 'Loading model...' })); return; }
   const rec = p.record;
-  const canvas = el('canvas', { style: 'width:100%;height:400px;display:block;background:#222;touch-action:none;' +
+  const canvas = el('canvas', { style: 'width:100%;height:400px;display:block;background:var(--preview-bg);touch-action:none;' +
     'border-radius:6px' });
   const controls = el('div', { class: 'row', style: 'gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center' });
   const why = p.error || (!p.drawable ? (p.reason || 'This model cannot be shown in 3D') : null);
@@ -3790,17 +4135,17 @@ function renderModelPreview() {
   const strip = el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin-top:8px' },
     texs.map(([path, img]) => el('div', { title: path, style: 'text-align:center;width:104px' },
       el('div', { style: 'width:96px;height:96px;display:flex;align-items:center;justify-content:center;' +
-        'background:#111;border:1px solid var(--line);border-radius:4px;overflow:hidden' }, rgbaCanvas(img, 96)),
+        'background:var(--preview-bg);border:1px solid var(--line);border-radius:4px;overflow:hidden' }, rgbaCanvas(img, 96)),
       el('div', { class: 'faint mono', translate: 'no', style: 'font-size:11px;word-break:break-all',
         text: path.split('\\').pop() + ' ' + img.width + 'x' + img.height }))),
     (p.outside || []).map(path => el('div', { title: path, style: 'text-align:center;width:104px' },
       el('div', { style: 'width:96px;height:96px;display:flex;align-items:center;justify-content:center;' +
-        'background:#111;border:1px dashed var(--line);border-radius:4px', class: 'faint', text: 'game file' }),
+        'background:var(--preview-bg);border:1px dashed var(--line);border-radius:4px', class: 'faint', text: 'game file' }),
       el('div', { class: 'faint mono', translate: 'no', style: 'font-size:11px;word-break:break-all',
         text: path.split('\\').pop() }))));
   box.replaceChildren(...[head, stage, controls, p.note ? el('p', { class: 'faint', text: p.note }) : null,
     el('h3', { text: 'Textures' }), texs.length || (p.outside || []).length ? strip :
-      el('p', { class: 'faint', text: 'No texture files (team colour or none).' }),
+      el('p', { class: 'faint', text: 'No textures (team colour only).' }),
     rec ? modelRecord(rec, p.files || []) : null].filter(Boolean));
   if (!why) {
     window.Model3D.t = s => (window.doctorI18n ? window.doctorI18n.tr(s) : s);
@@ -3833,8 +4178,10 @@ function modelRecord(rec, files) {
     steps.map(s => el('div', { class: 'l good', text: modelStepText(s) })),
     (rec.warnings || []).map(w => el('div', { class: 'l warn', text: w })),
     (rec.notes || []).length ? el('details', {}, el('summary', { class: 'faint', text: rec.notes.length +
-      ' notes on the original' }), rec.notes.map(w => el('div', { class: 'l info', text: w }))) : null,
-    files.length ? el('details', {}, el('summary', { class: 'faint', text: files.length + ' files in the zip' }),
+      (rec.notes.length === 1 ? ' note on the original' : ' notes on the original') }),
+      rec.notes.map(w => el('div', { class: 'l info', text: w }))) : null,
+    files.length ? el('details', {}, el('summary', { class: 'faint', text: files.length +
+      (files.length === 1 ? ' file in the zip' : ' files in the zip') }),
       files.map(f => el('div', { class: 'l mono faint', translate: 'no', text: f.path + '  (' + f.size + ' B)' })))
       : null);
 }
@@ -3878,6 +4225,7 @@ async function loadDiagnoseLists(gen) {
       if (gen !== state.gen) return;
     }
     [state.diag.logs, state.diag.crashes, state.diag.replays] = lists;
+    state.diag.listsLoaded = true;
     renderDiagnose();
   } catch (e) { }
 }
@@ -3885,23 +4233,46 @@ async function loadDiagnoseLists(gen) {
 function renderGuide() {
   const g = state.guide;
   const r = g.result && state.open && g.result.map === state.open.map ? g.result : null;
+  const total = GUIDE_SECTIONS.length;
+  const boxes = {};
+  const makeBtn = el('button', { class: 'btn primary needs-idle', text: 'Make the guide',
+    disabled: !!state.running || !g.sections.length, 'data-off': g.sections.length ? null : true, onclick: runGuide });
+  const hint = el('span', { class: 'faint' });
+  const count = el('span', { class: 'faint' });
+  const selectBtn = el('button', { class: 'btn small ghost', text: g.sections.length === total ? 'Select none' :
+    'Select all', onclick: () => {
+    const all = g.sections.length === total;
+    g.sections = all ? [] : GUIDE_SECTIONS.map(x => x[0]);
+    GUIDE_SECTIONS.forEach(([key]) => { if (boxes[key]) boxes[key].checked = g.sections.includes(key); });
+    sync();
+  } });
+  const sync = () => {
+    const n = g.sections.length;
+    count.textContent = n + ' of ' + total + ' sections';
+    makeBtn.disabled = !!state.running || !n;
+    setOff(makeBtn, !n);
+    selectBtn.textContent = n === total ? 'Select none' : 'Select all';
+    if (!n) hint.textContent = 'Choose at least one section.';
+    else if (r && r.sections && r.sections.slice().sort().join() !== g.sections.slice().sort().join())
+      hint.textContent = 'Sections changed: make the guide again.';
+    else hint.textContent = '';
+  };
   tabBody('guide',
     el('div', { class: 'card' },
       el('h2', { text: 'Player guide' }),
-      el('p', { class: 'lead', text: 'Makes one web page for players from what the map itself says: the quests, the ' +
-        'recipes, where items come from, the shops, the heroes, the chat commands and a map with pins. The map is only ' +
-        'read, never changed.' }),
-      el('ul', { class: 'steps', style: 'margin:6px 0 4px' }, GUIDE_SECTIONS.map(([key, title, detail]) =>
-        optionItem({ checked: g.sections.includes(key), title, detail, onchange: e => {
-          g.sections = GUIDE_SECTIONS.map(x => x[0]).filter(k => k === key ? e.target.checked : g.sections.includes(k));
-          renderGuide();
-        } }))),
-      el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: 'Make the guide',
-        disabled: !!state.running || !g.sections.length, 'data-off': g.sections.length ? null : true,
-        onclick: runGuide }),
-      g.sections.length ? null : el('span', { class: 'faint', style: 'margin-left:10px',
-        text: 'Choose at least one section.' }))),
+      el('p', { class: 'lead', text: 'Makes one web page for players from what the map itself says: quests, ' +
+        'recipes, item sources, shops, heroes, chat commands and a map with pins. The map is only read, never changed.' }),
+      el('div', { class: 'row wrap', style: 'margin:6px 0 2px' },
+        el('h3', { class: 'grow', style: 'margin:0', text: 'Sections' }), count, selectBtn),
+      el('ul', { class: 'steps', role: 'group', 'aria-label': 'Sections' }, GUIDE_SECTIONS.map(([key, title, detail]) =>
+        optionItem({ checked: g.sections.includes(key), title, detail, onBox: box => { boxes[key] = box; },
+          onchange: e => {
+            g.sections = GUIDE_SECTIONS.map(x => x[0]).filter(k => k === key ? e.target.checked : g.sections.includes(k));
+            sync();
+          } }))),
+      el('div', { class: 'foot row wrap', style: 'margin-top:12px' }, makeBtn, hint)),
     r ? guideResult(r) : null);
+  sync();
 }
 
 async function runGuide() {
@@ -3917,6 +4288,7 @@ async function runGuide() {
     g.result = Object.assign({}, r, { map });
     g.review = false;
     status('The guide is ready.');
+    toast('The guide is ready.');
   } catch (e) {
     if (gen !== state.gen) return;
     failed(e, 'Making the guide');
@@ -3944,7 +4316,7 @@ function guideResult(r) {
         onclick: () => exportGuide(r) }),
       el('button', { class: 'btn', text: g.review ? 'Hide the review' : 'Review',
         'aria-expanded': g.review ? 'true' : 'false', onclick: () => { g.review = !g.review; renderGuide(); } }),
-      el('span', { class: 'faint', text: 'Read the review before you publish the guide.' })),
+      el('span', { class: 'faint', text: 'Check the review before sharing the guide.' })),
     g.review ? el('div', {},
       el('div', { class: 'row', style: 'margin-top:12px' }, el('h3', { class: 'grow', text: 'Review' }),
         el('button', { class: 'btn small', text: 'Copy', onclick: async () => {
@@ -3969,27 +4341,34 @@ function renderDiagnose() {
   const d = state.diag;
   const s = state.open ? state.open.summary : {};
   const jass = !/lua/.test((s && s.script) || '');
+  const looking = d.listsLoaded ? null : 'Looking for recent files...';
   tabBody('diagnose',
     el('div', { class: 'card' },
       el('h2', { text: 'Diagnostic copy' }),
-      el('p', { class: 'lead', text: 'A copy of the map that writes what it does to a log while you play it: the ' +
-        'functions the game started and never finished (their thread most likely stopped there), the Lua errors, the ' +
-        'last things that ran. Play it until the problem happens, then read the log below.' }),
-      jass ? el('ul', { class: 'steps', style: 'margin:6px 0 4px' },
-        optionItem({ checked: d.mode === 'all', title: 'Mark every function',
-          detail: 'Finer, but the extra work can itself stop long loops: use it when the first copy does not say ' +
-            'enough.', onchange: e => { d.mode = e.target.checked ? 'all' : 'entry'; renderDiagnose(); } }),
-        optionItem({ checked: d.mode === 'init', title: 'Load markers',
-          detail: 'For a map that hangs on the loading screen: every step of the load writes its own file at once, ' +
-            'so the last one says where it stopped.', onchange: e => { d.mode = e.target.checked ? 'init' : 'entry';
-            renderDiagnose(); } })) : null,
+      el('p', { class: 'lead', text: 'A copy of the map that writes to a log while you play: functions that ' +
+        'started and never finished, Lua errors, recent events. Play it until the problem happens, then read the ' +
+        'log below.' }),
+      jass ? el('ul', { class: 'steps', style: 'margin:6px 0 4px', role: 'radiogroup', 'aria-label': 'Markers' },
+        optionItem({ type: 'radio', name: 'diagMode', checked: d.mode === 'entry',
+          title: 'Entry and exit markers (default)',
+          detail: 'Marks the functions the game starts and when they return; the usual copy.',
+          onchange: e => { if (e.target.checked) { d.mode = 'entry'; renderDiagnose(); } } }),
+        optionItem({ type: 'radio', name: 'diagMode', checked: d.mode === 'all', title: 'Mark every function',
+          detail: 'Finer, but the extra work can stop long loops; use it when the default copy does not say enough.',
+          onchange: e => { if (e.target.checked) { d.mode = 'all'; renderDiagnose(); } } }),
+        optionItem({ type: 'radio', name: 'diagMode', checked: d.mode === 'init', title: 'Load markers',
+          detail: 'For a hang on the loading screen: every load step writes its own file, so the last one shows ' +
+            'where it stopped.',
+          onchange: e => { if (e.target.checked) { d.mode = 'init'; renderDiagnose(); } } })) :
+        el('p', { class: 'faint', text: 'The map script is Lua: the copy logs Lua errors and the last events.' }),
       el('div', { class: 'foot' }, el('button', { class: 'btn primary needs-idle', text: 'Make a diagnostic copy',
         disabled: !!state.running, onclick: runDiagMake }))),
     d.result ? diagMakeResult(d.result) : null,
     el('div', { class: 'card' },
       el('h2', { text: 'Read a diagnostic log' }),
       el('p', { class: 'muted', text: 'The game writes it to Documents\\Warcraft III\\CustomMapData\\DevosMapDoctor.' }),
-      diagList((d.logs && d.logs.logs) || [], x => [x.name, when(x.modified)], x => readDiagLog(x.path)),
+      diagList((d.logs && d.logs.logs) || [], x => [x.name, when(x.modified)], x => readDiagLog(x.path),
+        looking || 'No diagnostic log found yet.'),
       el('div', { class: 'foot' }, el('button', { class: 'btn needs-idle', text: 'Choose a log...',
         disabled: !!state.running, onclick: async () => {
           const f = await api().pick_file('log');
@@ -3998,16 +4377,16 @@ function renderDiagnose() {
     d.log ? diagLogResult(d.log) : null,
     el('div', { class: 'card' },
       el('h2', { text: 'Read a crash report' }),
-      el('p', { class: 'muted', text: 'When the game closes it writes a report to Documents\\Warcraft III\\Errors; ' +
-        'its log (Logs\\War3Log.txt) also says what the map asked for and the game refused.' }),
+      el('p', { class: 'muted', text: 'Crash reports are in Documents\\Warcraft III\\Errors; the game log ' +
+        '(Logs\\War3Log.txt) also shows what the map asked for and the game refused.' }),
       diagList((d.crashes && d.crashes.reports) || [], x => [x.name, (x.kind || '') + ' in ' + (x.module || '?'),
-        x.map ? base(x.map) : ''], x => readCrash(x.path)),
+        x.map ? base(x.map) : ''], x => readCrash(x.path), looking || 'No crash report found yet.'),
       el('ul', { class: 'steps', style: 'margin:6px 0 4px' },
         optionItem({ checked: d.checkMap, title: 'Check the open map against the game',
-          detail: 'For a crash in ClientSdk.dll: counts the images and models the open map carries at the game\'s ' +
-            'own paths (needs Warcraft III installed; slower).',
+          detail: 'For a crash in ClientSdk.dll: counts the images and models the open map replaces at the game\'s ' +
+            'own paths. Needs Warcraft III installed; slower.',
           onchange: e => { d.checkMap = e.target.checked; } })),
-      el('div', { class: 'foot row' },
+      el('div', { class: 'foot row wrap' },
         d.crashes && d.crashes.log ? el('button', { class: 'btn needs-idle', text: 'Read the game\'s log',
           disabled: !!state.running, onclick: () => readCrash(d.crashes.log) }) : null,
         el('button', { class: 'btn needs-idle', text: 'Choose a file...', disabled: !!state.running,
@@ -4018,10 +4397,10 @@ function renderDiagnose() {
     d.crash ? diagCrashResult(d.crash) : null,
     el('div', { class: 'card' },
       el('h2', { text: 'Read a replay' }),
-      el('p', { class: 'muted', text: 'A replay (.w3g) says who left and when, the chat, the sync and frame events and ' +
-        'the state checksum of every turn. The game keeps one when it closes (TempReplay.w3g) and one when a game ends ' +
-        '(LastReplay.w3g).' }),
-      diagList((d.replays && d.replays.replays) || [], x => [x.name, x.kind, when(x.modified)], x => readReplay(x.path)),
+      el('p', { class: 'muted', text: 'A replay (.w3g) shows who left and when, chat, sync and frame events and ' +
+        'the checksum of each turn. The game keeps TempReplay.w3g while open and LastReplay.w3g after a game.' }),
+      diagList((d.replays && d.replays.replays) || [], x => [x.name, x.kind, when(x.modified)],
+        x => readReplay(x.path), looking || 'No replay found yet.'),
       el('div', { class: 'foot' }, el('button', { class: 'btn needs-idle', text: 'Choose a replay...',
         disabled: !!state.running, onclick: async () => {
           const f = await api().pick_file('replay');
@@ -4030,8 +4409,8 @@ function renderDiagnose() {
     d.replay ? diagReportCard('Replay', d.replay, d.replay.error ? [] : [
       ['Players', (d.replay.players || []).map(p => p.name || '?')],
       ['Who left', (d.replay.leaves || []).map(l => clock((l.t || 0) / 1000) + '  ' + (l.name || '?'))],
-      ['Chat', (d.replay.chat || []).slice(-40).map(c => clock((c.t || 0) / 1000) + '  ' + (c.name || '?') + ': ' +
-        (c.text || ''))]]) : null);
+      ['Chat (last 40)', (d.replay.chat || []).slice(-40).map(c => clock((c.t || 0) / 1000) + '  ' +
+        (c.name || '?') + ': ' + (c.text || ''))]]) : null);
 }
 
 async function readReplay(path) {
@@ -4047,12 +4426,16 @@ async function readReplay(path) {
 
 function when(t) { return t ? new Date(t * 1000).toLocaleString() : ''; }
 
-function diagList(items, cols, onread) {
-  if (!items.length) return null;
-  return el('div', { class: 'report', style: 'margin:6px 0' }, items.slice(0, 8).map(x =>
-    el('div', { class: 'row', style: 'gap:10px;align-items:center' },
-      el('span', { class: 'grow mono faint', translate: 'no', text: cols(x).filter(Boolean).join('  ·  ') }),
-      el('button', { class: 'btn small needs-idle', text: 'Read', disabled: !!state.running, onclick: () => onread(x) }))));
+function diagList(items, cols, onread, emptyText) {
+  if (!items.length) return emptyText ? el('p', { class: 'muted', text: emptyText }) : null;
+  return el('div', { class: 'report', style: 'margin:6px 0' }, items.slice(0, 8).map(x => {
+    const label = cols(x).filter(Boolean).join('  ·  ');
+    return el('div', { class: 'row', style: 'gap:10px;align-items:center' },
+      el('span', { class: 'grow mono faint', translate: 'no', title: label, text: label }),
+      el('button', { class: 'btn small needs-idle', text: 'Read', 'aria-label': 'Read ' + label,
+        disabled: !!state.running, onclick: () => onread(x) }));
+  }), items.length > 8 ? el('p', { class: 'faint', text: 'Showing the 8 most recent of ' + items.length + '.' }) :
+    null);
 }
 
 async function runDiagMake() {
@@ -4062,6 +4445,7 @@ async function runDiagMake() {
     const r = await run('diag_make', { mode: state.diag.mode }, { label: 'Making the diagnostic copy...' });
     state.diag.result = r;
     status(r.outcome === 'ok' ? 'Diagnostic copy saved.' : 'The diagnostic copy was not made.');
+    if (r.outcome !== 'ok') toast('The diagnostic copy was not made.', { bad: true });
   } catch (e) {
     failed(e, 'Making the diagnostic copy');
     state.diag.result = { outcome: 'failed', lines: [['bad', (e && e.message) || String(e)]] };
@@ -4104,10 +4488,12 @@ async function readCrash(path) {
 }
 
 function diagReportCard(title, r, folds) {
+  const copy = r.text || r.error || '';
   return el('div', { class: 'card' + (r.error ? ' bad' : '') },
     el('div', { class: 'row' }, el('h2', { class: 'grow', text: title }),
-      el('button', { class: 'btn small', text: 'Copy as text', onclick: async () => {
-        await copyText(r.text || r.error || ''); toast('The report is in the clipboard.'); } })),
+      el('button', { class: 'btn small', text: 'Copy as text', disabled: !copy, title: 'Copy the report as text',
+        onclick: async () => {
+        await copyText(copy); toast('The report is in the clipboard.'); } })),
     r.error ? reportLines([['bad', r.error]]) : linesView(r.findings || []),
     folds.filter(f => f && f[1].length).map(([summary, rows]) => el('details', { style: 'margin-top:8px' },
       el('summary', { text: summary }),
@@ -4121,7 +4507,7 @@ function diagLogResult(r) {
       o.name + (o.waits ? ' (waits)' : '') + '  ' + o.started + '  ' + o.finished + '  ' + (o.last || 0).toFixed(2))],
     ['Lua errors', (r.errors || []).map(e => e.times + 'x  ' + (e.first || 0).toFixed(1) + ' s  ' + e.where + ': ' +
       e.message)],
-    ['The last events', (r.events || []).slice(-60).map(e => (e.time || 0).toFixed(2) + '  ' + e.name + '  x' +
+    ['Recent events', (r.events || []).slice(-60).map(e => (e.time || 0).toFixed(2) + '  ' + e.name + '  x' +
       e.times)]]);
 }
 
@@ -4129,10 +4515,10 @@ function diagCrashResult(r) {
   const lg = r.log || {};
   return diagReportCard('Crash report', r, r.error ? [] : [
     ['Models the game could not create', Object.entries(lg.models || {}).map(([p, n]) => n + 'x  ' + (p || '(empty)'))],
-    ['Interface frames with names that are too long', Object.entries(lg.frames_long || {}).map(([k, v]) =>
+    ['Interface frames with names too long', Object.entries(lg.frames_long || {}).map(([k, v]) =>
       v[0] + ':' + v[1] + '  ' + k)],
-    ['The modules on the stack', ((r.crash || {}).exception || {}).modules || []],
-    ['The stack frames (address in Warcraft III.exe, function, class)', (r.frames || {}).frames || []],
+    ['Modules on the stack', ((r.crash || {}).exception || {}).modules || []],
+    ['Stack frames (address in Warcraft III.exe, function, class)', (r.frames || {}).frames || []],
     ['Files at the game\'s own paths', (r.overrides || {}).sample || []]]);
 }
 
@@ -4140,47 +4526,49 @@ function packagesBox() {
   const list = state.portPackages || [];
   return el('div', { style: 'margin:10px 0' },
     el('h3', { text: 'Art packages (optional)' }),
-    el('p', { class: 'muted', text: 'Add the platform client\'s art packages the map needs (models, icons, ' +
-      'sounds), newest first.' }),
+    el('p', { class: 'muted', style: 'margin:4px 0 8px', text: 'Add the platform client\'s art packages the map ' +
+      'needs (models, icons, sounds). The first in the list wins when two share a file.' }),
     list.length ? el('ul', { class: 'steps' }, list.map((p, i) => el('li', { class: 'step' },
-      el('div', { class: 'grow mono', text: (i + 1) + '. ' + base(p) }),
-      i ? el('button', { class: 'btn small', text: 'Up', onclick: () => {
-        const l = list.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; state.portPackages = l; renderPort(); } }) : null,
-      el('button', { class: 'btn small ghost', text: 'Remove', onclick: () => {
-        state.portPackages = list.filter((_x, k) => k !== i); renderPort(); } })))) : null,
-    el('button', { class: 'btn small', text: 'Add an art package...', onclick: async () => {
-      const p = await api().pick_file('package');
-      if (!p) return;
-      state.portPackages = list.concat([p]);
-      renderPort();
-    } }),
-    web() ? null : ' ',
-    web() ? null : el('button', { class: 'btn small', text: 'Add a folder...', title: 'A folder of loose art files (the ones ' +
-      'a map reads from the game folder with "Allow Local Files")', onclick: async () => {
-      const p = await api().pick_folder();
-      if (!p) return;
-      state.portPackages = list.concat([p]);
-      renderPort();
-    } }));
+      el('span', { class: 'faint mono', text: String(i + 1) }),
+      el('div', { class: 'grow mono', text: base(p), title: p }),
+      i ? el('button', { class: 'btn small', text: 'Move up', 'aria-label': 'Move up: ' + base(p),
+        onclick: () => {
+          const l = list.slice(); [l[i - 1], l[i]] = [l[i], l[i - 1]]; state.portPackages = l; renderPort(); } }) : null,
+      el('button', { class: 'btn small ghost', text: 'Remove', 'aria-label': 'Remove: ' + base(p), onclick: () => {
+        state.portPackages = list.filter((_x, k) => k !== i); renderPort(); } })))) :
+      el('p', { class: 'faint', style: 'margin:4px 0 8px', text: 'None added.' }),
+    el('div', { class: 'row wrap' },
+      el('button', { class: 'btn small', text: 'Add an art package...', onclick: async () => {
+        const p = await api().pick_file('package');
+        if (!p) return;
+        state.portPackages = list.concat([p]);
+        renderPort();
+      } }),
+      web() ? null : el('button', { class: 'btn small', text: 'Add a folder...', title: 'A folder of loose art files ' +
+        '(the ones a map reads from the game folder with "Allow Local Files")', onclick: async () => {
+        const p = await api().pick_folder();
+        if (!p) return;
+        state.portPackages = list.concat([p]);
+        renderPort();
+      } })));
 }
 
 function b0Item() {
   const b = state.open && state.open.summary && state.open.summary.b0;
   if (!b) return null;
-  return optionItem({ checked: state.portB0 !== false, title: 'Remove the B0 loader and inventory the Lua modules',
-    detail: 'The map loads ' + b.modules + ' encrypted Lua modules through a DLL that needs the author\'s server. The ' +
-      'port turns the loader off and lists each module in the report: the ones whose plain text is not found stay ' +
-      'out. Nothing is decrypted.',
+  return optionItem({ checked: state.portB0 !== false, title: 'Turn off the B0 loader and list the Lua modules',
+    detail: 'The map loads ' + b.modules + (b.modules === 1 ? ' encrypted Lua module' : ' encrypted Lua modules') +
+      ' through a DLL that needs the author\'s server. The port turns the loader off and lists each module in the ' +
+      'report: modules without plain text stay out. Nothing is decrypted.',
     onchange: e => { state.portB0 = e.target.checked; } });
 }
 
 const TMO_DETAIL = {
-  local: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
-    'server time). The character save stays in the map\'s own save file.',
-  server: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
-    'server time). The map saves only on the launcher\'s server: that save is kept on this PC, in the map\'s save folder.',
-  launcher: 'The map talks to the Korean TMO launcher: the port answers it as the launcher would (logged in, the ' +
-    'server time). The map asks it for no save.',
+  local: 'Answers the Korean TMO launcher as it would (logged in, the server time). The character save stays in ' +
+    'the map\'s own save file.',
+  server: 'Answers the Korean TMO launcher as it would (logged in, the server time). The map saves only on the ' +
+    'launcher\'s server: that save is kept on this PC, in the map\'s save folder.',
+  launcher: 'Answers the Korean TMO launcher as it would (logged in, the server time). The map asks it for no save.',
 };
 
 function tmoItem() {
@@ -4198,7 +4586,7 @@ function tmoItem() {
 function tmoAloneNote() {
   const t = state.open && state.open.summary && state.open.summary.tmo;
   return t && t.alone && state.portTmo !== false ? el('p', { class: 'muted', text: 'This map already runs on ' +
-    'Reforged: the port only emulates the TMO launcher, and the rest of the map stays byte for byte.' }) : null;
+    'Reforged: the port only emulates the TMO launcher; everything else stays byte for byte.' }) : null;
 }
 
 async function runPort() {
@@ -4215,6 +4603,7 @@ async function runPort() {
     state.portResult = r;
     state.results.port = r;
     renderPort();
+    revealCard('#result-port');
     status(r.outcome === 'ok' ? 'Ported.' : 'The port stopped.');
   } catch (e) {
     failed(e, 'Port');
@@ -4224,6 +4613,7 @@ async function runPort() {
     if (e && e.trace) e.trace.split('\n').filter(l => l.trim()).forEach(l => lines.push(['info', '  ' + l]));
     state.portResult = { outcome: 'failed', lines: lines, port: { error: msg } };
     renderPort();
+    revealCard('#result-port');
   }
 }
 
@@ -4237,15 +4627,15 @@ function portResult(r) {
       el('span', { class: 'badge ' + badge[0], text: badge[1] })),
     el('div', { class: 'badges' },
       p.g1 !== undefined && p.g1 !== null ? el('span', { class: 'badge ' + (p.g1 ? 'good' : 'bad'),
-        text: 'Compiler gate G1: ' + (p.g1 ? 'pass' : 'fail') }) : null,
+        text: 'Script check G1: ' + (p.g1 ? 'pass' : 'fail') }) : null,
       p.g2 !== undefined && p.g2 !== null ? el('span', { class: 'badge ' + (p.g2 ? 'good' : 'bad'),
-        text: 'Compiler gate G2: ' + (p.g2 ? 'pass' : 'fail') }) : null,
+        text: 'Script check G2: ' + (p.g2 ? 'pass' : 'fail') }) : null,
       p.declared ? el('span', { class: 'badge', text: p.implemented + ' of ' + p.declared +
         ' platform natives implemented' }) : null,
       p.target ? null : el('span', { class: 'badge ' + (stubs.length ? 'warn' : 'good'), text: stubs.length +
-        ' called stub' + (stubs.length === 1 ? '' : 's') })),
+        (stubs.length === 1 ? ' called stub' : ' called stubs') })),
     linesView(r.lines),
-    stubs.length ? el('div', {}, el('h3', { text: 'Stubs the map calls' }),
+    stubs.length ? el('div', {}, el('h3', { text: 'Stubs the map calls (' + stubs.length + ')' }),
       el('div', { class: 'scroll', style: 'max-height:280px' }, el('table', { class: 'grid' },
         el('thead', {}, el('tr', {}, el('th', { text: 'Native' }), el('th', { text: 'Calls' }),
           el('th', { text: 'Functions' }), el('th', { text: 'Triggers' }))),
@@ -4253,10 +4643,10 @@ function portResult(r) {
           el('td', { text: String(s.calls) }), el('td', { class: 'mono', text: (s.functions || []).slice(0, 8).join(', ') +
             ((s.functions || []).length > 8 ? ' ...' : '') }), el('td', { text: (s.triggers || []).join(', ') }))))))) :
       null,
-    el('div', { class: 'foot row', style: 'margin-top:14px' },
+    el('div', { class: 'foot row wrap', style: 'margin-top:14px' },
       r.file ? folderButton(r.file) : null,
-      r.editor && r.editor.file ? folderButton(r.editor.file, 'Show the World Editor copy') : null,
       r.report ? folderButton(r.report, 'Show the report') : null,
+      r.editor && r.editor.file ? folderButton(r.editor.file, 'Show the World Editor copy') : null,
       p.log ? folderButton(p.log, 'Show the chain log') : null,
       el('button', { class: 'btn', text: 'Copy report', onclick: async () => {
         await copyText(plainReport(r.lines)); toast('The report is in the clipboard.'); } }),
@@ -4277,11 +4667,78 @@ function languagePicker(saved) {
   };
 }
 
+const THEME_KEY = 'doctor.theme';
+const NEW_YEAR_KEY = 'doctor.happyNewYear';
+const NEW_YEAR_SETTING = 'happyNewYear';
+let newYearHandler = null;
+let newYearReturn = null;
+
+function localGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function localSet(key, value) { try { localStorage.setItem(key, value); } catch (e) { } }
+
+function setTheme(theme, persist) {
+  const light = theme === 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const btn = $('#btnTheme');
+  if (btn) {
+    const title = light ? 'Switch to dark mode' : 'Switch to light mode';
+    btn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    btn.setAttribute('title', title);
+    btn.setAttribute('aria-label', title);
+  }
+  const label = $('#themeLabel');
+  if (label) label.textContent = light ? 'Dark mode' : 'Light mode';
+  state.settings.theme = light ? 'light' : 'dark';
+  if (persist) {
+    if (web()) localSet(THEME_KEY, state.settings.theme);
+    saveSettings();
+  }
+}
+function initTheme(saved) {
+  const want = saved === 'light' || saved === 'dark' ? saved : (web() ? localGet(THEME_KEY) : null);
+  setTheme(want === 'light' ? 'light' : 'dark', false);
+}
+function toggleTheme() {
+  setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+}
+
+function newYearSeen() {
+  if (state.settings[NEW_YEAR_SETTING] === true) return true;
+  return web() && localGet(NEW_YEAR_KEY) === '1';
+}
+function closeNewYear() {
+  const box = $('#newYear');
+  if (box) box.classList.add('hidden');
+  if (newYearHandler) { document.removeEventListener('keydown', newYearHandler); newYearHandler = null; }
+  const back = newYearReturn;
+  newYearReturn = null;
+  if (back && back.focus) try { back.focus(); } catch (e) { }
+}
+function showNewYearOnce() {
+  const box = $('#newYear');
+  if (!box || newYearSeen()) return;
+  state.settings[NEW_YEAR_SETTING] = true;
+  if (web()) localSet(NEW_YEAR_KEY, '1');
+  saveSettings();
+  newYearReturn = document.activeElement || null;
+  box.classList.remove('hidden');
+  newYearHandler = e => { if (e.key === 'Escape') { e.preventDefault(); closeNewYear(); } };
+  document.addEventListener('keydown', newYearHandler);
+  const ok = $('#newYearOk');
+  if (ok && ok.focus) setTimeout(() => { try { ok.focus(); } catch (e) { } }, 0);
+}
+
 function wire() {
   $('#btnOpen').onclick = pickMap;
   $('#btnOpen2').onclick = pickMap;
   $('#btnReport').onclick = reportProblem;
   $('#btnAbout').onclick = showAbout;
+  const themeBtn = $('#btnTheme');
+  if (themeBtn) themeBtn.onclick = toggleTheme;
+  const nyOk = $('#newYearOk');
+  if (nyOk) nyOk.onclick = closeNewYear;
+  const nyClose = $('#newYearClose');
+  if (nyClose) nyClose.onclick = closeNewYear;
   $('#freeLink').onclick = e => { if (!web()) { e.preventDefault(); api().open_url(e.currentTarget.href); } };
   $('#btnCancel').onclick = cancelRunning;
   $$('#modes button').forEach(b => { b.onclick = () => selectMode(b.dataset.mode); });
@@ -4300,7 +4757,9 @@ window.addEventListener('pywebviewready', async () => {
   $('#version').textContent = 'v' + h.version;
   $('#where').textContent = web() ? ' · runs in your browser' : ' · runs on your computer';
   languagePicker(h.settings && h.settings.lang);
+  initTheme(state.settings.theme);
   showRecent();
+  showNewYearOnce();
   if (h.map) openMap(h.map);
   api().check_update();
 });
