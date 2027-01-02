@@ -2917,7 +2917,7 @@ function DzCreateFrameByTagName takes string frameType,string name,integer paren
         call DB_ui_ht_ok()
         call SaveBoolean(DB_ui_ht, nid, 2, true)
     elseif frameType=="BACKDROP" then
-        call DB_ui_foco(f, nid)
+        call DB_ui_foco_fundo(f, nid)
     endif
     //{{KK_SE:KK_UI_LARGA}}
     call DB_larga_herda(nid, parent)
@@ -3202,6 +3202,14 @@ function DB_ui_foco takes framehandle f,integer id returns nothing
     return
     //{{KK_FIMSE:KK_UI_FOCO_PEDIDO}}
     call DB_ui_foco_liga(f, id)
+endfunction
+
+function DB_ui_foco_fundo takes framehandle f,integer id returns nothing
+    //{{KK_SE:KK_UI_FOCO_SO_BOTAO}}
+    call DB_ui_ht_ok()
+    return
+    //{{KK_FIMSE:KK_UI_FOCO_SO_BOTAO}}
+    call DB_ui_foco(f, id)
 endfunction
 
 function DB_ui_roda takes nothing returns nothing
