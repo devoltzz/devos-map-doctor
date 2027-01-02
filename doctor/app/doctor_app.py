@@ -295,33 +295,35 @@ STEP_TEXT = {
     'mpq': ('Remove the MPQ protection', 'Header, file tables and the read-only tricks.'),
     'platform': (
         'Turn off the platform integrity check',
-        'The StarWE/MemHack plugin (MemHackLoader.dll) that verifies the map and closes the game.',
+        'Turns off the StarWE/MemHack plugin (MemHackLoader.dll) that verifies the map and closes the game.',
     ),
     'xor_art': (
         'Decode the art of the platform plugin',
-        'The models and textures encrypted with the 16-byte XOR only the plugin reads, and the texture names '
-        'the models use.',
+        'Decodes the models and textures under the plugin\'s 16-byte XOR and the texture names they use.',
     ),
     'webp_art': (
-        'Convert the textures stored as WebP images',
-        "The .blp and .tga textures that are WebP images only the map's own plugin draws become real BLP/TGA.",
+        'Convert textures stored as WebP images',
+        'Rewrites .blp and .tga files that hold WebP images as real BLP/TGA.',
     ),
-    'fake_list': ('Remove the fake files', 'Junk the protector added.'),
-    'listing': ('Write a real file list', 'A (listfile) with every real name.'),
-    'ids': ('Restore the object ids', 'The ids scrambled in the map data.'),
-    'xm_unpack': ('Unpack game.pkg into the map', 'Its models, textures and scripts become normal files.'),
+    'fake_list': ('Remove the fake files', 'Removes junk files the protector added.'),
+    'listing': ('Write a real file list', 'Writes a (listfile) with every real name.'),
+    'ids': ('Restore the object ids', 'Restores the object ids scrambled in the map data.'),
+    'xm_unpack': ('Unpack game.pkg into the map', 'Writes its models, textures and scripts as normal files.'),
     'xm_open': (
         'Open the encrypted xmload files',
-        'Its Lua modules, models and textures become normal files in place.',
+        'Writes its Lua modules, models and textures as normal files in place.',
     ),
-    'xm_keep_package': ('Also keep game.pkg', 'The map stays playable with its own loader, but gets much bigger.'),
+    'xm_keep_package': (
+        'Also keep game.pkg',
+        'Keeps the loader and game.pkg so the copy still runs with the map\'s own loader (much bigger).',
+    ),
     'xm_script': (
         'Put the real script back',
-        'war3map.jx becomes the map script and the loader leaves. Not when game.pkg stays.',
+        'Restores war3map.jx as the map script and removes the loader; not when game.pkg stays.',
     ),
     'lua_reforged': (
         'Make the Lua run on Reforged',
-        'Replaces the DLL Reforged cannot load, as Port does. The script becomes Lua. Takes minutes.',
+        'Replaces the DLL Reforged cannot load with the Port\'s Lua route. The script becomes Lua; takes minutes.',
     ),
     'data:file_column': ('Move the unit and item models to the skin files', 'Crashes 3.0 on the first unit.'),
     'data:levels': ('Add ability levels 5 and 6', 'Copies of level 4.'),
@@ -347,27 +349,25 @@ STEP_TEXT = {
     'safe_units': ('Leave out the units that crash the editor', 'Off: every unit is placed, also the bad ones.'),
     'duplicate_textures': (
         'Make identical textures distinct',
-        'Imported textures that are byte-for-byte copies of each other get a few bytes more each (the old '
-        'workaround for a World Editor 3.0 crash; the copies themselves are harmless).',
+        'Makes byte-identical imported textures slightly different, the old workaround for a World Editor 3.0 crash.',
     ),
     'readable_names': (
         'Give the obfuscated names readable ones',
-        'Names like OoOo00oo become names by role and type, such as Trig_UnitDeath_3 or unit_12. The '
-        'original names cannot come back.',
+        'Renames names like OoOo00oo by role and type (e.g. Trig_UnitDeath_3, unit_12); the original '
+        'names cannot come back.',
     ),
     'jrp_open': (
         'Open the platform-protected models and textures',
-        'The JRP1 files become normal models and textures, with the key the platform SDK in the map carries.',
+        'Opens JRP1 files with the key the map\'s platform SDK carries.',
     ),
     'keep_platform_data': (
         'Keep the platform data',
-        'The copy also keeps the platform loader and its encrypted container, so it still starts on '
-        'the KK platform. About twice as big.',
+        'Keeps the platform loader and its encrypted container so the copy still runs on the KK '
+        'platform; about twice as big.',
     ),
     'ehta_lua': (
         'Open the Lua game of the platform package',
-        'The Lua 5.3 modules of the EHTA package become readable .lua files under ehta\\ in the map, '
-        'decompiled, with the engine\'s opcode numbering restored.',
+        'Writes the EHTA Lua 5.3 modules as readable .lua files under ehta\\ in the map.',
     ),
 }
 REASON_TEXT = {
@@ -387,7 +387,9 @@ REASON_TEXT = {
     'no_came': 'Not needed: no KK CAME container.',
     'no_webp': 'Not needed: no texture stored as a WebP image.',
     'no_ehta': 'Not needed: no EHTA Lua package in the container.',
-    'jrp1_sealed': 'Not possible here: the game is inside the platform-sealed files and this copy has no key. Run Fix '
+    'no_lua': 'Not needed: no Lua game to convert.',
+    'no_package': 'Not needed: no xmload package.',
+    'jrp1_sealed': 'Not possible here: the game is inside platform-sealed files and this copy has no key; run Fix '
                      'map on the original map from the platform.',
 }
 
@@ -401,6 +403,8 @@ def page_steps(D, d):
     for x in D.steps(d):
         label, detail = STEP_TEXT.get(x['hash_key'], (x['hash_key'], ''))
         why = REASON_TEXT.get(x['reason']) if x['reason'] else None
+        if not x['applies'] and not why:
+            why = REASON_TEXT['not_needed']
         out.append(
             {
                 'action': x['action_code'],
@@ -798,30 +802,11 @@ def game_files_step(out, progress, remove):
     if not remove:
         return [['warn', '%d file(s) of the map replace the game\'s own (%s). If the game crashes on this map, port it '
                          'again with "Remove map files that replace the game\'s own".' % (len(names), folders)]]
-    kept = []
-    try:
-        from doctor.fix import game_paths
-        from doctor.models import model_check
-        progress('Comparing the pictures with the game\'s...')
-        a, _err = model_check._open(out)
-        g = game_paths.open_game()
-        if a is not None and g is not None:
-            kept = game_files.own_art(a, names, g)
-        del a
-    except Exception:
-        kept = []
-    if kept:
-        fora = set(kept)
-        names = [x for x in names if x not in fora]
-        folders = ', '.join('%s %d' % (f, n) for f, n in game_files.count_by_folder(names)[:4])
-    lines = [['info', game_files.kept_line(kept)]] if kept else []
-    if not names:
-        return lines
     try:
         n = game_files.remove(out, names)
     except Exception as e:
-        return lines + [['warn', 'The game\'s own files were not removed: %s: %s' % (type(e).__name__, e)]]
-    return [['good', 'Removed %d file(s) that replaced the game\'s own (%s).' % (n, folders)]] + lines
+        return [['warn', 'The game\'s own files were not removed: %s: %s' % (type(e).__name__, e)]]
+    return [['good', 'Removed %d file(s) that replaced the game\'s own (%s).' % (n, folders)]]
 
 
 def run_action(D, G, job, path, task, progress, emit):
@@ -2103,7 +2088,6 @@ def _warm_imports():
     yield
     yield
     yield
-    from doctor.fix import game_paths
     yield
     from doctor.mpq import import_lint
     yield
