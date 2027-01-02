@@ -5,77 +5,136 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About - Devo's Map Doctor</title>
+<meta name="description" content="About Devo's Map Doctor: what the browser version does, privacy, downloads, limits and source code.">
+<meta name="theme-color" content="#121418">
 <link rel="stylesheet" href="devoltz.css">
 <link rel="stylesheet" href="app.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-  .about { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
-  .about h2 { margin-top: 26px; }
-  .about p, .about li { line-height: 1.55; }
+  html, body { height: auto; min-height: 100%; }
+  body { overflow: auto; }
+  #app { display: block; height: auto; min-height: 100vh; }
+  .skip { position: absolute; left: -9999px; top: 0; z-index: 50; padding: 8px 12px;
+    background: var(--card); border: 1px solid var(--accent); border-radius: var(--radius); color: var(--text); }
+  .skip:focus { left: 12px; top: 12px; }
+  .about-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    max-width: 960px; margin: 0 auto; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+  .about-brand { text-decoration: none; color: var(--text); }
+  .about-brand .about-title { font: 800 14px/1.3 var(--mono); letter-spacing: 1px; }
+  .about-top .ver { font: 11px var(--mono); color: var(--faint); }
+  .about-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .about-main { max-width: 960px; margin: 0 auto; padding: 24px 20px 56px; overflow: visible; }
+  .about-hero { margin: 0 0 20px; }
+  .about-hero .eyebrow { margin: 0 0 6px; font: 700 11px var(--mono); letter-spacing: 1px; text-transform: uppercase;
+    color: var(--accent); }
+  .about-hero h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); line-height: 1.12; }
+  .about-hero .lead { margin: 0; max-width: 720px; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
+  .about-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .about-grid .card { margin-top: 0; }
+  .about-wide { grid-column: 1 / -1; }
+  .about-main h2 { margin: 0 0 8px; font-size: 16px; }
+  .about-main p, .about-main li { line-height: 1.55; }
+  .about-main p { margin: 0 0 8px; color: var(--muted); }
+  .about-main p:last-child { margin-bottom: 0; }
+  .about-list { margin: 0; padding-left: 18px; color: var(--muted); }
+  .about-list li { margin: 4px 0; }
+  .about-list b, .about-main p b { color: var(--text); }
+  .about-list code, .about-main code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .free-card { margin-bottom: 22px; border-color: var(--line); }
+  .free-card p { margin: 0; color: var(--text); }
+  .free-card .free-zh { margin-top: 8px; color: var(--muted); }
+  .about-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .about-foot { max-width: 960px; margin: 0 auto; padding: 18px 20px 32px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--faint); font-size: 12.5px; }
+  .about-foot a { color: var(--faint); text-decoration: none; border-bottom: 1px solid transparent; }
+  .about-foot a:hover { color: var(--text); border-bottom-color: var(--line); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    .about-grid { grid-template-columns: minmax(0, 1fr); }
+    .about-top { padding: 14px 16px 12px; }
+    .about-main { padding: 18px 16px 40px; }
+    .about-foot { padding: 16px 16px 28px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <div id="app">
-  <header class="top">
-    <div class="brand"><h1>Devo's Map Doctor</h1><span class="ver" id="version"></span></div>
-    <div class="grow"></div>
-    <a class="btn" href="./">Back to the Doctor</a>
+  <header class="about-top">
+    <a class="about-brand" href="./"><span class="about-title">DEVO'S MAP DOCTOR</span></a>
+    <span class="ver" id="version"></span>
+    <span class="grow"></span>
+    <nav class="about-nav" aria-label="About page">
+      <a class="btn ghost" href="./">Back to the Doctor</a>
+    </nav>
   </header>
-  <main class="about">
-    <div class="card">
-      <p style="margin-top:0"><b>Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:</b> <a href="https://github.com/devoltzz/devos-map-doctor" translate="no">github.com/devoltzz/devos-map-doctor</a></p>
-      <p lang="zh-CN" translate="no" style="margin-bottom:0">这个工具是免费的。如果你花钱买了它，你被骗了。官方下载：<a href="https://github.com/devoltzz/devos-map-doctor">github.com/devoltzz/devos-map-doctor</a></p>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">What this is</h2>
-      <p>Devo's Map Doctor in your browser: the same program as the download for Windows and Linux, run here. It
-        opens protected Warcraft III maps, fixes what stops them on Reforged 3.0, prepares them for the World Editor and
-        ports the maps of the KK and M16 platforms. It also checks whether a map runs on Reforged or on an older game,
-        adds cheat packs and quality of life edits, exports and imports translations, shows the files of a map (with a
-        3D preview of its models) and its script, and helps find out why a map fails in the game (Diagnose reads the
-        crash reports, the logs of a diagnostic copy and the replays). The page is in English and 16 other languages.</p>
+  <main id="main" class="about-main">
+    <section class="card free-card" aria-label="Official download">
+      <p><b>Devo's Map Doctor is free. If you paid for it, you were scammed. Official download:</b> <a href="https://github.com/devoltzz/devos-map-doctor" target="_blank" rel="noopener" translate="no">github.com/devoltzz/devos-map-doctor</a></p>
+      <p class="free-zh" lang="zh-CN" translate="no">这个工具是免费的。如果你花钱买了它，你被骗了。官方下载：<a href="https://github.com/devoltzz/devos-map-doctor">github.com/devoltzz/devos-map-doctor</a></p>
+    </section>
 
-      <h2>Privacy</h2>
-      <ul>
-        <li><b>Your map never leaves your computer.</b> Every step runs inside this page (Python compiled to
-          WebAssembly); nothing you open is sent anywhere. What the Doctor writes comes back to you as a download.</li>
-        <li>No account, no cookies, no analytics, no ads. The server keeps no access log.</li>
-        <li>The page remembers your settings in this browser only (local storage), and keeps its own files in the
-          browser cache so it works offline.</li>
-        <li>"Report a problem" opens a GitHub issue with the report filled in, in a new tab: you read it and decide
-          whether to send it.</li>
-      </ul>
+    <header class="about-hero">
+      <p class="eyebrow">About</p>
+      <h1>Warcraft III maps, fixed in your browser</h1>
+      <p class="lead">The same engine as the desktop program, running entirely in this page. Available in English and 16 other languages.</p>
+    </header>
 
-      <h2>What the page downloads</h2>
-      <ul>
-        <li>The program itself: the Doctor's engine, Python (Pyodide) with numpy, Pillow and pycryptodome, and pjass (the JASS checker),
-          about 20 MB, once.</li>
-        <li>The game data the engine reads (Warcraft III's object tables, TriggerData and the game scripts), about 3 MB:
-          the program for Windows and Linux reads them from your installed game.</li>
-        <li>The file name index (62 MB), only if you accept it: it recovers the names of files in protected maps.</li>
-      </ul>
+    <div class="about-grid">
+      <section class="card">
+        <h2>What it does</h2>
+        <p>Open protected Warcraft III maps, fix what stops them on Reforged 3.0, prepare them for the World Editor, and port KK and M16 maps. It also checks compatibility, adds cheat packs and quality-of-life edits, translates texts, exports models, and diagnoses crashes, logs and replays.</p>
+      </section>
 
-      <h2>Limits</h2>
-      <ul>
-        <li>Chrome, Edge and Firefox on a computer. Safari and phones may work, slowly or not at all.</li>
-        <li>Maps above 1 GB do not open here, and on a big map some jobs need more memory than a browser gives a page
-          (about 2 GB): the page says so before such a job starts. The program for Windows or Linux has no such
-          limit.</li>
-        <li>The browser is slower than the program (about 1.5 times).</li>
-        <li>Only in the program for Windows and Linux: the local machine translation, the text in the images (OCR) and
-          the offer to share the file names the shared name list does not know.</li>
-        <li>The checks that need the game's own file list (map files at the game's own paths, model paths that
-          resolve to nothing) run only in the program with the game installed.</li>
-        <li>Diagnose cannot see the folders the game writes to: choose the log, the crash report or the replay yourself
-          (Documents\Warcraft III\CustomMapData\DevosMapDoctor, Documents\Warcraft III\Errors and the Replays folder of
-          your account under Documents\Warcraft III\BattleNet).</li>
-      </ul>
+      <section class="card">
+        <h2>Privacy</h2>
+        <ul class="about-list">
+          <li><b>Your map stays on your computer.</b> Every step runs inside this page (Python in WebAssembly), and results come back as downloads.</li>
+          <li>No account, cookies, analytics, ads or access logs.</li>
+          <li>Settings and offline files stay in this browser only.</li>
+          <li><b>Report a problem</b> opens a GitHub issue with your text for you to review. The map itself is never attached.</li>
+        </ul>
+      </section>
 
-      <h2>Source and the program</h2>
-      <p id="repo">The source code and the program for Windows and Linux are on GitHub.</p>
+      <section class="card">
+        <h2>What the page downloads</h2>
+        <ul class="about-list">
+          <li>The engine, Python (Pyodide with numpy, Pillow and pycryptodome) and pjass: about 20 MB, once.</li>
+          <li>Warcraft III game data: about 3 MB. The desktop program reads your installed game instead.</li>
+          <li>File name index (62 MB), only if you accept it: it recovers names in maps with damaged file tables.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Limits</h2>
+        <ul class="about-list">
+          <li>Chrome, Edge and Firefox on a desktop. Safari and phones may be slow or fail.</li>
+          <li>Maps above 1 GB do not open. Jobs that need more than about 2 GB of browser memory are refused before they start. The desktop program has no such limit.</li>
+          <li>The browser is about 1.5 times slower than the desktop program.</li>
+          <li>Desktop program only: local machine translation, text in images (OCR), sharing new file names, and checks that need the installed game.</li>
+          <li>Diagnose reads a log, crash report or replay that you pick yourself from <code>Documents\Warcraft III</code>.</li>
+        </ul>
+      </section>
+
+      <section class="card about-wide">
+        <h2>Source and downloads</h2>
+        <p id="repo">Free and open source. The source code and the desktop program for Windows and Linux are on GitHub.</p>
+        <div class="about-actions">
+          <a class="btn" id="repoSource" href="https://github.com/devoltzz/devos-map-doctor" target="_blank" rel="noopener" translate="no">Source code</a>
+          <a class="btn" id="repoReleases" href="https://github.com/devoltzz/devos-map-doctor/releases/latest" target="_blank" rel="noopener" translate="no">Downloads</a>
+          <a class="btn ghost" id="repoIssues" href="https://github.com/devoltzz/devos-map-doctor/issues/new" target="_blank" rel="noopener" translate="no">Report a problem</a>
+        </div>
+      </section>
     </div>
   </main>
+  <footer class="about-foot">
+    <span>Devo's Map Doctor</span>
+    <a href="./">Doctor</a>
+    <a href="https://devoltz.party" target="_blank" rel="noopener" translate="no">devoltz.party</a>
+    <a id="footReleases" href="https://github.com/devoltzz/devos-map-doctor/releases/latest" target="_blank" rel="noopener" translate="no">Releases</a>
+  </footer>
 </div>
 <script src="config.js"></script>
 <script src="about.js"></script>
