@@ -718,3 +718,61 @@ test "names varredura crosses folders, skips ja and cuts at teto" {
     let small: [u8; 4] = [0u8; 4]
     assert bk_names_varredura(req.view_of(), mut small) == -1
 }
+
+test "slk modelos extracts the id and model columns" {
+    let txt = std.bytes.of_str("ID;\nC;X1;Y1;K\"id\"\nC;X2;Y1;K\"file\"\nC;X1;Y2;K\"u2\"\nC;X2;Y2;K\"m\\2.mdx\"\nC;X1;Y2;K\"u2b\"\nC;X1;Y3;K\"u;3\"\nC;X2;Y3;K\"m3;x.mdl\"\n")
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, 1)
+    wr_u32_bytes(mut req, 2)
+    wr_u32_bytes(mut req, txt.len().to_u32())
+    req.push_bytes(txt.view_of())
+    let out: [u8; 4096] = [0u8; 4096]
+    let r = bk_slk_modelos(req.view_of(), mut out)
+    let esperado = std.bytes.Bytes.new()
+    wr_u32_bytes(mut esperado, 0)
+    wr_u32_bytes(mut esperado, 2)
+    tst_add_bytes(mut esperado, std.bytes.of_str("u2b").view_of())
+    tst_add_bytes(mut esperado, std.bytes.of_str("m\\2.mdx").view_of())
+    tst_add_bytes(mut esperado, std.bytes.of_str("u;3").view_of())
+    tst_add_bytes(mut esperado, std.bytes.of_str("m3;x.mdl").view_of())
+    let ev = esperado.view_of()
+    assert r == ev.len().to_i64()
+    let i: u64 = 0
+    while i < ev.len() {
+        assert out[i] == ev[i]
+        i += 1
+    }
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_slk_modelos(req.view_of(), mut small) == -1
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_slk_modelos(bad.view_of(), mut out) == -2
+}
+
+test "buttonpos completa returns only the changed lines" {
+    let txt = std.bytes.of_str("[A]\nButtonpos=,2\nResearchbuttonpos=1\n//Buttonpos=,1\nHotkey=Q")
+    let req = std.bytes.Bytes.new()
+    wr_u32_bytes(mut req, txt.len().to_u32())
+    req.push_bytes(txt.view_of())
+    let out: [u8; 4096] = [0u8; 4096]
+    let r = bk_buttonpos_completa(req.view_of(), mut out)
+    let esperado = std.bytes.Bytes.new()
+    wr_u32_bytes(mut esperado, 0)
+    wr_u32_bytes(mut esperado, 2)
+    wr_u32_bytes(mut esperado, 1)
+    tst_add_bytes(mut esperado, std.bytes.of_str("Buttonpos=0,2").view_of())
+    wr_u32_bytes(mut esperado, 2)
+    tst_add_bytes(mut esperado, std.bytes.of_str("Researchbuttonpos=1,0").view_of())
+    let ev = esperado.view_of()
+    assert r == ev.len().to_i64()
+    let i: u64 = 0
+    while i < ev.len() {
+        assert out[i] == ev[i]
+        i += 1
+    }
+    let small: [u8; 4] = [0u8; 4]
+    assert bk_buttonpos_completa(req.view_of(), mut small) == -1
+    let bad = std.bytes.Bytes.new()
+    bad.push_byte(1)
+    assert bk_buttonpos_completa(bad.view_of(), mut out) == -2
+}
